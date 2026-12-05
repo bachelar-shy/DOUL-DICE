@@ -36,3 +36,6 @@ See PROJECT_LINK_HANDOFF.md and project-contract-evidence.json for the implement
 
 ## Increment 03
 See INCREMENT_03.md and increment-03-evidence.json for new implementation, constraints and test scope.
+
+## Increment 04
+See INCREMENT_04.md and increment-04-evidence.json for implementation, validation and limits.

@@ -119,5 +119,27 @@ try{
  pass('I14 native busy-only projection, recurrence editor permissions and Chrome occurrence cancellation');
  await s.cancelEvent(a,baseEvent.id,{expectedRevision:2,scope:'series'},randomUUID());assert.deepEqual((await s.listEvents(a,dates)).events,[]);
  pass('I15 explicit entire-series cancellation leaves history intact');
+ const uiCal=await s.createCalendar(a,{name:'Fixture UI recurrence',zone:'Asia/Bangkok'},randomUUID());
+ const uiEvent=await s.createEvent(a,uiCal.id,{title:'Fixture UI repeat',visibility:'private',time:timed},randomUUID());
+ const uiFree=await s.createEvent(a,uiCal.id,{title:'Free not busy',availability:'free',time:timed},randomUUID());
+ await s.setGrant(a,uiCal.id,b,{permission:'busy',expectedRevision:0},randomUUID());
+ const avail=await s.availability(b,{...range,calendarIds:[uiCal.id,cal.id]});
+ assert.equal(avail.personAvailabilityComplete,false);assert.equal(avail.calendars[0].state,'known');assert.equal(avail.calendars[0].busy.length,1);assert.equal(avail.calendars[1].state,'unknown');
+ assert.ok(!JSON.stringify(avail).includes('Fixture UI repeat')&&!JSON.stringify(avail).includes(uiEvent.id));
+ await rejects(s.availability(a,{...range,calendarIds:[]}),400);
+ pass('I16 selected-calendar availability with busy-only private data, free excluded and unknown not free');
+ await withModuleBrowser({actor:a,route:x=>calendarRoute(s,x)},async(page,base)=>{
+  await page.goto(base);await page.getByRole('button',{name:/Fixture UI repeat/}).click();
+  await page.getByRole('button',{name:'Set recurrence',exact:true}).click();
+  await page.getByLabel('Repeat frequency').selectOption('daily');await page.getByRole('spinbutton',{name:'Repeat count',exact:true}).fill('3');await page.getByRole('button',{name:'Save',exact:true}).click();await page.locator('dialog').waitFor({state:'hidden'});
+  assert.equal((await s.recurrence.get(a,uiEvent.id)).rule.count,3);
+  await page.getByRole('button',{name:/Fixture UI repeat/}).first().click();
+  await page.getByRole('button',{name:'Move this occurrence',exact:true}).click();await page.getByLabel('Start time',{exact:true}).fill('11:00');await page.getByLabel('End time',{exact:true}).fill('12:00');await page.getByRole('button',{name:'Save',exact:true}).click();await page.locator('dialog').waitFor({state:'hidden'});
+  const ex=(await s.recurrence.get(a,uiEvent.id)).exceptions[0];assert.equal(ex.state,'moved');
+  await page.getByRole('button',{name:/Fixture UI repeat/}).first().click();await page.getByRole('button',{name:'Exceptions',exact:true}).click();await page.getByRole('button',{name:'Restore occurrence',exact:true}).click();await page.locator('dialog').waitFor({state:'hidden'});
+  assert.equal((await s.recurrence.get(a,uiEvent.id)).exceptions[0].state,'original');
+  await page.getByRole('button',{name:'Availability',exact:true}).click();await page.getByText('Busy times in selected calendars only; not complete personal availability.',{exact:true}).waitFor();await page.locator('dialog h4').filter({hasText:'Fixture UI recurrence'}).waitFor();
+ });
+ pass('I17 Chrome repeat setup, move/restore exception and availability panel');
  console.log('CALENDAR_FIXTURE_OK')
 }finally{if(rolePool)await rolePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}

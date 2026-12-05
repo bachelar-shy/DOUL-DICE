@@ -1162,5 +1162,18 @@
       "availability/rooms/reminders and Calendar UX",
       "provider sync and meeting/deliverable links"
     ]
+  },
+  "increment_04": {
+    "status": "implemented and fixture verified; live host not mounted",
+    "completed_subsets": [
+      "finite repeat setup UI",
+      "move/restore occurrence UI",
+      "selected-calendar availability API/panel"
+    ],
+    "remaining": [
+      "recurrence rule edit/following split",
+      "person-wide availability/resource booking",
+      "meeting/deliverable links and native shell/provider"
+    ]
   }
 }

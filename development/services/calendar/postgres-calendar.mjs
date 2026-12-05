@@ -26,7 +26,7 @@ export async function loadEvent(c,id,actor,write=false){
  const edit=own||p==='edit'&&r.visibility!=='private';
  return {r,cal,p,attendee,detail,edit}
 }
-async function eventDetail(c,id,actor){const x=await loadEvent(c,id,actor);if(!x.detail||x.r.state==='cancelled'&&x.r.organizer_id!==actor&&x.cal.owner_id!==actor)throw missing();return {...eventDto(x.r),attendees:(await c.query('SELECT user_id AS "userId",role,response,revision::int FROM dice_calendar.attendees WHERE event_id=$1 ORDER BY user_id',[id])).rows,canEdit:!!x.edit}}
+async function eventDetail(c,id,actor){const x=await loadEvent(c,id,actor);if(!x.detail||x.r.state==='cancelled'&&x.r.organizer_id!==actor&&x.cal.owner_id!==actor)throw missing();return {...eventDto(x.r),canManageRecurrence:!!x.edit&&[x.r.organizer_id,x.cal.owner_id].includes(actor),attendees:(await c.query('SELECT user_id AS "userId",role,response,revision::int FROM dice_calendar.attendees WHERE event_id=$1 ORDER BY user_id',[id])).rows,canEdit:!!x.edit}}
 async function bump(c,ids){for(const id of [...new Set(ids)].sort())await c.query('INSERT INTO public.dice_core_stream(user_id,revision) VALUES($1,1) ON CONFLICT(user_id) DO UPDATE SET revision=dice_core_stream.revision+1',[id])}
 async function audience(c,cal,eventId){return [cal.owner_id,...(await c.query('SELECT user_id FROM dice_calendar.calendar_grants WHERE calendar_id=$1 AND revoked_at IS NULL',[cal.id])).rows.map(x=>x.user_id),...(eventId?(await c.query('SELECT user_id FROM dice_calendar.attendees WHERE event_id=$1',[eventId])).rows.map(x=>x.user_id):[])]}
 async function record(c,actor,op,cal,event,kind,details){await c.query('INSERT INTO dice_calendar.activity(actor_id,operation_id,calendar_id,event_id,kind,details) VALUES($1,$2,$3,$4,$5,$6)',[actor,op,cal.id,event?.id??null,kind,JSON.stringify(details)]);if(event&&['event.created','event.updated','event.cancelled'].includes(kind))await c.query('INSERT INTO dice_calendar.event_versions(event_id,revision,actor_id,snapshot) VALUES($1,$2,$3,$4)',[event.id,event.revision,actor,JSON.stringify(eventDto(event))]);await bump(c,await audience(c,cal,event?.id))}
@@ -45,6 +45,17 @@ export function createPostgresCalendar(pool){
  const tx=fn=>withPgTransaction(pool,fn,{isolation:'SERIALIZABLE'});
  const read=(actor,fn)=>tx(async c=>{await account(c,actor);return fn(c)});
  const recurrence=createCalendarRecurrence(pool,{loadEvent,eventDto,account,bump,audience});
+ async function eventsInRange(c,actor,q){
+   const [start,end,z]=range(q);const ids=q.calendarIds??[];if(!Array.isArray(ids)||ids.length>100)throw bad();
+   const recurrenceEnabled=await recurrenceReady(c);
+   const {rows}=await c.query("SELECT "+eventCols+" FROM dice_calendar.events e JOIN dice_calendar.calendars cal ON cal.id=e.calendar_id WHERE e.state='confirmed' AND cal.archived_at IS NULL AND (cardinality($5::uuid[])=0 OR e.calendar_id=ANY($5::uuid[])) AND (cal.owner_id=$1 OR EXISTS(SELECT 1 FROM dice_calendar.calendar_grants g WHERE g.calendar_id=cal.id AND g.user_id=$1 AND g.revoked_at IS NULL) OR EXISTS(SELECT 1 FROM dice_calendar.attendees a WHERE a.event_id=e.id AND a.user_id=$1)) AND ((e.all_day AND e.start_date<$3::date AND e.end_date>$2::date) OR (NOT e.all_day AND e.starts_at<($3::date::timestamp AT TIME ZONE $4) AND e.ends_at>($2::date::timestamp AT TIME ZONE $4))) "+(recurrenceEnabled?" AND NOT EXISTS(SELECT 1 FROM dice_calendar.recurrence_series s WHERE s.event_id=e.id)":"")+" ORDER BY COALESCE(e.starts_at,e.start_date::timestamp AT TIME ZONE $4),e.id LIMIT 501",[actor,start,end,z,ids.map(uuid)]);
+   if(rows.length>500)throw fail(422,'Narrow calendar range');const out=[];
+   for(const r of rows){try{const x=await loadEvent(c,r.id,actor);if(x.detail)out.push({...eventDto(r),kind:'event',canEdit:!!x.edit});else if(r.availability==='busy')out.push(busyDto(r))}catch(e){if(![403,404].includes(e.status))throw e}}
+   if(recurrenceEnabled)out.push(...await recurrence.list(c,actor,{start,end,zone:z,calendarIds:ids.map(uuid)}));
+   if(out.length>500)throw fail(422,'Narrow calendar range');
+   return {events:out}
+
+ }
  return {
   recurrence,
   ready:async()=>{try{return !!await one(pool,'SELECT 1 FROM dice_calendar.schema_version WHERE version=1')}catch(e){if(e.code==='42P01'||e.code==='3F000')return false;throw e}},
@@ -71,15 +82,21 @@ export function createPostgresCalendar(pool){
    await record(c,actor,key,r,e,'event.created',{after:eventDto(e),attendees:a});return {ref:{id:e.id},value:await eventDetail(c,e.id,actor)}
   },ref=>eventDetail(c,ref.id,actor))),
   getEvent:(actor,id)=>read(actor,c=>eventDetail(c,id,actor)),
-  listEvents:(actor,q)=>read(actor,async c=>{
-   const [start,end,z]=range(q);const ids=q.calendarIds??[];if(!Array.isArray(ids)||ids.length>100)throw bad();
-   const recurrenceEnabled=await recurrenceReady(c);
-   const {rows}=await c.query("SELECT "+eventCols+" FROM dice_calendar.events e JOIN dice_calendar.calendars cal ON cal.id=e.calendar_id WHERE e.state='confirmed' AND cal.archived_at IS NULL AND (cardinality($5::uuid[])=0 OR e.calendar_id=ANY($5::uuid[])) AND (cal.owner_id=$1 OR EXISTS(SELECT 1 FROM dice_calendar.calendar_grants g WHERE g.calendar_id=cal.id AND g.user_id=$1 AND g.revoked_at IS NULL) OR EXISTS(SELECT 1 FROM dice_calendar.attendees a WHERE a.event_id=e.id AND a.user_id=$1)) AND ((e.all_day AND e.start_date<$3::date AND e.end_date>$2::date) OR (NOT e.all_day AND e.starts_at<($3::date::timestamp AT TIME ZONE $4) AND e.ends_at>($2::date::timestamp AT TIME ZONE $4))) "+(recurrenceEnabled?" AND NOT EXISTS(SELECT 1 FROM dice_calendar.recurrence_series s WHERE s.event_id=e.id)":"")+" ORDER BY COALESCE(e.starts_at,e.start_date::timestamp AT TIME ZONE $4),e.id LIMIT 501",[actor,start,end,z,ids.map(uuid)]);
-   if(rows.length>500)throw fail(422,'Narrow calendar range');const out=[];
-   for(const r of rows){try{const x=await loadEvent(c,r.id,actor);if(x.detail)out.push({...eventDto(r),kind:'event',canEdit:!!x.edit});else if(r.availability==='busy')out.push(busyDto(r))}catch(e){if(![403,404].includes(e.status))throw e}}
-   if(recurrenceEnabled)out.push(...await recurrence.list(c,actor,{start,end,zone:z,calendarIds:ids.map(uuid)}));
-   if(out.length>500)throw fail(422,'Narrow calendar range');
-   return {events:out}
+  listEvents:(actor,q)=>read(actor,c=>eventsInRange(c,actor,q)),
+  availability:(actor,q)=>read(actor,async c=>{
+   const [startDate,endDateExclusive,z]=range(q),raw=q.calendarIds;
+   if(!Array.isArray(raw)||raw.length<1||raw.length>20)throw bad('Select visible calendars');
+   const ids=raw.map(uuid);if(new Set(ids).size!==ids.length)throw bad();
+   const calendars=[];
+   for(const id of ids){
+    try{
+     await calendar(c,id,actor);
+     const {events}=await eventsInRange(c,actor,{startDate,endDateExclusive,zone:z,calendarIds:[id]});
+     const busy=events.filter(e=>e.availability==='busy').map(e=>e.time);
+     calendars.push({calendarId:id,state:'known',busy})
+    }catch(e){if(![403,404].includes(e.status))throw e;calendars.push({calendarId:id,state:'unknown',busy:[]})}
+   }
+   return {scope:'selected_calendars_only',startDate,endDateExclusive,zone:z,calendars,personAvailabilityComplete:false}
   }),
   updateEvent:(actor,id,data,op)=>tx(c=>command(c,actor,op,'event.update',[id,data],async key=>{
    const x=await loadEvent(c,id,actor,true);if(!x.edit)throw denied();if(x.r.state!=='confirmed'||rev(data.expectedRevision)!==Number(x.r.revision))throw conflict();

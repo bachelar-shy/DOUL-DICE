@@ -6,6 +6,7 @@ export async function calendarRoute(service,{actor,method,url,body,idempotencyKe
  if(method==='GET'&&path==='/calendars')return service.listCalendars(actor);
  if(method==='POST'&&path==='/calendars')return service.createCalendar(actor,await body(),idempotencyKey);
  if(method==='GET'&&path==='/calendar/events')return service.listEvents(actor,{startDate:url.searchParams.get('startDate'),endDateExclusive:url.searchParams.get('endDateExclusive'),zone:url.searchParams.get('zone'),calendarIds:url.searchParams.getAll('calendarId')});
+ if(method==='GET'&&path==='/calendar/availability')return service.availability(actor,{startDate:url.searchParams.get('startDate'),endDateExclusive:url.searchParams.get('endDateExclusive'),zone:url.searchParams.get('zone'),calendarIds:url.searchParams.getAll('calendarId')});
  let m=path.match(/^\/calendars\/([^/]+)\/events$/);
  if(m&&method==='POST')return service.createEvent(actor,m[1],await body(),idempotencyKey);
  m=path.match(/^\/calendars\/([^/]+)\/grants\/([^/]+)$/);
