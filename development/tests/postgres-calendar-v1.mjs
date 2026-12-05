@@ -24,7 +24,7 @@ try{
  for(const f of ['compatibility-schema-v15','core-schema-v16','workspace-schema-v17','stream-notify-v18','meetings-schema-v1','tasks-schema-v1','tasks-schema-v2','tasks-schema-v3','tasks-schema-v4','calendar-schema-v1'])await schema(f);
  for(const [id,role] of [[a,'member'],[b,'member'],[d,'super_admin'],[f,'member']]){await pool.query('INSERT INTO public.users(id,name) VALUES($1,$1)',[id]);await pool.query('INSERT INTO public.employee_profiles(user_id,role) VALUES($1,$2)',[id,role])}
  const rolePassword=randomBytes(24).toString('hex');await pool.query("CREATE ROLE dice_calendar_runtime LOGIN PASSWORD '"+rolePassword+"'");
- await schema('calendar-runtime-grants');await schema('calendar-recurrence-v1');rolePool=new Pool({...config,user:'dice_calendar_runtime',password:rolePassword});rolePool.on('error',()=>{});
+ await schema('calendar-runtime-grants');await schema('calendar-recurrence-v1');await pool.query('CREATE EXTENSION btree_gist');await schema('calendar-resources-reminders-v1');rolePool=new Pool({...config,user:'dice_calendar_runtime',password:rolePassword});rolePool.on('error',()=>{});
  const s=createPostgresCalendar(rolePool);assert.equal(await s.ready(),true);
  await assert.rejects(rolePool.query("UPDATE public.employee_profiles SET enabled=0"),{code:'42501'});
  await assert.rejects(rolePool.query("DELETE FROM dice_calendar.events"),{code:'42501'});
@@ -141,5 +141,50 @@ try{
   await page.getByRole('button',{name:'Availability',exact:true}).click();await page.getByText('Busy times in selected calendars only; not complete personal availability.',{exact:true}).waitFor();await page.locator('dialog h4').filter({hasText:'Fixture UI recurrence'}).waitFor();
  });
  pass('I17 Chrome repeat setup, move/restore exception and availability panel');
+ // Only the synthetic administrator seeds catalog/grants; runtime cannot change them.
+ const room=(await pool.query("INSERT INTO dice_calendar.resources(name,kind,capacity) VALUES('Fixture conference room','room',8) RETURNING id")).rows[0].id;
+ await pool.query('INSERT INTO dice_calendar.resource_grants(resource_id,user_id) VALUES($1,$2),($1,$3)',[room,a,b]);
+ assert.equal((await s.resources.listResources(a)).resources[0].id,room);
+ assert.deepEqual((await s.resources.listResources(d)).resources,[]);
+ await assert.rejects(rolePool.query("INSERT INTO dice_calendar.resources(name,kind) VALUES('forged','room')"),{code:'42501'});
+ const roomCal=await s.createCalendar(a,{name:'Booking fixture',zone:'Asia/Bangkok'},randomUUID());
+ const r1=await s.createEvent(a,roomCal.id,{title:'Fixture room event A',time:timed},randomUUID()),r2=await s.createEvent(a,roomCal.id,{title:'Fixture room event B',time:timed},randomUUID());
+ const bookingInput={resourceId:room,expectedEventRevision:1},bookOp=randomUUID();
+ const results=await Promise.allSettled([s.resources.reserve(a,r1.id,bookingInput,bookOp),s.resources.reserve(a,r2.id,bookingInput,randomUUID())]);
+ assert.equal(results.filter(x=>x.status==='fulfilled').length,1);assert.equal(results.find(x=>x.status==='rejected').reason.status,409);
+ const reserved=results.find(x=>x.status==='fulfilled').value,winning=reserved.eventId,loser=winning===r1.id?r2.id:r1.id;
+ const busyRoom=await s.resources.resourceBusy(b,room,{startsAt:timed.startsAt,endsAt:timed.endsAt});assert.deepEqual(busyRoom.busy,[{startsAt:'2026-12-06T02:00:00.000Z',endsAt:'2026-12-06T03:00:00.000Z'}]);
+ assert.ok(!JSON.stringify(busyRoom).includes(winning));await rejects(s.resources.resourceBusy(d,room,{startsAt:timed.startsAt,endsAt:timed.endsAt}),404);
+ await rejects(s.updateEvent(a,winning,{expectedRevision:1,patch:{time:{...timed,endsAt:'2026-12-06T11:00:00+07:00'}}},randomUUID()),422);
+ await rejects(s.recurrence.create(a,winning,{expectedRevision:1,rule:{frequency:'daily',count:2}},randomUUID()),422);
+ await s.cancelEvent(a,winning,{expectedRevision:1},randomUUID());
+ assert.equal((await s.resources.listBookings(a,winning)).bookings[0].released,true);
+ const second=await s.resources.reserve(a,loser,bookingInput,randomUUID());
+ await s.resources.release(a,second.id,{expectedRevision:1},randomUUID());
+ assert.equal((await s.resources.resourceBusy(a,room,{startsAt:timed.startsAt,endsAt:timed.endsAt})).busy.length,0);
+ assert.equal((await pool.query('SELECT count(*)::int n FROM dice_calendar.resource_booking_history WHERE booking_id=$1',[reserved.id])).rows[0].n,2);
+ pass('I18 database exclusion prevents overlap, explicit ACL, blocked time change/recurrence, cancel releases and immutable history');
+ const at=Date.now(),remEvent=await s.createEvent(a,roomCal.id,{title:'Fixture due reminder',time:{allDay:false,zone:'Asia/Bangkok',startsAt:new Date(at+30*60000).toISOString(),endsAt:new Date(at+90*60000).toISOString()}},randomUUID());
+ const reminderInput={expectedRevision:0,enabled:true,minutesBefore:60};
+ const rem=await s.resources.setReminder(a,remEvent.id,reminderInput,randomUUID());
+ await rejects(s.resources.setReminder(b,remEvent.id,reminderInput,randomUUID()),404);
+ assert.ok((await s.resources.dueReminders(a)).items.some(x=>x.eventId===remEvent.id));assert.deepEqual((await s.resources.dueReminders(b)).items,[]);
+ await s.resources.acknowledge(a,remEvent.id,{eventRevision:1,reminderRevision:rem.revision},randomUUID());
+ assert.ok(!(await s.resources.dueReminders(a)).items.some(x=>x.eventId===remEvent.id));
+ await s.updateEvent(a,remEvent.id,{expectedRevision:1,patch:{title:'Fixture rescheduled reminder'}},randomUUID());
+ assert.ok((await s.resources.dueReminders(a)).items.some(x=>x.eventId===remEvent.id&&x.eventRevision===2));
+ await rejects(s.resources.acknowledge(a,remEvent.id,{eventRevision:1,reminderRevision:1},randomUUID()),409);
+ await rejects(s.recurrence.create(a,remEvent.id,{expectedRevision:2,rule:{frequency:'daily',count:2}},randomUUID()),422);
+ pass('I19 personal due reminder, acknowledgement deduplication, version invalidation and scope');
+ await withModuleBrowser({actor:a,route:x=>calendarRoute(s,x)},async(page,base)=>{
+  await page.goto(base);await page.getByRole('button',{name:loser===r1.id?/Fixture room event A/:/Fixture room event B/}).click();
+  await page.getByRole('button',{name:'Resource booking',exact:true}).click();await page.getByRole('button',{name:'Reserve',exact:true}).click();
+  await page.getByRole('button',{name:'Release booking',exact:true}).click();await page.getByRole('button',{name:'Reserve',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Close',exact:true}).click();
+  await page.getByRole('button',{name:'Due reminders',exact:true}).click();
+  await page.getByText(/Fixture rescheduled reminder/).waitFor();await page.getByRole('button',{name:'Acknowledge',exact:true}).click();await page.getByText('No events',{exact:true}).last().waitFor()
+ });
+ assert.ok(!(await s.resources.dueReminders(a)).items.some(x=>x.eventId===remEvent.id));
+ pass('I20 Chrome resource reservation/release and personal reminder acknowledgement');
  console.log('CALENDAR_FIXTURE_OK')
 }finally{if(rolePool)await rolePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}

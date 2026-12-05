@@ -36,6 +36,7 @@ export function createCalendarRecurrence(pool,{loadEvent,eventDto,account,bump,a
   const x=await source(c,actor,id,true),d=object(data);
   return apply(c,actor,x,key,'recurrence.create',d,async()=>{
    if(rev(d.expectedRevision)!==Number(x.r.revision)||await one(c,'SELECT 1 FROM dice_calendar.recurrence_series WHERE event_id=$1',[id]))throw conflict();
+   if((await one(c,"SELECT to_regclass('dice_calendar.resource_bookings') IS NOT NULL AS ready")).ready){if(await one(c,'SELECT 1 FROM dice_calendar.resource_bookings WHERE event_id=$1 AND released_at IS NULL',[id])||await one(c,'SELECT 1 FROM dice_calendar.reminders WHERE event_id=$1 AND enabled',[id]))throw fail(422,'Release bookings and disable reminders before adding recurrence')}
    const anchor=canonicalTime(eventDto(x.r).time),rule=ruleFor(d.rule,anchor);
    if(rule.count!==null&&expandRecurrence(anchor,rule,addDays(anchorDay(anchor),3660)).length!==rule.count)throw fail(422,'Repeat count exceeds supported ten-year horizon');
    const r=await one(c,'INSERT INTO dice_calendar.recurrence_series(event_id,source_revision,rule,anchor_time,created_by) VALUES($1,$2,$3,$4,$5) RETURNING *',[id,x.r.revision,JSON.stringify(rule),JSON.stringify(anchor),actor]);

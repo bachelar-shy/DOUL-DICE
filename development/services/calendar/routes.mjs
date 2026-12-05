@@ -7,6 +7,14 @@ export async function calendarRoute(service,{actor,method,url,body,idempotencyKe
  if(method==='POST'&&path==='/calendars')return service.createCalendar(actor,await body(),idempotencyKey);
  if(method==='GET'&&path==='/calendar/events')return service.listEvents(actor,{startDate:url.searchParams.get('startDate'),endDateExclusive:url.searchParams.get('endDateExclusive'),zone:url.searchParams.get('zone'),calendarIds:url.searchParams.getAll('calendarId')});
  if(method==='GET'&&path==='/calendar/availability')return service.availability(actor,{startDate:url.searchParams.get('startDate'),endDateExclusive:url.searchParams.get('endDateExclusive'),zone:url.searchParams.get('zone'),calendarIds:url.searchParams.getAll('calendarId')});
+ if(method==='GET'&&path==='/calendar/resources')return service.resources.listResources(actor);
+ if(method==='GET'&&path==='/calendar/reminders/due')return service.resources.dueReminders(actor);
+ let extra=path.match(/^\/calendar\/resources\/([^/]+)\/busy$/);
+ if(extra&&method==='GET')return service.resources.resourceBusy(actor,extra[1],{startsAt:url.searchParams.get('startsAt'),endsAt:url.searchParams.get('endsAt')});
+ extra=path.match(/^\/calendar\/events\/([^/]+)\/(bookings|reminder|reminder-ack)$/);
+ if(extra){if(method==='GET'&&extra[2]==='bookings')return service.resources.listBookings(actor,extra[1]);if(method==='POST'&&extra[2]==='bookings')return service.resources.reserve(actor,extra[1],await body(),idempotencyKey);if(method==='GET'&&extra[2]==='reminder')return service.resources.getReminder(actor,extra[1]);if(method==='POST'&&extra[2]==='reminder')return service.resources.setReminder(actor,extra[1],await body(),idempotencyKey);if(method==='POST'&&extra[2]==='reminder-ack')return service.resources.acknowledge(actor,extra[1],await body(),idempotencyKey)}
+ extra=path.match(/^\/calendar\/bookings\/([^/]+)\/release$/);
+ if(extra&&method==='POST')return service.resources.release(actor,extra[1],await body(),idempotencyKey);
  let m=path.match(/^\/calendars\/([^/]+)\/events$/);
  if(m&&method==='POST')return service.createEvent(actor,m[1],await body(),idempotencyKey);
  m=path.match(/^\/calendars\/([^/]+)\/grants\/([^/]+)$/);

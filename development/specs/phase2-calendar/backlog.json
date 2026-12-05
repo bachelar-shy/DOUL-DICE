@@ -1175,5 +1175,18 @@
       "person-wide availability/resource booking",
       "meeting/deliverable links and native shell/provider"
     ]
+  },
+  "increment_05": {
+    "status": "implemented and fixture verified; live host not mounted",
+    "completed_subsets": [
+      "room/equipment grants and timed booking",
+      "DB overlap exclusion and cancel release",
+      "personal reminder configuration and due acknowledgement UI"
+    ],
+    "remaining": [
+      "organization resource administration/approval",
+      "recurring/all-day booking and reminders",
+      "background real-time notifications, rich time grid and provider sync"
+    ]
   }
 }

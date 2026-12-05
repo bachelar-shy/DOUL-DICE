@@ -39,3 +39,6 @@ See INCREMENT_03.md and increment-03-evidence.json for new implementation, const
 
 ## Increment 04
 See INCREMENT_04.md and increment-04-evidence.json for implementation, validation and limits.
+
+## Increment 05
+See INCREMENT_05.md and increment-05-evidence.json for implementation and limits.
