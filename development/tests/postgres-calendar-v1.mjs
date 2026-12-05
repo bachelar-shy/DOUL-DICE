@@ -24,7 +24,7 @@ try{
  for(const f of ['compatibility-schema-v15','core-schema-v16','workspace-schema-v17','stream-notify-v18','meetings-schema-v1','tasks-schema-v1','tasks-schema-v2','tasks-schema-v3','tasks-schema-v4','calendar-schema-v1'])await schema(f);
  for(const [id,role] of [[a,'member'],[b,'member'],[d,'super_admin'],[f,'member']]){await pool.query('INSERT INTO public.users(id,name) VALUES($1,$1)',[id]);await pool.query('INSERT INTO public.employee_profiles(user_id,role) VALUES($1,$2)',[id,role])}
  const rolePassword=randomBytes(24).toString('hex');await pool.query("CREATE ROLE dice_calendar_runtime LOGIN PASSWORD '"+rolePassword+"'");
- await schema('calendar-runtime-grants');rolePool=new Pool({...config,user:'dice_calendar_runtime',password:rolePassword});rolePool.on('error',()=>{});
+ await schema('calendar-runtime-grants');await schema('calendar-recurrence-v1');rolePool=new Pool({...config,user:'dice_calendar_runtime',password:rolePassword});rolePool.on('error',()=>{});
  const s=createPostgresCalendar(rolePool);assert.equal(await s.ready(),true);
  await assert.rejects(rolePool.query("UPDATE public.employee_profiles SET enabled=0"),{code:'42501'});
  await assert.rejects(rolePool.query("DELETE FROM dice_calendar.events"),{code:'42501'});
@@ -76,5 +76,48 @@ try{
   await page.goto(base+'?locale=vi');await page.getByRole('button',{name:'Tạo sự kiện',exact:true}).waitFor();
  });
  pass('I11 Chrome calendar create/edit, week/month, persisted refresh and KR/VI/EN theme sample');
+ const repeatCal=await s.createCalendar(a,{name:'Fixture recurring',zone:'Asia/Bangkok'},randomUUID());
+ const baseEvent=await s.createEvent(a,repeatCal.id,{title:'Fixture recurrence',time:timed},randomUUID());
+ const createRule={expectedRevision:1,rule:{frequency:'daily',count:4}},seriesOp=randomUUID();
+ const series=await s.recurrence.create(a,baseEvent.id,createRule,seriesOp);assert.equal(series.revision,1);
+ assert.equal((await s.recurrence.create(a,baseEvent.id,createRule,seriesOp)).eventId,baseEvent.id);
+ await rejects(s.recurrence.create(a,baseEvent.id,{...createRule,rule:{frequency:'daily',count:5}},seriesOp),409);
+ const dates={...range,endDateExclusive:'2026-12-10',calendarIds:[repeatCal.id]};
+ const occurrences=await s.listEvents(a,dates);assert.equal(occurrences.events.length,4);assert.ok(occurrences.events.every(x=>x.id===baseEvent.id));
+ assert.equal(new Set(occurrences.events.map(x=>x.occurrenceId)).size,4);
+ assert.equal((await pool.query('SELECT count(*)::int n FROM dice_calendar.events WHERE calendar_id=$1',[repeatCal.id])).rows[0].n,1);
+ await rejects(s.updateEvent(a,baseEvent.id,{expectedRevision:1,patch:{title:'Unsafe edit'}},randomUUID()),422);
+ await rejects(s.cancelEvent(a,baseEvent.id,{expectedRevision:1},randomUUID()),422);
+ pass('I12 finite recurrence with stable occurrence IDs, idempotency, no event clones and explicit series scope');
+ const change={expectedEventRevision:1,expectedSeriesRevision:1,expectedRevision:0};
+ await s.recurrence.exception(a,baseEvent.id,'2026-12-07',{...change,state:'cancelled'},randomUUID());
+ await s.recurrence.exception(a,baseEvent.id,'2026-12-08',{...change,state:'moved',time:{...timed,startsAt:'2026-12-10T09:00:00+07:00',endsAt:'2026-12-10T10:00:00+07:00'}},randomUUID());
+ const moved=(await s.listEvents(a,{...dates,startDate:'2026-12-10',endDateExclusive:'2026-12-11'})).events;assert.equal(moved.length,1);assert.equal(moved[0].occurrenceKey,'2026-12-08');
+ assert.equal((await s.listEvents(a,dates)).events.length,2);
+ await rejects(s.recurrence.exception(a,baseEvent.id,'2026-12-07',{...change,state:'original'},randomUUID()),409);
+ await s.recurrence.exception(a,baseEvent.id,'2026-12-07',{...change,expectedRevision:1,state:'original'},randomUUID());
+ assert.equal((await s.listEvents(a,dates)).events.length,3);
+ const updated=await s.updateEvent(a,baseEvent.id,{expectedRevision:1,scope:'series',patch:{title:'Fixture series revised'}},randomUUID());assert.equal(updated.revision,2);
+ assert.ok((await s.listEvents(a,dates)).events.every(x=>x.title==='Fixture series revised'));
+ await rejects(s.recurrence.exception(a,baseEvent.id,'2026-12-09',{...change,state:'cancelled'},randomUUID()),409);
+ await assert.rejects(pool.query("UPDATE dice_calendar.recurrence_history SET kind='forged'"),{code:'23514'});
+ pass('I13 single occurrence cancel/move/restore, pinned identity, series title edits and immutable history');
+ await pool.query('UPDATE public.employee_profiles SET enabled=1 WHERE user_id=$1',[b]);
+ await s.setGrant(a,repeatCal.id,b,{permission:'busy',expectedRevision:0},randomUUID());
+ const hidden=(await s.listEvents(b,dates)).events;assert.equal(hidden.length,3);assert.ok(hidden.every(x=>x.kind==='busy'&&!x.id&&!x.occurrenceKey));
+ await rejects(s.recurrence.get(b,baseEvent.id),404);
+ await s.setGrant(a,repeatCal.id,b,{permission:'detail',expectedRevision:1},randomUUID());
+ assert.equal((await s.recurrence.get(b,baseEvent.id)).eventId,baseEvent.id);
+ await rejects(s.recurrence.exception(b,baseEvent.id,'2026-12-09',{...change,expectedEventRevision:2,state:'cancelled'},randomUUID()),403);
+ await withModuleBrowser({actor:a,route:x=>calendarRoute(s,x)},async(page,base)=>{
+  await page.goto(base);await page.getByRole('button',{name:/Fixture series revised/}).first().waitFor();
+  await page.getByRole('button',{name:/Fixture series revised/}).first().click();
+  await page.getByRole('button',{name:'Cancel this occurrence',exact:true}).click();
+  await page.locator('dialog').waitFor({state:'hidden'});
+  assert.equal((await s.recurrence.get(a,baseEvent.id)).exceptions.find(x=>x.occurrenceKey==='2026-12-06').state,'cancelled')
+ });
+ pass('I14 native busy-only projection, recurrence editor permissions and Chrome occurrence cancellation');
+ await s.cancelEvent(a,baseEvent.id,{expectedRevision:2,scope:'series'},randomUUID());assert.deepEqual((await s.listEvents(a,dates)).events,[]);
+ pass('I15 explicit entire-series cancellation leaves history intact');
  console.log('CALENDAR_FIXTURE_OK')
 }finally{if(rolePool)await rolePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}

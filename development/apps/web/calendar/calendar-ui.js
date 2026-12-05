@@ -35,7 +35,7 @@ export function mountCalendar(root,{api,locale='en',zone='Asia/Bangkok',now=()=>
   for(let d=start;d<end;d=dadd(d,1)){
    const cell=node('section',undefined,'dc-day');cell.dataset.date=d;const heading=node('h4',new Intl.DateTimeFormat(locale==='vi'?'vi-VN':locale==='ko'?'ko-KR':'en-US',{weekday:'short',month:'numeric',day:'numeric',timeZone:'UTC'}).format(new Date(d+'T12:00:00Z')));cell.append(heading);
    const daily=events.filter(e=>{const x=e.time;if(x.allDay)return x.startDate<=d&&x.endDateExclusive>d;const endDay=dayIn(new Date(+new Date(x.endsAt)-1),zone);return dayIn(x.startsAt,zone)<=d&&endDay>=d});
-   for(const e of daily){const title=e.kind==='busy'?t.busy:e.title;const time=e.time.allDay?t.allDay:timeIn(e.time.startsAt,zone);const b=btn(time+' · '+title,()=>{if(e.kind!=='busy')void openEvent(e.id)},'dc-event');b.disabled=e.kind==='busy';if(e.id)b.dataset.eventId=e.id;cell.append(b)}
+   for(const e of daily){const title=e.kind==='busy'?t.busy:e.title;const time=e.time.allDay?t.allDay:timeIn(e.time.startsAt,zone);const b=btn(time+' · '+title,()=>{if(e.kind!=='busy'){if(e.occurrenceKey)openOccurrence(e);else void openEvent(e.id)}},'dc-event');b.disabled=e.kind==='busy';if(e.id)b.dataset.eventId=e.id;cell.append(b)}
    if(mode==='agenda'&&!daily.length)continue;grid.append(cell)
   }
   if(!grid.children.length)grid.append(node('p',t.empty));
@@ -50,6 +50,13 @@ export function mountCalendar(root,{api,locale='en',zone='Asia/Bangkok',now=()=>
  function field(form,label,type,value=''){const l=node('label',undefined,'dc-field'),input=node('input');input.type=type;if(type==='checkbox')input.checked=!!value;else input.value=value;l.append(node('span',label),input);form.append(l);return input}
  function footer(form,d,err,action){const actions=node('div',undefined,'dc-dialog-actions'),save=node('button',t.save,'dc-primary');save.type='submit';actions.append(btn(t.cancel,()=>d.close()),save);form.append(err,actions);form.onsubmit=async e=>{e.preventDefault();save.disabled=true;err.textContent='';try{await action();d.close();void refresh()}catch{err.textContent=t.invalid;save.disabled=false}};return actions}
  function openCalendarForm(){const {d,form,err}=dialog(t.newCalendar),name=field(form,t.name,'text');name.required=true;name.maxLength=200;footer(form,d,err,()=>api('POST','/calendars',{name:name.value,zone}))}
+ function openOccurrence(e){
+  const labels=locale==='ko'?{occ:'반복 일정',skip:'이 회차 취소'}:locale==='vi'?{occ:'Sự kiện lặp lại',skip:'Hủy lần này'}:{occ:'Recurring event',skip:'Cancel this occurrence'};
+  const {d,form,err}=dialog(labels.occ);form.append(node('strong',e.title),node('p',e.time.allDay?e.time.startDate:dayIn(e.time.startsAt,zone)+' '+timeIn(e.time.startsAt,zone)),node('p',e.description||''));
+  const actions=node('div',undefined,'dc-dialog-actions');actions.append(btn(t.close,()=>d.close()));
+  if(e.canEditOccurrence){const b=btn(labels.skip,async()=>{b.disabled=true;try{await api('POST','/calendar/events/'+e.id+'/occurrences/'+e.occurrenceKey,{state:'cancelled',expectedEventRevision:e.revision,expectedSeriesRevision:e.seriesRevision,expectedRevision:e.exceptionRevision});d.close();void refresh()}catch{err.textContent=t.invalid;b.disabled=false}});actions.append(b)}
+  form.append(err,actions)
+ }
  async function openEvent(id){try{const e=await api('GET','/calendar/events/'+id);if(disposed)return;openEditor(e)}catch{status.textContent=t.error}}
  function openEditor(e){const edit=!!e,editable=!e||e.canEdit;const {d,form,err}=dialog(edit?t.edit:t.create);const title=field(form,t.title,'text',e?.title??'');title.required=true;title.maxLength=300;
    const calendarSelect=node('select');for(const c of calendars.filter(c=>['edit','manage'].includes(c.permission)||c.id===e?.calendarId)){const o=node('option',c.name);o.value=c.id;calendarSelect.append(o)}if(e?.calendarId)calendarSelect.value=e.calendarId;const cl=node('label',undefined,'dc-field');cl.append(node('span',t.choose),calendarSelect);form.append(cl);calendarSelect.disabled=edit;

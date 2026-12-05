@@ -33,3 +33,6 @@ Use existing Task service authorization and source masking. Return taskId, sourc
 
 ## Increment 02: common Projects integration
 See PROJECT_LINK_HANDOFF.md and project-contract-evidence.json for the implemented link adapters, API, schema, verification and remaining scope. Prior feature/REA obligations remain open.
+
+## Increment 03
+See INCREMENT_03.md and increment-03-evidence.json for new implementation, constraints and test scope.

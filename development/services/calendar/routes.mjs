@@ -10,6 +10,11 @@ export async function calendarRoute(service,{actor,method,url,body,idempotencyKe
  if(m&&method==='POST')return service.createEvent(actor,m[1],await body(),idempotencyKey);
  m=path.match(/^\/calendars\/([^/]+)\/grants\/([^/]+)$/);
  if(m&&method==='PATCH')return service.setGrant(actor,m[1],decodeURIComponent(m[2]),await body(),idempotencyKey);
+ m=path.match(/^\/calendar\/events\/([^/]+)\/recurrence$/);
+ if(m&&method==='GET')return service.recurrence.get(actor,m[1]);
+ if(m&&method==='POST')return service.recurrence.create(actor,m[1],await body(),idempotencyKey);
+ m=path.match(/^\/calendar\/events\/([^/]+)\/occurrences\/([^/]+)$/);
+ if(m&&method==='POST')return service.recurrence.exception(actor,m[1],m[2],await body(),idempotencyKey);
  m=path.match(/^\/calendar\/events\/([^/]+)(?:\/(cancel|rsvp))?$/);
  if(m){if(method==='GET'&&!m[2])return service.getEvent(actor,m[1]);if(method==='PATCH'&&!m[2])return service.updateEvent(actor,m[1],await body(),idempotencyKey);if(method==='POST'&&m[2]==='cancel')return service.cancelEvent(actor,m[1],await body(),idempotencyKey);if(method==='POST'&&m[2]==='rsvp')return service.rsvp(actor,m[1],await body(),idempotencyKey)}
  throw fail(404,'Not found')

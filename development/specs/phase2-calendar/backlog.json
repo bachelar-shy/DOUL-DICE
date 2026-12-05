@@ -1147,5 +1147,20 @@
       "calendar project UI / live auth and integrated runtime",
       "external calendar and remaining prior milestones"
     ]
+  },
+  "increment_03": {
+    "status": "implemented and fixture verified, not live activation",
+    "completed_subsets": [
+      "finite recurrence daily/weekly/monthly/yearly",
+      "occurrence cancel/move/restore API",
+      "explicit series edit/cancel",
+      "native range and Chrome occurrence cancellation",
+      "project link preservation"
+    ],
+    "remaining": [
+      "series create/edit/move UI and following split",
+      "availability/rooms/reminders and Calendar UX",
+      "provider sync and meeting/deliverable links"
+    ]
   }
 }
