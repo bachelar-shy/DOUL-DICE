@@ -94,17 +94,8 @@ export function createProjectDecisionService(pool,{assertProjectAccess,loadSourc
   const {rows}=await c.query('SELECT task_id,task_revision AS revision FROM dice_project_decision.work_advisory_tasks WHERE advisory_id=$1 ORDER BY task_id',[row.id]);await validatedTasks(c,actor,context,rows.map(t=>({...t,revision:Number(t.revision)})));
   return {id:row.id,...row.evidence,recorded_at:new Date(row.created_at).toISOString(),requires_review:true,may_mutate:false}
  }
- return Object.freeze({
-  // Only a trusted, explicitly enabled host provider may receive the evidence.
-  // The public route adapter does not expose these methods or accept model scores.
-  async prepareWorkEvidence(actor,id,expectedRevision,selectedProject){return tx(async c=>{
-   const context=await workContext(c,actor,id,expectedRevision,selectedProject),s=await evidence(c,actor,context.source);
-   return {...context,text:s.text}
-  })},
-  // Internal, read-only retrieval; source and reviewed project selection are
-  // reauthorized before each query. No project-wide private-task access.
-  async findExistingWork(actor,id,expectedRevision,selectedProject,{asOf,limit=10}={}){return tx(async c=>{
-   const context=await workContext(c,actor,id,expectedRevision,selectedProject),source=await evidence(c,actor,context.source);
+ async function existingWork(c,actor,context,{asOf,limit=10}={}){
+   const source=await evidence(c,actor,context.source);
    // A caller may not supply source text, candidates, deadlines or task identities.
    if(typeof asOf!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(asOf)||!Number.isFinite(Date.parse(asOf))||!Number.isSafeInteger(limit)||limit<1||limit>20)throw bad();
    const {rows}=await c.query(`SELECT i.id,i.revision,i.status,i.due_at FROM dice_tasks.items i
@@ -123,7 +114,34 @@ export function createProjectDecisionService(pool,{assertProjectAccess,loadSourc
    }
    const candidates=rankExistingWork(source.text,tasks,{limit});
    const outstanding=tasks.map(t=>deadlineEvidence(t,asOf)).filter(Boolean).sort((a,b)=>a.due_at.localeCompare(b.due_at)||a.task_id.localeCompare(b.task_id)).slice(0,limit);
-   return {ruleset:EXISTING_WORK_RULESET,source:context.source,source_hash:context.source_hash,project_decision_id:id,project_decision_revision:context.decision_revision,project_id:context.project_id,project_revision:context.project_revision,candidates,outstanding_deadline_evidence:outstanding,coverage:'authorized_active_or_hold_owner_requester_only',requires_review:true,may_mutate:false}
+   return {ruleset:EXISTING_WORK_RULESET,source:context.source,source_hash:context.source_hash,project_decision_id:context.decision_id,project_decision_revision:context.decision_revision,project_id:context.project_id,project_revision:context.project_revision,candidates,outstanding_deadline_evidence:outstanding,coverage:'authorized_active_or_hold_owner_requester_only',requires_review:true,may_mutate:false}
+ }
+ return Object.freeze({
+  // Only a trusted, explicitly enabled host provider may receive the evidence.
+  // The public route adapter does not expose these methods or accept model scores.
+  async prepareWorkEvidence(actor,id,expectedRevision,selectedProject){return tx(async c=>{
+   const context=await workContext(c,actor,id,expectedRevision,selectedProject),s=await evidence(c,actor,context.source);
+   return {...context,text:s.text}
+  })},
+  // Internal, read-only retrieval; source and reviewed project selection are
+  // reauthorized before each query. No project-wide private-task access.
+  async findExistingWork(actor,id,expectedRevision,selectedProject,options){return tx(async c=>{
+   const context=await workContext(c,actor,id,expectedRevision,selectedProject);
+   return existingWork(c,actor,context,options)
+  })},
+  // Read-only review packet from a current, authorized immutable advisory and live native Task evidence.
+  // No speculative risk severity, no schedule writes, no issue-register creation.
+  async getRiskReview(actor,advisoryId,options){return tx(async c=>{
+   const advisory=await advisoryView(c,actor,advisoryId);
+   if(advisory.project_id===null)throw conflict();
+   const context=await workContext(c,actor,advisory.project_decision_id,advisory.project_decision_revision,advisory.project_id);
+   const current=await existingWork(c,actor,context,options),signals=[];
+   const likely=id=>advisory.work.answers[id]?.state==='likely';
+   if(likely('explicit_urgency'))signals.push({kind:'urgency_review',origin:'model_advisory',confirmed_risk:false});
+   if(likely('missing_information'))signals.push({kind:'missing_scope_review',origin:'model_advisory',confirmed_risk:false});
+   if(advisory.work.contradictions.length)signals.push({kind:'contradictory_evidence_review',origin:'model_advisory',reasons:advisory.work.contradictions,confirmed_risk:false});
+   for(const item of current.outstanding_deadline_evidence)signals.push({...item,origin:'native_task_deadline'});
+   return {ruleset:'doul.project-risk-review.v1',advisory_id:advisory.id,model_version:advisory.assessment_model,source:context.source,source_hash:context.source_hash,project_id:context.project_id,project_revision:context.project_revision,project_decision_revision:context.decision_revision,as_of:new Date(options.asOf).toISOString(),signals,existing_task_candidates:current.candidates,coverage:current.coverage,project_risk_complete:false,requires_review:true,may_mutate:false}
   })},
   async reviewWork(actor,id,expectedRevision,selectedProject,assessment,taskRefs=[]){return tx(async c=>{
    const context=await workContext(c,actor,id,expectedRevision,selectedProject),existingTasks=await validatedTasks(c,actor,context,taskRefs);

@@ -18,6 +18,7 @@ const {createPostgresCalendar}=await load('calendar','calendar/postgres-calendar
 const {createCalendarProjectLinks,calendarProjectRoute}=await load('calendar','calendar/project-links.mjs');
 const {createTaskMilestoneProjection}=await load('calendar','calendar/task-milestones.mjs');
 const {createPostgresMail}=await load('mail','mail/postgres-mail.mjs');
+const {createAttachmentCipher}=await load('mail','mail/attachment-crypto.mjs');
 const {createMailProjectLinks,mailProjectRoute}=await load('mail','mail/project-links.mjs');
 const {Pool}=createRequire(import.meta.url)('pg'),run=promisify(execFile);
 const name='dice-project-qa-'+randomBytes(6).toString('hex'),password=randomBytes(24).toString('hex');
@@ -38,7 +39,7 @@ try{
  await q('CREATE ROLE dice_calendar_runtime NOLOGIN; CREATE ROLE dice_mail_runtime NOLOGIN');
  await external('common','projects-links-schema-v1');
  for(const m of ['calendar','mail']){await external(m,m+'-schema-v1');await external(m,m+'-project-links-v1')}
- await external('calendar','calendar-recurrence-v1');await external('mail','mail-share-notes-v1');await external('mail','mail-draft-sources-v1');await external('mail','mail-attachments-v1');await q('CREATE EXTENSION btree_gist');await external('calendar','calendar-resources-reminders-v1');
+ await external('calendar','calendar-recurrence-v1');await external('mail','mail-share-notes-v1');await external('mail','mail-draft-sources-v1');await external('mail','mail-attachments-v1');await external('mail','mail-attachment-encryption-v1');await q('CREATE EXTENSION btree_gist');await external('calendar','calendar-resources-reminders-v1');
  await schema('project-decision-schema-v1');await schema('project-decision-runtime-grants');await schema('project-work-advisories-v1');
  await schema('tasks-runtime-grants');
  // Existing shared runtime capabilities needed for FOR SHARE and stream invalidation.
@@ -53,7 +54,8 @@ try{
  const p2=await registry.createProject(admin,{code:'BETA-02',name:'Beta Tower',members:[a,b]});
  const p3=await registry.createProject(admin,{code:'GAMMA-03',name:'Hidden Project',members:[outsider]});
  const P=p1.project_id,Q=p2.project_id,R=p3.project_id;
- const cal=createPostgresCalendar(pool),mail=createPostgresMail(pool);
+ const fixtureKey=randomBytes(32),attachmentCipher=createAttachmentCipher({activeKeyId:'integration-fixture',resolveKey:async id=>id==='integration-fixture'?fixtureKey:undefined});
+ const cal=createPostgresCalendar(pool),mail=createPostgresMail(pool,{attachmentCipher});
  const ci=createCalendarProjectLinks(pool,{assertProjectAccess});
  // This synthetic policy adapter is deliberately not the production policy.
  const denyPolicy=new Set();
@@ -194,6 +196,14 @@ try{
  const provider=createProjectWorkProvider({service:engine,authorize:async()=>true,assess:async request=>{calls++;assert.ok(request.input.includes('ALPHA-01'));return {model_version:'synthetic-provider-v1',answers:assessment.answers}}});
  const providerResult=await provider.propose(providerInput);assert.equal(calls,1);assert.equal(providerResult.assessment_model,'synthetic-provider-v1');assert.equal(providerResult.may_mutate,false);
  pass('DP07 immutable advisory journal, idempotency, authorized provider boundary and synthetic model provenance');
+ const risk=await engine.getRiskReview(a,advisory.id,{asOf:'2026-12-07T06:00:00Z'});
+ assert.equal(risk.project_id,P);assert.equal(risk.project_risk_complete,false);assert.equal(risk.may_mutate,false);
+ assert.ok(risk.signals.some(x=>x.kind==='outstanding_deadline_review'&&x.task_id===task));
+ assert.ok(risk.signals.every(x=>x.confirmed_risk===false));
+ await rejects(engine.getRiskReview(b,advisory.id,{asOf:'2026-12-07T06:00:00Z'}),404);
+ await rejects(engine.getRiskReview(a,advisory.id,{asOf:'invalid'}),400);
+ pass('DP08 scoped source risk review and live deadline evidence without risk registration');
+
 
 
  await rejects(engine.review(a,decision.id,{...review,selected_projects:[{project_id:R,project_revision:1}]},op()),409);
@@ -203,6 +213,7 @@ try{
  const unassignedContext=await engine.prepareWorkEvidence(a,decision.id,3,null);assert.equal(unassignedContext.project_id,null);
  await rejects(engine.reviewWork(a,decision.id,3,null,{...assessment,project_decision_revision:3,project_id:null,project_revision:null},[{task_id:task,revision:1}]),404);
  await rejects(engine.getWorkAdvisory(a,advisory.id),409);
+ await rejects(engine.getRiskReview(a,advisory.id,{asOf:'2026-12-07T06:00:00Z'}),409);
  pass('DP05 stale review and explicit unassigned scope; no cross-project existing task inference');
  assert.equal((await one('SELECT count(*)::int n FROM dice_mail.message_project_links')).n,2);
  await assert.rejects(q('UPDATE dice_project_decision.candidates SET score=0'),{code:'23514'});
@@ -253,7 +264,7 @@ try{
  await q("INSERT INTO public.rooms(id,name,kind,created_by) VALUES($1,'Fixture sharing','group',$2)",[mailShareRoom,a]);
  await q('INSERT INTO public.members(room_id,user_id) VALUES($1,$2),($1,$3)',[mailShareRoom,a,outsider]);
  const mailShareEpoch=(await one('SELECT epoch FROM public.member_epochs WHERE room_id=$1 AND user_id=$2',[mailShareRoom,a])).epoch;
- const sharing=createPostgresMail(pool,{publishCard:async(c,r)=>{
+ const sharing=createPostgresMail(pool,{attachmentCipher,publishCard:async(c,r)=>{
   const id=op();await c.query("INSERT INTO public.messages(id,room_id,sender_id,client_id,text,created_at) VALUES($1,$2,$3,$4,$5,'2026-12-06T01:00:00Z')",[id,r.roomId,r.actor,op(),r.fallback]);return {messageId:id}
  }});
  const sent=await sharing.shareMail(a,m1.id,{sourceVersion:1,targets:[{roomId:mailShareRoom,membershipEpoch:mailShareEpoch}],note:'Fixture project-related note',confirmScope:true},op());
@@ -284,6 +295,12 @@ try{
  assert.equal(booking.eventId,inherited.id);assert.equal((await proj.overview(a,P)).sections.calendar.items.length,2);
  await cal.resources.release(a,booking.id,{expectedRevision:1},op());
  pass('K08 attachment and resource migrations preserve native project relations and scoped source access');
+ const encryptedRow=await one('SELECT fixture_bytes,encryption_key_id FROM dice_mail.attachments WHERE id=$1',[attachment.id]);
+ assert.equal(encryptedRow.fixture_bytes,null);assert.equal(encryptedRow.encryption_key_id,'integration-fixture');
+ await rejects(createPostgresMail(pool).getAttachment(a,attached.id,attachment.id),503);
+ assert.equal((await sharing.getSharedAttachment(outsider,card.targetId,attachment.id)).base64,'YWJj');
+ pass('K09 encrypted shared attachment remains independent of project access and fails closed without a key');
+
 
 
 
