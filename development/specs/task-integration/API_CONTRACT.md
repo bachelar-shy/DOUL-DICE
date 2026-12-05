@@ -1,0 +1,18 @@
+# Integration contract v0 (development only)
+
+## Identity boundary
+The OIDC adapter must verify signature, issuer, audience, expiry, nonce and authorization flow state before handing claims to the identity resolver. Its input is a trusted server-side validated claims object, never arbitrary HTTP request data. Resolve by exact issuer and subject using an approved mapping registry. Map to existing DICE ID and, when provisioned, existing Task ID; no guessed or automatic link. The DICE and Task account states must be checked authoritatively on access; a valid IdP session does not imply Task access.
+
+Initial pure `createIdentityLinks` module validates an injected fixture registry and resolves only enabled links; it has no HTTP routes or production integration. The `resolve` method is not a JWT verifier and must not be called on unverified claims. Task-only disable or absent mapping denies Task access but does not block an otherwise authorized DICE user. The final adapter will recheck live account state and revoke sessions on suspension, reset, or unmapping. Signed OIDC authorization-code exchange and a browser-bound one-use session exchange are implemented in explicitly enabled loopback fixture mode. Persistent mapping storage, admin-authorized mapping, production callback, token refresh/revocation and rollback remain pending.
+
+## Task domain boundary
+Proposed DICE `/api/tasks/*` service routes derive the actor from verified server session, reauthorize DICE and Task access, then translate explicitly allowed operations to the existing Python domain service. Task `/api/live` currently uses authenticated browser sessions and is not a service-to-service interface; do not replay cookies, forward passwords or use a universal admin token. Define a scoped service audience, authenticated delegation, per-user authorization, idempotency, revisions, bounded input and error mapping before enabling routes. Keep existing Task permissions and private tasks by default. The existing Python service remains the single writer; existing app continues operating during development.
+
+## Chat source boundary
+A source link consists of immutable DICE room/message IDs and a Task ID. It is not authorization. Recheck room membership and Task visibility when retrieving; do not expose private message contents to unrelated Task users or ingest messages automatically. Task cards reference authoritative state, and retries may not create duplicate tasks or messages.
+
+## M2/M3 fixture implementation
+The optional fixture-only Tasks routes invoke the pinned Task Python domain engine with a disposable SQLite database. Assignment negotiation and source-link metadata are written with the domain state. Source reads are reauthorized in DICE. Assignment creation preserves existing Task admin policy. Cards are permission-scoped links rendered below source messages, not a broadcast message type. The chat preview uses polling and Tasks uses refresh; durable event delivery and production service-to-service delegation remain release gates. No production flag or database migration is enabled.
+
+## Continuation
+Persistent identity approval/revision and linked fixture-session invalidation are implemented. A scoped RS256 service delegation candidate binds the exact operation, body, approved user link and short-lived unique nonce; Python verifier persists replay prevention. The live gateway, Keycloak client and provider refresh/logout are not enabled. Task mutations use scoped DICE invalidation notifications in the fixture, with a periodic reconciliation and deferred refresh when editing. The original Task engine also runs a bounded recurrence tick in the fixture.

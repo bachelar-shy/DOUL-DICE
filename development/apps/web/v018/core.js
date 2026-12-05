@@ -584,11 +584,12 @@ $('new-chat').onclick=async()=>{
   try{people=(await api('/api/people')).people;renderPeople()}catch(e){$('chat-error').textContent=t(e.message)}
 };
 function showNavigation(view){
-  const isContacts=view==='contacts';$('app').dataset.nav=isContacts?'contacts':'messages';applyWorkflowPreferences();
-  $('message-list-panel').classList.toggle('hidden',isContacts);
+  const isTasks=view==='tasks'&&typeof tasksPreviewEnabled!=='undefined'&&tasksPreviewEnabled,isContacts=view==='contacts';$('app').dataset.nav=isTasks?'tasks':isContacts?'contacts':'messages';applyWorkflowPreferences();
+  $('message-list-panel').classList.toggle('hidden',isContacts||isTasks);
   $('contacts-panel').classList.toggle('hidden',!isContacts);
-  if(isContacts){$('nav-messages').removeAttribute('aria-current');$('nav-contacts').setAttribute('aria-current','page')}
-  else{$('nav-messages').setAttribute('aria-current','page');$('nav-contacts').removeAttribute('aria-current')}
+  if($('tasks-sidebar'))$('tasks-sidebar').classList.toggle('hidden',!isTasks);
+  if($('tasks-main'))$('tasks-main').classList.toggle('hidden',!isTasks);
+  for(const id of ['nav-messages','nav-contacts','nav-tasks']){const el=$(id);if(!el)continue;if(id===(isTasks?'nav-tasks':isContacts?'nav-contacts':'nav-messages'))el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')}
   document.dispatchEvent(new Event('dice-navigation-change'));
 }
 function renderDirectory(){renderDirectoryUI()}

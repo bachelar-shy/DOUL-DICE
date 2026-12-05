@@ -1,6 +1,6 @@
 # dice engineering contract
 - AI leads analysis, implementation, QA, and bounded deployment. Ask the owner only for irreversible production decisions, paid/external accounts or signatures, access approvals, and data/retention policy decisions that cannot safely be assumed.
-- dice is independent; do not integrate DOUL Task or the supervision app, change existing DOUL services, or ingest staff messages.
+- DICE remains independent of external messenger protocols. Owner decision 2026-12-05: integrate DOUL Task and DOUL Auth on integration/doul-task; do not integrate the supervision app, mutate existing production DOUL services, or ingest staff messages outside authorized interactions. All release gates remain in force.
 - REA informs familiar Lark interaction design, not private server reconstruction. Mark observations, public references, hypotheses, and tests separately.
 - Parallelize independent work with explicit ownership: services/ (backend), apps/web/ (web), apps/mobile/ (native), analysis/ (research), infra/ (deployment), tests/ (QA). Agree on API/schema contracts first. Avoid simultaneous writes to a shared file. Integrate and run regressions before declaring complete.
 - Keep synthetic prototype loopback-only. Production identity, authorization, TLS, key handling, backups and observability require explicit release gates.

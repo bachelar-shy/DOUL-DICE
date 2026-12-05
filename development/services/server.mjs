@@ -2,6 +2,7 @@ import http from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import {createIdentity} from './identity.mjs';
+import {createOidcPreviewRoutes} from './task-integration/oidc-preview-routes.mjs';
 import {createAdmin} from './admin.mjs';
 import {createGroupManagement} from './group-management.mjs';
 import {createRooms} from './rooms.mjs';
@@ -43,14 +44,14 @@ for(const name of ['file-card.css','parity.css','increment.css','translation-ui.
 for(const name of ['v016.css','schedule-ui.js','sync-workspace-ui.js','activity-ui.js','room-translation-ui.js','text-preview-ui.js','file-card.css','parity.css','increment.css','translation-ui.js','media-ui.js','draft-ui.js','management.css','mention-ui.js','group-ui.js','workspace.css','workspace-ui.js','format-ui.js','updates-ui.js','actions.css','actions-ui.js','workflow.css','workflow.js','shell.css','conversation.css','panels.css','social.css','i18n.js','icons.js','shell.js','timeline.js','panels.js','core.js','social.js','thread-ui.js','file-ui.js','init.js'])assets.set('/ui/v016/'+name,{path:fileURLToPath(new URL('../apps/web/v016/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
 for(const name of ['v017.css','composer-menu.js','v016.css','schedule-ui.js','sync-workspace-ui.js','activity-ui.js','room-translation-ui.js','text-preview-ui.js','file-card.css','parity.css','increment.css','translation-ui.js','media-ui.js','draft-ui.js','management.css','mention-ui.js','group-ui.js','workspace.css','workspace-ui.js','format-ui.js','updates-ui.js','actions.css','actions-ui.js','workflow.css','workflow.js','shell.css','conversation.css','panels.css','social.css','i18n.js','icons.js','shell.js','timeline.js','panels.js','core.js','social.js','thread-ui.js','file-ui.js','init.js'])assets.set('/ui/v017/'+name,{path:fileURLToPath(new URL('../apps/web/v017/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
 for(const name of ['navigation.css','navigation-ui.js','v017.css','composer-menu.js','v016.css','schedule-ui.js','sync-workspace-ui.js','activity-ui.js','room-translation-ui.js','text-preview-ui.js','file-card.css','parity.css','increment.css','translation-ui.js','media-ui.js','draft-ui.js','management.css','mention-ui.js','group-ui.js','workspace.css','workspace-ui.js','format-ui.js','updates-ui.js','actions.css','actions-ui.js','workflow.css','workflow.js','shell.css','conversation.css','panels.css','social.css','i18n.js','icons.js','shell.js','timeline.js','panels.js','core.js','social.js','thread-ui.js','file-ui.js','init.js'])assets.set('/ui/v018/'+name,{path:fileURLToPath(new URL('../apps/web/v018/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
-for(const name of ['profile.css','profile-ui.js','contacts.css','meeting.css','meeting-ui.js'])assets.set('/ui/v018/'+name,{path:fileURLToPath(new URL('../apps/web/v018/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
+for(const name of ['profile.css','profile-ui.js','contacts.css','meeting.css','meeting-ui.js','tasks.css','tasks-ui.js','tasks-management-ui.js'])assets.set('/ui/v018/'+name,{path:fileURLToPath(new URL('../apps/web/v018/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
 for(const name of ['dice-logo.svg','dice-logo-dark.svg','dice-icon.svg','dice-touch-icon.png'])assets.set('/ui/v018/'+name,{path:fileURLToPath(new URL('../apps/web/v018/'+name,import.meta.url)),mime:name.endsWith('.png')?'image/png':'image/svg+xml'});
 for(const name of ['admin.css','admin.js'])assets.set('/admin-assets/'+name,{path:fileURLToPath(new URL('../apps/admin/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
 for(const name of ['admin.css','admin.js'])assets.set('/admin-assets/v012/'+name,{path:fileURLToPath(new URL('../apps/admin/v012/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
 for(const name of ['admin.css','admin.js'])assets.set('/admin-assets/v016/'+name,{path:fileURLToPath(new URL('../apps/admin/v016/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
 const fail = (status, message) => Object.assign(new Error(message), {status});
 
-export function createDice({database, port=0, mode='fixture',translationProvider=null,postgresWorkspace=null,postgresCore=null,postgresWebFixture=false,postgresPasswordIdentity=false,postgresDomainAdmin=false,meetingService=null,releaseVersion=null,uiVersion=mode==='fixture'?'v024':'v014'}={}) {
+export function createDice({database, port=0, mode='fixture',translationProvider=null,postgresWorkspace=null,postgresCore=null,postgresWebFixture=false,postgresPasswordIdentity=false,postgresDomainAdmin=false,meetingService=null,taskPreview=null,oidcPreview=null,oidcRegistry=null,releaseVersion=null,uiVersion=mode==='fixture'?'v024':'v014'}={}) {
   if(!['v014','v015','v016','v017','v018','v019','v020','v021','v022','v023','v024'].includes(uiVersion)||mode==='pilot'&&!['v014','v019','v020','v021','v022','v023','v024'].includes(uiVersion))throw Error('Invalid preview UI version');
   const extendedProfiles=['v021','v022','v023','v024'].includes(uiVersion);
   const syncChatList=['v019','v020','v021','v022','v023','v024'].includes(uiVersion);
@@ -59,6 +60,8 @@ export function createDice({database, port=0, mode='fixture',translationProvider
   if(releaseVersion!==null&&(typeof releaseVersion!=='string'||!/^\d+\.\d+\.\d+$/.test(releaseVersion)))throw Error('Invalid release version');
   const release=releaseVersion??(meetingService?'0.0.25':uiVersion==='v024'?'0.0.24':uiVersion==='v023'?'0.0.23':uiVersion==='v022'?'0.0.22':extendedProfiles?'0.0.21':uiVersion==='v020'?'0.0.20':uiVersion==='v019'?'0.0.19':uiVersion==='v018'?'0.0.18':uiVersion==='v017'?'0.0.17':uiVersion==='v016'?'0.0.16':uiVersion==='v015'?'0.0.15':'0.0.14');
   if(!['fixture','pilot'].includes(mode))throw new Error('Invalid mode');
+  if(taskPreview&&(mode!=='fixture'||postgresCore||postgresWorkspace||!['v018','v019','v020','v021','v022','v023','v024'].includes(uiVersion)))throw Error('Tasks preview is isolated SQLite fixture only');
+  if(oidcPreview&&(mode!=='fixture'||postgresCore||postgresWorkspace||typeof oidcPreview!=='function'||!['v018','v019','v020','v021','v022','v023','v024'].includes(uiVersion)))throw Error('OIDC preview is isolated fixture only');
   // A separate authenticated, single-organization migration mode uses the
   // established password verifier against a dedicated identity-only SQLite DB.
   // It never enables fixture login on imported employee data.
@@ -101,7 +104,9 @@ export function createDice({database, port=0, mode='fixture',translationProvider
   if (!db.prepare('PRAGMA table_info(messages)').all().some(x=>x.name==='reply_to')) {
     db.exec('ALTER TABLE messages ADD COLUMN reply_to TEXT REFERENCES messages(id)');
   }
-  const identity=createIdentity(db,mode,{fixturePasswords});
+  if(oidcRegistry&&(!oidcPreview||mode!=='fixture'))throw Error('OIDC registry requires isolated preview');
+  const identity=createIdentity(db,mode,{fixturePasswords,oidcRegistry});
+  const oidcRoutes=oidcPreview?createOidcPreviewRoutes({factory:oidcPreview,issue:identity.issueOidcFixture}):null;
   const hasPasswordUsers=db.prepare('SELECT 1 FROM credentials WHERE enabled=1 LIMIT 1');
   const admin=createAdmin(db,mode);
   const rooms=createRooms(db,mode,{fixturePasswords});
@@ -181,6 +186,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
       if(req.headers.origin&&!allowed.map(x=>'http://'+x).includes(req.headers.origin))throw fail(403,'Cross-origin denied');
       const url=new URL(req.url,'http://127.0.0.1:'+actual);
       const method=req.method;
+      if(oidcRoutes&&await oidcRoutes({req,res,url,method,body,json}))return;
       if(coreRoutes&&method==='GET'&&(url.pathname==='/admin'&&!postgresDomainAdmin||url.pathname==='/'&&!postgresWebFixture))throw fail(501,'PostgreSQL core fixture API only');
       if(method==='GET'&&url.pathname==='/'){
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'"+meetingCsp+"; media-src 'self' blob:; img-src 'self' blob:; frame-ancestors 'none'"});res.end(readFileSync(selectedWeb));return;
@@ -204,7 +210,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
         if(coreRoutes){let ready=false;try{ready=await postgresCore.health()}catch{}json(res,ready?200:503,{service:'dice',mode:postgresPasswordIdentity?'loopback-postgres-password-pilot':'loopback-postgres-core-fixture',version:release,database:ready});return;}
         json(res,200,{service:'dice',mode:'loopback-'+mode,version:release,database:db.prepare('SELECT 1 AS ok').get().ok===1});return;
       }
-      if(method==='GET'&&url.pathname==='/api/info'){json(res,200,{mode,version:release,chat_list_sync:syncChatList,profile_directory:extendedProfiles,password_login:mode==='pilot'||fixturePasswords&&!!hasPasswordUsers.get(),...(meetingService?{meetings:true}:{}),backend:coreRoutes?(postgresPasswordIdentity?'postgres-password-pilot':'postgres-core-fixture'):postgresWorkspace?'hybrid-workspace-fixture':'sqlite'});return;}
+      if(method==='GET'&&url.pathname==='/api/info'){json(res,200,{mode,version:release,chat_list_sync:syncChatList,profile_directory:extendedProfiles,password_login:mode==='pilot'||fixturePasswords&&!!hasPasswordUsers.get(),...(meetingService?{meetings:true}:{}),...(taskPreview?{tasks_preview:true}:{}),...(oidcPreview?{oidc_preview:true}:{}),backend:coreRoutes?(postgresPasswordIdentity?'postgres-password-pilot':'postgres-core-fixture'):postgresWorkspace?'hybrid-workspace-fixture':'sqlite'});return;}
       if(method==='POST'&&url.pathname==='/api/dev/login'){
         json(res,200,identity.fixtureLogin(await body(req)));return;
       }
@@ -231,6 +237,12 @@ export function createDice({database, port=0, mode='fixture',translationProvider
         json(res,200,identity.logout(req,url.pathname.endsWith('logout-all')));return;
       }
       const id=identity.user(req);req.diceUser=id;await enforcePilotSession(req);
+      if(url.pathname.startsWith('/api/tasks/')){
+        if(!taskPreview)throw fail(404,'Not found');
+        const linked=identity.taskIdentity(req);if(linked&&taskPreview.accountFor(id)!==linked.taskId)throw fail(403,'Task access unavailable');
+        const sourceGuard=({roomId,messageId},actor=id)=>{social.active(roomId,actor,messageId);if(db.prepare('SELECT 1 FROM group_policies WHERE room_id=? AND restrict_sharing=1').get(roomId))throw fail(403,'Sharing is restricted')};
+        const result=await taskPreview.handle({actor:id,method,url,body:()=>body(req,32768),sourceGuard,onChange:ids=>updates.users(ids)});json(res,200,result);return;
+      }
       if(meetingService&&(url.pathname==='/api/meetings'||url.pathname.startsWith('/api/meetings/'))){await postgresCore.authorize(id);await meetingService.handle({req,res,url,actor:id,method,body,json,identity});return;}
       if(coreRoutes){
         if(postgresPasswordIdentity&&!postgresDomainAdmin&&method==='GET'&&url.pathname==='/api/me'){await postgresCore.authorize(id);json(res,200,admin.me(id));return}
@@ -491,8 +503,8 @@ export function createDice({database, port=0, mode='fixture',translationProvider
     } catch(e){const policyStatus=e.code==='P2201'?403:e.code==='P2202'?409:undefined;const status=e.status??policyStatus??500;if(!res.headersSent)json(res,status,{error:e.status||policyStatus?e.message:'Internal error'});else res.end();}
   });
   return {
-    async start(){if(coreRoutes&&!await postgresCore.health())throw Error('PostgreSQL core schema not ready');if(meetingService&&!await meetingService.schemaReady())throw Error('Meeting schema not ready');await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',resolve);});if(coreRoutes)postgresCore.start?.();else schedules.start();meetingService?.start();return 'http://127.0.0.1:'+server.address().port;},
-    async close(){schedules.close();if(meetingService)await meetingService.close();if(coreRoutes)await postgresCore.close?.();updates.close();await new Promise(resolve=>server.close(resolve));db.close();},
+    async start(){if(coreRoutes&&!await postgresCore.health())throw Error('PostgreSQL core schema not ready');if(meetingService&&!await meetingService.schemaReady())throw Error('Meeting schema not ready');await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',resolve);});if(coreRoutes)postgresCore.start?.();else schedules.start();meetingService?.start();taskPreview?.start(ids=>updates.users(ids));return 'http://127.0.0.1:'+server.address().port;},
+    async close(){schedules.close();if(taskPreview)await taskPreview.close();if(meetingService)await meetingService.close();if(coreRoutes)await postgresCore.close?.();updates.close();await new Promise(resolve=>server.close(resolve));db.close();},
     snapshot(path){db.prepare('VACUUM INTO ?').run(path);},
     provision:identity.provision,
     provisionBatch:identity.provisionBatch,

@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';import {randomUUID} from 'node:crypto';import {mkdtemp,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';import {createDice} from '../services/server.mjs';import {createTaskPreview} from '../services/task-integration/preview.mjs';
+const dir=await mkdtemp(join(tmpdir(),'dice-assignment-')),preview=await createTaskPreview({source:process.env.DICE_TASK_SOURCE,python:process.env.DICE_TASK_PYTHON,accounts:{minh:'demo0',jiwon:'demo1'}}),svc=createDice({database:join(dir,'dice.sqlite'),taskPreview:preview});let base;
+const call=async(path,token,method='GET',data)=>{const r=await fetch(base+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(data?{'Content-Type':'application/json'}:{})},...(data?{body:JSON.stringify(data)}:{})});return {status:r.status,data:await r.json()}};
+const op=(token,action,data,sources)=>call('/api/tasks/action',token,'POST',{action,data,...(sources?{sources}:{})});
+const due=hours=>new Date(Date.now()+hours*3600000).toISOString();
+try{
+ base=await svc.start();const login=async user=>(await call('/api/dev/login',null,'POST',{user})).data.token;const a=await login('minh'),b=await login('jiwon');
+ const av=(await call('/api/tasks/view',a)).data;assert.equal(av.assignment_candidates.length,1);assert.equal(av.assignment_candidates[0].id,'jiwon');
+ const cat=av.categories.find(x=>x.kind==='general').id;const sources=[];for(const text of ['SYNTHETIC request','SYNTHETIC context']){const m=await call('/api/rooms/general/messages',a,'POST',{client_id:randomUUID(),text});assert.equal(m.status,201);sources.push({roomId:'general',messageId:m.data.message.id})}
+ const req={title:'SYNTHETIC assigned work',category:cat,task_type:'followup',preset:'4',requested_due:due(2),assign_employee:'jiwon',create_request_id:randomUUID()};
+ const denied=await op(b,'create',{...req,assign_employee:'minh',create_request_id:randomUUID()},sources);assert.equal(denied.status,400);
+ const dup=await op(a,'create',req,[sources[0],sources[0]]);assert.equal(dup.status,400);
+ const c=await op(a,'create',req,sources);assert.equal(c.status,200,JSON.stringify(c));const id=c.data.created_task_id;let assignment=c.data.assignments[id];assert.equal(assignment.state,'pending');assert.equal(assignment.revision,1);assert.deepEqual(c.data.source_sets[id],sources);
+ const assigneeView=(await call('/api/tasks/view',b)).data,actionId=assignment.action_id;assert.equal(assigneeView.assignments[actionId].id,id);assert.deepEqual(assigneeView.source_sets[actionId],sources);
+ assert.equal((await op(a,'assignment_accept',{assignment_id:id,assignment_revision:1})).status,400);
+ const accept=await op(b,'assignment_accept',{assignment_id:id,assignment_revision:1});assert.equal(accept.status,200,JSON.stringify(accept));assert.equal(accept.data.assignments[actionId].state,'accepted');assert.equal(accept.data.assignments[actionId].committed_due,assignment.requested_due);
+ assert.equal((await op(b,'assignment_accept',{assignment_id:id,assignment_revision:1})).status,409);
+ const propose=await op(b,'assignment_propose',{assignment_id:id,assignment_revision:2,due:due(5),note:'Need reviewed drawing'});assert.equal(propose.status,200,JSON.stringify(propose));assert.equal(propose.data.assignments[actionId].state,'proposed');
+ assert.equal((await op(b,'assignment_decide',{assignment_id:id,assignment_revision:3,approve:true})).status,400);
+ const approve=await op(a,'assignment_decide',{assignment_id:id,assignment_revision:3,approve:true});assert.equal(approve.status,200,JSON.stringify(approve));assignment=approve.data.assignments[id];assert.equal(assignment.state,'accepted');assert.equal(assignment.action_due,assignment.committed_due);assert.equal(assignment.requested_due,c.data.assignments[id].requested_due);assert.notEqual(assignment.requested_due,assignment.committed_due);
+ const detail=(await call('/api/tasks/detail?id='+actionId,b)).data.task;assert.equal(detail.due,assignment.committed_due);assert.equal((await op(b,'done',{id:actionId,expected_revision:detail.revision})).status,200);const after=(await call('/api/tasks/view',a)).data;assert.equal(after.assignments[id].action_status,'done');
+ const privateMessage=await call('/api/rooms/private-minh/messages',a,'POST',{client_id:randomUUID(),text:'SYNTHETIC private'});assert.equal(privateMessage.status,201);assert.equal((await op(a,'create',{...req,create_request_id:randomUUID()},[{roomId:'private-minh',messageId:privateMessage.data.message.id}])).status,403);
+ console.log(JSON.stringify({passed:true,multiSource:true,assignmentPermissions:true,accept:true,proposal:true,approval:true,staleRevision:true,completionSync:true,privateSourceDenied:true}));
+}finally{if(base)await svc.close();await rm(dir,{recursive:true,force:true});await rm(preview.root,{recursive:true,force:true})}

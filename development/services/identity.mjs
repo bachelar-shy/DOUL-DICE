@@ -12,13 +12,18 @@ const validId=id=>typeof id==='string'&&/^[a-z][a-z0-9_-]{2,39}$/.test(id);
 const validPassword=p=>typeof p==='string'&&p.length>=12&&Buffer.byteLength(p,'utf8')<=256;
 const demo=[{id:'minh',name:'Minh'},{id:'jiwon',name:'Jiwon'}];
 
-export function createIdentity(db,mode,{fixturePasswords=false}={}){
+export function createIdentity(db,mode,{fixturePasswords=false,oidcRegistry=null}={}){
   if(!['fixture','pilot'].includes(mode))throw new Error('Invalid identity mode');
   db.exec(`
     CREATE TABLE IF NOT EXISTS credentials(user_id TEXT PRIMARY KEY REFERENCES users(id),salt TEXT NOT NULL,password_hash TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1);
     CREATE TABLE IF NOT EXISTS auth_sessions(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),expires_at INTEGER NOT NULL,mode TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS auth_sessions_user ON auth_sessions(user_id);
   `);
+  if(oidcRegistry){
+    if(mode!=='fixture'||typeof oidcRegistry.verifyProof!=='function')throw Error('OIDC registry preview is fixture only');
+    db.exec('CREATE TABLE IF NOT EXISTS auth_oidc_proofs(token_hash TEXT PRIMARY KEY REFERENCES auth_sessions(token_hash) ON DELETE CASCADE,proof TEXT NOT NULL)');
+  }
+  const oidcProofTable=!!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='auth_oidc_proofs'").get();
   const attempts=new Map();
   let busy=0;
   const clearExpired=()=>{
@@ -26,12 +31,13 @@ export function createIdentity(db,mode,{fixturePasswords=false}={}){
     db.prepare('DELETE FROM auth_sessions WHERE expires_at<=?').run(now);
     for(const [k,v] of attempts)if(v.until<=now)attempts.delete(k);
   };
-  function issue(person){
+  function issue(person,limit=Infinity){
     if(db.prepare('SELECT enabled FROM employee_profiles WHERE user_id=?').get(person.id)?.enabled===0)throw fail(401,'Invalid credentials');
     clearExpired();
     const active=db.prepare('SELECT COUNT(*) AS n FROM auth_sessions WHERE user_id=? AND mode=?').get(person.id,mode).n;
     if(active>=100)throw fail(429,'Too many sessions; sign out or revoke sessions');
-    const token=randomBytes(32).toString('hex'), expires=Date.now()+(mode==='fixture'?3600000:86400000);
+    const token=randomBytes(32).toString('hex'), expires=Math.min(limit,Date.now()+(mode==='fixture'?3600000:86400000));
+    if(!Number.isFinite(expires)||expires<=Date.now())throw fail(401,'Invalid credentials');
     db.prepare('INSERT INTO auth_sessions VALUES(?,?,?,?)').run(digest(token),person.id,expires,mode);
     return {token,user:person,expires_at:expires};
   }
@@ -43,7 +49,15 @@ export function createIdentity(db,mode,{fixturePasswords=false}={}){
       LEFT JOIN credentials c ON c.user_id=s.user_id LEFT JOIN employee_profiles ep ON ep.user_id=s.user_id
       WHERE COALESCE(ep.enabled,1)=1 AND s.token_hash=? AND s.mode=? AND ((?='fixture' AND c.user_id IS NULL) OR c.enabled=1)`).get(hash,mode,mode);
     if(!session||session.expires_at<=Date.now())throw fail(401,'Login required');
-    return {id:session.user_id,hash,expires_at:session.expires_at};
+    let linkProof=null;
+    if(oidcProofTable){
+      const row=db.prepare('SELECT proof FROM auth_oidc_proofs WHERE token_hash=?').get(hash);
+      if(row){
+        try{linkProof=JSON.parse(row.proof);if(oidcRegistry.verifyProof(linkProof).diceId!==session.user_id)throw Error('Invalid link');}
+        catch{db.prepare('DELETE FROM auth_sessions WHERE token_hash=?').run(hash);throw fail(401,'Login required')}
+      }
+    }
+    return {id:session.user_id,hash,expires_at:session.expires_at,linkProof};
   }
   function fixtureLogin(data){
     if(mode!=='fixture')throw fail(404,'Not found');
@@ -251,5 +265,15 @@ export function createIdentity(db,mode,{fixturePasswords=false}={}){
     return db.prepare('SELECT seq,actor_id,action,target_id,details,created_at FROM admin_audit WHERE action IN (?,?,?,?,?) ORDER BY seq DESC LIMIT 200')
       .all(adminSessionAction,...lifecycleActions).map(r=>({...r,details:JSON.parse(r.details)}));
   }
-  return {fixtureLogin,login,user:req=>bearer(req).id,sessionInfo:req=>{const s=bearer(req);return {id:s.id,expires_at:s.expires_at}},logout,provision,provisionBatch,sessionInventory,revokeSessions,sessionAudit,lifecycleInventory,stageRegistration,activateRegistration,stageInvitation,activateInvitation,resetEmployeePassword,setEmployeeAccess};
+  function issueOidcFixture({diceId,expiresAt,linkProof}={}){
+    if(mode!=='fixture'||!demo.some(x=>x.id===diceId)||!Number.isFinite(expiresAt))throw fail(403,'Fixture identity unavailable');
+    const person=db.prepare('SELECT id,name FROM users WHERE id=?').get(diceId);if(!person)throw fail(403,'Fixture identity unavailable');
+    if(!oidcRegistry)return issue(person,expiresAt);
+    const checked=oidcRegistry.verifyProof(linkProof);if(checked.diceId!==diceId)throw fail(403,'Fixture identity unavailable');
+    db.exec('BEGIN IMMEDIATE');
+    try{const session=issue(person,expiresAt);db.prepare('INSERT INTO auth_oidc_proofs VALUES(?,?)').run(digest(session.token),JSON.stringify(linkProof));db.exec('COMMIT');return session}
+    catch(e){db.exec('ROLLBACK');throw e}
+  }
+  function taskIdentity(req){const s=bearer(req);return s.linkProof?oidcRegistry.verifyProof(s.linkProof,{requireTask:true}):null}
+  return {fixtureLogin,issueOidcFixture,taskIdentity,login,user:req=>bearer(req).id,sessionInfo:req=>{const s=bearer(req);return {id:s.id,expires_at:s.expires_at}},logout,provision,provisionBatch,sessionInventory,revokeSessions,sessionAudit,lifecycleInventory,stageRegistration,activateRegistration,stageInvitation,activateInvitation,resetEmployeePassword,setEmployeeAccess};
 }

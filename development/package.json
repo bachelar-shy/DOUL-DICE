@@ -52,6 +52,7 @@
     "playwright": "1.63.0"
   },
   "dependencies": {
+    "jose": "6.2.19",
     "livekit-client": "2.26.2",
     "livekit-server-sdk": "2.20.1"
   }

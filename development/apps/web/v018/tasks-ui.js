@@ -1,0 +1,88 @@
+// Explicitly enabled synthetic preview. Existing DICE UI primitives and locale are shared.
+let tasksPreviewEnabled=false,taskView=null,taskSelected=null,taskFilter='all',taskSource=[],taskProposal=null,taskDraftId=null,taskBusy=false,taskEpoch=0,taskDeferred=false,taskSyncTimer=null;
+const taskLabel=s=>t(({active:'Active',overdue:'Overdue',hold:'On hold',done:'Completed tasks',late_done:'Completed tasks',soon:'Due soon'})[s]||s);
+const taskAssignmentLabel=state=>t(({pending:'Pending acceptance',accepted:'Accepted',proposed:'Deadline proposed'})[state]||state);
+const taskDate=value=>value?new Intl.DateTimeFormat(uiLanguage(),{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date(value)):'—';
+const taskButton=(label,handler,cls='subtle-button')=>{const b=textNode('button',cls,t(label));b.type='button';b.onclick=handler;return b};
+function setTaskBusy(value){taskBusy=value;const panel=$('tasks-main');panel.setAttribute('aria-busy',String(value));for(const el of panel.querySelectorAll('button,input,select,textarea')){if(value){el.dataset.taskPreviouslyDisabled=String(el.disabled);el.disabled=true}else if('taskPreviouslyDisabled'in el.dataset){el.disabled=el.dataset.taskPreviouslyDisabled==='true';delete el.dataset.taskPreviouslyDisabled}}for(const el of $('tasks-sidebar').querySelectorAll('button'))el.disabled=value;}
+function taskChange(action,data){void taskMutate(action,data).catch(()=>{})}
+function taskError(e,id='tasks-error'){$(id).textContent=t(e?.message||'Task service unavailable')}
+function taskRows(){
+ if(!taskView)return [];
+ const mine=taskView.me.id,search=$('tasks-search').value.trim().toLocaleLowerCase(),nowDate=String(taskView.now).slice(0,10);
+ let rows=taskFilter==='linked'?(taskView.source_cards?.[taskSelected]?[taskView.source_cards[taskSelected]]:[]):taskFilter==='deleted'?(taskView.deleted_history?.rows||[]).filter(x=>x.user===mine):taskFilter==='completed'?(taskView.archive?.rows||[]).filter(x=>x.user===mine):taskFilter.startsWith('project:')?(taskView.project_tasks||[]).filter(x=>x.category===taskFilter.slice(8)):(taskView.tasks||[]).filter(x=>x.user===mine);
+ if(taskFilter==='assigned-to')rows=rows.filter(x=>x.assigned_by);
+ if(taskFilter==='assigned-by')rows=rows.filter(x=>x.linked_action_id);
+ if(taskFilter==='today')rows=rows.filter(x=>String(x.due).slice(0,10)<=nowDate||x.planned_on===nowDate);
+ if(taskFilter==='upcoming')rows=rows.filter(x=>String(x.due).slice(0,10)>nowDate);
+ return applyTaskListPreferences(rows.filter(x=>!search||[x.title,x.category_name,x.user_name].join(' ').toLocaleLowerCase().includes(search)));
+}
+function taskFilterButton(label,key,container){const b=taskButton(label,()=>{if(taskBusy)return;taskFilter=key;taskSelected=null;renderTaskView()},'');b.setAttribute('aria-pressed',String(taskFilter===key));container.append(b)}
+function renderTaskView(){
+ if(!taskView)return;
+ const filters=$('tasks-filters');filters.replaceChildren();for(const [key,label] of [['all','My tasks'],['assigned-to','Assigned to me'],['assigned-by','Assigned by me'],['today','Today'],['upcoming','Upcoming'],['calendar','Calendar'],['completed','Completed tasks'],['deleted','Deleted tasks']])taskFilterButton(label,key,filters);
+ const projects=$('tasks-projects');projects.replaceChildren(textNode('h3','',t('Projects')));renderTaskProjects(projects);renderTaskSavedControls(filters);
+ const list=$('tasks-list');list.replaceChildren();renderTaskListTools();const rows=taskRows();renderTaskCalendar(rows);if(!rows.length)list.append(textNode('p','note',t('No tasks')));
+ for(const row of rows){const b=document.createElement('button');b.type='button';b.className='task-row'+(taskCompact?' task-compact':'');b.dataset.taskId=row.id;b.setAttribute('aria-pressed',String(taskSelected===row.id));const content=document.createElement('div');content.append(textNode('strong','',row.title),textNode('span','note',`${row.category_name} · ${row.user_name}`),textNode('span',row.display_status==='overdue'?'task-overdue note':'note',taskDate(row.due)+' · '+taskLabel(row.display_status)));b.append(icon(row.status==='done'?'select':'clock'),content);b.onclick=()=>{taskSelected=row.id;renderTaskView()};list.append(b)}
+ const selected=rows.find(x=>x.id===taskSelected);renderTaskDetail(selected);renderTaskPaging();renderTaskSourceCards();
+}
+function renderTaskDetail(row){
+ const detail=$('tasks-detail');detail.replaceChildren();if(!row){detail.append(textNode('p','note',t('Select a task')));return}
+ detail.append(textNode('h2','',row.title));const dl=document.createElement('dl');const add=(key,val)=>dl.append(textNode('dt','',t(key)),textNode('dd','',val||'—'));add('Owner',row.user_name);add('Project / category',row.category_name);add('Task type',t(row.task_type==='followup'?'Follow-up task':'Action task'));add('Deadline (Vietnam time)',taskDate(row.due));if(row.assigned_by_name)add('Assigned by',row.assigned_by_name);if(row.task_type==='followup'){add('Counterparty',row.actor);add('Requested deadline',taskDate(row.requested_due));add('Committed deadline',taskDate(row.promise_due))}detail.append(dl);
+ const controls=document.createElement('div');controls.className='task-controls';const own=row.user===taskView.me.id&&row.revision;
+ const assignment=taskView.assignments?.[row.id],canComplete=!assignment||row.status==='done'||(assignment.assignee===taskView.me.id?assignment.state==='accepted':assignment.action_status==='done');
+ if(own&&canComplete&&!row.deleted_at)controls.append(taskButton(row.status==='done'?'Reopen task':'Complete task',()=>{if(row.status==='done')taskChange('reopen',{id:row.id,expected_revision:row.revision});else if(row.display_status==='overdue'||row.task_type==='followup')openTaskLifecycle(row,'done');else taskChange('done',{id:row.id,expected_revision:row.revision})},'primary'));
+ const sources=taskView.source_sets?.[row.id]||[];for(const [i,source] of sources.entries()){const btn=taskButton('View original message',async()=>{showNavigation('messages');await jumpToMessage(source.roomId,source.messageId,{focusTarget:true})});if(sources.length>1)btn.textContent+=' '+(i+1);controls.append(btn)}detail.append(controls);renderTaskAssignment(row,detail);renderTaskManagement(row,detail);
+ if(own&&!row.deleted_at){detail.append(textNode('h3','',t('Subtasks')));for(const sub of row.subtasks||[]){const label=document.createElement('label');label.className='task-subtask';const c=document.createElement('input');c.type='checkbox';c.checked=!!sub.done;c.disabled=row.status==='done';c.onchange=()=>taskChange('subtask_check',{id:row.id,subtask_id:sub.id,checked:c.checked,expected_revision:row.revision});label.append(c,textNode('span','',sub.title));if(row.status!=='done')label.append(taskButton('Delete subtask',()=>openTaskSubDelete(row,sub)));detail.append(label)}if(row.status!=='done'){const form=document.createElement('form'),input=document.createElement('input'),submit=textNode('button','subtle-button',t('Add subtask'));input.required=true;input.maxLength=300;input.placeholder=t('Add subtask');input.setAttribute('aria-label',t('Add subtask'));submit.type='submit';form.append(input,submit);form.onsubmit=e=>{e.preventDefault();taskChange('subtask_add',{id:row.id,title:input.value,expected_revision:row.revision})};detail.append(form)}}
+ if(!row.deleted_at&&(own||row.status!=='done')){detail.append(textNode('h3','',t('Task replies')));const replies=document.createElement('div');detail.append(replies);const current=row.id;void api('/api/tasks/replies?id='+encodeURIComponent(current)).then(data=>{if(taskSelected!==current)return;for(const reply of data.rows||data.replies||[]){replies.append(textNode('p','note',reply.author_name+' · '+reply.text))}}).catch(()=>{});const form=document.createElement('form'),input=document.createElement('input'),submit=textNode('button','subtle-button',t('Add reply'));input.required=true;input.maxLength=1500;input.placeholder=t('Add reply');input.setAttribute('aria-label',t('Add reply'));submit.type='submit';form.append(input,submit);form.onsubmit=e=>{e.preventDefault();taskChange('reply_add',{id:row.id,text:input.value,request_id:crypto.randomUUID()})};detail.append(form)}
+}
+function taskRefreshDeferred(){taskDeferred=true;const button=$('tasks-refresh');if(button){button.dataset.taskPending='true';button.title=t('Task updates available')}}
+function taskRefreshClear(){taskDeferred=false;const button=$('tasks-refresh');if(button){delete button.dataset.taskPending;button.title=t('Refresh')}}
+function taskEditing(){return !!document.querySelector('dialog[open]')||!!document.activeElement?.closest('#tasks-detail form,#tasks-detail textarea,#tasks-detail input:not([type=checkbox])')||[...$('tasks-detail').querySelectorAll('form input[type=text],form input:not([type]),form textarea')].some(el=>el.value.trim())}
+async function loadTaskView({background=false}={}){
+ if(background&&(taskBusy||taskEditing())){taskRefreshDeferred();return}
+ const epoch=++taskEpoch;
+ try{
+  const data=await api('/api/tasks/view?'+taskViewQuery());
+  if(epoch!==taskEpoch)return;
+  if(background&&(taskBusy||taskEditing())){taskRefreshDeferred();return}
+  if(background&&taskView?.task_revision===data.task_revision){taskRefreshClear();return}
+  taskView=data;taskRefreshClear();$('tasks-error').textContent='';
+  if(background&&$('app').dataset.nav!=='tasks')renderTaskSourceCards();else renderTaskView();
+ }catch(e){if(epoch===taskEpoch){if(background){taskRefreshDeferred();return}taskView=null;taskError(e);$('tasks-list').replaceChildren();$('tasks-detail').replaceChildren();renderTaskSourceCards()}}
+}
+function queueTaskSync(){if(!tasksPreviewEnabled||!person)return;clearTimeout(taskSyncTimer);taskSyncTimer=setTimeout(()=>void loadTaskView({background:true}),180)}
+async function taskMutate(action,data,source){if(taskBusy)throw Error('Task operation in progress');setTaskBusy(true);try{const result=await api('/api/tasks/action','POST',{action,data,...(source?.length?{sources:source}:{})});if(result.created_task_id)taskSelected=result.created_task_id;await loadTaskView();return result}catch(e){taskError(e);throw e}finally{setTaskBusy(false)}}
+async function openTaskCreate(source=null){if(!tasksPreviewEnabled)return;try{await loadTaskView();if(!taskView)return;const entries=source?(Array.isArray(source)?source:[source]):[];taskSource=entries.map(x=>({roomId:x.roomId,messageId:x.messageId}));taskDraftId=crypto.randomUUID();$('tasks-create-form').reset();$('tasks-source-note').classList.toggle('hidden',!taskSource.length);$('tasks-title').value=entries.map(x=>String(x.title||'')).join(' / ').slice(0,300);$('tasks-assignee').replaceChildren(...[{id:'',name:t('No assignee')},...(taskView.assignment_candidates||[])].map(c=>{const o=textNode('option','',c.name);o.value=c.id;return o}));$('tasks-category').replaceChildren(...(taskView.categories||[]).map(c=>{const o=textNode('option','',c.name);o.value=c.id;return o}));$('tasks-kind').onchange();$('tasks-preset').onchange();$('tasks-create-error').textContent='';$('tasks-create-dialog').showModal();$('tasks-title').focus()}catch(e){taskError(e)}}
+function renderTaskSourceCards(single=null){if(!tasksPreviewEnabled)return;for(const item of single?[single]:rendered.values()){const existing=item.block.querySelectorAll('.task-source-card');for(const el of existing)el.remove();if(!taskView||!availableItem(item.m.id))continue;for(const [id,links] of Object.entries(taskView.source_sets||{})){if(!links.some(link=>link.roomId===room&&link.messageId===item.m.id))continue;const task=taskView.source_cards?.[id];if(!task)continue;const b=document.createElement('button');b.type='button';b.className='task-source-card';b.append(textNode('strong','',task.title),textNode('span','note',(taskView.assignments?.[id]?t('Task request')+' \u00b7 '+taskAssignmentLabel(taskView.assignments[id].state)+' \u00b7 ':t('Tasks')+' \u00b7 ')+taskLabel(task.display_status)));b.onclick=()=>{taskFilter='linked';taskKindFilter='all';taskSelected=id;$('tasks-search').value='';showNavigation('tasks');renderTaskView()};item.contents.append(b)}}}
+function renderTaskAssignment(row,detail){
+ const a=taskView.assignments?.[row.id];if(!a)return;
+ const box=document.createElement('section');box.className='task-assignment';box.append(textNode('h3','',t('Task request')+' \u00b7 '+taskAssignmentLabel(a.state)));
+ const dl=document.createElement('dl');const add=(k,v)=>dl.append(textNode('dt','',t(k)),textNode('dd','',v||'\u2014'));
+ add('Assigned by',a.requester_name);add('Owner',a.assignee_name);add('Requested deadline',taskDate(a.requested_due));add('Committed deadline',taskDate(a.committed_due));add('Assigned task status',taskLabel(a.action_status));if(a.state==='proposed'){add('Proposed deadline',taskDate(a.proposed_due));add('Reason',a.proposal_note)}box.append(dl);
+ const controls=document.createElement('div');controls.className='task-controls';const d={assignment_id:a.id,assignment_revision:a.revision};
+ if(a.action_status!=='done'&&row.status!=='done'){
+  if(a.assignee===taskView.me.id&&a.state==='pending')controls.append(taskButton('Accept task',()=>taskChange('assignment_accept',d),'primary'));
+  if(a.assignee===taskView.me.id&&['pending','accepted'].includes(a.state))controls.append(taskButton('Propose deadline',()=>{taskProposal=a;$('task-proposal-form').reset();$('task-proposal-error').textContent='';$('task-proposal-dialog').showModal()}));
+  if(a.requester===taskView.me.id&&a.state==='proposed')controls.append(taskButton('Approve deadline',()=>taskChange('assignment_decide',{...d,approve:true}),'primary'),taskButton('Reject proposal',()=>taskChange('assignment_decide',{...d,approve:false})));
+ }
+ box.append(controls);detail.append(box);
+}
+if($('nav-tasks')){
+ appInfo.then(info=>{if(info?.oidc_preview){$('oidc-preview-login')?.classList.remove('hidden');$('oidc-preview-login').onclick=()=>location.assign('/auth/oidc-preview/start');if(new URLSearchParams(location.search).get('oidc_preview')==='1'){history.replaceState(null,'',location.pathname);void api('/api/auth/oidc-preview/session','POST',{}).then(data=>activateSession(data.token,data.user)).catch(e=>{$('loginerr').textContent=t(e.message)})}}tasksPreviewEnabled=!!info?.tasks_preview&&!document.querySelector('#app').hasAttribute('data-chat-window');$('nav-tasks').classList.toggle('hidden',!tasksPreviewEnabled);$('selection-task')?.classList.toggle('hidden',!tasksPreviewEnabled)});
+ $('nav-tasks').onclick=()=>{showNavigation('tasks');void loadTaskView()};$('tasks-back').onclick=()=>showNavigation('messages');$('tasks-refresh').onclick=()=>void loadTaskView();$('tasks-search').oninput=()=>renderTaskView();$('tasks-new').onclick=()=>void openTaskCreate();
+ $('tasks-kind').onchange=()=>{const follow=$('tasks-kind').value==='followup';$('tasks-follow-fields').classList.toggle('hidden',!follow);$('tasks-assignment-field').classList.toggle('hidden',!follow||!(taskView?.assignment_candidates||[]).length);$('tasks-requested').required=follow&&!!$('tasks-assignee').value};$('tasks-assignee').onchange=$('tasks-kind').onchange;$('tasks-preset').onchange=()=>{$('tasks-custom').classList.toggle('hidden',$('tasks-preset').value!=='custom');$('tasks-custom').required=$('tasks-preset').value==='custom'};
+ for(const id of ['tasks-create-close','tasks-create-cancel'])$(id).onclick=()=>{$('tasks-create-dialog').close()};
+ $('tasks-create-form').onsubmit=async e=>{e.preventDefault();if(taskBusy)return;$('tasks-submit').disabled=true;const d={title:$('tasks-title').value,category:$('tasks-category').value,task_type:$('tasks-kind').value,preset:$('tasks-preset').value,create_request_id:taskDraftId};if(d.preset==='custom')d.custom=$('tasks-custom').value;if(d.task_type==='followup')Object.assign(d,{actor:$('tasks-actor').value,requested_due:$('tasks-requested').value||null,promise_due:$('tasks-promise').value||null,...($('tasks-assignee').value?{assign_employee:$('tasks-assignee').value}:{})});try{await taskMutate('create',d,taskSource);$('tasks-create-dialog').close();taskFilter='all';showNavigation('tasks');renderTaskView()}catch(err){taskError(err,'tasks-create-error')}finally{$('tasks-submit').disabled=false}};
+ $('selection-task').onclick=()=>{const list=orderedSelection();if(!sharingRestricted()&&list.length&&list.length<=10)void openTaskCreate(list.map(x=>({roomId:room,messageId:x.m.id,title:x.m.text})));};
+ for(const id of ['task-proposal-close','task-proposal-cancel'])$(id).onclick=()=>$('task-proposal-dialog').close();
+ $('task-proposal-form').onsubmit=async e=>{e.preventDefault();if(taskBusy||!taskProposal)return;try{await taskMutate('assignment_propose',{assignment_id:taskProposal.id,assignment_revision:taskProposal.revision,due:$('task-proposal-due').value,note:$('task-proposal-note').value});$('task-proposal-dialog').close()}catch(err){taskError(err,'task-proposal-error')}};
+ document.addEventListener('dice-language-change',()=>{if(taskView)renderTaskView()});document.addEventListener('dice-navigation-change',()=>{if($('app').dataset.nav==='messages'&&tasksPreviewEnabled)void loadTaskView()});
+ document.addEventListener('dice-updates-revision',queueTaskSync);
+ document.addEventListener('focusout',()=>{if(taskDeferred)queueTaskSync()});
+ document.addEventListener('close',()=>{if(taskDeferred)queueTaskSync()},true);
+ window.addEventListener('online',queueTaskSync);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')queueTaskSync()});
+ // Reconcile time-based display states and recover from a missed invalidation.
+ setInterval(()=>{if(document.visibilityState==='visible')queueTaskSync()},30000);
+}

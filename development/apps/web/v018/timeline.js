@@ -18,7 +18,7 @@ function renderMessageUI(m){
    if(existing.m.revision!==m.revision)clearMessageTranslation(existing);
    existing.m=m;renderFormatted(existing.bubble,m.recalled?t('Message recalled'):m.text,m.recalled||m.hidden?[]:m.format||[],m.recalled||m.hidden?[]:m.mention_spans||[]);existing.edited.textContent=m.revision?t('Edited'):'';
    if(existing.quote)existing.quote.textContent=replyQuoteLabel(m);
-   decorateMessage(existing);refreshQuotes(m);refreshReplySource(m);refreshQuoteDraftMarker(existing);
+   decorateMessage(existing);refreshQuotes(m);refreshReplySource(m);refreshQuoteDraftMarker(existing);if(typeof renderTaskSourceCards==='function')renderTaskSourceCards(existing);
    return;
  }
  $('timeline').querySelector('.timeline-welcome')?.remove();
@@ -102,7 +102,7 @@ function renderMessageUI(m){
  for(const event of ['pointerup','pointercancel','pointerleave'])block.addEventListener(event,cancelTouch);
  block.addEventListener('contextmenu',e=>{if(selectionMode||e.target.closest('.message-editor'))return;e.preventDefault();showMessageMenu(m.id,e.clientX,e.clientY)});
  block.addEventListener('keydown',e=>{if(!selectionMode&&(e.key==='ContextMenu'||e.shiftKey&&e.key==='F10')){e.preventDefault();const r=block.getBoundingClientRect();showMessageMenu(m.id,r.left+50,r.top+20)}});
- $('timeline').append(block);const item={m,block,receipt,bubble,surface,quote,edited,contents,meta,quoteDraftMarker};rendered.set(m.id,item);attachSocialControls(item);attachActionControls(item);item.flagMarker=textNode('div','flag-marker hidden','');item.contents.append(item.flagMarker);decorateMessage(item);refreshQuotes(m);refreshReplySource(m);refreshQuoteDraftMarker(item);
+ $('timeline').append(block);const item={m,block,receipt,bubble,surface,quote,edited,contents,meta,quoteDraftMarker};rendered.set(m.id,item);attachSocialControls(item);attachActionControls(item);item.flagMarker=textNode('div','flag-marker hidden','');item.contents.append(item.flagMarker);decorateMessage(item);refreshQuotes(m);refreshReplySource(m);refreshQuoteDraftMarker(item);if(typeof renderTaskSourceCards==='function')renderTaskSourceCards(item);
 }
 // The live room endpoint returns each current member once. A changed membership
 // intentionally changes the denominator for older messages on this client.
@@ -173,6 +173,7 @@ function showMessageMenu(id,x,y,anchor=null){
  actions.push(['flag',isFlagged(id)?'Unflag message':'Flag message',()=>toggleFlag(id,!isFlagged(id))]);
  if(translationEnabled&&!item.surface.classList.contains('attachment-only')&&item.m.text.length<=2000&&item.m.forwarded?.kind!=='combined')actions.push(['messages','Translate',()=>translateMessage(id)]);
  if(!sharingRestricted())actions.push(['copy','Copy text',async()=>{try{if(sharingRestricted())return;await navigator.clipboard.writeText(rendered.get(id).m.text);notify('Copied')}catch(e){notify('Could not copy text')}}],['copy','Copy message link',()=>copyMessageLink(id)]);
+ if(typeof tasksPreviewEnabled!=='undefined'&&tasksPreviewEnabled&&!sharingRestricted()&&item.m.forwarded?.kind!=='combined')actions.push(['select','Create task from message',()=>openTaskCreate({roomId:room,messageId:id,title:item.m.text})]);
  actions.push(['trash','Delete for me',()=>confirmMessageAction(id,'hide')]);
  if(item.m.sender_id===person.id)actions.push(['recall','Recall message',()=>confirmMessageAction(id,'recall')]);
  for(const [ico,label,fn] of actions){const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');iconButton(b,ico,label,true);b.onclick=()=>{hideMessageMenu(true);fn()};menu.append(b)}

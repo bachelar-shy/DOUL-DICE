@@ -31,7 +31,7 @@ function updateSelectionUI(){
  for(const id of [...selectedMessages])if(!availableItem(id))selectedMessages.delete(id);
  $('timeline').classList.toggle('selecting',selectionMode);document.querySelector('.composer').classList.toggle('selecting',selectionMode);$('selection-bar').classList.toggle('hidden',!selectionMode);
  $('selection-count').textContent=t('{count} selected',{count:selectedMessages.size});
- $('selection-forward').disabled=sharingRestricted()||!selectedMessages.size;$('selection-delete').disabled=!selectedMessages.size;
+ $('selection-forward').disabled=sharingRestricted()||!selectedMessages.size;if($('selection-task'))$('selection-task').disabled=sharingRestricted()||!selectedMessages.size||selectedMessages.size>10;$('selection-delete').disabled=!selectedMessages.size;
  for(const [id,item] of rendered){if(!item.selectBox)continue;item.selectBox.checked=selectedMessages.has(id);item.selectBox.disabled=!availableItem(id);item.block.classList.toggle('selected-message',selectionMode&&selectedMessages.has(id))}
 }
 function clearSelection(){selectionMode=false;selectedMessages.clear();selectionAnchor=null;updateSelectionUI();growComposer()}

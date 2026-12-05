@@ -1,0 +1,174 @@
+// Native management actions preserve the existing Task engine's permissions,
+// revisions, reasons, and two-stage deletion; no direct mutation in the UI.
+let taskArchivePage=1,taskDeletedPage=1,taskManagementSubmit=null;
+let taskKindFilter='all',taskSort='due',taskCompact=false;
+const taskReasonValues=['\uc5c5\ubb34\ub7c9 \ucd08\uacfc','\uae34\uae09 \uc5c5\ubb34 \uc6b0\uc120','\uc790\ub8cc\u00b7\ud68c\uc2e0 \ub300\uae30','\uc0c1\uae09\uc790 \uac80\ud1a0 \ub300\uae30','\uc5c5\ubb34 \ubcc0\uacbd','\uae30\ud0c0'];
+const taskReasonLabels=['Workload exceeded','Urgent work first','Awaiting materials or reply','Awaiting review','Scope changed','Other reason'];
+function taskViewQuery(){return new URLSearchParams({archive:'1',deleted:'1',period:'all',page:String(taskArchivePage),deleted_page:String(taskDeletedPage)}).toString()}
+function taskField(label,{name,type='text',value='',required=false,maxLength,options,disabled=false,min,max}={}){
+ const wrap=document.createElement('label');wrap.className='form-field';wrap.append(textNode('span','',t(label)));
+ const el=document.createElement(options?'select':type==='textarea'?'textarea':'input');if(!options&&type!=='textarea')el.type=type;
+ if(options)for(const [v,l] of options){const o=textNode('option','',t(l));o.value=v;el.append(o)}
+ el.name=name;el.required=required;el.disabled=disabled;if(maxLength)el.maxLength=maxLength;if(min!==undefined)el.min=min;if(max!==undefined)el.max=max;
+ if(type==='checkbox')el.checked=!!value;else el.value=value??'';wrap.append(el);return wrap;
+}
+function taskLocal(value){return typeof value==='string'?value.slice(0,16):''}
+function taskEditData(row){return {id:row.id,expected_revision:row.revision}}
+function taskDialog(title,fields,submit,{label='Save',note}={}){
+ const dialog=$('task-manage-dialog');if(dialog.open||taskBusy)return;
+ $('task-manage-title').textContent=t(title);$('task-manage-fields').replaceChildren(...(note?[textNode('p','note',t(note))]:[]),...fields);
+ $('task-manage-error').textContent='';$('task-manage-submit').textContent=t(label);
+ taskManagementSubmit=submit;dialog.showModal();$('task-manage-fields').querySelector('input:not([disabled]),select:not([disabled]),textarea:not([disabled])')?.focus();
+}
+function taskFormData(){const result={};for(const el of $('task-manage-form').querySelectorAll('[name]')){result[el.name]=el.type==='checkbox'?el.checked:el.value}return result}
+function taskDialogError(e){$('task-manage-error').textContent=t(e?.message||'Task service unavailable')}
+function openTaskEdit(row){
+ const linked=!!taskView.assignments?.[row.id],cats=(taskView.categories||[]).map(c=>[c.id,c.name]);
+ if(!cats.some(([id])=>id===row.category))cats.unshift([row.category,row.category_name]);
+ const fields=[taskField('Task title',{name:'title',value:row.title,required:true,maxLength:300}),taskField('Project / category',{name:'category',value:row.category,options:cats,disabled:linked||!!row.reply_count})];
+ if(row.task_type==='followup'&&!linked)fields.push(taskField('Counterparty',{name:'actor',value:row.actor,maxLength:100}),taskField('Requested deadline',{name:'requested_due',type:'datetime-local',value:taskLocal(row.requested_due)}),taskField('Committed deadline',{name:'promise_due',type:'datetime-local',value:taskLocal(row.promise_due)}));
+ taskDialog('Edit task',fields,async values=>{if(linked){delete values.actor;delete values.requested_due;delete values.promise_due}await taskMutate('edit_task',{...taskEditData(row),...values})});
+}
+function openTaskLifecycle(row,action){
+ const fields=[],title=({extend:'Change deadline',hold:'Hold task',recheck:'Recheck task',done:'Complete task'})[action];
+ if(action==='extend'||action==='recheck')fields.push(taskField('Deadline (Vietnam time)',{name:'custom',type:'datetime-local',required:true}));
+ if(action==='recheck')fields.push(taskField('Result',{name:'outcome',value:'waiting',options:[['waiting','Waiting'],['delayed','Delayed']]}));
+ if(action==='extend'||action==='hold'||(action==='done'&&row.task_type!=='followup'))fields.push(taskField('Reason',{name:'reason',value:taskReasonValues[0],options:taskReasonValues.map((v,i)=>[v,taskReasonLabels[i]])}));
+ fields.push(taskField('Note',{name:'note',type:'textarea',maxLength:500}));
+ taskDialog(title,fields,async values=>{if(values.reason===taskReasonValues[5]&&!values.note?.trim())throw Error('Reason');const d={...taskEditData(row),...values};if(values.custom)d.preset='custom';await taskMutate(action,d)});
+}
+function openTaskDelete(row){
+ taskDialog('Confirm task deletion',[taskField('Delete reason',{name:'note',type:'textarea',required:true,maxLength:500})],async ({note})=>{
+  if(!note.trim())throw Error('Delete reason');
+  const prepared=await taskMutate('delete_prepare',taskEditData(row));
+  await taskMutate('delete_task',{...taskEditData(row),confirmation:prepared.delete_confirmation,note});taskSelected=null;renderTaskView();
+ },{label:'Delete task',note:'Confirm deletion of this task?'});
+}
+function openTaskSubDelete(row,sub){taskDialog('Delete subtask',[],async()=>{await taskMutate('subtask_delete',{...taskEditData(row),subtask_id:sub.id})},{label:'Delete subtask',note:sub.title})}
+function openTaskClassify(row){
+ const next=row.task_type==='followup'?'action':'followup';const fields=[];
+ if(next==='followup')fields.push(taskField('Counterparty',{name:'actor',maxLength:100}),taskField('Requested deadline',{name:'requested_due',type:'datetime-local'}),taskField('Committed deadline',{name:'promise_due',type:'datetime-local'}));
+ taskDialog('Change type',fields,async d=>{await taskMutate('classify',{...taskEditData(row),task_type:next,...d})},{note:next==='followup'?'Follow-up task':'Action task'});
+}
+function openTaskHistory(row){
+ const button=$('task-manage-submit');
+ taskDialog('Task history',[],async()=>{}, {label:'Close'});
+ // A fresh, authorized detail read rather than the list's filtered event slice.
+ void api('/api/tasks/detail?id='+encodeURIComponent(row.id)).then(data=>{
+  if(!$('task-manage-dialog').open||$('task-manage-title').textContent!==t('Task history'))return;
+  const list=$('task-manage-fields');list.replaceChildren();for(const event of data.events||[]){const line=document.createElement('div');line.className='task-history-line';line.append(textNode('strong','',t('Task event '+event.kind)),textNode('span','note',taskDate(event.at||event.created||event.time)),textNode('span','note',[event.title,event.reason,event.old&&event.new?taskDate(event.old)+' -> '+taskDate(event.new):''].filter(Boolean).join(' / ')));list.append(line)}
+  if(!list.childNodes.length)list.append(textNode('p','note',t('No history')));
+ }).catch(taskDialogError);
+}
+function renderTaskManagement(row,detail){
+ if(row.user!==taskView.me.id||!row.revision)return;
+ const box=document.createElement('section');box.className='task-management';
+ const actions=document.createElement('div');actions.className='task-controls';
+ actions.append(taskButton('Task history',()=>openTaskHistory(row)));
+ if(row.deleted_at){const dl=document.createElement('dl');dl.append(textNode('dt','',t('Deletion date')),textNode('dd','',taskDate(row.deleted_at)),textNode('dt','',t('Delete reason')),textNode('dd','',row.delete_reason||''));box.append(dl,actions);detail.append(box);return}
+ const linked=!!taskView.assignments?.[row.id];
+ if(row.status!=='done'){
+  actions.append(taskButton('Edit task',()=>openTaskEdit(row)),taskButton(row.status==='hold'?'Resume task':'Hold task',()=>row.status==='hold'?taskChange('resume',taskEditData(row)):openTaskLifecycle(row,'hold')));
+  if(row.task_type==='followup')actions.append(taskButton('Recheck task',()=>openTaskLifecycle(row,'recheck')));
+  else if(!linked)actions.append(taskButton('Change deadline',()=>openTaskLifecycle(row,'extend')));
+  if(!linked)actions.append(taskButton('Change type',()=>openTaskClassify(row)));
+  if(!linked&&!row.assigned_by)actions.append(taskButton('Create recurring tasks',()=>openTaskRecurrence(row)));
+  actions.append(taskButton('Save template',()=>taskDialog('Save template',[taskField('Template name',{name:'name',required:true,maxLength:60})],async ({name})=>{await taskMutate('template_save',{task_id:row.id,name})})));
+  const fields=document.createElement('div');fields.className='task-inline-fields';
+  const priority=taskField('Priority',{name:'priority',value:row.task_priority||'normal',options:[['high','High'],['normal','Normal'],['low','Low']]});priority.querySelector('select').onchange=e=>taskChange('priority_set',{...taskEditData(row),priority:e.target.value});
+  const plan=taskField('Planned date',{name:'planned_on',type:'date',value:row.planned_on||''});plan.querySelector('input').onchange=e=>taskChange('plan_set',{...taskEditData(row),planned_on:e.target.value||null});
+  fields.append(priority,plan);box.append(fields);
+ }
+ if(!linked)actions.append(taskButton('Delete task',()=>openTaskDelete(row)));
+ box.append(actions);detail.append(box);
+}
+function renderTaskPaging(){
+ let pager=$('tasks-pager');if(!pager){pager=document.createElement('div');pager.id='tasks-pager';$('tasks-list-pane').append(pager)}
+ pager.replaceChildren();
+ const data=taskFilter==='completed'?taskView.archive:taskFilter==='deleted'?taskView.deleted_history:null;if(!data||data.pages<=1)return;
+ const move=delta=>{if(taskBusy)return;if(taskFilter==='completed')taskArchivePage=Math.max(1,data.page+delta);else taskDeletedPage=Math.max(1,data.page+delta);taskSelected=null;void loadTaskView()};
+ const prev=taskButton('Previous page',()=>move(-1)),next=taskButton('Next page',()=>move(1));prev.disabled=data.page<=1;next.disabled=data.page>=data.pages;pager.append(prev,textNode('span','note',data.page+' / '+data.pages),next)
+}
+function renderTaskProjects(projects){
+ const favorites=new Set(taskView.favorite_projects||[]);
+ for(const p of [...(taskView.project_categories||[])].sort((a,b)=>Number(favorites.has(b.id))-Number(favorites.has(a.id)))){
+  const line=document.createElement('div');line.className='task-project-row';taskFilterButton(p.name,'project:'+p.id,line);
+  const fav=taskButton(favorites.has(p.id)?'Unfavorite project':'Favorite project',()=>taskChange('favorite_project',{id:p.id,favorite:!favorites.has(p.id)}),'');iconButton(fav,'star',favorites.has(p.id)?'Unfavorite project':'Favorite project');fav.setAttribute('aria-pressed',String(favorites.has(p.id)));line.append(fav);projects.append(line)
+ }
+}
+function renderTaskSavedControls(filters){
+ const templates=taskView.task_templates||[];
+ if(templates.length)filters.append(textNode('h3','task-section-title',t('Templates')));
+ for(const template of templates){const row=document.createElement('div');row.className='task-project-row';row.append(taskButton(template.name,async()=>{await openTaskCreate();if(!$('tasks-create-dialog').open)return;$('tasks-title').value=template.title;$('tasks-category').value=template.category;$('tasks-kind').value=template.task_type;$('tasks-kind').onchange()},''));const remove=taskButton('Remove template',()=>taskDialog('Remove template',[],async()=>{await taskMutate('template_remove',{id:template.id})},{note:template.name,label:'Remove template'}),'');iconButton(remove,'trash','Remove template');row.append(remove);filters.append(row)}
+ const saved=taskView.saved_filters||[];
+ if(saved.length)filters.append(textNode('h3','task-section-title',t('Saved filters')));
+ for(const f of saved){const row=document.createElement('div');row.className='task-project-row';
+ row.append(taskButton(f.name,()=>{taskFilter=f.mode;taskSelected=null;taskKindFilter=f.kind;taskSort=f.sort;taskCompact=f.compact;$('tasks-search').value=f.query;renderTaskView()},''));
+ const del=taskButton('Remove filter',()=>taskDialog('Remove filter',[],async()=>{await taskMutate('filter_remove',{id:f.id})},{note:f.name,label:'Remove filter'}),'');iconButton(del,'trash','Remove filter');row.append(del);filters.append(row)}
+ const rules=taskView.recurrence_rules||[];
+ if(rules.length)filters.append(textNode('h3','task-section-title',t('Recurring tasks')));
+ for(const rule of rules){const line=document.createElement('div');line.className='task-rule-row';line.append(textNode('strong','',rule.title||t('Recurring tasks')),textNode('span','note',t(({active:'Active',paused:'On hold',stopped:'Completed tasks',complete:'Completed tasks'})[rule.state]||rule.state)));
+ const controls=document.createElement('div');controls.className='task-rule-controls';
+ if(rule.state==='active')controls.append(taskButton('Hold task',()=>taskChange('recurrence_rule_state',{id:rule.id,state:'paused'})));
+ if(rule.state==='paused'&&rule.accessible)controls.append(taskButton('Resume task',()=>taskChange('recurrence_rule_state',{id:rule.id,state:'active'})));
+ if(['active','paused'].includes(rule.state))controls.append(taskButton('Stop recurrence',()=>taskDialog('Stop recurrence',[],async()=>{await taskMutate('recurrence_rule_state',{id:rule.id,state:'stopped'})},{label:'Stop recurrence',note:rule.title})));
+ line.append(controls);filters.append(line)}
+}
+if($('task-manage-dialog')){
+ for(const id of ['task-manage-close','task-manage-cancel'])$(id).onclick=()=>{if(!taskBusy)$('task-manage-dialog').close()};
+ $('task-manage-dialog').addEventListener('cancel',e=>{if(taskBusy)e.preventDefault()});
+ $('task-manage-form').onsubmit=async e=>{e.preventDefault();if(taskBusy||!taskManagementSubmit)return;const button=$('task-manage-submit');button.disabled=true;try{await taskManagementSubmit(taskFormData());$('task-manage-dialog').close()}catch(err){taskDialogError(err)}finally{button.disabled=false}};
+}
+let taskCalendarMonth='',taskCalendarDate='';
+function applyTaskListPreferences(rows){
+ if(taskKindFilter!=='all')rows=rows.filter(x=>x.task_type===taskKindFilter);
+ if(taskFilter==='calendar'&&taskCalendarDate)rows=rows.filter(x=>(x.planned_on||String(x.due).slice(0,10))===taskCalendarDate);
+ const rank={overdue:0,soon:1,active:2,hold:3,done:4,late_done:4},priority={high:0,normal:1,low:2};
+ return rows.sort((a,b)=>taskSort==='title'?String(a.title).localeCompare(String(b.title),uiLanguage()):taskSort==='priority'?((priority[a.task_priority]??1)-(priority[b.task_priority]??1))||String(a.due).localeCompare(String(b.due)):taskSort==='urgency'?((rank[a.display_status]??5)-(rank[b.display_status]??5))||String(a.due).localeCompare(String(b.due)):String(a.due).localeCompare(String(b.due)));
+}
+function renderTaskListTools(){
+ let tools=$('tasks-list-tools');if(!tools){tools=document.createElement('div');tools.id='tasks-list-tools';$('tasks-search').after(tools)}
+ tools.replaceChildren();
+ const kind=taskField('Task type',{name:'task-kind-filter',value:taskKindFilter,options:[['all','All task types'],['action','Action task'],['followup','Follow-up task']]});
+ kind.querySelector('select').onchange=e=>{taskKindFilter=e.target.value;taskSelected=null;renderTaskView()};
+ const sort=taskField('Sort by',{name:'task-sort',value:taskSort,options:[['due','Due date'],['urgency','Urgency'],['priority','Priority'],['title','Title']]});
+ sort.querySelector('select').onchange=e=>{taskSort=e.target.value;renderTaskView()};
+ const compact=taskField('Compact',{name:'task-compact',type:'checkbox',value:taskCompact});compact.querySelector('input').onchange=e=>{taskCompact=e.target.checked;renderTaskView()};
+ tools.append(kind,sort,compact);
+ if(['all','today','upcoming','calendar'].includes(taskFilter))tools.append(taskButton('Save filter',()=>taskDialog('Save filter',[taskField('Filter name',{name:'name',required:true,maxLength:60})],async ({name})=>{await taskMutate('filter_save',{name,mode:taskFilter,kind:taskKindFilter,sort:taskSort,compact:taskCompact,query:$('tasks-search').value.trim().slice(0,100)})})));
+}
+function renderTaskCalendar(rows){
+ let calendar=$('tasks-calendar');if(!calendar){calendar=document.createElement('section');calendar.id='tasks-calendar';$('tasks-list-tools').after(calendar)}calendar.replaceChildren();calendar.classList.toggle('hidden',taskFilter!=='calendar');if(taskFilter!=='calendar')return;
+ if(!taskCalendarMonth)taskCalendarMonth=String(taskView.now).slice(0,7);
+ const [year,month]=taskCalendarMonth.split('-').map(Number),first=new Date(Date.UTC(year,month-1,1)),days=new Date(Date.UTC(year,month,0)).getUTCDate();
+ const header=document.createElement('div');header.className='task-calendar-head';
+ const step=delta=>{const d=new Date(Date.UTC(year,month-1+delta,1));taskCalendarMonth=d.toISOString().slice(0,7);taskCalendarDate='';renderTaskView()};
+ const previous=taskButton('Previous page',()=>step(-1),'');iconButton(previous,'back','Previous page');
+ const next=taskButton('Next page',()=>step(1),'');iconButton(next,'back','Next page');next.classList.add('task-next-icon');
+ header.append(previous,textNode('strong','',new Intl.DateTimeFormat(uiLanguage(),{year:'numeric',month:'long',timeZone:'UTC'}).format(first)),next);
+ const grid=document.createElement('div');grid.className='task-calendar-grid';
+ const weekStart=(first.getUTCDay()+6)%7;for(let i=0;i<7;i++)grid.append(textNode('span','note',new Intl.DateTimeFormat(uiLanguage(),{weekday:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2026,0,5+i)))));
+ for(let i=0;i<weekStart;i++)grid.append(document.createElement('span'));
+ // Counts refer to all matching active tasks, not the selected day.
+ const counts={};const search=$('tasks-search').value.trim().toLocaleLowerCase();
+ for(const row of taskView.tasks||[]){if(row.user!==taskView.me.id||(taskKindFilter!=='all'&&row.task_type!==taskKindFilter)||(search&&![row.title,row.category_name,row.user_name].join(' ').toLocaleLowerCase().includes(search)))continue;const day=row.planned_on||String(row.due).slice(0,10);counts[day]=(counts[day]||0)+1}
+ for(let day=1;day<=days;day++){const key=taskCalendarMonth+'-'+String(day).padStart(2,'0');const b=taskButton(String(day),()=>{taskCalendarDate=taskCalendarDate===key?'':key;taskSelected=null;renderTaskView()},'');b.setAttribute('aria-pressed',String(taskCalendarDate===key));b.setAttribute('aria-label',key+' ('+(counts[key]||0)+')');if(counts[key])b.append(textNode('small','task-day-count',String(counts[key])));grid.append(b)}
+ calendar.append(header,grid);if(taskCalendarDate)calendar.append(taskButton('Clear date',()=>{taskCalendarDate='';renderTaskView()}));
+}
+function openTaskRecurrence(row){
+ const fields=[taskField('Recurrence mode',{name:'mode',value:'batch',options:[['batch','Create recurring tasks'],['rule','Recurring rule']]}),taskField('First deadline',{name:'first_due',type:'datetime-local',required:true}),taskField('Frequency',{name:'frequency',value:'weekly',options:[['daily','Daily'],['weekly','Weekly'],['monthly','Monthly']]}),taskField('Occurrences',{name:'count',type:'number',value:'3',min:2,max:12,required:true}),taskField('Last deadline',{name:'last_due',type:'datetime-local'})];
+ const preview=document.createElement('div');preview.id='task-recurrence-preview';preview.setAttribute('aria-live','polite');
+ let confirmed=null,request=crypto.randomUUID();
+ const previewData=values=>({source_id:row.id,expected_revision:row.revision,first_due:values.first_due,frequency:values.frequency,...(values.mode==='rule'?{last_due:values.last_due}:{count:Number(values.count)}),mode:values.mode});
+ const previewButton=taskButton('Preview dates',async()=>{if(taskBusy||!$('task-manage-form').reportValidity())return;previewButton.disabled=true;try{const payload=previewData(taskFormData());const data=await api('/api/tasks/recurrence-preview','POST',payload);confirmed={payload,dates:data.preview_dates};preview.replaceChildren(...data.preview_dates.map(x=>textNode('div','note',x.replace('T',' '))));$('task-manage-error').textContent=''}catch(e){confirmed=null;taskDialogError(e)}finally{previewButton.disabled=false}});
+ taskDialog('Recurring tasks',[...fields,previewButton,preview],async values=>{
+  const payload=previewData(values);if(!confirmed||JSON.stringify(payload)!==JSON.stringify(confirmed.payload))throw Error('Review dates before creating');
+  const {mode,...data}=payload;
+  if(mode==='rule')await taskMutate('recurrence_rule_save',{...data,rule_id:request,preview_dates:confirmed.dates});
+  else await taskMutate('recurrence_create',{...data,series_request_id:request,preview_dates:confirmed.dates});
+ });
+ const mode=$('task-manage-form').elements.namedItem('mode'),count=$('task-manage-form').elements.namedItem('count'),last=$('task-manage-form').elements.namedItem('last_due');
+ const toggle=()=>{const rule=mode.value==='rule';count.required=!rule;count.closest('label').classList.toggle('hidden',rule);last.required=rule;last.closest('label').classList.toggle('hidden',!rule);confirmed=null;preview.replaceChildren()};
+ mode.onchange=toggle;toggle();
+ for(const f of $('task-manage-fields').querySelectorAll('input,select'))f.addEventListener('input',()=>{confirmed=null;preview.replaceChildren()});
+}
