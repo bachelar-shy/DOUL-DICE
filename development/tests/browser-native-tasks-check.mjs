@@ -6,9 +6,25 @@ export async function checkNativeTaskBrowser({base,actor,credential,adminActor,a
  const errors=[];
  const newPage=async()=>{const p=await browser.newPage({viewport:{width:1500,height:900},locale:'en-US'});p.setDefaultTimeout(15000);p.on('pageerror',e=>errors.push(e.message));return p};
  try{
-  const p=await newPage();
+  const p=await newPage();let webLogins=0;
+  p.on('request',r=>{if(r.method()==='POST'&&new URL(r.url()).pathname==='/api/auth/login')webLogins++});
   await p.goto(base);await p.locator('#login-user').fill(actor);await p.locator('#login-password').fill(credential);await p.locator('#pilot-login button[type=submit]').click();
-  await p.locator('#app:not(.hidden)').waitFor();await p.locator('#nav-tasks').click();
+  await p.locator('#app:not(.hidden)').waitFor();
+  assert.equal(webLogins,1);
+  assert.equal(await p.evaluate(()=>savedWebSession()===token&&!!token),true);
+  for(let i=0;i<3;i++){
+   await p.reload();await p.locator('#app:not(.hidden)').waitFor();
+   assert.equal(await p.evaluate(()=>savedWebSession()===token&&!!token),true);
+   assert.equal(webLogins,1);
+  }
+  // Temporary service failures must not discard a still-valid session.
+  await p.route('**/api/me',r=>r.fulfill({status:503,json:{error:'Fixture service unavailable'}}));
+  await p.reload();await p.locator('#loginerr').getByText('Fixture service unavailable',{exact:true}).waitFor();
+  assert.equal(await p.evaluate(()=>!!savedWebSession()),true);
+  await p.unroute('**/api/me');await p.reload();await p.locator('#app:not(.hidden)').waitFor();
+  assert.equal(webLogins,1);
+  console.log('PASS web session reload x3 and transient restore retry without issuing new login');
+  await p.locator('#nav-tasks').click();
   await p.locator('.task-row').first().waitFor();assert.equal(await p.evaluate(()=>taskView.native),true);
   await p.keyboard.press('Control+Space');await p.locator('#tasks-title').waitFor();
   await p.locator('#task-ai-text').fill('Synthetic manual note');await p.locator('#task-ai-analyze').click();
@@ -24,19 +40,66 @@ export async function checkNativeTaskBrowser({base,actor,credential,adminActor,a
   await p.getByRole('button',{name:'Reopen task',exact:true}).waitFor();
   await p.evaluate(()=>setUiPreference('language','ko'));await p.getByRole('button',{name:'\uc5c5\ubb34',exact:true}).waitFor();
   await p.evaluate(()=>setUiPreference('language','vi'));await p.getByRole('button',{name:'C\u00f4ng vi\u1ec7c',exact:true}).waitFor();
+  await p.evaluate(()=>setUiPreference('language','en'));
+  await p.getByRole('button',{name:'My tasks',exact:true}).click();
+  await p.locator('#tasks-search').fill('unique late-page');
+  await p.locator('.task-row').filter({hasText:'Fixture unique late-page target'}).waitFor();
+  assert.equal(await p.locator('.task-row').count(),1);
+  await p.locator('#tasks-search').fill('Fixture browser attachment');
+  await p.locator('.task-row').filter({hasText:'Fixture browser attachment'}).click();
+  await p.getByRole('heading',{name:'Source file versions',exact:true}).waitFor();
+  await p.getByRole('button',{name:'fixture-drawing.txt',exact:true}).waitFor();
+  // Revoke the actual fixture token without using the browser sign-out handler.
+  // A revoked session must never be restored even if tab storage still has it.
+  await p.evaluate(async()=>{updateController?.abort();const r=await fetch('/api/auth/logout',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw Error('Fixture logout failed')});
+  await p.reload();await p.waitForFunction(()=>!savedWebSession()&&!loginBusy);
+  await p.locator('#login:not(.hidden)').waitFor();assert.equal(webLogins,1);
+  await p.locator('#login-user').fill(actor);await p.locator('#login-password').fill(credential);await p.locator('#pilot-login button[type=submit]').click();
+  await p.locator('#app:not(.hidden)').waitFor();assert.equal(webLogins,2);
+  // Use the actual sign-out handler even when the button is in a collapsed menu.
+  await p.evaluate(()=>document.getElementById('logout').click());
+  await p.locator('#login:not(.hidden)').waitFor();await p.waitForLoadState('load');await p.waitForFunction(()=>!savedWebSession()&&!person&&!loginBusy);
+  assert.equal(await p.evaluate(()=>!!savedWebSession()),false);
   assert.deepEqual(errors,[]);
+  console.log('PASS revoked session rejected and explicit logout clears tab session');
   console.log('PASS native Tasks browser create/edit/complete, Quick Add, draft review, KR/VI/EN');
-  const ad=await newPage();await ad.goto(base+'/admin');
+  const ad=await newPage();let adminLogins=0;
+  ad.on('request',r=>{if(r.method()==='POST'&&new URL(r.url()).pathname==='/api/auth/login')adminLogins++});
+  await ad.goto(base+'/admin');
   await ad.locator('#username').fill(adminActor);await ad.locator('#password').fill(adminCredential);await ad.locator('#pilot button[type=submit]').click();
+  await ad.locator('#console:not([hidden])').waitFor();assert.equal(adminLogins,1);
+  for(let i=0;i<2;i++){
+   await ad.reload();await ad.locator('#console:not([hidden])').waitFor();
+   assert.equal(await ad.evaluate(()=>savedAdminSession()===token&&!!token),true);
+   assert.equal(adminLogins,1);
+  }
+  console.log('PASS admin session reload x2 without issuing new login');
   await ad.locator('#product-mode').click();await ad.locator('[data-product-page=taskprojects]').click();
-  await ad.getByText('HTTP project',{exact:true}).waitFor();
+  await ad.locator('tr').filter({has:ad.getByRole('cell',{name:'HTTP-1',exact:true})}).getByRole('cell',{name:'HTTP project',exact:true}).waitFor();
   await ad.getByRole('button',{name:'Create project',exact:true}).click();
   await ad.locator('#edit-fields [name=code]').fill('UI-PROJ');
   await ad.locator('#edit-fields [name=name]').fill('Native admin project');
   await ad.locator('#edit-fields [name=members]').selectOption([actor]);
-  await ad.locator('#edit-form button[type=submit]').click();await ad.getByText('Native admin project',{exact:true}).waitFor();
+  await ad.locator('#edit-form button[type=submit]').click();await ad.locator('tr').filter({has:ad.getByRole('cell',{name:'UI-PROJ',exact:true})}).getByRole('cell',{name:'Native admin project',exact:true}).waitFor();
+  await ad.getByRole('button',{name:'Create category',exact:true}).click();
+  await ad.locator('#edit-fields [name=name]').fill('Native browser category');
+  await ad.locator('#edit-form button[type=submit]').click();
+  const categoryRow=ad.locator('tr').filter({hasText:'Native browser category'});
+  await categoryRow.waitFor();
+  await categoryRow.getByRole('button',{name:'Edit category',exact:true}).click();
+  await ad.locator('#edit-fields [name=enabled]').selectOption('no');
+  await ad.locator('#edit-form button[type=submit]').click();
+  await categoryRow.getByText('Disabled for new tasks',{exact:true}).waitFor();
+  const projectRow=ad.locator('tr').filter({has:ad.getByRole('cell',{name:'UI-PROJ',exact:true})});
+  await projectRow.getByRole('button',{name:'Edit task project',exact:true}).click();
+  await ad.locator('#edit-fields [name=state]').selectOption('archived');
+  await ad.locator('#edit-fields [name=reason]').fill('Fixture archive');
+  await ad.locator('#edit-form button[type=submit]').click();
+  await projectRow.getByText('Archived project',{exact:true}).waitFor();
   await ad.locator('#admin-language').selectOption('ko');await ad.getByRole('heading',{name:'\uc5c5\ubb34 \ud504\ub85c\uc81d\ud2b8',exact:true}).waitFor();
   await ad.locator('#admin-language').selectOption('vi');await ad.getByRole('heading',{name:'D\u1ef1 \u00e1n c\u00f4ng vi\u1ec7c',exact:true}).waitFor();
-  assert.deepEqual(errors,[]);console.log('PASS native project administration browser KR/VI/EN');
+  await ad.locator('#signout').click();await ad.locator('#login:not([hidden])').waitFor();await ad.waitForLoadState('load');await ad.waitForFunction(()=>!savedAdminSession()&&!identity&&!busy);
+  await ad.locator('#login:not([hidden])').waitFor();assert.equal(await ad.evaluate(()=>!!savedAdminSession()),false);
+  assert.deepEqual(errors,[]);console.log('PASS native project administration browser KR/VI/EN and sign-out');
  }finally{await browser.close()}
 }

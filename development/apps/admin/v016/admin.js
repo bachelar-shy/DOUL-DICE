@@ -1,5 +1,20 @@
 // Admin UI localization; same preference key as the messenger. User data stays literal.
 const adminTranslations=Object.freeze({
+ "Edit task project":["\uc5c5\ubb34 \ud504\ub85c\uc81d\ud2b8 \uc218\uc815", "S\u1eeda d\u1ef1 \u00e1n c\u00f4ng vi\u1ec7c"],
+ "Project lifecycle":["\ud504\ub85c\uc81d\ud2b8 \uc0c1\ud0dc", "Tr\u1ea1ng th\u00e1i d\u1ef1 \u00e1n"],
+ "Active project":["\uc9c4\ud589 \ud504\ub85c\uc81d\ud2b8", "D\u1ef1 \u00e1n \u0111ang ho\u1ea1t \u0111\u1ed9ng"],
+ "Archived project":["\ubcf4\uad00 \ud504\ub85c\uc81d\ud2b8", "D\u1ef1 \u00e1n l\u01b0u tr\u1eef"],
+ "Project state change reason":["\ud504\ub85c\uc81d\ud2b8 \uc0c1\ud0dc \ubcc0\uacbd \uc0ac\uc720", "L\u00fd do thay \u0111\u1ed5i tr\u1ea1ng th\u00e1i d\u1ef1 \u00e1n"],
+
+ "Task categories":["\uc5c5\ubb34 \ubd84\ub958", "Danh m\u1ee5c c\u00f4ng vi\u1ec7c"],
+ "Create category":["\ubd84\ub958 \ucd94\uac00", "T\u1ea1o danh m\u1ee5c"],
+ "Edit category":["\ubd84\ub958 \uc218\uc815", "S\u1eeda danh m\u1ee5c"],
+ "Category name":["\ubd84\ub958 \uc774\ub984", "T\u00ean danh m\u1ee5c"],
+ "General category":["\uc77c\ubc18 \uc5c5\ubb34 \ubd84\ub958", "Danh m\u1ee5c chung"],
+ "Category state":["\ubd84\ub958 \uc0c1\ud0dc", "Tr\u1ea1ng th\u00e1i danh m\u1ee5c"],
+ "Enabled for new tasks":["\uc2e0\uaddc \uc5c5\ubb34 \ub4f1\ub85d \uac00\ub2a5", "Cho ph\u00e9p t\u1ea1o c\u00f4ng vi\u1ec7c m\u1edbi"],
+ "Disabled for new tasks":["\uc2e0\uaddc \uc5c5\ubb34 \ub4f1\ub85d \uc81c\ud55c", "Kh\u00f4ng cho ph\u00e9p t\u1ea1o c\u00f4ng vi\u1ec7c m\u1edbi"],
+
  "Task projects":["\uc5c5\ubb34 \ud504\ub85c\uc81d\ud2b8", "D\u1ef1 \u00e1n c\u00f4ng vi\u1ec7c"],
  "Project code":["\ud504\ub85c\uc81d\ud2b8 \ucf54\ub4dc", "M\u00e3 d\u1ef1 \u00e1n"],
  "Project name":["\ud504\ub85c\uc81d\ud2b8\uba85", "T\u00ean d\u1ef1 \u00e1n"],
@@ -1245,18 +1260,40 @@ const required={system:'system',employees:'directory',departments:'org',sessions
 const has=cap=>auth?.capabilities.includes(cap);
 const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
 const btn=(label,fn,cls)=>{const b=make('button',tr(label),cls);b.type='button';b.onclick=fn;return b};
+// Independent per-tab admin session; no stored password or session extension.
+const adminSessionKey='dice.admin.session.v1';
+function savedAdminSession(){try{const v=sessionStorage.getItem(adminSessionKey);return /^[a-f0-9]{64}$/.test(v||'')?v:''}catch{return ''}}
+function saveAdminSession(value){if(mode==='pilot'&&/^[a-f0-9]{64}$/.test(value))try{sessionStorage.setItem(adminSessionKey,value)}catch{}}
+function clearSavedAdminSession(){try{sessionStorage.removeItem(adminSessionKey)}catch{}}
 async function api(path,data){
- const r=await fetch(path,{method:data?'POST':'GET',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(data?{'Content-Type':'application/json'}:{})},...(data?{body:JSON.stringify(data)}:{})});const j=await r.json();if(!r.ok)throw Error(j.error||'Request failed');return j
+ const requestToken=token;
+ const r=await fetch(path,{method:data?'POST':'GET',headers:{...(requestToken?{Authorization:'Bearer '+requestToken}:{}),...(data?{'Content-Type':'application/json'}:{})},...(data?{body:JSON.stringify(data)}:{})});
+ if(r.status===401&&requestToken&&token===requestToken){clearSavedAdminSession();token='';if(!$('console').hidden)location.reload()}
+ const j=await r.json();if(!r.ok)throw Object.assign(Error(j.error||'Request failed'),{status:r.status});return j
+}
+async function activateAdminSession(accessToken,authenticatedUser=null){
+ if(!/^[a-f0-9]{64}$/.test(accessToken||''))throw Error('Login required');
+ token=accessToken;auth=await api('/api/me');
+ if(!auth.capabilities.length){clearSavedAdminSession();await api('/api/auth/logout',{});token='';throw Error('Administrator permission required')}
+ identity=authenticatedUser??(await api('/api/me/profile')).profile;
+ if(!identity?.id)throw Error('Login required');
+ saveAdminSession(accessToken);
+ $('account').textContent=identity.name+' · '+roleName(auth.role);$('signout').hidden=false;$('login').hidden=true;$('console').hidden=false;
+ $('admin-modes').hidden=false;$('product-mode').hidden=!has('messenger_policy');
+ for(const b of $('nav').querySelectorAll('[data-page],[data-product-page],[data-org-page]'))b.hidden=!has(required[b.dataset.page||b.dataset.productPage||b.dataset.orgPage]);
+ await openPage(Object.keys(required).find(k=>has(required[k])))
 }
 async function login(user,password){
  if(busy)return;busy=true;showError('login-error','');
- try{const login=await api(mode==='fixture'?'/api/dev/login':'/api/auth/login',mode==='fixture'?{user}:{user,password});token=login.token;identity=login.user;auth=await api('/api/me');
-  if(!auth.capabilities.length){await api('/api/auth/logout',{});token='';throw Error('Administrator permission required')}
-  $('account').textContent=identity.name+' · '+roleName(auth.role);$('signout').hidden=false;$('login').hidden=true;$('console').hidden=false;
-  $('admin-modes').hidden=false;$('product-mode').hidden=!has('messenger_policy');
-  for(const b of $('nav').querySelectorAll('[data-page],[data-product-page],[data-org-page]'))b.hidden=!has(required[b.dataset.page||b.dataset.productPage||b.dataset.orgPage]);
-  await openPage(Object.keys(required).find(k=>has(required[k])))
- }catch(e){showError('login-error',e)}finally{busy=false;$('password').value='';flushLanguage()}
+ try{const result=await api(mode==='fixture'?'/api/dev/login':'/api/auth/login',mode==='fixture'?{user}:{user,password});await activateAdminSession(result.token,result.user)}
+ catch(e){if(e.status===401)clearSavedAdminSession();token='';identity=null;auth=null;showError('login-error',e)}finally{busy=false;$('password').value='';flushLanguage()}
+}
+async function restoreAdminSession(){
+ if(busy||mode!=='pilot')return;
+ const stored=savedAdminSession();if(!stored)return;busy=true;
+ try{await activateAdminSession(stored)}
+ catch(e){if(e.status===401)clearSavedAdminSession();token='';identity=null;auth=null;showError('login-error',e)}
+ finally{busy=false;flushLanguage()}
 }
 function cell(row,value){const c=make('td',typeof value==='string'||typeof value==='number'?String(value):null);if(value instanceof Node)c.append(value);row.append(c);return c}
 function table(headers,rows){const outer=make('div',null,'table-scroll'),t=make('table'),head=make('thead'),headerRow=make('tr');for(const h of headers)headerRow.append(make('th',tr(h)));head.append(headerRow);t.append(head);const body=make('tbody');for(const values of rows){const row=make('tr');for(const v of values)cell(row,v);body.append(row)}t.append(body);outer.append(t);return outer}
@@ -1796,14 +1833,23 @@ function renderTaskProjectsAdmin(content,data){
  const people=data.accounts;
  content.append(make('p',tr('Private task content is not available to administrators.'),'note'));
  content.append(btn('Create project',()=>fields([{name:'code',label:'Project code',max:80},{name:'name',label:'Project name',max:200},{name:'members',label:'Project members',options:people.filter(x=>x.enabled).map(x=>[x.id,x.name+' / '+x.id]),multiple:true,value:[]}],v=>api('/api/admin/tasks/projects',v),'Create project'),'primary'));
- content.append(table(['Project code','Project name','Project members','Actions'],data.projects.map(p=>{
+ content.append(table(['Project code','Project name','Project lifecycle','Project members','Actions'],data.projects.map(p=>{
   const list=make('div');for(const m of p.members){
    const row=make('div',null,'row-actions');row.append(make('span',m.name+' / '+m.user_id));
    if(m.user_id!==identity.id&&!p.archived_at)row.append(btn('Remove project member',async()=>{if(!confirm(tr('Remove {name} from this project?',{name:m.name})))return;try{await api('/api/admin/tasks/membership',{project_id:p.id,user_id:m.user_id,enabled:false,expected_revision:p.revision});notice=tr('Changes saved.');await openPage('taskprojects')}catch(e){showError('error',e)}}));list.append(row)
   }
   const eligible=people.filter(x=>x.enabled&&!p.members.some(m=>m.user_id===x.id));
-  return [p.code,p.name,list,actions(!p.archived_at&&eligible.length?btn('Add project member',()=>fields([{name:'user_id',label:'Employee',options:eligible.map(x=>[x.id,x.name+' / '+x.id]),value:eligible[0].id}],v=>api('/api/admin/tasks/membership',{project_id:p.id,user_id:v.user_id,enabled:true,expected_revision:p.revision}),'Add project member')):null)]
+  return [p.code,p.name,tr(p.archived_at?'Archived project':'Active project'),list,actions(btn('Edit task project',()=>fields([{name:'name',label:'Project name',value:p.name,max:200},{name:'state',label:'Project lifecycle',value:p.archived_at?'archived':'active',options:[['active',tr('Active project')],['archived',tr('Archived project')]]},{name:'reason',label:'Project state change reason',max:500,required:false}],v=>api('/api/admin/tasks/projects',{id:p.id,name:v.name,archived:v.state==='archived',expected_revision:p.revision,reason:v.reason}),'Edit task project')),!p.archived_at&&eligible.length?btn('Add project member',()=>fields([{name:'user_id',label:'Employee',options:eligible.map(x=>[x.id,x.name+' / '+x.id]),value:eligible[0].id}],v=>api('/api/admin/tasks/membership',{project_id:p.id,user_id:v.user_id,enabled:true,expected_revision:p.revision}),'Add project member')):null)]
  })));
+ if(Array.isArray(data.categories)){
+  const projects=data.projects.filter(p=>!p.archived_at),opts=[['',tr('General category')],...projects.map(p=>[p.id,p.code+' / '+p.name])];
+  content.append(make('h2',tr('Task categories')));
+  content.append(btn('Create category',()=>fields([{name:'name',label:'Category name',max:150},{name:'project_id',label:'Project name',options:opts,value:''}],v=>api('/api/admin/tasks/categories',{name:v.name,project_id:v.project_id||null}),'Create category'),'primary'));
+  content.append(table(['Category name','Project name','Category state','Actions'],data.categories.map(c=>{
+   const project=data.projects.find(p=>p.id===c.project_id),choices=[['yes',tr('Enabled for new tasks')],['no',tr('Disabled for new tasks')]];
+   return [c.name,project?project.name:tr('General category'),tr(c.enabled?'Enabled for new tasks':'Disabled for new tasks'),actions(btn('Edit category',()=>fields([{name:'name',label:'Category name',max:150,value:c.name},{name:'enabled',label:'Category state',options:c.id==='00000000-0000-4000-8000-000000000001'?[choices[0]]:choices,value:c.enabled?'yes':'no'}],v=>api('/api/admin/tasks/categories',{id:c.id,name:v.name,enabled:v.enabled==='yes',expected_revision:c.revision}),'Edit category')))]
+  })));
+ }
 }
 async function openPage(next){
  if(!next||!has(required[next]))return;if(next!=='invitations')oneTimeInvitation=null;closeDetails();activateMode(next);page=next;const epoch=++pageEpoch;$('page-title').textContent=tr(titles[page]);showError('error','');$('feedback').textContent=notice;$('feedback').hidden=!notice;notice='';const content=$('content');content.replaceChildren();
@@ -1835,7 +1881,7 @@ async function openPage(next){
  }catch(e){if(page===next)showError('error',e)}
 }
 $('minh').onclick=()=>login('minh');$('jiwon').onclick=()=>login('jiwon');$('pilot').onsubmit=e=>{e.preventDefault();login($('username').value,$('password').value)};
-$('signout').onclick=async()=>{try{await api('/api/auth/logout',{})}catch{}location.reload()};$('refresh').onclick=()=>openPage(page);$('edit-cancel').onclick=()=>$('edit').close();
+$('signout').onclick=async()=>{clearSavedAdminSession();try{await api('/api/auth/logout',{})}catch{}finally{token='';identity=null;auth=null;location.reload()}};$('refresh').onclick=()=>openPage(page);$('edit-cancel').onclick=()=>$('edit').close();
 $('session-close').onclick=()=>$('session-detail').close();
 $('session-detail').onclose=async()=>{
  const account=$('session-detail').dataset.account;
@@ -1851,4 +1897,4 @@ window.addEventListener('storage',e=>{if(e.key===languageKey||e.key===null)chang
 window.addEventListener('languagechange',()=>{if(adminLanguage==='system')changeLanguage('system')});
 for(const d of document.querySelectorAll('dialog'))d.addEventListener('close',flushLanguage);
 applyAdminLabels();
-api('/api/info').then(info=>{mode=info.mode;$('fixture').hidden=mode!=='fixture';$('pilot').hidden=mode!=='pilot';applyAdminLabels()}).catch(e=>showError('login-error',e))
+api('/api/info').then(info=>{mode=info.mode;$('fixture').hidden=mode!=='fixture';$('pilot').hidden=mode!=='pilot';applyAdminLabels();return restoreAdminSession()}).catch(e=>showError('login-error',e))

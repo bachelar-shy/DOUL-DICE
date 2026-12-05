@@ -37,3 +37,18 @@ See [NATIVE_POSTGRES_V1.md](db-design/NATIVE_POSTGRES_V1.md) for the active 13-t
 
 ## Parallel increment 01
 See [NATIVE_POSTGRES_PARALLEL_01.md](db-design/NATIVE_POSTGRES_PARALLEL_01.md). Native PostgreSQL UI, preferences/deletion/batch recurrence, administrator project access, signed authentication assurance, draft review (synthetic provider), and desktop Quick Add source are integrated in the isolated development candidate. Production rollout, full parity and live authentication/AI activation remain gated. Domain-model application is deferred.
+
+## Current milestone ledger (Level 1 and H track)
+[LEVEL1_AND_MILESTONES.md](db-design/LEVEL1_AND_MILESTONES.md) supersedes prior milestone status rows and track naming; original M0-M6 identifiers are retained. Add independent H Decision Engine with [WorkDecision v0.1](decision-engine/WORK_DECISION_V01.md). Adopt Level 1 operational data foundations now; full semantic integration remains deferred.
+
+## Parallel increment 02
+See [NATIVE_POSTGRES_PARALLEL_02.md](db-design/NATIVE_POSTGRES_PARALLEL_02.md) for finite persistent recurring schedules, Level 1 attachment and child history, category administration, offline Decision Engine evaluation, 71 unit / 24 PostgreSQL / 2 browser checks, remaining gates and no production deployment.
+
+## Parallel increment 03
+[NATIVE_POSTGRES_PARALLEL_03.md](db-design/NATIVE_POSTGRES_PARALLEL_03.md) records A-H, v4 schema with 21 Tasks tables, independent requester tracking, server-side search/calendar, project lifecycle, identity/protocol fixtures, actual candidate package builds and isolated dump/restore. Verified 81 unit, 29 PostgreSQL and 2 Chrome checks. No production release, commit or push.
+
+## Native Tasks v0.0.27 operating release
+[NATIVE_POSTGRES_RELEASE_027.md](db-design/NATIVE_POSTGRES_RELEASE_027.md): verified v1-v4 schema and native Tasks installed, restricted runtime role, paired actual backup/restore rehearsal, existing service addresses and accounts preserved. 81 unit, 30 integration, 2 Chrome checks. AI/Decisions and new identity policy not activated; remaining gates explicitly listed.
+
+## Browser session restoration v0.0.28
+[NATIVE_POSTGRES_RELEASE_028.md](db-design/NATIVE_POSTGRES_RELEASE_028.md) records the scoped session fix and verified reload, transient error, revocation and sign-out behavior.

@@ -47,9 +47,23 @@ let token='',person,room='',cursor=0,eventCursor=0,generation=0,syncing=false,se
 let rooms=[],reply=null,readers=[],lastRead=0,people=[],loginBusy=false,loginMode="fixture";
 let queued={},outboxReady=true;
 const drafts=new Map(),rendered=new Map(),admittedOperations=new Set(),outboxErrors=new Map(),localRoomOperations=new Map();
+// Keep the existing bearer session only for this origin/tab. Never retain a
+// password or extend the server's expiry; every restoration is reauthorized.
+const webSessionKey='dice.web.session.v1';
+const validAccessToken=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+function savedWebSession(){try{const value=sessionStorage.getItem(webSessionKey);return validAccessToken(value)?value:''}catch{return ''}}
+function saveWebSession(value){if(loginMode==='pilot'&&validAccessToken(value))try{sessionStorage.setItem(webSessionKey,value)}catch{}}
+function clearSavedWebSession(){try{sessionStorage.removeItem(webSessionKey)}catch{}}
+function invalidateWebSession(requestToken,{reload=true}={}){
+ if(!requestToken||requestToken!==token)return;
+ clearSavedWebSession();token='';
+ if(reload&&person&&!$('app').classList.contains('hidden'))location.reload()
+}
 async function api(path,method='GET',data){
-  const r=await fetch(path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(data?{'Content-Type':'application/json'}:{})},...(data?{body:JSON.stringify(data)}:{})});
-  const j=await r.json();if(!r.ok){if(r.status===401&&person){token='';location.reload()}throw Object.assign(Error(j.error||'Request failed'),{status:r.status})}return j;
+  const requestToken=token;
+  const r=await fetch(path,{method,headers:{...(requestToken?{Authorization:'Bearer '+requestToken}:{}),...(data?{'Content-Type':'application/json'}:{})},...(data?{body:JSON.stringify(data)}:{})});
+  if(r.status===401)invalidateWebSession(requestToken);
+  const j=await r.json();if(!r.ok)throw Object.assign(Error(j.error||'Request failed'),{status:r.status});return j;
 }
 // Operation-keyed durable admission. The first active
 // operation per target is shown on reload; subsequent operations follow.
@@ -540,12 +554,14 @@ function choose(r){
   $('app').classList.remove('rooms-open');showNavigation('messages');renderRooms();renderGroupBanner();updateComposer();if(r.marked_unread)api('/api/rooms/'+r.id+'/marked-unread','POST',{active:false}).then(refreshRooms).catch(()=>{});enterSyncedWorkspace();sync();void resumeDurableQueues().catch(()=>{})
 }
 async function activateSession(accessToken,authenticatedUser=null){
-  await appInfo;
+  const info=await appInfo;
+  if(!info||!validAccessToken(accessToken))throw Error('Login required');
   token=accessToken;
   const me=await api('/api/me');
   const profile=authenticatedUser??(await api('/api/me/profile')).profile;
   if(!profile?.id)throw Error('Message unavailable');
   person={id:profile.id,name:profile.name};
+  saveWebSession(accessToken);
   if(typeof initializeNativeTasks==='function')await initializeNativeTasks();
   $('admin-open').classList.toggle('hidden',!me.capabilities.length);
   loadWorkflowPreferences();await synchronizeWorkflowPreferences();loadDrafts();
@@ -568,12 +584,21 @@ async function login(id,password){
     const usePassword=typeof password==='string';
     const data=await api(usePassword?'/api/auth/login':'/api/dev/login','POST',usePassword?{user:id,password}:{user:id});
     await activateSession(data.token,data.user)
-  }catch(e){token='';person=null;$('loginerr').textContent=t(e.message)}finally{loginBusy=false;$('login-password').value=''}
+  }catch(e){if(e.status===401)clearSavedWebSession();token='';person=null;$('loginerr').textContent=t(e.message)}finally{loginBusy=false;$('login-password').value=''}
 }
 document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>login(b.dataset.user));
 $('pilot-login').onsubmit=e=>{e.preventDefault();login($('login-user').value,$('login-password').value)};
 const appInfo=api('/api/info').then(info=>{autoRetryEnabled=['0.0.23','0.0.24','0.0.25'].includes(info.version);loginMode=info.mode;workflowSyncEnabled=!!info.chat_list_sync;extendedProfiles=!!info.profile_directory;$('my-profile-open').classList.toggle('hidden',!extendedProfiles);$('fixture-note').classList.toggle('hidden',loginMode!=='fixture');$('fixture-login').classList.toggle('hidden',loginMode!=='fixture');$('pilot-login').classList.toggle('hidden',!info.password_login);return info}).catch(e=>{$('loginerr').textContent=t(e.message)});
-$('logout').onclick=$('mobile-exit').onclick=async()=>{try{await api('/api/auth/logout','POST',{})}catch{}location.reload()};
+async function restoreWebSession(){
+ if(loginBusy||person||new URLSearchParams(location.search).get('search-window')==='1'||new URLSearchParams(location.search).get('oidc_preview')==='1'||(dedicatedChatId&&window.opener))return;
+ const stored=savedWebSession();if(!stored)return;
+ loginBusy=true;
+ try{const info=await appInfo;if(info?.mode!=='pilot')return;await activateSession(stored)}
+ catch(e){if(e.status===401)clearSavedWebSession();token='';person=null;$('loginerr').textContent=t(e.message)}
+ finally{loginBusy=false}
+}
+document.addEventListener('DOMContentLoaded',()=>void restoreWebSession(),{once:true});
+$('logout').onclick=$('mobile-exit').onclick=async()=>{clearSavedWebSession();try{await api('/api/auth/logout','POST',{})}catch{}finally{token='';person=null;location.reload()}};
 $('back').onclick=()=>{saveRoomAnchor();clearSelection();closeSidePanel();hideMessageMenu();$('app').classList.add('rooms-open')};
 $('room-filter').oninput=renderRooms;$('room-mode').onchange=renderRooms;
 function renderPeople(){

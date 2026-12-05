@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';
-import {randomBytes,randomUUID} from 'node:crypto';
+import {randomBytes,randomUUID,createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {readFile,mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';import {join} from 'node:path';import {DatabaseSync} from 'node:sqlite';
@@ -10,7 +10,7 @@ import {createPostgresTasks} from '../services/tasks/postgres-tasks.mjs';
 const {Pool}=createRequire(import.meta.url)('pg'),run=promisify(execFile);
 const name='dice-native-task-qa-'+randomBytes(5).toString('hex'),password=randomBytes(24).toString('hex');
 const checks=[];function pass(s){checks.push(s);console.log('PASS '+s)}
-let started=false,pool,seed,svc,dir;
+let started=false,pool,runtimePool,seed,svc,dir;
 const now=new Date('2026-12-06T03:00:00Z'),later=h=>new Date(+now+h*3600000).toISOString();
 const rejects=(p,status)=>assert.rejects(p,{status});
 const a='fixture-admin',b='fixture-worker',c='fixture-colleague',d='fixture-outsider';
@@ -21,15 +21,29 @@ try{
  pool=new Pool({host:'127.0.0.1',port:Number(address.split(':')[1]),user:'postgres',password,database:'dice_tasks_fixture',max:8,connectionTimeoutMillis:2000});pool.on('error',()=>{});
  for(let i=0;;i++){try{await pool.query('SELECT 1');break}catch(e){if(i>=60)throw e;await new Promise(r=>setTimeout(r,200))}}
  for(const f of ['compatibility-schema-v15.sql','core-schema-v16.sql','workspace-schema-v17.sql','stream-notify-v18.sql'])await pool.query(await readFile(new URL('../infra/postgres/'+f,import.meta.url),'utf8'));
- const service=createPostgresTasks(pool,{clock:()=>now,draftProvider:async input=>{
+ const provider=async input=>{
   assert.deepEqual(input.own,[]);return {drafts:[{title:'Synthetic AI proposal',task_type:'action',category:general,due:'2026-12-07T15:00'}],operations:[]}
- }});
+ };
+ let service=createPostgresTasks(pool,{clock:()=>now,draftProvider:provider});
  assert.equal(await service.ready(),false);
  for(const [id,name,role] of [[a,'Fixture admin','super_admin'],[b,'Fixture worker','member'],[c,'Fixture colleague','member'],[d,'Fixture outsider','member']]){
   await pool.query('INSERT INTO public.users(id,name) VALUES($1,$2)',[id,name]);await pool.query('INSERT INTO public.employee_profiles(user_id,role) VALUES($1,$2)',[id,role])
  }
  await pool.query(await readFile(new URL('../infra/postgres/tasks-schema-v1.sql',import.meta.url),'utf8'));
  await pool.query(await readFile(new URL('../infra/postgres/tasks-schema-v2.sql',import.meta.url),'utf8'));
+ await pool.query(await readFile(new URL('../infra/postgres/tasks-schema-v3.sql',import.meta.url),'utf8'));
+ await pool.query(await readFile(new URL('../infra/postgres/tasks-schema-v4.sql',import.meta.url),'utf8'));
+ const runtimePassword=randomBytes(24).toString('hex');
+ await pool.query("CREATE ROLE dice_runtime LOGIN PASSWORD '"+runtimePassword+"'");
+ await pool.query("GRANT USAGE ON SCHEMA public TO dice_runtime; GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO dice_runtime; GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO dice_runtime");
+ await pool.query(await readFile(new URL('../infra/postgres/tasks-runtime-grants.sql',import.meta.url),'utf8'));
+ runtimePool=new Pool({host:'127.0.0.1',port:Number(address.split(':')[1]),user:'dice_runtime',password:runtimePassword,database:'dice_tasks_fixture',max:8,connectionTimeoutMillis:2000});runtimePool.on('error',()=>{});
+ service=createPostgresTasks(runtimePool,{clock:()=>now,draftProvider:provider});
+ assert.equal((await runtimePool.query('SELECT current_user AS u')).rows[0].u,'dice_runtime');
+ await assert.rejects(runtimePool.query('UPDATE dice_tasks.schema_version SET version=99'),{code:'42501'});
+ await assert.rejects(runtimePool.query('DELETE FROM dice_tasks.events'),{code:'42501'});
+ pass('restricted native Tasks runtime role, immutable audit and schema privileges');
+
  assert.equal(await service.ready(),true);
  const {rows:[count]}=await pool.query('SELECT count(*)::int n FROM dice_tasks.items');assert.equal(count.n,0);
  assert.equal((await service.catalog(b)).me.id,b);await rejects(service.catalog('unknown'),403);pass('additive schema, empty task data, native DICE account authority');
@@ -64,20 +78,48 @@ try{
  const reply={id,request_id:randomUUID(),text:'Synthetic comment'};
  await service.command(b,'reply_add',reply);await service.command(b,'reply_add',reply);
  await rejects(service.command(b,'reply_add',{...reply,text:'Changed'}),409);
- info=await service.detail(b,id);assert.equal(info.comments.length,1);pass('subtasks and idempotent replies');
+ info=await service.detail(b,id);assert.equal(info.comments.length,1);assert.equal(info.events.find(x=>x.kind==='reply_add').details.comment_id,info.comments[0].id);assert.equal(info.events.find(x=>x.kind==='subtask_add').details.subtask.initial.title,'Synthetic subtask');assert.equal(info.events.find(x=>x.kind==='subtask_check').details.subtask.before.done,false);assert.equal(info.events.find(x=>x.kind==='subtask_check').details.subtask.after.done,true);pass('subtasks and idempotent replies with child provenance');
  await cmd('done',{expected_revision:info.task.revision});info=await service.detail(b,id);assert.equal(info.task.status,'done');
  await cmd('reopen',{expected_revision:info.task.revision});info=await service.detail(b,id);assert.equal(info.task.status,'active');assert.equal(info.task.completed_at,null);
+ const createdEvent=info.events.find(e=>e.kind==='created'),editedEvent=info.events.find(e=>e.kind==='edit_task'),extendedEvent=info.events.find(e=>e.kind==='extend');
+ assert.equal(createdEvent.details.history_version,1);assert.equal(createdEvent.details.initial.title,'Private project task');
+ assert.deepEqual(editedEvent.details.changes.title,{before:'Private project task',after:'Edited task'});
+ assert.equal(extendedEvent.details.changes.due_at.after,'2026-12-06T11:30:00.000Z');
+ assert.equal(info.events.find(e=>e.kind==='done').details.changes.status.after,'done');
+ assert.equal(info.events.find(e=>e.kind==='reopen').details.changes.status.after,'active');
+ assert.ok(info.events.every(e=>typeof e.event_id==='string'&&e.details.history_version===1));
+ assert.equal(new Set(info.events.map(e=>e.event_id)).size,info.events.length);
+ pass('Level 1 initial state and append-only before/after audit with stable event IDs');
  assert.ok(info.events.some(e=>e.kind==='done'));await assert.rejects(pool.query('DELETE FROM dice_tasks.events WHERE item_id=$1',[id]),{code:'23514'});pass('completion/reopen and append-only history');
  await pool.query("INSERT INTO public.rooms(id,name,kind,created_by) VALUES('fixture-room','Synthetic source room','group',$1)",[a]);
  await pool.query("INSERT INTO public.members(room_id,user_id) VALUES('fixture-room',$1),('fixture-room',$2)",[a,b]);
  await pool.query("INSERT INTO public.messages(id,room_id,sender_id,client_id,text,created_at) VALUES('fixture-message','fixture-room',$1,$2,'Synthetic message',$3)",[a,randomUUID(),now.toISOString()]);
+ const fileBytes=Buffer.from('Synthetic drawing revision');
+ const fileHash=createHash('sha256').update(fileBytes).digest('hex'),fileMeta={part:0,filename:'fixture-drawing.txt',mime:'text/plain',size:fileBytes.length,sha256:fileHash};
+ await pool.query("INSERT INTO public.message_attachments(message_id,filename,mime,size,sha256,content) VALUES('fixture-message',$1,$2,$3,$4,$5)",[fileMeta.filename,fileMeta.mime,fileMeta.size,fileHash,fileBytes]);
+ await pool.query("INSERT INTO public.attachment_inventory(message_id,expected_json,provenance) VALUES('fixture-message',$1,'captured')",[JSON.stringify([fileMeta])]);
  const source=[{roomId:'fixture-room',messageId:'fixture-message',revision:0}];
  const assigned=mk({title:'Synthetic assignment',category:p.category_id,task_type:'followup',assign_employee:b,requested_due:later(3)});
  await rejects(service.command(b,'create',{...assigned,assign_employee:a}),403);
  await rejects(service.command(a,'create',{...assigned,assign_employee:c},source),403);
  await rejects(service.command(a,'create',{...assigned,create_request_id:randomUUID()},[{...source[0],revision:1}]),409);
  const made=await service.command(a,'create',assigned,source);const aid=made.created_task_id;
+ const checkId=made.requester_check_id;assert.ok(checkId&&checkId!==aid);
+ assert.equal((await service.command(a,'create',assigned,source)).requester_check_id,checkId);
+ let requesterCheck=await service.detail(a,checkId);assert.equal(requesterCheck.task.task_type,'followup');assert.equal(requesterCheck.task.due,later(2));assert.equal(requesterCheck.requester_check.action_item_id,aid);
+ await rejects(service.detail(b,checkId),404);
+ await service.command(a,'recheck',{id:checkId,expected_revision:1,preset:'4',outcome:'waiting'});
+ requesterCheck=await service.detail(a,checkId);assert.equal(requesterCheck.task.due,later(4));assert.equal((await service.detail(b,aid)).task.due,later(3));
+
  const before=await service.detail(b,aid);assert.equal(before.assignment.state,'pending');assert.equal(before.sources[0].revision,0);assert.equal(before.task.user,b);
+ assert.equal(before.source_files.length,1);assert.equal(before.source_files[0].sha256,fileHash);assert.equal(before.source_files[0].message_revision,0);
+ await assert.rejects(pool.query('UPDATE dice_tasks.source_files SET filename=$2 WHERE item_id=$1',[aid,'other.txt']),{code:'23514'});
+ await pool.query("UPDATE public.message_attachments SET sha256=$1 WHERE message_id='fixture-message'",['a'.repeat(64)]);
+ assert.deepEqual((await service.detail(b,aid)).source_files,[]);
+ await pool.query("UPDATE public.message_attachments SET sha256=$1 WHERE message_id='fixture-message'",[fileHash]);
+ assert.equal((await service.detail(b,aid)).source_files[0].sha256,fileHash);
+ pass('Level 1 immutable attachment version provenance; stale hash is not exposed');
+
  await rejects(service.command(b,'done',{id:aid,expected_revision:before.task.revision}),409);
  await rejects(service.command(a,'assignment_accept',{assignment_id:before.assignment.id,assignment_revision:1}),403);
  await service.command(b,'assignment_accept',{assignment_id:before.assignment.id,assignment_revision:1});
@@ -85,19 +127,42 @@ try{
  await rejects(service.command(b,'assignment_decide',{assignment_id:before.assignment.id,assignment_revision:3,approve:true}),403);
  await service.command(a,'assignment_decide',{assignment_id:before.assignment.id,assignment_revision:3,approve:true});
  const committed=await service.detail(b,aid);assert.equal(committed.assignment.state,'accepted');assert.equal(committed.assignment.requested_due,later(3));assert.equal(committed.assignment.committed_due,later(6));assert.equal(committed.task.due,later(6));
+ const acceptedHistory=committed.events.find(e=>e.kind==='assignment_accept').details.assignment.changes;
+ assert.deepEqual(acceptedHistory.state,{before:'pending',after:'accepted'});
+ const agreedHistory=committed.events.find(e=>e.kind==='assignment_decide').details.assignment.changes;
+ assert.equal(agreedHistory.committed_due.after,later(6));
+ assert.equal(committed.events.find(e=>e.kind==='created').details.assignment.initial.requester_id,a);
  await service.command(b,'done',{id:aid,expected_revision:committed.task.revision});assert.equal((await service.detail(a,aid)).task.status,'done');pass('assignment acceptance, negotiation, authority checks, completion');
- await pool.query("DELETE FROM public.members WHERE room_id='fixture-room' AND user_id=$1",[b]);const restricted=await service.detail(b,aid);assert.deepEqual(restricted.sources,[]);assert.equal(restricted.task.source_restricted,true);assert.deepEqual(restricted.comments,[]);assert.deepEqual(restricted.events,[]);
- assert.equal((await service.detail(a,aid)).sources.length,1);pass('source access rechecked after membership removal');
+ const assignedView=await service.view(a,new URLSearchParams('scope=assigned-by'));
+ assert.ok(assignedView.tasks.some(x=>x.id===checkId&&x.requester_check===true&&x.linked_action_id===aid));
+ assert.ok(!assignedView.tasks.some(x=>x.id===aid));
+ requesterCheck=await service.detail(a,checkId);assert.equal(requesterCheck.task.status,'active');assert.equal(requesterCheck.requester_check.action_status,'done');assert.equal(requesterCheck.task.due,later(4));
+ await service.command(a,'done',{id:checkId,expected_revision:requesterCheck.task.revision});
+ assert.equal((await service.detail(a,checkId)).task.status,'done');pass('independent requester check deadline, access and completion');
+ const cancelled=await service.command(a,'create',mk({title:'Fixture cancel request',task_type:'followup',assign_employee:b,requested_due:later(5)}));
+ const cancelledInfo=await service.detail(b,cancelled.created_task_id);
+ await rejects(service.command(b,'assignment_cancel',{assignment_id:cancelledInfo.assignment.id,assignment_revision:1,note:'Not authorized'}),403);
+ await service.command(a,'assignment_cancel',{assignment_id:cancelledInfo.assignment.id,assignment_revision:1,note:'Fixture withdrawal'});
+ const cancelledAfter=await service.detail(b,cancelled.created_task_id);assert.equal(cancelledAfter.assignment.state,'cancelled');assert.equal(cancelledAfter.task.status,'hold');
+ await rejects(service.command(b,'resume',{id:cancelled.created_task_id,expected_revision:cancelledAfter.task.revision}),409);
+ assert.equal((await service.detail(a,cancelled.requester_check_id)).task.status,'active');
+ pass('assignment withdrawal is terminal for execution; tracking remains explicit');
+
+ await pool.query("DELETE FROM public.members WHERE room_id='fixture-room' AND user_id=$1",[b]);const restricted=await service.detail(b,aid);assert.deepEqual(restricted.sources,[]);assert.deepEqual(restricted.source_files,[]);assert.equal(restricted.task.source_restricted,true);assert.deepEqual(restricted.comments,[]);assert.deepEqual(restricted.events,[]);
+ assert.equal((await service.detail(a,aid)).sources.length,1);
+ const hiddenSearch=await service.view(b,new URLSearchParams('scope=completed&q=Synthetic%20assignment'));
+ assert.ok(!hiddenSearch.archive.rows.some(x=>x.id===aid));assert.equal(hiddenSearch.archive.total,0);
+ pass('source access rechecked after membership removal');
  await service.setProjectMembership(a,{project_id:p.project_id,user_id:b,enabled:false,expected_revision:1});
  await rejects(service.detail(b,id),403);assert.ok(!(await service.list(b)).rows.some(x=>x.id===id));
  await pool.query('UPDATE public.employee_profiles SET enabled=0 WHERE user_id=$1',[c]);await rejects(service.list(c),403);pass('project and account revocation');
  const stream=(await pool.query('SELECT revision FROM public.dice_core_stream WHERE user_id=$1',[b])).rows[0];assert.ok(Number(stream.revision)>1);
- const reopened=createPostgresTasks(pool,{clock:()=>now});assert.equal((await reopened.detail(a,aid)).task.status,'done');pass('durable DICE stream and repository restart persistence');
+ const reopened=createPostgresTasks(runtimePool,{clock:()=>now});assert.equal((await reopened.detail(a,aid)).task.status,'done');pass('durable DICE stream and repository restart persistence');
  // Exercise the actual password-authenticated DICE server in the same disposable PG fixture.
  dir=await mkdtemp(join(tmpdir(),'dice-native-task-api-'));const database=join(dir,'identity.sqlite'),pw=randomBytes(24).toString('hex');
  seed=createDice({database,mode:'pilot'});await seed.provisionBatch([a,b,c,d].map(id=>({id,name:id,password:pw})));await seed.start();await seed.close();seed=null;
  const db=new DatabaseSync(database);db.prepare("INSERT INTO dice_meta VALUES('identity_only','1')").run();db.close();
- const core=createPostgresMessages(pool);
+ const core=createPostgresMessages(runtimePool);
  svc=createDice({database,mode:'pilot',uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:true,nativeTasks:service});
  const base=await svc.start();
  const request=async(path,token,status=200,data)=>{
@@ -144,6 +209,32 @@ try{
  const afterSeries=await service.view(b,new URLSearchParams());assert.equal(afterSeries.tasks.filter(x=>x.title==='Native preferences').length,4);
  await rejects(service.previewRecurrence(a,recurrence),404);
  pass('atomic recurrence batch, month-end, preview and replay');
+ const rr={source_id:sid,expected_revision:1,mode:'rule',frequency:'weekly',first_due:'2026-12-06T15:00',last_due:'2026-12-13T15:00'};
+ const rrPreview=await service.previewRecurrence(b,rr);
+ const rrId=randomUUID(),rrData={...rr,rule_id:rrId,preview_dates:rrPreview.preview_dates};
+ const firstRule=await service.command(b,'recurrence_rule_save',rrData);assert.equal(firstRule.revision,1);
+ assert.equal((await service.command(b,'recurrence_rule_save',rrData)).replayed,true);
+ await rejects(service.command(a,'recurrence_rule_save',rrData),404);
+ await rejects(service.command(b,'recurrence_rule_save',{...rrData,last_due:'2026-12-20T15:00'}),409);
+ let rv=await service.view(b,new URLSearchParams());
+ assert.equal(rv.recurrence_rules.find(x=>x.id===rrId).generated,0);
+ assert.equal((await service.view(a,new URLSearchParams())).recurrence_rules.length,0);
+ const secondWorker=createPostgresTasks(runtimePool,{clock:()=>now});
+ const ticks=await Promise.all([service.tickRecurrences(),secondWorker.tickRecurrences()]);
+ assert.equal(ticks.reduce((n,r)=>n+r.created,0),1);
+ rv=await service.view(b,new URLSearchParams());let rule=rv.recurrence_rules.find(x=>x.id===rrId);
+ assert.equal(rule.generated,1);assert.equal(rule.revision,2);
+ await rejects(service.command(b,'recurrence_rule_state',{id:rrId,state:'paused',expected_revision:1}),409);
+ await service.command(b,'recurrence_rule_state',{id:rrId,state:'paused',expected_revision:2});
+ const laterWorker=createPostgresTasks(runtimePool,{clock:()=>new Date('2026-12-13T03:00Z')});
+ assert.equal((await laterWorker.tickRecurrences()).created,0);
+ await service.command(b,'recurrence_rule_state',{id:rrId,state:'active',expected_revision:3});
+ assert.equal((await laterWorker.tickRecurrences()).created,1);
+ assert.equal((await laterWorker.tickRecurrences()).created,0);
+ rule=(await service.view(b,new URLSearchParams())).recurrence_rules.find(x=>x.id===rrId);
+ assert.equal(rule.state,'complete');assert.equal(rule.generated,2);
+ pass('persistent recurrence, restart and multi-worker idempotency, pause/resume');
+
 
  const prepared=await service.command(b,'delete_prepare',{id:sid,expected_revision:1});
  await service.command(b,'delete_task',{id:sid,expected_revision:1,confirmation:prepared.delete_confirmation,note:'Fixture deletion'});
@@ -159,13 +250,72 @@ try{
  assert.ok((await request('/api/me',tokenA)).capabilities.includes('tasks_admin'));
  assert.ok(!(await request('/api/me',tokenB)).capabilities.includes('tasks_admin'));
  pass('admin project inventory and private content separation');
+ const cat=await request('/api/admin/tasks/categories',tokenA,200,{name:'Fixture technical review',project_id:newProject.project_id});
+ await request('/api/admin/tasks/categories',tokenB,403,{name:'Unauthorized',project_id:null});
+ await request('/api/admin/tasks/categories',tokenA,409,{name:'FIXTURE TECHNICAL REVIEW',project_id:newProject.project_id});
+ assert.ok((await request('/api/tasks/catalog',tokenB)).categories.some(x=>x.id===cat.id));
+ assert.ok(!(await request('/api/tasks/catalog',tokenD)).categories.some(x=>x.id===cat.id));
+ const categorized=await service.command(b,'create',mk({category:cat.id,title:'Existing categorized task'}));
+ await request('/api/admin/tasks/categories',tokenA,200,{id:cat.id,name:'Fixture review revised',enabled:false,expected_revision:1});
+ await request('/api/admin/tasks/categories',tokenA,409,{id:cat.id,name:'Stale rename',enabled:true,expected_revision:1});
+ await request('/api/admin/tasks/categories',tokenA,409,{id:general,name:'General',enabled:false,expected_revision:1});
+ assert.ok(!(await request('/api/tasks/catalog',tokenB)).categories.some(x=>x.id===cat.id));
+ await rejects(service.command(b,'create',mk({category:cat.id})),403);
+ await service.command(b,'edit_task',{id:categorized.created_task_id,title:'Edited existing categorized task',category:cat.id,expected_revision:1});
+ assert.equal((await service.detail(b,categorized.created_task_id)).task.title,'Edited existing categorized task');
+ const inv=await request('/api/admin/tasks/projects',tokenA);assert.equal(inv.categories.find(x=>x.id===cat.id).enabled,false);
+ assert.ok(!JSON.stringify(inv).includes('Edited existing categorized task'));
+ pass('admin category creation, uniqueness, scope, disable without losing existing work');
+ const guardSource=await service.command(b,'create',mk({category:newProject.category_id,title:'Fixture revoked recurrence'}));
+ const guardRule={source_id:guardSource.created_task_id,expected_revision:1,frequency:'daily',first_due:'2026-12-06T15:00',last_due:'2026-12-07T15:00',mode:'rule'};
+ const guardPreview=await service.previewRecurrence(b,guardRule),guardId=randomUUID();
+ await service.command(b,'recurrence_rule_save',{...guardRule,rule_id:guardId,preview_dates:guardPreview.preview_dates});
+ const projectRev=(await service.adminProjects(a)).projects.find(x=>x.id===newProject.project_id).revision;
+ await service.setProjectMembership(a,{project_id:newProject.project_id,user_id:b,enabled:false,expected_revision:projectRev});
+ assert.equal((await service.tickRecurrences()).created,0);
+ const storedGuard=(await pool.query('SELECT state FROM dice_tasks.recurrence_rules WHERE id=$1',[guardId])).rows[0];
+ assert.equal(storedGuard.state,'paused');
+ assert.ok(!(await service.view(b,new URLSearchParams())).recurrence_rules.some(x=>x.id===guardId));
+ await service.setProjectMembership(a,{project_id:newProject.project_id,user_id:b,enabled:true,expected_revision:projectRev+1});
+ pass('recurrence generation pauses when project access is revoked');
+ const archiveRev=(await service.adminProjects(a)).projects.find(x=>x.id===newProject.project_id).revision;
+ await request('/api/admin/tasks/projects',tokenB,403,{id:newProject.project_id,name:'Unauthorized',archived:true,reason:'Not authorized',expected_revision:archiveRev});
+ await request('/api/admin/tasks/projects',tokenA,200,{id:newProject.project_id,name:'Fixture archived project',archived:true,reason:'Fixture archive',expected_revision:archiveRev});
+ assert.equal((await service.detail(b,guardSource.created_task_id)).task.project_archived,true);
+ await rejects(service.command(b,'create',mk({category:newProject.category_id})),403);
+ await rejects(service.command(b,'done',{id:guardSource.created_task_id,expected_revision:1}),403);
+ assert.ok(!(await service.catalog(b)).categories.some(x=>x.id===newProject.category_id));
+ await request('/api/admin/tasks/projects',tokenA,200,{id:newProject.project_id,name:'HTTP project',archived:false,reason:'Fixture reactivation',expected_revision:archiveRev+1});
+ assert.equal((await service.detail(b,guardSource.created_task_id)).task.project_archived,false);
+ pass('administrator project archive/reactivation preserves read-only history');
+
+
+ const duplicate=await service.command(b,'create',mk({title:'Synthetic AI proposal'}));
  const beforeAnalysis=(await service.view(b,new URLSearchParams())).active_page.total;
  const analyzed=await request('/api/tasks/analyze',tokenB,200,{text:'Synthetic manual note',language:'en'});
  assert.equal(analyzed.drafts[0].requires_confirmation,true);
+ assert.ok(analyzed.drafts[0].possible_duplicates.some(x=>x.id===duplicate.created_task_id));
  assert.equal((await service.view(b,new URLSearchParams())).active_page.total,beforeAnalysis);
- const disabledDrafts=createPostgresTasks(pool,{clock:()=>now});assert.equal(disabledDrafts.draftEnabled,false);
+ const disabledDrafts=createPostgresTasks(runtimePool,{clock:()=>now});assert.equal(disabledDrafts.draftEnabled,false);
  await rejects(disabledDrafts.analyzeDraft(b,{text:'Synthetic note',language:'en'}),404);
  pass('authenticated draft proposal does not register work; provider disabled by default');
+
+ // Independent authorized attachment reference for browser verification.
+ await pool.query("INSERT INTO public.members(room_id,user_id) VALUES('fixture-room',$1)",[b]);
+ const browserSource=await service.command(b,'create',mk({title:'Fixture browser attachment'}),source);
+ // Real DB paging regression: more than a page of authorized records.
+ for(let i=0;i<101;i++)await service.command(b,'create',mk({title:'Fixture search batch '+i,preset:'custom',custom:'2026-12-20T15:00'}));
+ const lateSearch=await service.command(b,'create',mk({title:'Fixture unique late-page target',preset:'custom',custom:'2026-12-21T15:00'}));
+ const found=await service.view(b,new URLSearchParams('scope=all&q=unique%20late-page'));
+ assert.equal(found.active_page.total,1);assert.equal(found.tasks[0].id,lateSearch.created_task_id);
+ const calendar=await service.view(b,new URLSearchParams('scope=calendar&month=2026-12'));
+ assert.equal(calendar.calendar_counts['2026-12-20'],101);
+ assert.ok(calendar.active_page.pages>1);assert.equal(calendar.tasks.length,100);
+ const dayView=await service.view(b,new URLSearchParams('scope=calendar&month=2026-12&date=2026-12-20&active_page=2'));
+ assert.equal(dayView.active_page.total,101);assert.equal(dayView.tasks.length,1);
+ const filteredSource=await service.view(b,new URLSearchParams('scope=all&q=unique%20late-page&source_room=fixture-room'));
+ assert.ok(filteredSource.source_cards[browserSource.created_task_id]);assert.equal(filteredSource.tasks.length,1);
+ pass('server-side search and calendar across pages, independent authorized source cards');
 
  if(process.env.DICE_CHROME_PATH){
   const {checkNativeTaskBrowser}=await import('./browser-native-tasks-check.mjs');
@@ -174,5 +324,26 @@ try{
  await request('/api/auth/logout',tokenB,200,{});
  await request('/api/tasks/items',tokenB,401);
  pass('authenticated DICE HTTP API, actor spoofing denied, admin boundary, logout revocation');
+ // Rehearse an actual database restore in the disposable test container only.
+ const archiveName='/tmp/native-tasks-restore.pgdump',restoredName='dice_tasks_restore_fixture';
+ assert.match(name,/^dice-native-task-qa-[a-f0-9]{10}$/);
+ await run('docker',['exec',name,'pg_dump','-U','postgres','-d','dice_tasks_fixture','-Fc','--no-owner','--no-privileges','-f',archiveName],{timeout:25000});
+ await run('docker',['exec',name,'createdb','-U','postgres',restoredName],{timeout:10000});
+ await run('docker',['exec',name,'pg_restore','-U','postgres','-d',restoredName,'--no-owner','--no-privileges','--exit-on-error',archiveName],{timeout:30000});
+ const restored=new Pool({host:'127.0.0.1',port:Number(address.split(':')[1]),user:'postgres',password,database:restoredName,max:2,connectionTimeoutMillis:2000});
+ try{
+  const tables=['schema_version','projects','project_members','categories','items','assignments','requester_checks','deadline_events','subtasks','comments','message_links','source_files','events','command_receipts','admin_events','templates','saved_filters','favorites','delete_confirmations','recurrence_rules','recurrence_slots'];
+  for(const t of tables){
+   const sql='SELECT count(*)::int AS n,md5(COALESCE(string_agg(to_jsonb(t)::text,E\'\\n\' ORDER BY to_jsonb(t)::text),\'\')) AS digest FROM dice_tasks.'+t+' t';
+   assert.deepEqual((await restored.query(sql)).rows,(await pool.query(sql)).rows,t)
+  }
+  const serviceRestored=createPostgresTasks(restored,{clock:()=>now});assert.equal(await serviceRestored.ready(),true);
+  const restoredCheck=await serviceRestored.detail(a,checkId);assert.equal(restoredCheck.task.status,'done');assert.equal(restoredCheck.requester_check.action_item_id,aid);
+  await rejects(serviceRestored.detail(d,checkId),403);
+  assert.equal((await serviceRestored.view(b,new URLSearchParams('scope=all&q=unique%20late-page'))).tasks[0].id,lateSearch.created_task_id);
+  await assert.rejects(restored.query('UPDATE dice_tasks.events SET kind=$2 WHERE item_id=$1',[checkId,'changed']),{code:'23514'});
+ }finally{await restored.end()}
+ pass('actual disposable PostgreSQL archive restore, row digests, authority and immutable audit');
+
  console.log(JSON.stringify({passed:true,checks:checks.length,legacySampleImported:false,domainBridgeCreated:false}));
-}finally{if(seed)await seed.close();if(svc)await svc.close();if(pool)await pool.end();if(started)await run('docker',['stop','-t','3',name],{timeout:15000});if(dir)await rm(dir,{recursive:true,force:true})}
+}finally{if(seed)await seed.close();if(svc)await svc.close();if(runtimePool)await runtimePool.end();if(pool)await pool.end();if(started)await run('docker',['stop','-t','3',name],{timeout:15000});if(dir)await rm(dir,{recursive:true,force:true})}

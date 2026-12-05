@@ -7,6 +7,9 @@ Complete and stabilize DICE as an operational messaging and task platform first.
 
 The trade-off is explicit: immediate semantic integration offers early interoperability but increases implementation and verification coupling before real usage is understood. Completely isolated development is initially simpler but risks identity, project and history rework. The chosen middle path preserves stable operational identifiers and history without implementing speculative domain semantics.
 
+## Scope refinement: Level 1 and Decision Engine
+The owner subsequently accepted Level 1 as the explicit current data foundation and parallel independent DOUL Decision Engine development. See [LEVEL1_AND_MILESTONES.md](LEVEL1_AND_MILESTONES.md) and [WorkDecision v0.1](../decision-engine/WORK_DECISION_V01.md). Operational events and stable identifiers do not imply a canonical domain-model fact. H starts in advisory/shadow mode; no semantic runtime dependency, extra service/database, or mandatory employee field. Full Level 2-5 application remains deferred.
+
 ## Current release scope
 - Existing DICE account, organization, authentication and messaging authority; no separate Task employee account or legacy sample import.
 - One PostgreSQL database, one company at first; additive module-owned schemas. Stable task/project IDs, direct user FKs, explicit project membership, task-specific visibility.

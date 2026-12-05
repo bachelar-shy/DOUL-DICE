@@ -102,6 +102,9 @@ function initDedicatedChatWindow(){
    if((event.ctrlKey||event.metaKey)&&['g','k','arrowup','arrowdown'].includes(event.key.toLowerCase()))event.stopImmediatePropagation()
   },true);
   if(!window.opener)return;
+  // A new popup can inherit the opener's tab storage; establish its own
+  // session only through the existing authenticated popup handshake.
+  clearSavedWebSession();
   const channel=new MessageChannel();
   const timeout=setTimeout(()=>channel.port1.close(),8000);
   channel.port1.onmessage=async event=>{

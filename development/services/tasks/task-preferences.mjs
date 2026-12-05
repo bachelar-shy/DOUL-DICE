@@ -14,7 +14,7 @@ export async function loadTaskPreferences(c,actor,categoryIds){
 }
 export async function mutatePreference(c,actor,operation,d,{item,category,bump}){
  if(operation==='template_save'){
-  const row=await item(c,id(d.task_id),actor);if(row.owner_id!==actor||row.assignment)throw fail(403,'Task access unavailable');
+  const row=await item(c,id(d.task_id),actor);if(row.owner_id!==actor||row.assignment||row.requesterCheck)throw fail(403,'Task access unavailable');
   if((await c.query('SELECT 1 FROM dice_tasks.message_links WHERE item_id=$1',[row.id])).rowCount)throw fail(403,'Message-linked tasks cannot be templates');
   await category(c,row.category_id,actor,{write:true});
   await c.query('INSERT INTO dice_tasks.templates(owner_id,category_id,name,title,kind) VALUES($1,$2,$3,$4,$5) ON CONFLICT(owner_id,name) DO UPDATE SET category_id=excluded.category_id,title=excluded.title,kind=excluded.kind',[actor,row.category_id,text(d.name,60),row.title,row.kind]);

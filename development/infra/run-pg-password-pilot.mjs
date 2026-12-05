@@ -9,6 +9,7 @@ import {localTranslationProvider} from '../services/translation.mjs';
 import {createPostgresMeetings} from '../services/postgres-meetings.mjs';
 import {createLiveKitMedia} from '../services/meeting-media.mjs';
 import {createRecordingReader} from '../services/recording-reader.mjs';
+import {createPostgresTasks} from '../services/tasks/postgres-tasks.mjs';
 const file=resolve(process.argv[2]||'');
 if(process.argv.length!==3||!(await stat(file)).isFile()||((await stat(file)).mode&0o077))throw Error('Private runtime configuration required');
 const cfg=JSON.parse(await readFile(file,'utf8'));
@@ -31,8 +32,13 @@ try{
  meetings=createPostgresMeetings(pool,{media:createLiveKitMedia(opts),recordingReader,createGroupInTransaction:core.createMeetingGroupInTransaction});}catch(e){if(e.code!=='ENOENT')throw e;}
  // Owner superseded the sample SQLite pilot. Never activate it in runtime.
  if(cfg.tasksSample!==undefined)throw Error('Sample Tasks pilot retired; native PostgreSQL Tasks release is pending');
+ if(cfg.nativeTasks!==undefined&&typeof cfg.nativeTasks!=='boolean')throw Error('Invalid native Tasks enablement');
+ if(cfg.tasksRecurrence!==undefined&&typeof cfg.tasksRecurrence!=='boolean')throw Error('Invalid recurrence enablement');
+ if(cfg.nativeTasks===true&&cfg.domainAdmin!==true)throw Error('Native Tasks require domain administration');
+ const nativeTasks=cfg.nativeTasks===true?createPostgresTasks(pool,{recurrenceScheduler:cfg.tasksRecurrence===true}):null;
+ if(nativeTasks&&!await nativeTasks.ready())throw Error('Native Tasks migration not ready');
  const ready=(await pool.query("SELECT to_regclass('dice_governance') IS NOT NULL AS ready")).rows[0].ready;
- svc=createDice({releaseVersion:ready?'0.0.26':null,meetingService:meetings,database:cfg.identity,mode:'pilot',port:cfg.port,uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:cfg.domainAdmin===true});
+ svc=createDice({releaseVersion:ready?(nativeTasks?'0.0.28':'0.0.26'):null,nativeTasks,meetingService:meetings,database:cfg.identity,mode:'pilot',port:cfg.port,uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:cfg.domainAdmin===true});
  const base=await svc.start();
  console.log(JSON.stringify({status:'ready',base,mode:'existing-password-pilot',backend:'postgres',identity:'local-password-verifier'}));
  for(const s of ['SIGINT','SIGTERM'])process.once(s,async()=>{await stop();process.exit(0)});

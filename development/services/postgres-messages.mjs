@@ -82,6 +82,15 @@ async function filesFor(c,id,bytes=false){
  if(bytes)for(const row of rows)verifyBytes(row);
  return rows;
 }
+// Reuse the message and download authorization boundary for task provenance.
+ // The inventory hash is an observed content version, not a new document ID
+ // or a statement of technical approval. Bytes are verified by the normal
+ // download path, never duplicated into the task database.
+export async function taskAttachmentVersions(c,room,actor,id,{expectedRevision}={}){
+ await authorizeTaskSource(c,room,actor,id,{expectedRevision});
+ await assertAttachmentRead(c);
+ return filesFor(c,id,false)
+}
 // History and event cursors must remain readable when a stored attachment is damaged.
 async function projectFiles(c,id){
  let expected;

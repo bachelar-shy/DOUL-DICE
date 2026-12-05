@@ -1,6 +1,22 @@
 // All visible interface labels (not user messages) use this local dictionary.
 // Language/theme preferences belong to this browser; no third-party translation.
 const translations={
+"Archived project: read only":["\ubcf4\uad00 \ud504\ub85c\uc81d\ud2b8: \uc77d\uae30 \uc804\uc6a9", "D\u1ef1 \u00e1n l\u01b0u tr\u1eef: ch\u1ec9 \u0111\u1ecdc"],
+
+ "Cancelled task request":["\ucde8\uc18c\ub41c \uc5c5\ubb34 \uc9c0\uc2dc", "Y\u00eau c\u1ea7u c\u00f4ng vi\u1ec7c \u0111\u00e3 h\u1ee7y"],
+ "Declined task request":["\uac70\uc808\ub41c \uc5c5\ubb34 \uc9c0\uc2dc", "Y\u00eau c\u1ea7u c\u00f4ng vi\u1ec7c b\u1ecb t\u1eeb ch\u1ed1i"],
+ "Cancel task request":["\uc5c5\ubb34 \uc9c0\uc2dc \ucde8\uc18c", "H\u1ee7y y\u00eau c\u1ea7u c\u00f4ng vi\u1ec7c"],
+ "Decline task request":["\uc5c5\ubb34 \uc9c0\uc2dc \uac70\uc808", "T\u1eeb ch\u1ed1i y\u00eau c\u1ea7u c\u00f4ng vi\u1ec7c"],
+ "Possible existing task":["\uae30\uc874 \uc5c5\ubb34 \uc911\ubcf5 \uac00\ub2a5\uc131", "C\u00f3 th\u1ec3 tr\u00f9ng c\u00f4ng vi\u1ec7c hi\u1ec7n c\u00f3"],
+ "Duplicate review limited":["\uc911\ubcf5 \uac80\ud1a0 \ubc94\uc704 \uc81c\ud55c", "Ph\u1ea1m vi ki\u1ec3m tra tr\u00f9ng c\u00f3 gi\u1edbi h\u1ea1n"],
+ "Task event requester_check_created":["\uc694\uccad\uc790 \ud655\uc778\uc5c5\ubb34 \uc0dd\uc131", "T\u1ea1o c\u00f4ng vi\u1ec7c theo d\u00f5i c\u1ee7a ng\u01b0\u1eddi y\u00eau c\u1ea7u"],
+ "Task event assignment_cancel":["\uc5c5\ubb34 \uc9c0\uc2dc \ucde8\uc18c", "H\u1ee7y y\u00eau c\u1ea7u c\u00f4ng vi\u1ec7c"],
+ "Task event assignment_decline":["\uc5c5\ubb34 \uc9c0\uc2dc \uac70\uc808", "T\u1eeb ch\u1ed1i y\u00eau c\u1ea7u c\u00f4ng vi\u1ec7c"],
+
+ "Source file versions":["\uc6d0\ubcf8 \ud30c\uc77c \ubc84\uc804", "Phi\u00ean b\u1ea3n t\u1ec7p ngu\u1ed3n"],
+ "Observed attachment version":["\uae30\ub85d\ub41c \ucca8\ubd80\ud30c\uc77c \ubc84\uc804", "Phi\u00ean b\u1ea3n t\u1ec7p \u0111\u00ednh k\u00e8m \u0111\u00e3 ghi nh\u1eadn"],
+ "Task event recurrence_generated":["\ubc18\ubcf5 \uc5c5\ubb34 \uc790\ub3d9 \uc0dd\uc131", "T\u1ef1 \u0111\u1ed9ng t\u1ea1o c\u00f4ng vi\u1ec7c l\u1eb7p"],
+
  "Task note for AI review":["\uc778\uacf5\uc9c0\ub2a5 \ubd84\uc11d\uc6a9 \uc5c5\ubb34 \uba54\ubaa8", "Ghi ch\u00fa c\u00f4ng vi\u1ec7c cho AI"],
  "Analyze draft":["\uc5c5\ubb34 \ucd08\uc548 \ubd84\uc11d", "Ph\u00e2n t\u00edch b\u1ea3n nh\u00e1p"],
  "Analyzing draft":["\ucd08\uc548 \ubd84\uc11d \uc911", "\u0110ang ph\u00e2n t\u00edch b\u1ea3n nh\u00e1p"],

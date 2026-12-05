@@ -18,7 +18,8 @@ export async function nativeTasksRoute(tasks,{actor,method,url,body}){
   if(!d||typeof d.action!=='string'||!d.data||typeof d.data!=='object'||Array.isArray(d.data))throw Object.assign(Error('Invalid task request'),{status:400});
   return tasks.command(actor,d.action,d.data,d.sources);
  }
- if(method==='POST'&&path==='/api/admin/tasks/projects')return tasks.createProject(actor,await body());
+ if(method==='POST'&&path==='/api/admin/tasks/categories'){const d=await body();return d?.id?tasks.updateCategory(actor,d):tasks.createCategory(actor,d)}
+ if(method==='POST'&&path==='/api/admin/tasks/projects'){const d=await body();return d?.id?tasks.updateProject(actor,d):tasks.createProject(actor,d)}
  if(method==='POST'&&path==='/api/admin/tasks/membership')return tasks.setProjectMembership(actor,await body());
  throw Object.assign(Error('Not found'),{status:404});
 }
