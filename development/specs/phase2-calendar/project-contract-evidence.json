@@ -1,0 +1,26 @@
+{
+  "baseline": "1b4a5ad67b5a178e08bd6893bab7dac03e0c875f",
+  "common_contract_version": 1,
+  "source_hashes": {
+    "specs/projects/COMMON_PROJECT_CONTRACT_V1.md": "381a65b495b2aedde1f565c010ea793d2e599a310817367185fe11c1b9c0f1ba",
+    "services/projects/registry.mjs": "a0132d802590a150fc41806e59355442d79fd8d8b48d27e3377df053f5424e65",
+    "services/projects/overview.mjs": "9aeae41bd8a85acfd4692b80efb3a745708d29a63a089f74ed2f0a7974f6f3b9",
+    "services/projects/relations.mjs": "3cc6d8ed2ff55ef1b69cff2b467bfa7d7847c74dd9365729861ce8b703a2fdc3"
+  },
+  "common_source_status": "uncommitted integration worktree; read/import only",
+  "fixture_test_groups": [
+    "IP01",
+    "IP02",
+    "JP01",
+    "JP02",
+    "IP03",
+    "K01",
+    "DP01",
+    "DP02",
+    "DP03",
+    "K04",
+    "K02",
+    "K03"
+  ],
+  "production_writes": false
+}

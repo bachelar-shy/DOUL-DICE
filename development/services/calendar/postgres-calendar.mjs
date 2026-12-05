@@ -11,7 +11,7 @@ async function account(c,id){if(typeof id!=='string'||!await one(c,'SELECT 1 FRO
 async function project(c,id,actor,write=false){if(!id)return;const p=await one(c,'SELECT p.archived_at,m.role FROM dice_tasks.projects p JOIN dice_tasks.project_members m ON m.project_id=p.id WHERE p.id=$1 AND m.user_id=$2',[id,actor]);if(!p||write&&p.archived_at)throw denied()}
 async function permission(c,r,actor,write=false){await project(c,r.project_id,actor,write);if(r.archived_at)throw missing();if(r.owner_id===actor)return 'manage';const g=await one(c,'SELECT permission FROM dice_calendar.calendar_grants WHERE calendar_id=$1 AND user_id=$2 AND revoked_at IS NULL',[r.id,actor]);return g?.permission??null}
 async function calendar(c,id,actor,write=false){const r=await one(c,'SELECT * FROM dice_calendar.calendars WHERE id=$1'+(write?' FOR UPDATE':''),[uuid(id)]);if(!r)throw missing();const p=await permission(c,r,actor,write);if(!p)throw missing();return {r,p}}
-async function loadEvent(c,id,actor,write=false){
+export async function loadEvent(c,id,actor,write=false){
  const initial=await one(c,'SELECT calendar_id FROM dice_calendar.events WHERE id=$1',[uuid(id)]);if(!initial)throw missing();
  // Calendar lock serializes edits and grant changes. Revalidate after lock acquisition.
  const cal=await one(c,'SELECT * FROM dice_calendar.calendars WHERE id=$1'+(write?' FOR UPDATE':''),[initial.calendar_id]);if(!cal||cal.archived_at)throw missing();

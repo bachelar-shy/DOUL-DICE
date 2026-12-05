@@ -1132,5 +1132,20 @@
         "I11"
       ]
     }
-  ]
+  ],
+  "project_integration": {
+    "status": "initial implementation and shared fixture verified; live host not mounted",
+    "completed_subsets": [
+      "canonical UUID / inherited and explicit links",
+      "multiple projects / audit / revision / ACL",
+      "native project overview adapter",
+      "read-only Task milestone projection",
+      "decision source adapter"
+    ],
+    "remaining": [
+      "recurrence occurrence / deliverable / meeting links",
+      "calendar project UI / live auth and integrated runtime",
+      "external calendar and remaining prior milestones"
+    ]
+  }
 }
