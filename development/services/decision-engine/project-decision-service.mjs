@@ -1,0 +1,83 @@
+import {createHash} from 'node:crypto';
+import {withPgTransaction} from '../postgres-workspace.mjs';
+import {classifyProjectEvidence,summarizeProjectEvidence,PROJECT_RULESET,PROJECT_MODEL} from './project-identification.mjs';
+const fail=(status,message)=>Object.assign(Error(message),{status});
+const bad=()=>fail(400,'Invalid project decision request');
+const missing=()=>fail(404,'Project decision unavailable');
+const conflict=()=>fail(409,'Project decision changed; review again');
+const one=async(c,q,p=[])=>(await c.query(q,p)).rows[0]??null;
+const uuid=v=>{if(typeof v!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(v))throw bad();return v.toLowerCase()};
+const number=(v,min=0)=>{if(!Number.isSafeInteger(v)||v<min)throw bad();return v};
+const digest=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
+const ref=v=>{
+ if(!v||!['messenger','mail','calendar','meetings','tasks'].includes(v.module)||typeof v.object_id!=='string'||!v.object_id.trim()||v.object_id.length>200)throw bad();
+ return {module:v.module,object_id:v.module==='messenger'?v.object_id:uuid(v.object_id),revision:number(v.revision,v.module==='messenger'?0:1)}
+};
+export function createProjectDecisionService(pool,{assertProjectAccess,loadSource,loadMetadata=async()=>({})}={}){
+ if(typeof assertProjectAccess!=='function'||typeof loadSource!=='function'||typeof loadMetadata!=='function')throw new TypeError('Trusted source and project adapters required');
+ const tx=fn=>withPgTransaction(pool,fn,{isolation:'SERIALIZABLE'});
+ const access=(c,p,a,write=false)=>assertProjectAccess(c,p,a,{write});
+ async function evidence(c,actor,r){
+  await access(c,null,actor);
+  const s=await loadSource(c,actor,r);
+  if(!s||s.module!==r.module||s.object_id!==r.object_id)throw missing();
+  if(s.revision!==r.revision)throw conflict();
+  if(typeof s.text!=='string'||s.text.length>20000)throw fail(422,'Source evidence unsupported');
+  return {text:s.text,hash:digest([r,s.text])}
+ }
+ async function authorized(c,actor){
+  const {rows}=await c.query('SELECT p.id,p.code,p.name,p.revision FROM dice_tasks.projects p JOIN dice_tasks.project_members m ON m.project_id=p.id AND m.user_id=$1 WHERE p.archived_at IS NULL ORDER BY p.id LIMIT 201',[actor]);
+  if(rows.length>200)throw fail(422,'Narrow authorized project scope');
+  const out=[];for(const p of rows){const current=await access(c,p.id,actor,true);out.push({id:p.id,code:current.code,name:current.name,revision:Number(current.revision)})}
+  // Metadata is a server-owned adapter restricted to these authorized IDs.
+  const metadata=await loadMetadata(c,actor,out.map(p=>p.id));
+  if(!metadata||typeof metadata!=='object'||Array.isArray(metadata))throw fail(503,'Project metadata unavailable');
+  return out.map(p=>{const m=Object.hasOwn(metadata,p.id)?metadata[p.id]:{};if(!m||typeof m!=='object')throw fail(503,'Project metadata unavailable');return {...p,aliases:m.aliases??[],clients:m.clients??[],people:m.people??[],metadata_revision:typeof m.revision==='string'?m.revision.slice(0,100):null}})
+ }
+ async function run(c,actor,id,write=false){
+  await access(c,null,actor);const r=await one(c,'SELECT * FROM dice_project_decision.runs WHERE id=$1 AND actor_id=$2'+(write?' FOR UPDATE':''),[uuid(id),actor]);if(!r)throw missing();
+  const source={module:r.source_module,object_id:r.source_id,revision:Number(r.source_revision)},s=await evidence(c,actor,source);if(s.hash!==r.source_hash)throw conflict();return {r,source}
+ }
+ async function view(c,actor,id){
+  const {r,source}=await run(c,actor,id);
+  const {rows}=await c.query('SELECT * FROM dice_project_decision.candidates WHERE run_id=$1 ORDER BY score DESC,project_id',[id]);
+  const candidates=[];for(const p of rows){try{const current=await access(c,p.project_id,actor);if(current.archived_at)continue;candidates.push({project_id:p.project_id,project_revision:Number(p.project_revision),current_project_revision:Number(current.revision),score:p.score,evidence:p.evidence,metadata_revision:p.metadata_revision})}catch(e){if(![403,404].includes(e.status))throw e}}
+  const {rows:reviews}=await c.query('SELECT id,revision,outcome,created_at FROM dice_project_decision.reviews WHERE run_id=$1 ORDER BY revision',[id]);
+  const history=[];for(const v of reviews){
+   const {rows:ps}=await c.query('SELECT project_id,project_revision FROM dice_project_decision.review_projects WHERE review_id=$1 ORDER BY project_id',[v.id]);const selected=[];
+   for(const p of ps){try{const current=await access(c,p.project_id,actor);if(!current.archived_at)selected.push({project_id:p.project_id,project_revision:Number(p.project_revision)})}catch(e){if(![403,404].includes(e.status))throw e}}
+   if(v.outcome==='selected'&&!selected.length)continue;
+   history.push({revision:Number(v.revision),outcome:v.outcome,selected_projects:selected,at:new Date(v.created_at).toISOString()})
+  }
+  return {id,source,ruleset:r.ruleset,model_version:r.model_version,score_type:'uncalibrated_evidence_rank',revision:Number(r.revision),assessment:summarizeProjectEvidence(candidates).assessment,candidates,review_history:history,requires_review:true,may_mutate:false}
+ }
+ return Object.freeze({
+  async propose(actor,sourceInput,operationId){return tx(async c=>{
+   const source=ref(sourceInput),op=uuid(operationId),s=await evidence(c,actor,source);
+   await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['project-decision:'+actor+':'+op]);
+   const prior=await one(c,'SELECT * FROM dice_project_decision.runs WHERE actor_id=$1 AND operation_id=$2',[actor,op]);
+   if(prior){if(prior.source_module!==source.module||prior.source_id!==source.object_id||Number(prior.source_revision)!==source.revision||prior.source_hash!==s.hash)throw conflict();return view(c,actor,prior.id)}
+   const classified=classifyProjectEvidence({text:s.text,candidates:await authorized(c,actor)});
+   const r=await one(c,'INSERT INTO dice_project_decision.runs(actor_id,operation_id,source_module,source_id,source_revision,source_hash,ruleset,model_version) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',[actor,op,source.module,source.object_id,source.revision,s.hash,PROJECT_RULESET,PROJECT_MODEL]);
+   for(const p of classified.candidates)await c.query('INSERT INTO dice_project_decision.candidates(run_id,project_id,project_revision,score,evidence,metadata_revision) VALUES($1,$2,$3,$4,$5,$6)',[r.id,p.project_id,p.project_revision,p.score,JSON.stringify(p.evidence),p.metadata_revision]);
+   return view(c,actor,r.id)
+  })},
+  get:(actor,id)=>tx(c=>view(c,actor,uuid(id))),
+  async review(actor,id,input,operationId){return tx(async c=>{
+   const op=uuid(operationId);await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['project-review:'+actor+':'+op]);const {r}=await run(c,actor,id,true);
+   if(!input||!['selected','unassigned','deferred'].includes(input.outcome)||!Array.isArray(input.selected_projects)||input.selected_projects.length>20)throw bad();
+   const selected=input.selected_projects.map(x=>({project_id:uuid(x.project_id),project_revision:number(x.project_revision,1)})).sort((a,b)=>a.project_id.localeCompare(b.project_id));
+   if(new Set(selected.map(x=>x.project_id)).size!==selected.length||(input.outcome==='selected')!==(selected.length>0))throw bad();
+   const expected=number(input.expected_revision,1),fp=digest([id,expected,input.outcome,selected]);
+   const prior=await one(c,'SELECT run_id,fingerprint FROM dice_project_decision.reviews WHERE actor_id=$1 AND operation_id=$2',[actor,op]);
+   if(prior){if(prior.run_id!==id||prior.fingerprint!==fp)throw conflict();return view(c,actor,id)}
+   if(Number(r.revision)!==expected)throw conflict();
+   for(const p of selected){const current=await access(c,p.project_id,actor,true);if(Number(current.revision)!==p.project_revision)throw conflict()}
+   const v=await one(c,'INSERT INTO dice_project_decision.reviews(run_id,actor_id,operation_id,revision,outcome,fingerprint) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',[id,actor,op,expected+1,input.outcome,fp]);
+   for(const p of selected)await c.query('INSERT INTO dice_project_decision.review_projects(review_id,project_id,project_revision) VALUES($1,$2,$3)',[v.id,p.project_id,p.project_revision]);
+   await c.query("UPDATE dice_project_decision.runs SET state='reviewed',revision=revision+1 WHERE id=$1",[id]);
+   // A reviewed suggestion is not an approved project association or native write.
+   return view(c,actor,id)
+  })}
+ })
+}
