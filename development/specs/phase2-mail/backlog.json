@@ -1789,5 +1789,19 @@
       "project UI / live auth and integrated runtime",
       "remaining prior milestones"
     ]
+  },
+  "increment_03": {
+    "status": "implemented and fixture verified, not live activation",
+    "completed_subsets": [
+      "multi-target sharing and notes",
+      "batch transaction rollback and per-target revoke",
+      "multi-target browser picker and note scope",
+      "card vs project/mailbox ACL"
+    ],
+    "remaining": [
+      "attachment and native detail viewer",
+      "production publisher and Mail Assistant delivery",
+      "reply/forward/provider connection"
+    ]
   }
 }

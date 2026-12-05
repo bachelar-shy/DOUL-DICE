@@ -37,10 +37,10 @@ async function storeDraft(c,id,n,data){const e=envelope(data.envelope),bodyText=
 async function roomAccess(c,room,actor,epoch){const r=await one(c,"SELECT r.kind,m.epoch FROM public.rooms r JOIN public.member_epochs m ON m.room_id=r.id WHERE r.id=$1 AND m.user_id=$2",[str(room,200),actor]);if(!r||r.epoch!==epoch)throw denied();if(await one(c,'SELECT 1 FROM public.group_policies WHERE room_id=$1 AND restrict_sharing=1',[room]))throw denied();return r}
 async function chatActive(c,room,actor,id){return !!await one(c,'SELECT 1 FROM public.messages m WHERE m.id=$1 AND m.room_id=$2 AND NOT EXISTS(SELECT 1 FROM public.message_recalls r WHERE r.message_id=m.id) AND NOT EXISTS(SELECT 1 FROM public.message_visibility v WHERE v.message_id=m.id AND v.user_id=$3)',[id,room,actor])}
 async function shared(c,id,actor){
- const x=await one(c,'SELECT t.*,s.source_message_id,s.source_version,s.actor_id FROM dice_mail.share_targets t JOIN dice_mail.shares s ON s.id=t.share_id JOIN dice_mail.share_grants g ON g.target_id=t.id AND g.user_id=$2 JOIN public.member_epochs e ON e.room_id=t.room_id AND e.user_id=g.user_id AND e.epoch=g.membership_epoch WHERE t.id=$1 AND t.revoked_at IS NULL AND g.revoked_at IS NULL',[uuid(id),actor]);if(!x||!await chatActive(c,x.room_id,actor,x.chat_message_id))throw missing();
+ const x=await one(c,'SELECT t.*,s.source_message_id,s.source_version,s.actor_id,COALESCE(to_jsonb(s)->>\'note\',\'\') AS note FROM dice_mail.share_targets t JOIN dice_mail.shares s ON s.id=t.share_id JOIN dice_mail.share_grants g ON g.target_id=t.id AND g.user_id=$2 JOIN public.member_epochs e ON e.room_id=t.room_id AND e.user_id=g.user_id AND e.epoch=g.membership_epoch WHERE t.id=$1 AND t.revoked_at IS NULL AND g.revoked_at IS NULL',[uuid(id),actor]);if(!x||!await chatActive(c,x.room_id,actor,x.chat_message_id))throw missing();
  if(await one(c,'SELECT 1 FROM public.group_policies WHERE room_id=$1 AND restrict_sharing=1',[x.room_id]))throw missing();
  const m=await one(c,'SELECT * FROM dice_mail.messages WHERE id=$1',[x.source_message_id]);try{await account(c,x.actor_id);const mb=await mailbox(c,m.mailbox_id,x.actor_id,'share');await account(c,mb.owner_id)}catch(e){if([403,404].includes(e.status))throw missing();throw e}const v=await version(c,m.id,x.source_version);
- return {targetId:id,chatMessageId:x.chat_message_id,roomId:x.room_id,...card(m,v),bodyText:v.body_text,revision:Number(x.revision)}
+ return {targetId:id,chatMessageId:x.chat_message_id,roomId:x.room_id,...card(m,v),bodyText:v.body_text,note:x.note,revision:Number(x.revision)}
 }
 async function getJob(c,id,actor){const j=await one(c,'SELECT j.*,d.mailbox_id FROM dice_mail.send_jobs j JOIN dice_mail.drafts d ON d.id=j.draft_id WHERE j.id=$1 AND j.actor_id=$2',[uuid(id),actor]);if(!j)throw missing();await mailbox(c,j.mailbox_id,actor,'send');return {jobId:j.id,draftId:j.draft_id,state:j.state,notBefore:iso(j.not_before),revision:Number(j.revision),fixtureOnly:true}}
 // Adapter contracts are intentionally not mounted in production. publishCard must perform
@@ -101,16 +101,42 @@ export function createPostgresMail(pool,{publishCard=null}={}){
   }),
   getNotification:(actor,id)=>read(actor,async c=>{const n=await one(c,"SELECT * FROM dice_mail.bot_notifications WHERE id=$1 AND user_id=$2 AND state='posted'",[uuid(id),actor]);if(!n||!await chatActive(c,n.room_id,actor,n.chat_message_id)||!await one(c,'SELECT 1 FROM public.members WHERE room_id=$1 AND user_id=$2',[n.room_id,actor]))throw missing();const {m}=await message(c,n.message_id,actor);return {...card(m,await version(c,m.id,n.source_version)),kind:'mail_assistant',notificationId:id,chatMessageId:n.chat_message_id}}),
   shareMail:(actor,id,data,op)=>tx(c=>command(c,actor,op,'mail.share',[id,data],async key=>{
-   const {mb,m}=await message(c,id,actor,'share',true);if(data.confirmScope!==true||data.sourceVersion!==1)throw bad('Review source scope');if(data.attachmentIds?.length||data.note||!Array.isArray(data.roomIds)||data.roomIds.length!==1)throw fail(422,'Only one target and plain mail card supported');
-   const roomId=data.roomIds[0];await roomAccess(c,roomId,actor,data.membershipEpoch);
-   const s=await one(c,'INSERT INTO dice_mail.shares(source_message_id,source_version,actor_id,operation_id) VALUES($1,1,$2,$3) RETURNING id',[id,actor,key]);
-   // Preallocate target ID so the typed link can be published atomically by the adapter.
-   const t=await one(c,'SELECT gen_random_uuid() AS id');const msg=await publish(c,{actor,roomId,membershipEpoch:data.membershipEpoch,kind:'mail_share',ref:t.id,fallback:'Shared email'});
-   await roomAccess(c,roomId,actor,data.membershipEpoch);
-   await c.query('INSERT INTO dice_mail.share_targets(id,share_id,room_id,chat_message_id) VALUES($1,$2,$3,$4)',[t.id,s.id,roomId,msg]);
-   await c.query('INSERT INTO dice_mail.share_grants(target_id,user_id,membership_epoch) SELECT $1,e.user_id,e.epoch FROM public.member_epochs e JOIN public.employee_profiles p ON p.user_id=e.user_id AND p.enabled=1 WHERE e.room_id=$2',[t.id,roomId]);
-   await activity(c,mb,actor,key,'mail.shared',{shareId:s.id,targetId:t.id,chatMessageId:msg,sourceVersion:1});await bump(c,(await c.query('SELECT user_id FROM public.members WHERE room_id=$1',[roomId])).rows.map(x=>x.user_id));return {ref:{id:t.id},value:{targetId:t.id,roomId,chatMessageId:msg}}
-  },async ref=>{const x=await shared(c,ref.id,actor);return {targetId:x.targetId,roomId:x.roomId,chatMessageId:x.chatMessageId}})),
+   const {mb}=await message(c,id,actor,'share',true);
+   if(data.confirmScope!==true||data.sourceVersion!==1)throw bad('Review source scope');
+   if(data.attachmentIds?.length)throw fail(422,'Attachments not implemented');
+   const note=str(data.note??'',2000,0);
+   let targets;
+   if(data.targets!==undefined){
+    if(data.roomIds!==undefined||data.membershipEpoch!==undefined||!Array.isArray(data.targets)||data.targets.length<1||data.targets.length>10)throw bad();
+    targets=data.targets.map(t=>({roomId:str(object(t).roomId,200),membershipEpoch:str(t.membershipEpoch,32)}));
+   }else{
+    if(!Array.isArray(data.roomIds)||data.roomIds.length!==1)throw bad('Provide an epoch for each target');
+    targets=[{roomId:str(data.roomIds[0],200),membershipEpoch:str(data.membershipEpoch,32)}]
+   }
+   if(new Set(targets.map(t=>t.roomId)).size!==targets.length||targets.some(t=>!/^[a-f0-9]{32}$/.test(t.membershipEpoch)))throw bad();
+   targets.sort((a,b)=>a.roomId.localeCompare(b.roomId));
+   for(const t of targets)await roomAccess(c,t.roomId,actor,t.membershipEpoch);
+   if(note&&!await one(c,"SELECT 1 FROM information_schema.columns WHERE table_schema='dice_mail' AND table_name='shares' AND column_name='note'"))throw fail(503,'Share notes unavailable');
+   const s=note?await one(c,'INSERT INTO dice_mail.shares(source_message_id,source_version,actor_id,operation_id,note) VALUES($1,1,$2,$3,$4) RETURNING id',[id,actor,key,note]):await one(c,'INSERT INTO dice_mail.shares(source_message_id,source_version,actor_id,operation_id) VALUES($1,1,$2,$3) RETURNING id',[id,actor,key]);
+   const results=[];
+   // Atomic batch: if any target fails, all cards, grants and receipts roll back.
+   for(const t of targets){
+    const target=await one(c,'SELECT gen_random_uuid() AS id');
+    const msg=await publish(c,{actor,roomId:t.roomId,membershipEpoch:t.membershipEpoch,kind:'mail_share',ref:target.id,fallback:'Shared email'});
+    await roomAccess(c,t.roomId,actor,t.membershipEpoch);
+    await c.query('INSERT INTO dice_mail.share_targets(id,share_id,room_id,chat_message_id) VALUES($1,$2,$3,$4)',[target.id,s.id,t.roomId,msg]);
+    await c.query('INSERT INTO dice_mail.share_grants(target_id,user_id,membership_epoch) SELECT $1,e.user_id,e.epoch FROM public.member_epochs e JOIN public.employee_profiles p ON p.user_id=e.user_id AND p.enabled=1 WHERE e.room_id=$2',[target.id,t.roomId]);
+    results.push({targetId:target.id,roomId:t.roomId,chatMessageId:msg});
+   }
+   await activity(c,mb,actor,key,'mail.shared',{shareId:s.id,targets:results,sourceVersion:1,hasNote:!!note});
+   const members=(await c.query('SELECT DISTINCT user_id FROM public.members WHERE room_id=ANY($1::text[])',[targets.map(t=>t.roomId)])).rows;
+   await bump(c,members.map(x=>x.user_id));
+   return {ref:{ids:results.map(t=>t.targetId),shareId:s.id},value:{shareId:s.id,targets:results,...(results.length===1?results[0]:{})}}
+  },async ref=>{
+   const results=[];
+   for(const id of ref.ids??[ref.id]){const x=await shared(c,id,actor);results.push({targetId:x.targetId,roomId:x.roomId,chatMessageId:x.chatMessageId})}
+   return {shareId:ref.shareId??null,targets:results,...(results.length===1?results[0]:{})}
+  })),
   getSharedMail:(actor,id)=>read(actor,c=>shared(c,id,actor)),
   revokeShare:(actor,id,data,op)=>tx(c=>command(c,actor,op,'mail.revoke',[id,data],async key=>{
    const t=await one(c,'SELECT t.*,s.actor_id,s.source_message_id FROM dice_mail.share_targets t JOIN dice_mail.shares s ON s.id=t.share_id WHERE t.id=$1 FOR UPDATE OF t',[uuid(id)]);if(!t||t.actor_id!==actor)throw missing();if(t.revoked_at||rev(data.expectedRevision)!==Number(t.revision))throw conflict();

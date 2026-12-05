@@ -16,23 +16,38 @@ export function renderMailCard(value,{locale='en',onOpen,onShare,onMore}={}){
  const title=button(value.subject||t.preview,()=>onOpen?.(value),'dm-card-title');title.disabled=!onOpen;
  const inner=node('div',undefined,'dm-card-inner'),preview=node('p',value.preview??'','dm-card-preview'),meta=node('div',undefined,'dm-card-meta');
  meta.append(node('span',t.from+': '+(value.sender??'')),node('time',stamp(value.receivedAt,locale)));
- inner.append(preview,meta);card.append(title,inner);
+ inner.append(preview,meta);card.append(title,inner);if(value.note)card.append(node('p',value.note,'dm-card-note'));
  if(onShare||onMore){const actions=node('div',undefined,'dm-card-actions');if(onShare)actions.append(button(t.share,()=>onShare(value)));if(onMore)actions.append(button('…',()=>onMore(value),'dm-card-more'));card.append(actions)}
  return card
 }
-// First increment: one eligible chat target. Target IDs and membership epochs come
-// from the existing host room catalog, never guessed or inferred from email recipients.
+// Up to ten explicitly selected eligible targets. No inferred recipient mapping.
 export function openMailSharePicker(root,{message,api,targets,locale='en',onShared=()=>{}}){
  const t=labels[locale]??labels.en;
- const copy=locale==='ko'?{target:'공유 대상',selected:'선택된 대상',search:'채팅방 검색',scope:'선택한 이메일 본문을 이 채팅방에 공유합니다.'}:locale==='vi'?{target:'Người nhận',selected:'Đã chọn',search:'Tìm cuộc trò chuyện',scope:'Chia sẻ nội dung thư đã chọn vào cuộc trò chuyện.'}:{target:'Share to',selected:'Selected chat',search:'Search chats',scope:'Share the selected email content with this chat.'};
- const d=node('dialog',undefined,'dm-share-picker'),h=node('h3',t.share),search=node('input'),columns=node('div',undefined,'dm-share-columns'),list=node('div',undefined,'dm-share-list'),selected=node('div',undefined,'dm-share-selected'),preview=node('p',message.subject,'dm-share-subject'),footer=node('footer'),error=node('p',undefined,'dm-error');
+ const copy=locale==='ko'?{target:'공유 대상',selected:'선택된 대상',search:'채팅방 검색',scope:'선택한 채팅방에 이메일을 공유합니다.',note:'메시지 남기기',retry:'공유 결과를 확인할 수 없습니다. 동일한 요청을 다시 시도하세요.'}:locale==='vi'?{target:'Người nhận',selected:'Đã chọn',search:'Tìm cuộc trò chuyện',scope:'Chia sẻ thư vào các cuộc trò chuyện đã chọn.',note:'Để lại tin nhắn',retry:'Không xác nhận được kết quả. Thử lại cùng yêu cầu.'}:{target:'Share to',selected:'Selected chats',search:'Search chats',scope:'Share the email with the selected chats.',note:'Leave a message',retry:'Could not confirm the result. Retry the same request.'};
+ const d=node('dialog',undefined,'dm-share-picker'),h=node('h3',t.share),search=node('input'),columns=node('div',undefined,'dm-share-columns'),list=node('div',undefined,'dm-share-list'),selected=node('div',undefined,'dm-share-selected'),preview=node('p',message.subject,'dm-share-subject'),footer=node('footer'),error=node('p',undefined,'dm-error'),note=node('textarea');
  error.setAttribute('role','alert');search.type='search';search.placeholder=copy.search;search.setAttribute('aria-label',copy.search);
- let chosen=null,busy=false,operationId=crypto.randomUUID();
- const send=button(t.share,async()=>{if(!chosen||busy)return;busy=true;send.disabled=true;cancel.disabled=true;error.textContent='';try{const result=await api('POST','/mail/messages/'+message.id+'/shares',{sourceVersion:message.sourceVersion,roomIds:[chosen.id],membershipEpoch:chosen.membershipEpoch,confirmScope:true},{idempotencyKey:operationId});d.close();onShared(result)}catch{busy=false;send.disabled=false;cancel.disabled=false;error.textContent=t.invalid}},'dm-primary');
- const cancel=button(t.cancel,()=>d.close());send.disabled=true;
- function draw(){list.replaceChildren(node('h4',copy.target));for(const v of targets.filter(x=>x.name.toLocaleLowerCase().includes(search.value.toLocaleLowerCase()))){const l=node('label',undefined,'dm-share-option'),input=node('input');input.type='checkbox';input.checked=chosen?.id===v.id;input.disabled=busy;input.onchange=()=>{chosen=input.checked?v:null;operationId=crypto.randomUUID();draw()};l.append(input,node('span',v.name));list.append(l)}
-  selected.replaceChildren(node('h4',copy.selected));if(chosen)selected.append(button(chosen.name+' ×',()=>{if(!busy){chosen=null;operationId=crypto.randomUUID();draw()}}));send.disabled=!chosen||busy}
- search.oninput=draw;columns.append(list,selected);footer.append(cancel,send);d.append(h,search,columns,preview,node('p',copy.scope,'dm-hint'),error,footer);root.append(d);d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();draw();return d
+ note.placeholder=copy.note;note.setAttribute('aria-label',copy.note);note.maxLength=2000;note.rows=2;
+ const chosen=new Map();let busy=false,submitted=false,operationId=crypto.randomUUID(),payload=null;
+ const send=button(t.share,async()=>{
+  if(!chosen.size||busy)return;
+  if(!submitted){payload={sourceVersion:message.sourceVersion,targets:[...chosen.values()].map(x=>({roomId:x.id,membershipEpoch:x.membershipEpoch})),note:note.value,confirmScope:true};submitted=true}
+  busy=true;cancel.disabled=true;error.textContent='';draw();
+  try{const result=await api('POST','/mail/messages/'+message.id+'/shares',payload,{idempotencyKey:operationId});d.close();onShared(result)}
+  catch{busy=false;cancel.disabled=false;error.textContent=copy.retry;draw()}
+ },'dm-primary');
+ const cancel=button(t.cancel,()=>d.close());
+ function draw(){
+  list.replaceChildren(node('h4',copy.target));
+  for(const v of targets.filter(x=>x.name.toLocaleLowerCase().includes(search.value.toLocaleLowerCase()))){
+   const l=node('label',undefined,'dm-share-option'),input=node('input');input.type='checkbox';input.checked=chosen.has(v.id);input.disabled=submitted||!input.checked&&chosen.size>=10;
+   input.onchange=()=>{if(input.checked&&chosen.size<10)chosen.set(v.id,v);else if(!input.checked)chosen.delete(v.id);draw()};
+   l.append(input,node('span',v.name));list.append(l)
+  }
+  selected.replaceChildren(node('h4',copy.selected+' ('+chosen.size+'/10)'));
+  for(const v of chosen.values()){const b=button(v.name+' ×',()=>{if(!submitted){chosen.delete(v.id);draw()}});b.disabled=submitted;selected.append(b)}
+  note.disabled=submitted;send.disabled=!chosen.size||busy
+ }
+ search.oninput=draw;columns.append(list,selected);footer.append(cancel,send);d.append(h,search,columns,preview,node('p',copy.scope,'dm-hint'),note,error,footer);root.append(d);d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();draw();return d
 }
 export function mountMail(root,{api,locale='en',onShare=null}){
  const t=labels[locale]??labels.en;

@@ -17,7 +17,7 @@ try{
  const port=(await run('docker',['port',name,'5432/tcp'])).stdout.trim();assert.match(port,/^127\.0\.0\.1:\d+$/);
  pool=new Pool({host:'127.0.0.1',port:Number(port.split(':')[1]),database:'dice_mail_fixture',user:'postgres',password,max:8,connectionTimeoutMillis:2000});pool.on('error',()=>{});
  for(let i=0;;i++){try{await pool.query('SELECT 1');break}catch(e){if(i>=60)throw e;await new Promise(r=>setTimeout(r,250))}}
- for(const f of ['compatibility-schema-v15','core-schema-v16','workspace-schema-v17','stream-notify-v18','meetings-schema-v1','tasks-schema-v1','tasks-schema-v2','tasks-schema-v3','tasks-schema-v4','mail-schema-v1'])await pool.query(await readFile(new URL('../infra/postgres/'+f+'.sql',import.meta.url),'utf8'));
+ for(const f of ['compatibility-schema-v15','core-schema-v16','workspace-schema-v17','stream-notify-v18','meetings-schema-v1','tasks-schema-v1','tasks-schema-v2','tasks-schema-v3','tasks-schema-v4','mail-schema-v1','mail-share-notes-v1'])await pool.query(await readFile(new URL('../infra/postgres/'+f+'.sql',import.meta.url),'utf8'));
  for(const [id,role] of [[a,'member'],[b,'member'],[d,'super_admin'],[f,'member']]){await pool.query('INSERT INTO public.users(id,name) VALUES($1,$1)',[id]);await pool.query('INSERT INTO public.employee_profiles(user_id,role) VALUES($1,$2)',[id,role])}
  await pool.query('INSERT INTO public.users(id,name) VALUES($1,$1)',[bot]);
  await pool.query("INSERT INTO public.rooms(id,name,kind,created_by) VALUES($1,'Fixture room','group',$3),($2,'Fixture bot room','direct',$3)",[room,botRoom,a]);
@@ -80,6 +80,34 @@ try{
  const r2=await s.shareMail(a,received.id,share,randomUUID());assert.equal((await s.getSharedMail(b,r2.targetId)).subject,input.subject);
  await s.revokeShare(a,r2.targetId,{expectedRevision:1},randomUUID());await rejects(s.getSharedMail(b,r2.targetId),404);
  await pool.query('INSERT INTO public.group_policies(room_id,restrict_sharing) VALUES($1,1)',[room]);await rejects(s.shareMail(a,received.id,share,randomUUID()),403);pass('J07 join/rejoin epoch isolation, revocation and room restriction');
+ // Independent rooms for multi-target isolation and rollback.
+ const mr1='fixture-multi-a',mr2='fixture-multi-b',mr3='fixture-multi-c';
+ for(const [rid,member] of [[mr1,b],[mr2,f],[mr3,d]]){
+  await pool.query("INSERT INTO public.rooms(id,name,kind,created_by) VALUES($1,$1,'group',$2)",[rid,a]);
+  await pool.query('INSERT INTO public.members(room_id,user_id) VALUES($1,$2),($1,$3)',[rid,a,member])
+ }
+ const target=async roomId=>({roomId,membershipEpoch:(await pool.query('SELECT epoch FROM public.member_epochs WHERE room_id=$1 AND user_id=$2',[roomId,a])).rows[0].epoch});
+ const target1=await target(mr1),target2=await target(mr2),target3=await target(mr3);
+ const multi={sourceVersion:1,targets:[target1,target2],note:'Fixture internal review',confirmScope:true},multiOp=randomUUID();
+ const batch=await s.shareMail(a,received.id,multi,multiOp),againBatch=await s.shareMail(a,received.id,multi,multiOp);
+ assert.deepEqual(batch,againBatch);assert.equal(batch.targets.length,2);assert.equal(new Set(batch.targets.map(t=>t.targetId)).size,2);
+ const t1=batch.targets.find(t=>t.roomId===mr1),t2=batch.targets.find(t=>t.roomId===mr2);
+ assert.equal((await s.getSharedMail(b,t1.targetId)).note,multi.note);assert.equal((await s.getSharedMail(f,t2.targetId)).note,multi.note);
+ await rejects(s.getSharedMail(f,t1.targetId),404);await rejects(s.getSharedMail(b,t2.targetId),404);
+ assert.ok(!JSON.stringify(await s.getSharedMail(b,t1.targetId)).includes('hidden@example.test'));
+ assert.equal((await pool.query('SELECT text FROM public.messages WHERE id=$1',[t1.chatMessageId])).rows[0].text,'Shared email');
+ await rejects(s.shareMail(a,received.id,{...multi,note:'different'},multiOp),409);
+ await rejects(s.shareMail(a,received.id,{...multi,targets:[target1,target1]},randomUUID()),400);
+ await rejects(s.shareMail(a,received.id,{...multi,targets:Array.from({length:11},(_,i)=>({roomId:'unused-'+i,membershipEpoch:target1.membershipEpoch}))},randomUUID()),400);
+ const count=async()=> (await pool.query('SELECT (SELECT count(*) FROM dice_mail.shares)::int AS shares,(SELECT count(*) FROM dice_mail.share_targets)::int AS targets,(SELECT count(*) FROM public.messages)::int AS messages')).rows[0];
+ const oldCount=await count();
+ await pool.query('INSERT INTO public.group_policies(room_id,restrict_sharing) VALUES($1,1)',[mr3]);
+ await rejects(s.shareMail(a,received.id,{...multi,targets:[target1,target3]},randomUUID()),403);assert.deepEqual(await count(),oldCount);
+ const broken=createPostgresMail(rolePool,{publishCard:async(c,r)=>{if(r.roomId===mr2)throw Object.assign(Error('fixture failure'),{status:503});return adapter(c,r)}});
+ const brokenOp=randomUUID();await rejects(broken.shareMail(a,received.id,multi,brokenOp),503);assert.deepEqual(await count(),oldCount);
+ const recovered=await s.shareMail(a,received.id,multi,brokenOp);assert.equal(recovered.targets.length,2);
+ await s.revokeShare(a,t1.targetId,{expectedRevision:1},randomUUID());await rejects(s.getSharedMail(b,t1.targetId),404);assert.equal((await s.getSharedMail(f,t2.targetId)).note,multi.note);
+ pass('J13 multi-target atomic publication, note scope, cap, duplicate prevention, rollback and independent revocation');
  const draftInput={mailboxId:mb,senderIdentityId:sender,envelope:{to:['to@example.test'],subject:'Fixture draft'},bodyText:'Draft body'};
  await rejects(s.createDraft(a,{...draftInput,senderIdentityId:otherSender},randomUUID()),403);
  const draft=await s.createDraft(a,draftInput,randomUUID());await rejects(s.getDraft(b,draft.id),404);
@@ -98,16 +126,18 @@ try{
  const fixture=await s.ingestFixture(mb,{...input,remoteMessageId:'browser-1',subject:'Browser fixture mail',bodyText:'<img src=x onerror=alert(1)> plain text'});
  const browserRoom='fixture-browser-share';await pool.query("INSERT INTO public.rooms(id,name,kind,created_by) VALUES($1,'Fixture browser share','group',$2)",[browserRoom,a]);await pool.query('INSERT INTO public.members(room_id,user_id) VALUES($1,$2),($1,$3)',[browserRoom,a,f]);
  const browserEpoch=(await pool.query('SELECT epoch FROM public.member_epochs WHERE room_id=$1 AND user_id=$2',[browserRoom,a])).rows[0].epoch;
- await withModuleBrowser({actor:a,route:x=>mailRoute(s,x),shareTargets:[{id:browserRoom,name:'Fixture browser share',membershipEpoch:browserEpoch}]},async(page,base)=>{
+ await withModuleBrowser({actor:a,route:x=>mailRoute(s,x),shareTargets:[{id:browserRoom,name:'Fixture browser share',membershipEpoch:browserEpoch},{id:mr2,name:'Fixture second chat',membershipEpoch:target2.membershipEpoch}]},async(page,base)=>{
   await page.goto(base);await page.getByRole('button',{name:/Browser fixture mail/}).waitFor();await page.getByRole('button',{name:/Browser fixture mail/}).click();
   await page.locator('.dm-reader h2').filter({hasText:'Browser fixture mail'}).waitFor();assert.equal(await page.locator('.dm-reader img').count(),0);assert.ok((await page.locator('.dm-body').textContent()).includes('<img'));
   assert.equal((await s.getMessage(a,fixture.id)).isRead,true);await page.getByRole('button',{name:'Mark unread',exact:true}).click();await page.getByRole('button',{name:'Mark read',exact:true}).waitFor();assert.equal((await s.getMessage(a,fixture.id)).isRead,false);
   await page.getByRole('button',{name:'Share to chat',exact:true}).click();const picker=page.locator('.dm-share-picker');await picker.waitFor();assert.equal(await picker.getByRole('button',{name:'Share to chat',exact:true}).isEnabled(),false);
   await picker.getByRole('checkbox',{name:'Fixture browser share'}).check();assert.equal(await picker.getByRole('button',{name:'Share to chat',exact:true}).isEnabled(),true);
   await picker.getByRole('checkbox',{name:'Fixture browser share'}).uncheck();assert.equal(await picker.getByRole('button',{name:'Share to chat',exact:true}).isEnabled(),false);
-  await picker.getByRole('checkbox',{name:'Fixture browser share'}).check();await picker.getByRole('button',{name:'Share to chat',exact:true}).click();await picker.waitFor({state:'hidden'});
-  await page.waitForFunction(()=>!!window.__lastShare?.targetId);
-  const targetId=await page.evaluate(()=>window.__lastShare.targetId);assert.equal((await s.getSharedMail(f,targetId)).subject,'Browser fixture mail');
+  await picker.getByRole('checkbox',{name:'Fixture browser share'}).check();await picker.getByRole('checkbox',{name:'Fixture second chat'}).check();
+  await picker.getByLabel('Leave a message').fill('Browser review note');
+  await picker.getByRole('button',{name:'Share to chat',exact:true}).click();await picker.waitFor({state:'hidden'});
+  await page.waitForFunction(()=>window.__lastShare?.targets?.length===2);
+  const targets=await page.evaluate(()=>window.__lastShare.targets);for(const target of targets){const card=await s.getSharedMail(f,target.targetId);assert.equal(card.subject,'Browser fixture mail');assert.equal(card.note,'Browser review note')}
 
   await page.getByRole('button',{name:'Compose',exact:true}).click();await page.getByLabel('To',{exact:true}).fill('test@example.test');await page.getByLabel('Subject',{exact:true}).fill('Browser draft');await page.getByLabel('Message',{exact:true}).fill('Synthetic draft body');await page.getByRole('button',{name:'Save draft',exact:true}).click();await page.getByRole('button',{name:/Browser draft/}).waitFor();
   await page.setViewportSize({width:1000,height:700});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
@@ -121,6 +151,6 @@ try{
   assert.ok(!(await page.locator('.dm-card').textContent()).includes('hidden@example.test'));
  });
  pass('J11 Chrome inbox/read/draft, safe text, KR/VI/EN and responsive private bot card sample');
- pass('J12 Chrome single-target share picker select/deselect/confirm and authorized recipient card');
+ pass('J12 Chrome multi-target picker selection, note and authorized recipient cards');
  console.log('MAIL_FIXTURE_OK')
 }finally{if(rolePool)await rolePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}
