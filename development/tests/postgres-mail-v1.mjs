@@ -4,6 +4,7 @@ import {randomBytes,randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {readFile} from 'node:fs/promises';
 import {promisify} from 'node:util';
+import {createAttachmentCipher} from '../services/mail/attachment-crypto.mjs';
 import {createPostgresMail} from '../services/mail/postgres-mail.mjs';
 import {mailRoute} from '../services/mail/routes.mjs';
 import {withModuleBrowser} from './browser-mail-fixture.mjs';
@@ -40,12 +41,15 @@ try{
  await pool.query(await readFile(new URL('../infra/postgres/mail-runtime-grants.sql',import.meta.url),'utf8'));
  await pool.query(await readFile(new URL('../infra/postgres/mail-draft-sources-v1.sql',import.meta.url),'utf8'));
  await pool.query(await readFile(new URL('../infra/postgres/mail-attachments-v1.sql',import.meta.url),'utf8'));
+ await pool.query(await readFile(new URL('../infra/postgres/mail-attachment-encryption-v1.sql',import.meta.url),'utf8'));
  // Only this disposable database grants its fake publisher core INSERT rights.
  await pool.query('GRANT INSERT ON public.messages,public.attachment_inventory,public.room_events TO dice_mail_runtime;GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO dice_mail_runtime');
  rolePool=new Pool({host:'127.0.0.1',port:Number(port.split(':')[1]),database:'dice_mail_fixture',user:'dice_mail_runtime',password:runtimePassword,max:8,connectionTimeoutMillis:2000});rolePool.on('error',()=>{});
  await assert.rejects(rolePool.query("UPDATE public.employee_profiles SET enabled=0"),{code:'42501'});
  await assert.rejects(rolePool.query("DELETE FROM dice_mail.messages"),{code:'42501'});
- const s=createPostgresMail(rolePool,{publishCard:adapter}),noChat=createPostgresMail(rolePool);
+ const key1=randomBytes(32),key2=randomBytes(32),keys=new Map([['fixture-v1',key1],['fixture-v2',key2]]);
+ const attachmentCipher=createAttachmentCipher({activeKeyId:'fixture-v1',resolveKey:async id=>keys.get(id)});
+ const s=createPostgresMail(rolePool,{publishCard:adapter,attachmentCipher}),noChat=createPostgresMail(rolePool);
  assert.equal(await s.ready(),true);assert.deepEqual((await s.listMailboxes(d)).mailboxes,[]);await rejects(s.listMailboxes('unknown'),403);pass('J01 additive schema; reuse DICE account and mailbox scope; no admin content bypass');
  const received=await s.ingestFixture(mb,input),replay=await s.ingestFixture(mb,input);assert.equal(received.id,replay.id);assert.ok(replay.replayed);
  await rejects(s.ingestFixture(mb,{...input,subject:'tampered'}),409);
@@ -236,5 +240,18 @@ try{
   const download=await downloaded;assert.equal(download.suggestedFilename(),'fixture-a.txt');const bytes=await readFile(await download.path());assert.equal(bytes.toString('base64'),attachmentData[0].base64)
  });
  pass('J20 Chrome explicit attachment share selection and integrity-verified recipient download');
+ const stored=(await pool.query('SELECT fixture_bytes,encryption_key_id,encryption_nonce,encryption_tag,encrypted_bytes FROM dice_mail.attachments WHERE id=$1',[fileA.id])).rows[0];
+ assert.equal(stored.fixture_bytes,null);assert.equal(stored.encryption_key_id,'fixture-v1');assert.equal(stored.encryption_nonce.length,12);assert.equal(stored.encryption_tag.length,16);assert.notDeepEqual(stored.encrypted_bytes,Buffer.from(attachmentData[0].base64,'base64'));
+ await rejects(noChat.getAttachment(a,attMail.id,fileA.id),503);
+ const wrong=createPostgresMail(rolePool,{attachmentCipher:createAttachmentCipher({activeKeyId:'fixture-v1',resolveKey:async()=>key2})});await rejects(wrong.getAttachment(a,attMail.id,fileA.id),503);
+ await rejects(noChat.ingestFixture(mb,{...input,remoteMessageId:'no-key-attachment',attachments:[attachmentData[0]]}),503);
+ assert.equal((await pool.query("SELECT count(*)::int n FROM dice_mail.messages WHERE remote_message_id='no-key-attachment'")).rows[0].n,0);
+ const rotated=createPostgresMail(rolePool,{attachmentCipher:createAttachmentCipher({activeKeyId:'fixture-v2',resolveKey:async id=>keys.get(id)})});
+ const later=await rotated.ingestFixture(mb,{...input,remoteMessageId:'rotated-attachment',attachments:[attachmentData[0]]});
+ const laterFile=(await rotated.getMessage(a,later.id)).attachments[0];assert.equal((await rotated.getAttachment(a,later.id,laterFile.id)).base64,attachmentData[0].base64);
+ assert.equal((await rotated.getAttachment(a,attMail.id,fileA.id)).base64,attachmentData[0].base64);
+ assert.equal((await pool.query('SELECT encryption_key_id FROM dice_mail.attachments WHERE id=$1',[laterFile.id])).rows[0].encryption_key_id,'fixture-v2');
+ pass('J21 authenticated encrypted fixture payload, missing/wrong key denial, atomic ingest and new-key rotation');
+
  console.log('MAIL_FIXTURE_OK')
 }finally{if(rolePool)await rolePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}

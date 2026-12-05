@@ -1829,5 +1829,18 @@
       "large attachments/draft uploads/forwarding",
       "actual provider, core Messenger and Mail Assistant"
     ]
+  },
+  "increment_06": {
+    "status": "implemented and fixture verified; live host not mounted",
+    "completed_subsets": [
+      "AES-256-GCM encrypted fixture payload and AAD",
+      "explicit key resolver and rotation",
+      "encrypted attachment share/download ACL"
+    ],
+    "remaining": [
+      "approved KMS, encrypted body store, scan/quarantine and streaming",
+      "legacy data migration and key retention policy",
+      "transactional core publisher, realtime Mail Assistant and external provider"
+    ]
   }
 }

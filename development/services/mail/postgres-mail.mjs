@@ -57,7 +57,7 @@ async function getJob(c,id,actor){const j=await one(c,'SELECT j.*,d.mailbox_id F
 // Adapter contracts are intentionally not mounted in production. publishCard must perform
 // core posting/policy checks and write message+events+inventory in the SAME transaction.
 // Only a synthetic fixture provider is currently accepted. No external send worker exists.
-export function createPostgresMail(pool,{publishCard=null}={}){
+export function createPostgresMail(pool,{publishCard=null,attachmentCipher=null}={}){
  const tx=fn=>withPgTransaction(pool,fn,{isolation:'SERIALIZABLE'});
  const read=(actor,fn)=>tx(async c=>{await account(c,actor);return fn(c)});
  async function publish(c,request){if(typeof publishCard!=='function')throw fail(503,'Transactional chat adapter unavailable');const r=await publishCard(c,request);if(!r||typeof r.messageId!=='string'||!await one(c,'SELECT 1 FROM public.messages WHERE id=$1 AND room_id=$2 AND sender_id=$3 AND text=$4',[r.messageId,request.roomId,request.actor,request.fallback]))throw fail(503,'Card publication failed');return r.messageId}
@@ -79,7 +79,7 @@ export function createPostgresMail(pool,{publishCard=null}={}){
    const thread=await one(c,'INSERT INTO dice_mail.threads(mailbox_id,remote_thread_id) VALUES($1,$2) ON CONFLICT(mailbox_id,remote_thread_id) DO UPDATE SET remote_thread_id=EXCLUDED.remote_thread_id RETURNING id',[mb.id,input.remoteThreadId]);
    const m=await one(c,'INSERT INTO dice_mail.messages(mailbox_id,thread_id,remote_message_id,rfc_message_id,source_hash,received_at,folder,is_read) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',[mb.id,thread.id,input.remoteMessageId,input.rfcMessageId,fp,input.receivedAt,input.folder,input.folder==='sent']);
    await c.query('INSERT INTO dice_mail.message_versions(message_id,version,subject,sender_address,body_text) VALUES($1,1,$2,$3,$4)',[m.id,input.subject,input.sender,input.bodyText]);
-   await insertFixtureAttachments(c,m.id,1,attachments);
+   await insertFixtureAttachments(c,m.id,1,attachments,attachmentCipher);
    let ordinal=0;for(const kind of ['to','cc','bcc'])for(const a of input[kind])await c.query('INSERT INTO dice_mail.recipients(message_id,version,ordinal,kind,address) VALUES($1,1,$2,$3,$4)',[m.id,ordinal++,kind,a]);
    const p=await pref(c,mb.id,mb.owner_id);let notificationId=null;
    if(!input.initialSync&&input.folder!=='sent'&&p.new_mail_enabled&&(p.scope==='all'||input.folder==='inbox'))notificationId=(await one(c,'INSERT INTO dice_mail.bot_notifications(mailbox_id,message_id,user_id,source_version) VALUES($1,$2,$3,1) RETURNING id',[mb.id,m.id,mb.owner_id])).id;
@@ -155,10 +155,10 @@ export function createPostgresMail(pool,{publishCard=null}={}){
   getSharedMail:(actor,id)=>read(actor,c=>shared(c,id,actor)),
   getAttachment:(actor,messageId,attachmentId)=>read(actor,async c=>{
    const {mb}=await message(c,messageId,actor);await account(c,mb.owner_id);
-   return readFixtureAttachment(c,attachmentId,await nativeAttachments(c,messageId,1))
+   return readFixtureAttachment(c,attachmentId,await nativeAttachments(c,messageId,1),attachmentCipher)
   }),
   getSharedAttachment:(actor,targetId,attachmentId)=>read(actor,async c=>{
-   const v=await shared(c,targetId,actor);return readFixtureAttachment(c,attachmentId,v.attachments)
+   const v=await shared(c,targetId,actor);return readFixtureAttachment(c,attachmentId,v.attachments,attachmentCipher)
   }),
   revokeShare:(actor,id,data,op)=>tx(c=>command(c,actor,op,'mail.revoke',[id,data],async key=>{
    const t=await one(c,'SELECT t.*,s.actor_id,s.source_message_id FROM dice_mail.share_targets t JOIN dice_mail.shares s ON s.id=t.share_id WHERE t.id=$1 FOR UPDATE OF t',[uuid(id)]);if(!t||t.actor_id!==actor)throw missing();if(t.revoked_at||rev(data.expectedRevision)!==Number(t.revision))throw conflict();

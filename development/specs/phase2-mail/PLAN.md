@@ -43,3 +43,6 @@ See INCREMENT_04.md and increment-04-evidence.json for implementation, validatio
 
 ## Increment 05
 See INCREMENT_05.md and increment-05-evidence.json for implementation and limits.
+
+## Increment 06
+See INCREMENT_06.md and increment-06-evidence.json for implementation, validation and limits.
