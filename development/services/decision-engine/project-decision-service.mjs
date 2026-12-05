@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {composeProjectWorkReview} from './project-work-review.mjs';
 import {withPgTransaction} from '../postgres-workspace.mjs';
 import {classifyProjectEvidence,summarizeProjectEvidence,PROJECT_RULESET,PROJECT_MODEL} from './project-identification.mjs';
 const fail=(status,message)=>Object.assign(Error(message),{status});
@@ -51,7 +52,46 @@ export function createProjectDecisionService(pool,{assertProjectAccess,loadSourc
   }
   return {id,source,ruleset:r.ruleset,model_version:r.model_version,score_type:'uncalibrated_evidence_rank',revision:Number(r.revision),assessment:summarizeProjectEvidence(candidates).assessment,candidates,review_history:history,requires_review:true,may_mutate:false}
  }
+ // A single Task category stays authoritative. For multiple reviewed projects
+ // the caller must explicitly choose one per work review; never infer it.
+ async function workContext(c,actor,id,expectedRevision,selectedProject){
+  const {r,source}=await run(c,actor,id);
+  if(number(expectedRevision,1)!==Number(r.revision))throw conflict();
+  const latest=await one(c,'SELECT id,outcome FROM dice_project_decision.reviews WHERE run_id=$1 AND revision=$2',[id,r.revision]);
+  if(!latest||latest.outcome==='deferred')throw conflict();
+  if(selectedProject===undefined)throw bad();
+  let project_id=null,project_revision=null;
+  if(latest.outcome==='unassigned'){if(selectedProject!==null)throw bad()}
+  else{
+   if(selectedProject===null)throw bad();project_id=uuid(selectedProject);
+   const selection=await one(c,'SELECT project_revision FROM dice_project_decision.review_projects WHERE review_id=$1 AND project_id=$2',[latest.id,project_id]);if(!selection)throw conflict();
+   const p=await access(c,project_id,actor,true);
+   if(Number(selection.project_revision)!==Number(p.revision))throw conflict();
+   project_revision=Number(p.revision)
+  }
+  return {decision_id:id,decision_revision:Number(r.revision),project_id,project_revision,source,source_hash:r.source_hash}
+ }
  return Object.freeze({
+  // Only a trusted, explicitly enabled host provider may receive the evidence.
+  // The public route adapter does not expose these methods or accept model scores.
+  async prepareWorkEvidence(actor,id,expectedRevision,selectedProject){return tx(async c=>{
+   const context=await workContext(c,actor,id,expectedRevision,selectedProject),s=await evidence(c,actor,context.source);
+   return {...context,text:s.text}
+  })},
+  async reviewWork(actor,id,expectedRevision,selectedProject,assessment,taskRefs=[]){return tx(async c=>{
+   const context=await workContext(c,actor,id,expectedRevision,selectedProject);
+   if(!Array.isArray(taskRefs)||taskRefs.length>20)throw bad();
+   const existingTasks=[],seen=new Set();
+   for(const task of taskRefs){
+    const task_id=uuid(task.task_id),revision=number(task.revision,1);if(seen.has(task_id))throw bad();seen.add(task_id);
+    // Native task source loader checks owner/requester, source masking and current membership.
+    await evidence(c,actor,{module:'tasks',object_id:task_id,revision});
+    const t=await one(c,'SELECT cat.project_id FROM dice_tasks.items i JOIN dice_tasks.categories cat ON cat.id=i.category_id WHERE i.id=$1 AND i.deleted_at IS NULL',[task_id]);
+    if(!t||t.project_id!==context.project_id)throw missing();
+    existingTasks.push({task_id,revision})
+   }
+   return composeProjectWorkReview({context,assessment,existingTasks})
+  })},
   async propose(actor,sourceInput,operationId){return tx(async c=>{
    const source=ref(sourceInput),op=uuid(operationId),s=await evidence(c,actor,source);
    await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['project-decision:'+actor+':'+op]);

@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {composeProjectWorkReview as review} from '../services/decision-engine/project-work-review.mjs';
+const context={decision_id:'fixture',decision_revision:2,project_id:'p',project_revision:3,source:{module:'mail',object_id:'m',revision:1},source_hash:'hash'};
+const answer=(name,probability)=>({name,type:'predicate',probability});
+const assessment={source_hash:'hash',project_decision_id:'fixture',project_decision_revision:2,project_id:'p',project_revision:3,model_version:'fixture-model',answers:[]};
+test('mixed new action, follow-up and existing change remain distinct',()=>{const result=review({context,assessment:{...assessment,answers:[answer('new_work',.99),answer('own_action',.99),answer('followup',.99),answer('existing_task_change',.99)]},existingTasks:[{task_id:'t',revision:2}]});assert.deepEqual(result.suggestions.map(x=>x.kind),['new_action_review','new_followup_review','existing_task_change_review','clarify_evidence']);assert.equal(result.suggestions[2].identity_confirmed,false);assert.equal(result.may_mutate,false)});
+test('urgency only prompts review, never establishes risk or dates',()=>{const result=review({context,assessment:{...assessment,answers:[answer('explicit_urgency',.96)]}});assert.equal(result.suggestions[0].confirmed_risk,false);assert.equal(result.may_suppress_drafts,false)});
+test('incomplete or contradictory results cannot suppress draft flow',()=>{const result=review({context,assessment:{...assessment,answers:[answer('new_work',.99),answer('information_only',.99)]}});assert.ok(result.work.contradictions.length);assert.equal(result.may_suppress_drafts,false)});
+test('stale source, project revision and decision revision rejected',()=>{for(const patch of [{source_hash:'other'},{project_decision_revision:1},{project_id:'q'},{project_revision:2}])assert.throws(()=>review({context,assessment:{...assessment,...patch}}),{status:409})});
+test('unknown or malformed model answers rejected',()=>{assert.throws(()=>review({context,assessment:{...assessment,answers:[answer('invented',.9)]}}),TypeError)});

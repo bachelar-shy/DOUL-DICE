@@ -37,6 +37,7 @@ try{
  await q('CREATE ROLE dice_calendar_runtime NOLOGIN; CREATE ROLE dice_mail_runtime NOLOGIN');
  await external('common','projects-links-schema-v1');
  for(const m of ['calendar','mail']){await external(m,m+'-schema-v1');await external(m,m+'-project-links-v1')}
+ await external('calendar','calendar-recurrence-v1');await external('mail','mail-share-notes-v1');
  await schema('project-decision-schema-v1');await schema('project-decision-runtime-grants');
  await schema('tasks-runtime-grants');
  // Existing shared runtime capabilities needed for FOR SHARE and stream invalidation.
@@ -152,9 +153,26 @@ try{
  const review={expected_revision:1,outcome:'selected',selected_projects:[{project_id:P,project_revision:pRev}]};
  const reviewOp=op(),reviewed=await engine.review(a,decision.id,review,reviewOp);
  assert.equal(reviewed.revision,2);assert.equal(reviewed.review_history[0].selected_projects[0].project_id,P);assert.equal((await engine.review(a,decision.id,review,reviewOp)).revision,2);
+ const context=await engine.prepareWorkEvidence(a,decision.id,2,P);
+ assert.equal(context.project_id,P);assert.equal(context.source.object_id,m1.id);
+ const assessment={source_hash:context.source_hash,project_decision_id:decision.id,project_decision_revision:2,project_id:P,project_revision:context.project_revision,model_version:'fixture-scores-v1',answers:[{name:'new_work',type:'predicate',probability:.99},{name:'own_action',type:'predicate',probability:.95},{name:'existing_task_change',type:'predicate',probability:.95},{name:'explicit_urgency',type:'predicate',probability:.91}]};
+ const taskCount=(await one('SELECT count(*)::int n FROM dice_tasks.items')).n;
+ const work=await engine.reviewWork(a,decision.id,2,P,assessment,[{task_id:task,revision:1}]);
+ assert.ok(work.suggestions.some(x=>x.kind==='new_action_review'));
+ assert.deepEqual(work.suggestions.find(x=>x.kind==='existing_task_change_review').task_refs,[{task_id:task,revision:1}]);
+ assert.equal(work.suggestions.find(x=>x.kind==='schedule_or_risk_review').confirmed_risk,false);
+ assert.equal(work.may_mutate,false);assert.equal((await one('SELECT count(*)::int n FROM dice_tasks.items')).n,taskCount);
+ await rejects(engine.reviewWork(a,decision.id,2,P,{...assessment,source_hash:'stale'}),409);
+ await rejects(engine.reviewWork(a,decision.id,2,Q,assessment),409);
+ await rejects(engine.reviewWork(a,decision.id,2,P,assessment,[{task_id:task,revision:999}]),409);
+ pass('DP04 reviewed project-to-work handoff, explicit source/task revision checks, mixed advice and no Task writes');
  await rejects(engine.review(a,decision.id,{...review,selected_projects:[{project_id:R,project_revision:1}]},op()),409);
  await rejects(engine.review(a,decision.id,{...review,expected_revision:2,selected_projects:[{project_id:R,project_revision:1}]},op()),403);
  const corrected=await engine.review(a,decision.id,{expected_revision:2,outcome:'unassigned',selected_projects:[]},op());assert.equal(corrected.review_history.length,2);
+ await rejects(engine.prepareWorkEvidence(a,decision.id,2,P),409);
+ const unassignedContext=await engine.prepareWorkEvidence(a,decision.id,3,null);assert.equal(unassignedContext.project_id,null);
+ await rejects(engine.reviewWork(a,decision.id,3,null,{...assessment,project_decision_revision:3,project_id:null,project_revision:null},[{task_id:task,revision:1}]),404);
+ pass('DP05 stale review and explicit unassigned scope; no cross-project existing task inference');
  assert.equal((await one('SELECT count(*)::int n FROM dice_mail.message_project_links')).n,2);
  await assert.rejects(q('UPDATE dice_project_decision.candidates SET score=0'),{code:'23514'});
  pass('DP02 review/correction, authorized IDs, stale revision and no operational association mutation');
@@ -183,6 +201,30 @@ try{
  await assert.rejects(runtimePool.query('UPDATE dice_project_decision.candidates SET score=0'),{code:'42501'});
  await assert.rejects(runtimePool.query("UPDATE dice_calendar.events SET title='forged'"),{code:'42501'});
  pass('K04 restricted common-role read/write adapters and immutable audit grants');
+ // Repeating occurrences reference the same linked event, not new project objects.
+ const recurrence=await cal.recurrence.create(a,e.id,{expectedRevision:2,rule:{frequency:'daily',count:3}},op());
+ assert.equal(recurrence.eventId,e.id);
+ const rangeOccurrences=(await cal.listEvents(a,{...range,endDateExclusive:'2026-12-09',calendarIds:[personal.id]})).events;
+ assert.equal(rangeOccurrences.length,3);assert.ok(rangeOccurrences.every(x=>x.id===e.id));
+ assert.equal((await proj.overview(a,P)).sections.calendar.items.filter(x=>x.object_id===e.id).length,1);
+ await cal.recurrence.exception(a,e.id,'2026-12-07',{expectedEventRevision:2,expectedSeriesRevision:1,expectedRevision:0,state:'cancelled'},op());
+ assert.equal((await cal.listEvents(a,{...range,endDateExclusive:'2026-12-09',calendarIds:[personal.id]})).events.length,2);
+ assert.equal((await ci.getLinks(a,e.id)).links.find(x=>x.project_id===P).source_revision,2);
+ pass('K05 latest recurrence schema, stable native project reference and no duplicate overview objects');
+ // A new share card grants only its existing target scope, never project or mailbox access.
+ const mailShareRoom='fixture-new-mail-share';
+ await q("INSERT INTO public.rooms(id,name,kind,created_by) VALUES($1,'Fixture sharing','group',$2)",[mailShareRoom,a]);
+ await q('INSERT INTO public.members(room_id,user_id) VALUES($1,$2),($1,$3)',[mailShareRoom,a,outsider]);
+ const mailShareEpoch=(await one('SELECT epoch FROM public.member_epochs WHERE room_id=$1 AND user_id=$2',[mailShareRoom,a])).epoch;
+ const sharing=createPostgresMail(pool,{publishCard:async(c,r)=>{
+  const id=op();await c.query("INSERT INTO public.messages(id,room_id,sender_id,client_id,text,created_at) VALUES($1,$2,$3,$4,$5,'2026-12-06T01:00:00Z')",[id,r.roomId,r.actor,op(),r.fallback]);return {messageId:id}
+ }});
+ const sent=await sharing.shareMail(a,m1.id,{sourceVersion:1,targets:[{roomId:mailShareRoom,membershipEpoch:mailShareEpoch}],note:'Fixture project-related note',confirmScope:true},op());
+ assert.equal((await sharing.getSharedMail(outsider,sent.targetId)).note,'Fixture project-related note');
+ await rejects(sharing.getMessage(outsider,m1.id),404);await rejects(mi.getLinks(outsider,m1.id),404);
+ assert.equal((await proj.overview(a,P)).sections.mail.items.length,1);
+ pass('K06 mail share notes, separate chat-card grant and original project link scope');
+
  await q('UPDATE dice_tasks.projects SET archived_at=now(),revision=revision+1 WHERE id=$1',[P]);
  assert.equal((await proj.overview(a,P)).sections.calendar.items.length,2);
  await rejects(ci.setLink(a,e.id,P,{active:false,expected_revision:2,reason:'Archive denied'},op()),403);
