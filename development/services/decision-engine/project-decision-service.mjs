@@ -72,6 +72,28 @@ export function createProjectDecisionService(pool,{assertProjectAccess,loadSourc
   }
   return {decision_id:id,decision_revision:Number(r.revision),project_id,project_revision,source,source_hash:r.source_hash}
  }
+ async function validatedTasks(c,actor,context,taskRefs){
+   if(!Array.isArray(taskRefs)||taskRefs.length>20)throw bad();
+   const existingTasks=[],seen=new Set();
+   for(const task of taskRefs){
+    const task_id=uuid(task.task_id),revision=number(task.revision,1);if(seen.has(task_id))throw bad();seen.add(task_id);
+    // Native task source loader checks owner/requester, source masking and current membership.
+    await evidence(c,actor,{module:'tasks',object_id:task_id,revision});
+    const t=await one(c,'SELECT cat.project_id FROM dice_tasks.items i JOIN dice_tasks.categories cat ON cat.id=i.category_id WHERE i.id=$1 AND i.deleted_at IS NULL',[task_id]);
+    if(!t||t.project_id!==context.project_id)throw missing();
+    existingTasks.push({task_id,revision})
+   }
+   return existingTasks.sort((a,b)=>a.task_id.localeCompare(b.task_id))
+ }
+ async function advisoryReady(c){if(!(await one(c,"SELECT to_regclass('dice_project_decision.work_advisories') IS NOT NULL AS ready")).ready)throw fail(503,'Work advisory journal unavailable')}
+ async function advisoryView(c,actor,id){
+  await advisoryReady(c);await access(c,null,actor);
+  const row=await one(c,'SELECT * FROM dice_project_decision.work_advisories WHERE id=$1 AND actor_id=$2',[uuid(id),actor]);if(!row)throw missing();
+  const context=await workContext(c,actor,row.run_id,Number(row.decision_revision),row.project_id);
+  if(row.source_hash!==context.source_hash||Number(row.project_revision??0)!==Number(context.project_revision??0))throw conflict();
+  const {rows}=await c.query('SELECT task_id,task_revision AS revision FROM dice_project_decision.work_advisory_tasks WHERE advisory_id=$1 ORDER BY task_id',[row.id]);await validatedTasks(c,actor,context,rows.map(t=>({...t,revision:Number(t.revision)})));
+  return {id:row.id,...row.evidence,recorded_at:new Date(row.created_at).toISOString(),requires_review:true,may_mutate:false}
+ }
  return Object.freeze({
   // Only a trusted, explicitly enabled host provider may receive the evidence.
   // The public route adapter does not expose these methods or accept model scores.
@@ -104,19 +126,23 @@ export function createProjectDecisionService(pool,{assertProjectAccess,loadSourc
    return {ruleset:EXISTING_WORK_RULESET,source:context.source,source_hash:context.source_hash,project_decision_id:id,project_decision_revision:context.decision_revision,project_id:context.project_id,project_revision:context.project_revision,candidates,outstanding_deadline_evidence:outstanding,coverage:'authorized_active_or_hold_owner_requester_only',requires_review:true,may_mutate:false}
   })},
   async reviewWork(actor,id,expectedRevision,selectedProject,assessment,taskRefs=[]){return tx(async c=>{
-   const context=await workContext(c,actor,id,expectedRevision,selectedProject);
-   if(!Array.isArray(taskRefs)||taskRefs.length>20)throw bad();
-   const existingTasks=[],seen=new Set();
-   for(const task of taskRefs){
-    const task_id=uuid(task.task_id),revision=number(task.revision,1);if(seen.has(task_id))throw bad();seen.add(task_id);
-    // Native task source loader checks owner/requester, source masking and current membership.
-    await evidence(c,actor,{module:'tasks',object_id:task_id,revision});
-    const t=await one(c,'SELECT cat.project_id FROM dice_tasks.items i JOIN dice_tasks.categories cat ON cat.id=i.category_id WHERE i.id=$1 AND i.deleted_at IS NULL',[task_id]);
-    if(!t||t.project_id!==context.project_id)throw missing();
-    existingTasks.push({task_id,revision})
-   }
+   const context=await workContext(c,actor,id,expectedRevision,selectedProject),existingTasks=await validatedTasks(c,actor,context,taskRefs);
    return composeProjectWorkReview({context,assessment,existingTasks})
   })},
+  // Only trusted in-process provider output. No API accepts client-supplied scores.
+  async recordWorkAdvisory(actor,id,expectedRevision,selectedProject,assessment,taskRefs,operationId){return tx(async c=>{
+   await advisoryReady(c);
+   const context=await workContext(c,actor,id,expectedRevision,selectedProject),existingTasks=await validatedTasks(c,actor,context,taskRefs),op=uuid(operationId);
+   const output=composeProjectWorkReview({context,assessment,existingTasks});
+   // Persist the validated normalized judgment only, never raw provider payloads or source text.
+   const fp=digest([context,output,existingTasks]);await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['project-advisory:'+actor+':'+op]);
+   const prior=await one(c,'SELECT id,fingerprint FROM dice_project_decision.work_advisories WHERE actor_id=$1 AND operation_id=$2',[actor,op]);
+   if(prior){if(prior.fingerprint!==fp)throw conflict();return advisoryView(c,actor,prior.id)}
+   const row=await one(c,'INSERT INTO dice_project_decision.work_advisories(run_id,decision_revision,actor_id,operation_id,project_id,project_revision,source_hash,ruleset,model_version,fingerprint,evidence) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id',[id,context.decision_revision,actor,op,context.project_id,context.project_revision,context.source_hash,output.ruleset,output.assessment_model,fp,JSON.stringify(output)]);
+   for(const t of existingTasks)await c.query('INSERT INTO dice_project_decision.work_advisory_tasks(advisory_id,task_id,task_revision) VALUES($1,$2,$3)',[row.id,t.task_id,t.revision]);
+   return advisoryView(c,actor,row.id)
+  })},
+  getWorkAdvisory:(actor,id)=>tx(c=>advisoryView(c,actor,id)),
   async propose(actor,sourceInput,operationId){return tx(async c=>{
    const source=ref(sourceInput),op=uuid(operationId),s=await evidence(c,actor,source);
    await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['project-decision:'+actor+':'+op]);

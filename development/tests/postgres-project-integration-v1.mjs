@@ -6,6 +6,7 @@ import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {promisify} from 'node:util';
+import {createProjectWorkProvider} from '../services/decision-engine/project-work-provider.mjs';
 import {createProjectDecisionService} from '../services/decision-engine/project-decision-service.mjs';
 import {createProjectSourceLoader} from '../services/decision-engine/project-source-adapters.mjs';
 const roots={calendar:process.env.DICE_CALENDAR_WORKTREE,mail:process.env.DICE_MAIL_WORKTREE,common:process.env.DICE_PROJECT_CONTRACT_WORKTREE};
@@ -37,8 +38,8 @@ try{
  await q('CREATE ROLE dice_calendar_runtime NOLOGIN; CREATE ROLE dice_mail_runtime NOLOGIN');
  await external('common','projects-links-schema-v1');
  for(const m of ['calendar','mail']){await external(m,m+'-schema-v1');await external(m,m+'-project-links-v1')}
- await external('calendar','calendar-recurrence-v1');await external('mail','mail-share-notes-v1');await external('mail','mail-draft-sources-v1');
- await schema('project-decision-schema-v1');await schema('project-decision-runtime-grants');
+ await external('calendar','calendar-recurrence-v1');await external('mail','mail-share-notes-v1');await external('mail','mail-draft-sources-v1');await external('mail','mail-attachments-v1');await q('CREATE EXTENSION btree_gist');await external('calendar','calendar-resources-reminders-v1');
+ await schema('project-decision-schema-v1');await schema('project-decision-runtime-grants');await schema('project-work-advisories-v1');
  await schema('tasks-runtime-grants');
  // Existing shared runtime capabilities needed for FOR SHARE and stream invalidation.
  // Fixture-only grants; not a change to production role privileges.
@@ -179,6 +180,21 @@ try{
  await rejects(engine.findExistingWork(a,decision.id,2,P,{asOf:'not-time'}),400);
  // Keep synthetic records; subsequent fixture checks do not count these private tasks.
  pass('DP06 native authorized task evidence, lexical retrieval, overdue review and cross-project/private exclusion');
+ const advisoryOp=op(),advisory=await engine.recordWorkAdvisory(a,decision.id,2,P,assessment,[{task_id:task,revision:1}],advisoryOp);
+ assert.equal((await engine.recordWorkAdvisory(a,decision.id,2,P,assessment,[{task_id:task,revision:1}],advisoryOp)).id,advisory.id);
+ assert.equal((await engine.getWorkAdvisory(a,advisory.id)).source_hash,context.source_hash);
+ assert.ok(!JSON.stringify(advisory).includes('ALPHA-01 execution needs follow-up'));
+ await rejects(engine.getWorkAdvisory(b,advisory.id),404);
+ await rejects(engine.recordWorkAdvisory(a,decision.id,2,P,{...assessment,model_version:'changed'},[{task_id:task,revision:1}],advisoryOp),409);
+ await assert.rejects(q("UPDATE dice_project_decision.work_advisories SET model_version='forged'"),{code:'23514'});
+ let calls=0;
+ const deniedProvider=createProjectWorkProvider({service:engine,authorize:async()=>false,assess:async()=>{calls++;throw Error('unexpected')}});
+ const providerInput={actor:a,decisionId:decision.id,decisionRevision:2,projectId:P,language:'en',now:'2026-12-06T06:00:00Z',taskRefs:[{task_id:task,revision:1}],operationId:op()};
+ await rejects(deniedProvider.propose(providerInput),403);assert.equal(calls,0);
+ const provider=createProjectWorkProvider({service:engine,authorize:async()=>true,assess:async request=>{calls++;assert.ok(request.input.includes('ALPHA-01'));return {model_version:'synthetic-provider-v1',answers:assessment.answers}}});
+ const providerResult=await provider.propose(providerInput);assert.equal(calls,1);assert.equal(providerResult.assessment_model,'synthetic-provider-v1');assert.equal(providerResult.may_mutate,false);
+ pass('DP07 immutable advisory journal, idempotency, authorized provider boundary and synthetic model provenance');
+
 
  await rejects(engine.review(a,decision.id,{...review,selected_projects:[{project_id:R,project_revision:1}]},op()),409);
  await rejects(engine.review(a,decision.id,{...review,expected_revision:2,selected_projects:[{project_id:R,project_revision:1}]},op()),403);
@@ -186,6 +202,7 @@ try{
  await rejects(engine.prepareWorkEvidence(a,decision.id,2,P),409);
  const unassignedContext=await engine.prepareWorkEvidence(a,decision.id,3,null);assert.equal(unassignedContext.project_id,null);
  await rejects(engine.reviewWork(a,decision.id,3,null,{...assessment,project_decision_revision:3,project_id:null,project_revision:null},[{task_id:task,revision:1}]),404);
+ await rejects(engine.getWorkAdvisory(a,advisory.id),409);
  pass('DP05 stale review and explicit unassigned scope; no cross-project existing task inference');
  assert.equal((await one('SELECT count(*)::int n FROM dice_mail.message_project_links')).n,2);
  await assert.rejects(q('UPDATE dice_project_decision.candidates SET score=0'),{code:'23514'});
@@ -211,6 +228,12 @@ try{
  const roleEngine=createProjectDecisionService(runtimePool,{assertProjectAccess,loadSource:createProjectSourceLoader({assertProjectAccess,calendar:ciRole,mail:miRole})});
  const roleProposal=await roleEngine.propose(a,refs[0],op());assert.ok(roleProposal.candidates.some(x=>x.project_id===P));
  await roleEngine.review(a,roleProposal.id,{expected_revision:1,outcome:'unassigned',selected_projects:[]},op());
+ const roleContext=await roleEngine.prepareWorkEvidence(a,roleProposal.id,2,null);
+ const roleAssessment={...assessment,project_decision_id:roleProposal.id,project_decision_revision:2,project_id:null,project_revision:null,source_hash:roleContext.source_hash};
+ const roleAdvisory=await roleEngine.recordWorkAdvisory(a,roleProposal.id,2,null,roleAssessment,[],op());
+ assert.equal((await roleEngine.getWorkAdvisory(a,roleAdvisory.id)).id,roleAdvisory.id);
+ await assert.rejects(runtimePool.query("UPDATE dice_project_decision.work_advisories SET model_version='forged'"),{code:'42501'});
+
  await assert.rejects(runtimePool.query('DELETE FROM dice_mail.project_link_events'),{code:'42501'});
  await assert.rejects(runtimePool.query('UPDATE dice_project_decision.candidates SET score=0'),{code:'42501'});
  await assert.rejects(runtimePool.query("UPDATE dice_calendar.events SET title='forged'"),{code:'42501'});
@@ -247,6 +270,21 @@ try{
  const avail=await cal.availability(a,{...range,calendarIds:[personal.id,scoped.id]});
  assert.equal(avail.calendars.length,2);assert.equal(avail.personAvailabilityComplete,false);
  pass('K07 source draft migration and availability projection preserve project objects and grants');
+ const attached=await mail.ingestFixture(mb,{...mailData,remoteMessageId:'integration-attachment',attachments:[{name:'fixture.txt',mediaType:'text/plain',base64:'YWJj'}]});
+ const attachment=(await mail.getMessage(a,attached.id)).attachments[0];
+ await mi.setLink(a,attached.id,P,{...ma},op());
+ const card=await sharing.shareMail(a,attached.id,{sourceVersion:1,targets:[{roomId:mailShareRoom,membershipEpoch:mailShareEpoch}],attachmentIds:[attachment.id],confirmScope:true},op());
+ assert.equal((await sharing.getSharedAttachment(outsider,card.targetId,attachment.id)).base64,'YWJj');
+ await rejects(mail.getAttachment(outsider,attached.id,attachment.id),404);await rejects(mi.getLinks(outsider,attached.id),404);
+ // Keep original overview counts stable by explicitly unlinking only this synthetic new relation.
+ await mi.setLink(a,attached.id,P,{active:false,expected_revision:1,reason:'Fixture integrated scope'},op());
+ const resource=(await one("INSERT INTO dice_calendar.resources(name,kind) VALUES('Integration room','room') RETURNING id")).id;
+ await q('INSERT INTO dice_calendar.resource_grants(resource_id,user_id) VALUES($1,$2)',[resource,a]);
+ const booking=await cal.resources.reserve(a,inherited.id,{resourceId:resource,expectedEventRevision:1},op());
+ assert.equal(booking.eventId,inherited.id);assert.equal((await proj.overview(a,P)).sections.calendar.items.length,2);
+ await cal.resources.release(a,booking.id,{expectedRevision:1},op());
+ pass('K08 attachment and resource migrations preserve native project relations and scoped source access');
+
 
 
  await q('UPDATE dice_tasks.projects SET archived_at=now(),revision=revision+1 WHERE id=$1',[P]);
