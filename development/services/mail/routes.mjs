@@ -4,10 +4,18 @@ export async function mailRoute(s,{actor,method,url,body,idempotencyKey:k}){
  if(!url.pathname.startsWith('/api/phase2/v1/'))throw fail(404,'Not found');
  const p=url.pathname.replace(/^\/api\/phase2\/v1/,'');
  if(method==='GET'&&p==='/mail/accounts')return s.listMailboxes(actor);
+ let auto=p.match(/^\/mail\/accounts\/([^/]+)\/auto-share(?:\/([^/]+)\/disable)?$/);
+ if(auto){if(method==='GET'&&!auto[2])return s.autoShare.list(actor,auto[1]);if(method==='POST'&&!auto[2])return s.autoShare.create(actor,auto[1],await body(),k);if(method==='POST'&&auto[2])return s.autoShare.disable(actor,auto[1],auto[2],await body(),k)}
+ let personal=p.match(/^\/mail\/accounts\/([^/]+)\/personal\/(label|contact|signature|template|filter)(?:\/([^/]+))?$/);
+ if(personal){if(method==='GET'&&!personal[3])return s.personal.list(actor,personal[1],personal[2]);if(method==='POST'&&!personal[3])return s.personal.set(actor,personal[1],null,{...await body(),kind:personal[2]},k);if(method==='PATCH'&&personal[3])return s.personal.set(actor,personal[1],personal[3],{...await body(),kind:personal[2]},k)}
+ personal=p.match(/^\/mail\/messages\/([^/]+)\/labels(?:\/([^/]+))?$/);
+ if(personal){if(method==='GET'&&!personal[2])return s.personal.messageLabels(actor,personal[1]);if(method==='POST'&&personal[2])return s.personal.setLabel(actor,personal[1],personal[2],await body(),k)}
+ personal=p.match(/^\/mail\/accounts\/([^/]+)\/labels\/([^/]+)\/messages$/);
+ if(personal&&method==='GET')return s.personal.listLabelMessages(actor,personal[1],personal[2]);
  let attachment=p.match(/^\/mail\/(messages|shares)\/([^/]+)\/attachments\/([^/]+)$/);
  if(attachment&&method==='GET')return attachment[1]==='messages'?s.getAttachment(actor,attachment[2],attachment[3]):s.getSharedAttachment(actor,attachment[2],attachment[3]);
  let m=p.match(/^\/mail\/accounts\/([^/]+)\/(messages|drafts|senders|notification-preferences)$/);
- if(m){const [,id,kind]=m;if(method==='GET'&&kind==='messages')return s.listMessages(actor,id,{folder:url.searchParams.get('folder')??'inbox',query:url.searchParams.get('query')??'',unread:url.searchParams.get('unread')==='true',limit:url.searchParams.get('limit')});if(method==='GET'&&kind==='drafts')return s.listDrafts(actor,id);if(method==='GET'&&kind==='senders')return s.listSenders(actor,id);if(kind==='notification-preferences'){if(method==='GET')return s.getPreferences(actor,id);if(method==='PATCH')return s.setPreferences(actor,id,await body(),k)}}
+ if(m){const [,id,kind]=m;if(method==='GET'&&kind==='messages')return s.listMessages(actor,id,{folder:url.searchParams.get('folder')??'inbox',query:url.searchParams.get('query')??'',unread:url.searchParams.get('unread')==='true',starred:url.searchParams.get('starred')==='true',labelId:url.searchParams.get('labelId'),limit:url.searchParams.get('limit')});if(method==='GET'&&kind==='drafts')return s.listDrafts(actor,id);if(method==='GET'&&kind==='senders')return s.listSenders(actor,id);if(kind==='notification-preferences'){if(method==='GET')return s.getPreferences(actor,id);if(method==='PATCH')return s.setPreferences(actor,id,await body(),k)}}
  m=p.match(/^\/mail\/messages\/([^/]+)(?:\/(state|shares|reply-drafts))?$/);
  if(m){if(method==='GET'&&!m[2])return s.getMessage(actor,m[1]);if(method==='PATCH'&&m[2]==='state')return s.setState(actor,m[1],await body(),k);if(method==='POST'&&m[2]==='shares')return s.shareMail(actor,m[1],await body(),k);if(method==='POST'&&m[2]==='reply-drafts')return s.createReplyDraft(actor,m[1],await body(),k)}
  m=p.match(/^\/mail\/threads\/([^/]+)$/);if(m&&method==='GET')return s.getThread(actor,m[1]);

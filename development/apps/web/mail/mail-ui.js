@@ -15,7 +15,8 @@ function attachmentList(items,{locale,api,path}){
  for(const a of items){
   const row=node('div',undefined,'dm-card-meta'),info=node('span',a.name+' · '+Math.ceil(a.size/1024)+' KB');
   row.append(info);
-  if(api&&path){const b=button(locale==='ko'?'저장':locale==='vi'?'Tải xuống':'Download',async()=>{
+  if(a.scanState&&a.scanState!=='clean')row.append(node('span',locale==='ko'?'검사 미통과':locale==='vi'?'Chưa qua kiểm tra':'Scan unavailable or blocked'));
+  if(api&&path&&(!a.scanState||a.scanState==='clean')){const b=button(locale==='ko'?'저장':locale==='vi'?'Tải xuống':'Download',async()=>{
    b.disabled=true;try{const r=await api('GET',path+'/'+encodeURIComponent(a.id));if(r.fixtureOnly!==true||r.id!==a.id||r.sha256!==a.sha256)throw Error('Attachment mismatch');
     const bytes=Uint8Array.from(atob(r.base64),c=>c.charCodeAt(0));if(bytes.length!==a.size)throw Error('Attachment size mismatch');
     const digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');if(digest!==a.sha256)throw Error('Attachment digest mismatch');
@@ -46,7 +47,7 @@ export function openMailSharePicker(root,{message,api,targets,locale='en',onShar
  error.setAttribute('role','alert');search.type='search';search.placeholder=copy.search;search.setAttribute('aria-label',copy.search);
  note.placeholder=copy.note;note.setAttribute('aria-label',copy.note);note.maxLength=2000;note.rows=2;
  const chosen=new Map(),attachmentIds=new Set(),attach=node('section',undefined,'dm-attachments');
- if(message.attachments?.length){attach.append(node('h4',attachmentLabel(locale)));for(const a of message.attachments){const l=node('label',undefined,'dm-share-option'),cb=node('input');cb.type='checkbox';cb.onchange=()=>{if(cb.checked)attachmentIds.add(a.id);else attachmentIds.delete(a.id)};l.append(cb,node('span',a.name));attach.append(l)}}
+ if(message.attachments?.length){attach.append(node('h4',attachmentLabel(locale)));for(const a of message.attachments){const l=node('label',undefined,'dm-share-option'),cb=node('input');cb.type='checkbox';cb.disabled=!!a.scanState&&a.scanState!=='clean';cb.onchange=()=>{if(cb.checked)attachmentIds.add(a.id);else attachmentIds.delete(a.id)};l.append(cb,node('span',a.name));attach.append(l)}}
  let busy=false,submitted=false,operationId=crypto.randomUUID(),payload=null;
  const send=button(t.share,async()=>{
   if(!chosen.size||busy)return;
@@ -65,7 +66,7 @@ export function openMailSharePicker(root,{message,api,targets,locale='en',onShar
   }
   selected.replaceChildren(node('h4',copy.selected+' ('+chosen.size+'/10)'));
   for(const v of chosen.values()){const b=button(v.name+' ×',()=>{if(!submitted){chosen.delete(v.id);draw()}});b.disabled=submitted;selected.append(b)}
-  note.disabled=submitted;for(const cb of attach.querySelectorAll('input'))cb.disabled=submitted;send.disabled=!chosen.size||busy
+  note.disabled=submitted;for(const cb of attach.querySelectorAll('input'))if(submitted)cb.disabled=true;send.disabled=!chosen.size||busy
  }
  search.oninput=draw;columns.append(list,selected);footer.append(cancel,send);d.append(h,search,columns,preview,node('p',copy.scope,'dm-hint'),attach,note,error,footer);root.append(d);d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();draw();return d
 }
@@ -76,22 +77,69 @@ export async function openSharedMailViewer(root,{api,targetId,locale='en'}){
  try{const v=await api('GET','/mail/shares/'+encodeURIComponent(targetId));if(!d.open)return d;body.replaceChildren(node('h3',v.subject),node('p',t.from+': '+v.sender),node('p',stamp(v.receivedAt,locale)),node('p',v.bodyText,'dm-body'));if(v.note)body.append(node('p',v.note,'dm-card-note'));if(v.attachments?.length)body.append(attachmentList(v.attachments,{locale,api,path:'/mail/shares/'+encodeURIComponent(targetId)+'/attachments'}))}catch{if(d.open)body.textContent=t.unavailable}
  return d
 }
-export function mountMail(root,{api,locale='en',onShare=null}){
+export function mountMail(root,{api,locale='en',onShare=null,eligibleChatTargets=[]}){
  const t=labels[locale]??labels.en;
  const replyLabels=locale==='ko'?{reply:'회신',reply_all:'전체 회신',forward:'전달',choose:'발신 계정 선택'}:locale==='vi'?{reply:'Trả lời',reply_all:'Trả lời tất cả',forward:'Chuyển tiếp',choose:'Chọn người gửi'}:{reply:'Reply',reply_all:'Reply all',forward:'Forward',choose:'Choose sender'};
  root.replaceChildren();root.classList.add('dice-mail-module');let mailbox='',folder='inbox',query='',selected=null,accounts=[],generation=0,detailGeneration=0,disposed=false;
  const head=node('header',undefined,'dm-header'),heading=node('h2',t.mail),accountSelect=node('select'),search=node('input'),compose=button(t.compose,()=>void openDraft(),'dm-primary');
  accountSelect.setAttribute('aria-label',t.mail);search.type='search';search.placeholder=t.search;search.setAttribute('aria-label',t.search);head.append(heading,accountSelect,search,compose);
+ const personalCopy=locale==='ko'?{settings:'개인 메일 설정',label:'라벨',contact:'연락처',signature:'서명',template:'템플릿',filter:'필터',name:'이름',color:'색상',address:'주소',field:'조건 필드',match:'일치 조건',save:'저장',remove:'비활성화',new:'추가',unread:'읽지 않은 메일',starred:'중요 표시',all:'전체',apply:'적용',auto:'자동 공유',target:'채팅방',confirm:'향후 일치하는 메일을 이 채팅방에 공유합니다.'}:locale==='vi'?{settings:'Cài đặt thư cá nhân',label:'Nhãn',contact:'Liên hệ',signature:'Chữ ký',template:'Mẫu',filter:'Bộ lọc',name:'Tên',color:'Màu',address:'Địa chỉ',field:'Trường',match:'Điều kiện',save:'Lưu',remove:'Tắt',new:'Thêm',unread:'Chưa đọc',starred:'Đánh dấu',all:'Tất cả',apply:'Áp dụng',auto:'Chia sẻ tự động',target:'Cuộc trò chuyện',confirm:'Chia sẻ thư phù hợp trong tương lai vào cuộc trò chuyện này.'}:{settings:'Personal mail settings',label:'Labels',contact:'Contacts',signature:'Signatures',template:'Templates',filter:'Filters',name:'Name',color:'Color',address:'Address',field:'Match field',match:'Match value',save:'Save',remove:'Disable',new:'Add',unread:'Unread only',starred:'Starred only',all:'All',apply:'Apply',auto:'Auto-share',target:'Chat',confirm:'Share future matching emails with this chat.'};
+ const field=(container,label,input)=>{const l=node('label',undefined,'dm-field');input.setAttribute('aria-label',label);l.append(node('span',label),input);container.append(l);return input};
+ function input(container,label,value='',type='text'){const x=node('input');x.type=type;x.value=value;return field(container,label,x)}
+ function select(container,label,values){const x=node('select');for(const [k,v] of values){const o=node('option',v);o.value=k;x.append(o)}return field(container,label,x)}
+ const ppath=(kind,id=null)=>'/mail/accounts/'+mailbox+'/personal/'+kind+(id?'/'+id:'');
+ let labelFilter=null,smart='all';
+ const smartSelect=select(head,personalCopy.all,[['all',personalCopy.all],['unread',personalCopy.unread],['starred',personalCopy.starred]]);
+ smartSelect.onchange=()=>{smart=smartSelect.value;void refresh()};
+ head.append(button(personalCopy.settings,()=>void openPersonal()));
+ if(eligibleChatTargets.length)head.append(button(personalCopy.auto,()=>void openAutoShare()));
+ async function openAutoShare(){
+  if(!mailbox)return;
+  const mb=mailbox,d=node('dialog',undefined,'dm-compose'),panel=node('section',t.loading),err=node('p',undefined,'dm-error'),path='/mail/accounts/'+mb+'/auto-share';
+  d.append(node('h3',personalCopy.auto),panel,err,button(t.close,()=>d.close()));root.append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();
+  async function load(){try{
+   const r=await api('GET',path);if(!d.open)return;panel.replaceChildren();
+   for(const rule of r.rules.filter(x=>x.enabled)){const row=node('div',undefined,'dm-compose-actions');row.append(node('span',rule.sender+' → '+(eligibleChatTargets.find(x=>x.id===rule.roomId)?.name??t.unavailable)),button(personalCopy.remove,async()=>{try{await api('POST',path+'/'+rule.id+'/disable',{expectedRevision:rule.revision});await load()}catch{err.textContent=t.invalid}}));panel.append(row)}
+   const sender=input(panel,t.from,'','email'),target=select(panel,personalCopy.target,eligibleChatTargets.map(x=>[x.id,x.name])),confirm=node('input');confirm.type='checkbox';field(panel,personalCopy.confirm,confirm);
+   const add=button(personalCopy.save,async()=>{if(!confirm.checked)return;const chosen=eligibleChatTargets.find(x=>x.id===target.value);if(!chosen)return;add.disabled=true;try{await api('POST',path,{sender:sender.value,roomId:chosen.id,membershipEpoch:chosen.membershipEpoch,confirmFutureShare:true});await load()}catch{err.textContent=t.invalid;add.disabled=false}});add.disabled=true;confirm.onchange=()=>{add.disabled=!confirm.checked};panel.append(add)
+  }catch{if(d.open)panel.textContent=t.error}}
+  await load()
+ }
+
+ async function openPersonal(){
+  if(!mailbox)return;
+  const mb=mailbox,d=node('dialog',undefined,'dm-compose'),h=node('h3',personalCopy.settings),kind=select(d,personalCopy.settings,['label','contact','signature','template','filter'].map(k=>[k,personalCopy[k]])),panel=node('section'),err=node('p',undefined,'dm-error');err.setAttribute('role','alert');
+  d.prepend(h);d.append(panel,err,button(t.close,()=>d.close()));root.append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();let seq=0;
+  async function edit(entry=null){
+   const k=kind.value,v=entry?.value??{},form=node('section');panel.append(form);const name=input(form,personalCopy.name,v.name??'');let value=()=>({name:name.value});
+   if(k==='label'){const color=select(form,personalCopy.color,['gray','blue','green','yellow','red','purple'].map(x=>[x,x]));color.value=v.color??'gray';value=()=>({name:name.value,color:color.value})}
+   if(k==='contact'){const address=input(form,personalCopy.address,v.address??'','email');value=()=>({name:name.value,address:address.value})}
+   if(k==='signature'||k==='template'){const subject=k==='template'?input(form,t.subject,v.subject??''):null,body=field(form,t.body,node('textarea'));body.value=v.bodyText??'';value=()=>({name:name.value,bodyText:body.value,...(subject?{subject:subject.value}:{})})}
+   if(k==='filter'){const labels=(await api('GET','/mail/accounts/'+mb+'/personal/label')).entries;if(!d.open||kind.value!==k)return;const label=select(form,personalCopy.label,labels.map(x=>[x.id,x.value.name])),f=select(form,personalCopy.field,[['sender',t.from],['subject',t.subject]]),match=input(form,personalCopy.match,v.match??'');f.value=v.field??'subject';if(v.labelId)label.value=v.labelId;value=()=>({name:name.value,labelId:label.value,field:f.value,match:match.value})}
+   const save=button(personalCopy.save,async()=>{save.disabled=true;try{await api(entry?'PATCH':'POST','/mail/accounts/'+mb+'/personal/'+k+(entry?'/'+entry.id:''),{expectedRevision:entry?.revision??0,active:true,value:value()});await load();void refresh()}catch{err.textContent=t.invalid;save.disabled=false}});form.append(save)
+  }
+  async function load(){const g=++seq,k=kind.value;panel.replaceChildren(node('p',t.loading));try{const r=await api('GET','/mail/accounts/'+mb+'/personal/'+k);if(!d.open||g!==seq)return;panel.replaceChildren();for(const e of r.entries){const row=node('div',undefined,'dm-compose-actions');row.append(button(e.value.name,()=>{panel.querySelectorAll('section').forEach(x=>x.remove());void edit(e)}),button(personalCopy.remove,async()=>{try{await api('PATCH','/mail/accounts/'+mb+'/personal/'+k+'/'+e.id,{active:false,expectedRevision:e.revision});await load();void refresh()}catch{err.textContent=t.invalid}}));panel.append(row)}panel.append(button(personalCopy.new,()=>{panel.querySelectorAll('section').forEach(x=>x.remove());void edit()}))}catch{if(d.open&&g===seq)panel.textContent=t.error}}
+  kind.onchange=()=>void load();await load()
+ }
+ async function assignLabels(m){
+  try{const [labels,current]=await Promise.all([api('GET',ppath('label')),api('GET','/mail/messages/'+m.id+'/labels')]);if(disposed||mailbox!==m.mailboxId)return;const d=node('dialog',undefined,'dm-compose'),err=node('p',undefined,'dm-error');d.append(node('h3',personalCopy.label));
+   for(const e of labels.entries){const present=current.labels.find(x=>x.id===e.id);const b=button((present?.active?'✓ ':'')+e.value.name,async()=>{try{await api('POST','/mail/messages/'+m.id+'/labels/'+e.id,{active:!present?.active,expectedRevision:present?.revision??0});d.close();void refresh()}catch{err.textContent=t.invalid}});d.append(b)}
+   d.append(err,button(t.close,()=>d.close()));root.append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal()
+  }catch{status.textContent=t.error}
+ }
  const grid=node('div',undefined,'dm-layout'),nav=node('nav',undefined,'dm-folders'),list=node('section',undefined,'dm-list'),reader=node('section',t.choose,'dm-reader'),status=node('div',undefined,'dm-status');
- status.setAttribute('role','status');const navButtons={};for(const f of ['inbox','sent','drafts','archive','trash','spam','all']){const b=button(t[f],()=>{folder=f;selected=null;detailGeneration++;reader.textContent=t.choose;void refresh()});navButtons[f]=b;nav.append(b)}
+ status.setAttribute('role','status');const navButtons={};for(const f of ['inbox','sent','drafts','archive','trash','spam','all']){const b=button(t[f],()=>{folder=f;labelFilter=null;selected=null;detailGeneration++;reader.textContent=t.choose;void refresh()});navButtons[f]=b;nav.append(b)}
  grid.append(nav,list,reader);root.append(head,status,grid);
- accountSelect.onchange=()=>{mailbox=accountSelect.value;selected=null;detailGeneration++;reader.textContent=t.choose;void refresh()};search.oninput=()=>{query=search.value;void refresh()};
+ accountSelect.onchange=()=>{mailbox=accountSelect.value;labelFilter=null;selected=null;detailGeneration++;reader.textContent=t.choose;void refresh()};search.oninput=()=>{query=search.value;void refresh()};
  async function refresh(){const seq=++generation;status.textContent=t.loading;try{
   const result=await api('GET','/mail/accounts');if(disposed||seq!==generation)return;accounts=result.mailboxes;if(!accounts.some(a=>a.id===mailbox)){mailbox=accounts[0]?.id??'';selected=null;detailGeneration++;reader.textContent=t.choose}
   accountSelect.replaceChildren();for(const m of accounts){const o=node('option',m.address);o.value=m.id;accountSelect.append(o)}accountSelect.value=mailbox;compose.disabled=!mailbox;for(const [f,b] of Object.entries(navButtons))b.setAttribute('aria-pressed',String(folder===f));list.replaceChildren();
   if(!mailbox){status.textContent=t.noAccount;return}
+  for(const b of nav.querySelectorAll('.dm-personal-label'))b.remove();
+  try{const catalog=await api('GET',ppath('label'));if(disposed||seq!==generation)return;for(const entry of catalog.entries){const b=button(entry.value.name,()=>{folder='all';labelFilter=entry.id;selected=null;detailGeneration++;reader.textContent=t.choose;void refresh()},'dm-personal-label');nav.append(b)}}catch{/* optional pre-migration host */}
+
   let rows;if(folder==='drafts'){rows=(await api('GET','/mail/accounts/'+mailbox+'/drafts')).drafts.filter(d=>!query||d.envelope.subject.toLowerCase().includes(query.toLowerCase()))}
-  else{const q=new URLSearchParams({folder,query});rows=(await api('GET','/mail/accounts/'+mailbox+'/messages?'+q)).messages}
+  else{const q=new URLSearchParams({folder,query,unread:String(smart==='unread'),starred:String(smart==='starred')});if(labelFilter)q.set('labelId',labelFilter);rows=(await api('GET','/mail/accounts/'+mailbox+'/messages?'+q)).messages}
   if(disposed||seq!==generation)return;status.textContent=rows.length?'':t.empty;
   for(const m of rows){const draft=folder==='drafts',b=button('',()=>draft?void openDraft(m.id):void openMail(m.id),'dm-row');b.dataset.messageId=m.id;b.setAttribute('aria-selected',String(selected===m.id));if(!draft&&!m.isRead)b.classList.add('dm-unread');const line=node('div',undefined,'dm-row-line');line.append(node('span',draft?t.drafts:m.sender),node('time',stamp(m.receivedAt,locale)));b.append(line,node('strong',draft?m.envelope.subject:m.subject),node('span',draft?m.bodyText:m.preview,'dm-row-preview'));list.append(b)}
  }catch{if(seq===generation&&!disposed){status.textContent=t.error;list.replaceChildren()}}}
@@ -99,6 +147,7 @@ export function mountMail(root,{api,locale='en',onShare=null}){
   reader.replaceChildren();const actions=node('div',undefined,'dm-reader-actions');
   actions.append(button(m.isRead?t.unread:t.read,()=>void change(m,{read:!m.isRead})),button(m.isStarred?t.unstar:t.star,()=>void change(m,{starred:!m.isStarred})));
   if(onShare)actions.append(button(t.share,()=>onShare(m)));
+  actions.append(button(personalCopy.label,()=>void assignLabels(m)));
   for(const kind of ['reply','reply_all','forward'])actions.append(button(replyLabels[kind],()=>void beginReply(m,kind)));
   const h=node('h2',m.subject),metadata=node('div',undefined,'dm-mail-meta');metadata.append(node('div',t.from+': '+m.sender),node('time',stamp(m.receivedAt,locale)));
   for(const kind of ['to','cc','bcc']){const vals=m.recipients.filter(x=>x.kind===kind).map(x=>x.address);if(vals.length)metadata.append(node('div',t[kind]+': '+vals.join(', ')))}
@@ -132,6 +181,9 @@ export function mountMail(root,{api,locale='en',onShare=null}){
    const field=(label,input)=>{const l=node('label',undefined,'dm-field');l.append(node('span',label),input);form.append(l)};
    const input=(type,value='')=>{const x=node('input');x.type=type;x.value=value;return x};
    form.append(h);field(t.from,sender);const to=input('text',current?.envelope.to.join(', ')),cc=input('text',current?.envelope.cc.join(', ')),bcc=input('text',current?.envelope.bcc.join(', ')),subject=input('text',current?.envelope.subject);field(t.to,to);field(t.cc,cc);field(t.bcc,bcc);field(t.subject,subject);const body=node('textarea');body.value=current?.bodyText??'';field(t.body,body);
+   const tools=node('div',undefined,'dm-compose-actions');form.append(tools);
+   for(const k of ['contact','template','signature']){const b=button(personalCopy[k],async()=>{try{const r=await api('GET','/mail/accounts/'+chosen+'/personal/'+k);if(!dialog.open)return;for(const old of tools.querySelectorAll('select'))old.remove();const sel=node('select');sel.setAttribute('aria-label',personalCopy[k]);const empty=node('option',personalCopy.apply);empty.value='';sel.append(empty);for(const e of r.entries){const o=node('option',e.value.name);o.value=e.id;sel.append(o)}sel.onchange=()=>{const item=r.entries.find(x=>x.id===sel.value);if(!item)return;if(k==='contact')to.value=[to.value,item.value.address].filter(Boolean).join(', ');if(k==='signature')body.value+='\n'+item.value.bodyText;if(k==='template'){subject.value=item.value.subject;body.value=item.value.bodyText}sel.remove()};tools.append(sel)}catch{error.textContent=t.invalid}});tools.append(b)}
+
    const foot=node('div',undefined,'dm-compose-actions'),save=node('button',t.save,'dm-primary');save.type='submit';foot.append(button(t.cancel,()=>dialog.close()),save);form.append(node('p',t.fixture,'dm-hint'),error,foot);dialog.append(form);root.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
    const split=s=>s.split(',').map(x=>x.trim()).filter(Boolean);
    form.onsubmit=async e=>{e.preventDefault();save.disabled=true;error.textContent='';try{const data={mailboxId:chosen,senderIdentityId:sender.value,envelope:{to:split(to.value),cc:split(cc.value),bcc:split(bcc.value),subject:subject.value},bodyText:body.value};if(current)await api('PATCH','/mail/drafts/'+current.id,{...data,expectedRevision:current.revision});else await api('POST','/mail/drafts',data);dialog.close();folder='drafts';selected=null;reader.textContent=t.draftSaved;void refresh()}catch{error.textContent=t.invalid;save.disabled=false}}

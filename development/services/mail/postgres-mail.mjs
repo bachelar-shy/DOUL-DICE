@@ -1,5 +1,7 @@
 import {withPgTransaction} from '../postgres-workspace.mjs';
 import {replyDraftContent} from './reply-envelope.mjs';
+import {createPersonalOrganization,applyPersonalFilters,personalReady} from './personal-organization.mjs';
+import {createAutoShareService,queueAutoShares} from './auto-share.mjs';
 import {attachmentsReady,normalizeFixtureAttachments,insertFixtureAttachments,nativeAttachments,selectedAttachments,sharedAttachments,readFixtureAttachment} from './attachments.mjs';
 import {fail,bad,denied,missing,conflict,object,uuid,str,choice,rev,bool,address,instant,hash,recipients,envelope} from './validation.mjs';
 const one=async(c,q,p=[])=>(await c.query(q,p)).rows[0]??null;
@@ -57,63 +59,11 @@ async function getJob(c,id,actor){const j=await one(c,'SELECT j.*,d.mailbox_id F
 // Adapter contracts are intentionally not mounted in production. publishCard must perform
 // core posting/policy checks and write message+events+inventory in the SAME transaction.
 // Only a synthetic fixture provider is currently accepted. No external send worker exists.
-export function createPostgresMail(pool,{publishCard=null,attachmentCipher=null}={}){
+export function createPostgresMail(pool,{publishCard=null,attachmentCipher=null,attachmentScanner=null}={}){
  const tx=fn=>withPgTransaction(pool,fn,{isolation:'SERIALIZABLE'});
  const read=(actor,fn)=>tx(async c=>{await account(c,actor);return fn(c)});
  async function publish(c,request){if(typeof publishCard!=='function')throw fail(503,'Transactional chat adapter unavailable');const r=await publishCard(c,request);if(!r||typeof r.messageId!=='string'||!await one(c,'SELECT 1 FROM public.messages WHERE id=$1 AND room_id=$2 AND sender_id=$3 AND text=$4',[r.messageId,request.roomId,request.actor,request.fallback]))throw fail(503,'Card publication failed');return r.messageId}
- return {
-  ready:async()=>{try{return !!await one(pool,'SELECT 1 FROM dice_mail.schema_version WHERE version=1')}catch(e){if(['42P01','3F000'].includes(e.code))return false;throw e}},
-  listMailboxes:actor=>read(actor,async c=>({mailboxes:(await c.query("SELECT m.id,m.address,m.provider,m.revision::int FROM dice_mail.mailboxes m LEFT JOIN dice_mail.mailbox_grants g ON g.mailbox_id=m.id AND g.user_id=$1 AND g.revoked_at IS NULL WHERE m.state='active' AND (m.owner_id=$1 OR g.can_read OR g.can_send) ORDER BY m.address,m.id",[actor])).rows})),
-  listMessages:(actor,mbId,q={})=>read(actor,async c=>{await mailbox(c,mbId,actor);const folder=choice(q.folder??'inbox',['inbox','sent','archive','trash','spam','all']),needle=str(q.query??'',200,0),limit=q.limit==null?100:Number(q.limit);if(!Number.isSafeInteger(limit)||limit<1||limit>100)throw bad();
-   const {rows}=await c.query("SELECT m.*,v.version,v.subject,v.sender_address,v.body_text FROM dice_mail.messages m JOIN dice_mail.message_versions v ON v.message_id=m.id AND v.version=1 WHERE m.mailbox_id=$1 AND ($2='all' OR m.folder=$2) AND ($3='' OR strpos(lower(v.subject),lower($3))>0 OR strpos(lower(v.sender_address),lower($3))>0 OR strpos(lower(v.body_text),lower($3))>0) AND (NOT $4::boolean OR NOT m.is_read) ORDER BY m.received_at DESC,m.id LIMIT $5",[mbId,folder,needle,q.unread===true,limit+1]);return {messages:rows.slice(0,limit).map(r=>summary(r,r)),more:rows.length>limit}}),
-  getMessage:(actor,id)=>read(actor,c=>detail(c,id,actor)),
-  getThread:(actor,id)=>read(actor,async c=>{const t=await one(c,'SELECT mailbox_id FROM dice_mail.threads WHERE id=$1',[uuid(id)]);if(!t)throw missing();await mailbox(c,t.mailbox_id,actor);const {rows}=await c.query('SELECT id FROM dice_mail.messages WHERE thread_id=$1 ORDER BY received_at,id LIMIT 101',[id]);const messages=[];for(const x of rows.slice(0,100))messages.push(await detail(c,x.id,actor));return {messages,more:rows.length>100}}),
-  // Trusted internal adapter; never expose via an HTTP route. No real provider data accepted.
-  ingestFixture:(mbId,data)=>tx(async c=>{
-   const mb=await one(c,'SELECT * FROM dice_mail.mailboxes WHERE id=$1 FOR UPDATE',[uuid(mbId)]);if(!mb||mb.provider!=='fixture'||mb.state!=='active')throw denied();await account(c,mb.owner_id);
-   const d=object(data);if(d.html!=null)throw fail(422,'Only synthetic plain text is supported');
-   const attachments=normalizeFixtureAttachments(d.attachments);if(attachments.length&&!await attachmentsReady(c))throw fail(503,'Attachments unavailable');
-   const input={remoteMessageId:str(d.remoteMessageId,500),remoteThreadId:str(d.remoteThreadId,500),rfcMessageId:d.rfcMessageId==null?null:str(d.rfcMessageId,500),receivedAt:instant(d.receivedAt),folder:choice(d.folder??'inbox',['inbox','sent','archive','spam']),sender:address(d.sender),subject:str(d.subject??'',998,0),bodyText:str(d.bodyText??'',100000,0),...recipients(d.recipients??{}),initialSync:bool(d.initialSync??false)};
-   const fp=hash({...input,initialSync:undefined,...(attachments.length?{attachments:attachments.map(({bytes,...a})=>a)}:{})}),old=await one(c,'SELECT id,source_hash FROM dice_mail.messages WHERE mailbox_id=$1 AND remote_message_id=$2',[mb.id,input.remoteMessageId]);
-   if(old){if(old.source_hash!==fp)throw conflict();return {id:old.id,replayed:true}}
-   const thread=await one(c,'INSERT INTO dice_mail.threads(mailbox_id,remote_thread_id) VALUES($1,$2) ON CONFLICT(mailbox_id,remote_thread_id) DO UPDATE SET remote_thread_id=EXCLUDED.remote_thread_id RETURNING id',[mb.id,input.remoteThreadId]);
-   const m=await one(c,'INSERT INTO dice_mail.messages(mailbox_id,thread_id,remote_message_id,rfc_message_id,source_hash,received_at,folder,is_read) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',[mb.id,thread.id,input.remoteMessageId,input.rfcMessageId,fp,input.receivedAt,input.folder,input.folder==='sent']);
-   await c.query('INSERT INTO dice_mail.message_versions(message_id,version,subject,sender_address,body_text) VALUES($1,1,$2,$3,$4)',[m.id,input.subject,input.sender,input.bodyText]);
-   await insertFixtureAttachments(c,m.id,1,attachments,attachmentCipher);
-   let ordinal=0;for(const kind of ['to','cc','bcc'])for(const a of input[kind])await c.query('INSERT INTO dice_mail.recipients(message_id,version,ordinal,kind,address) VALUES($1,1,$2,$3,$4)',[m.id,ordinal++,kind,a]);
-   const p=await pref(c,mb.id,mb.owner_id);let notificationId=null;
-   if(!input.initialSync&&input.folder!=='sent'&&p.new_mail_enabled&&(p.scope==='all'||input.folder==='inbox'))notificationId=(await one(c,'INSERT INTO dice_mail.bot_notifications(mailbox_id,message_id,user_id,source_version) VALUES($1,$2,$3,1) RETURNING id',[mb.id,m.id,mb.owner_id])).id;
-   await activity(c,mb,null,null,'mail.received',{messageId:m.id,sourceVersion:1,initialSync:input.initialSync,notificationId});return {id:m.id,replayed:false,notificationId}
-  }),
-  setState:(actor,id,data,op)=>tx(c=>command(c,actor,op,'mail.state',[id,data],async key=>{
-   const {mb,m}=await message(c,id,actor,'read',true);if(rev(data.expectedRevision)!==Number(m.revision))throw conflict();
-   const read=data.read===undefined?m.is_read:bool(data.read),star=data.starred===undefined?m.is_starred:bool(data.starred),folder=data.folder===undefined?m.folder:choice(data.folder,['inbox','archive','trash','spam']);
-   if(data.read===undefined&&data.starred===undefined&&data.folder===undefined)throw bad();
-   const next=await one(c,'UPDATE dice_mail.messages SET is_read=$2,is_starred=$3,folder=$4,revision=revision+1 WHERE id=$1 RETURNING *',[id,read,star,folder]);
-   await activity(c,mb,actor,key,'mail.state_changed',{before:state(m),after:state(next)});return {ref:{id},value:state(next)}
-  },async ref=>state((await message(c,ref.id,actor)).m))),
-  getPreferences:(actor,mb)=>read(actor,async c=>{await mailbox(c,mb,actor);return prefDto(await pref(c,mb,actor))}),
-  setPreferences:(actor,mbId,data,op)=>tx(c=>command(c,actor,op,'mail.preferences',[mbId,data],async key=>{
-   const mb=await mailbox(c,mbId,actor,'read',true),old=await pref(c,mbId,actor);if(rev(data.expectedRevision,0)!==Number(old.revision))throw conflict();
-   const x={newMailEnabled:bool(data.newMailEnabled),scope:choice(data.scope,['inbox','all']),banner:bool(data.banner),sound:bool(data.sound),showPreview:bool(data.showPreview)};
-   const p=await one(c,'INSERT INTO dice_mail.notification_preferences(user_id,mailbox_id,new_mail_enabled,scope,banner,sound,show_preview) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(user_id,mailbox_id) DO UPDATE SET new_mail_enabled=EXCLUDED.new_mail_enabled,scope=EXCLUDED.scope,banner=EXCLUDED.banner,sound=EXCLUDED.sound,show_preview=EXCLUDED.show_preview,revision=dice_mail.notification_preferences.revision+1 RETURNING *',[actor,mbId,x.newMailEnabled,x.scope,x.banner,x.sound,x.showPreview]);
-   await activity(c,mb,actor,key,'mail.preferences_changed',{before:prefDto(old),after:prefDto(p)});return {ref:{id:mbId},value:prefDto(p)}
-  },async ref=>{await mailbox(c,ref.id,actor);return prefDto(await pref(c,ref.id,actor))})),
-  publishNotification:id=>tx(async c=>{
-   const i=await one(c,'SELECT mailbox_id FROM dice_mail.bot_notifications WHERE id=$1',[uuid(id)]);if(!i)throw missing();
-   const mb=await one(c,'SELECT * FROM dice_mail.mailboxes WHERE id=$1 FOR UPDATE',[i.mailbox_id]);
-   const n=await one(c,'SELECT * FROM dice_mail.bot_notifications WHERE id=$1 FOR UPDATE',[id]);if(n.state!=='pending')return {id,state:n.state,chatMessageId:n.chat_message_id};
-   if(mb.state!=='active'||mb.owner_id!==n.user_id)throw denied();await account(c,n.user_id);
-   const p=await pref(c,mb.id,n.user_id),m=await one(c,'SELECT folder FROM dice_mail.messages WHERE id=$1',[n.message_id]);if(!p.new_mail_enabled||p.scope==='inbox'&&m.folder!=='inbox'){await c.query("UPDATE dice_mail.bot_notifications SET state='cancelled' WHERE id=$1",[id]);return {id,state:'cancelled'}}
-   const b=await one(c,'SELECT * FROM dice_mail.bot_rooms WHERE user_id=$1',[n.user_id]);if(!b)throw fail(503,'Private bot room not provisioned');
-   const a=(await c.query('SELECT user_id FROM public.members WHERE room_id=$1 ORDER BY user_id',[b.room_id])).rows.map(x=>x.user_id);
-   if(a.length!==2||!a.includes(n.user_id)||!a.includes(b.bot_actor_id))throw denied();
-   const msg=await publish(c,{actor:b.bot_actor_id,roomId:b.room_id,kind:'mail_assistant',ref:id,fallback:'Mail Assistant'});
-   await c.query("UPDATE dice_mail.bot_notifications SET state='posted',room_id=$2,chat_message_id=$3 WHERE id=$1",[id,b.room_id,msg]);
-   await activity(c,mb,null,null,'mail.notification_posted',{notificationId:id,chatMessageId:msg});return {id,state:'posted',chatMessageId:msg}
-  }),
-  getNotification:(actor,id)=>read(actor,async c=>{const n=await one(c,"SELECT * FROM dice_mail.bot_notifications WHERE id=$1 AND user_id=$2 AND state='posted'",[uuid(id),actor]);if(!n||!await chatActive(c,n.room_id,actor,n.chat_message_id)||!await one(c,'SELECT 1 FROM public.members WHERE room_id=$1 AND user_id=$2',[n.room_id,actor]))throw missing();const {m}=await message(c,n.message_id,actor);return {...card(m,await version(c,m.id,n.source_version)),kind:'mail_assistant',notificationId:id,chatMessageId:n.chat_message_id}}),
-  shareMail:(actor,id,data,op)=>tx(c=>command(c,actor,op,'mail.share',[id,data],async key=>{
+ async function shareInTransaction(c,actor,id,data,op){return command(c,actor,op,'mail.share',[id,data],async key=>{
    const {mb}=await message(c,id,actor,'share',true);
    if(data.confirmScope!==true||data.sourceVersion!==1)throw bad('Review source scope');
    const attachments=await selectedAttachments(c,id,1,data.attachmentIds);
@@ -151,7 +101,75 @@ export function createPostgresMail(pool,{publishCard=null,attachmentCipher=null}
    const results=[];
    for(const id of ref.ids??[ref.id]){const x=await shared(c,id,actor);results.push({targetId:x.targetId,roomId:x.roomId,chatMessageId:x.chatMessageId})}
    return {shareId:ref.shareId??null,targets:results,...(results.length===1?results[0]:{})}
-  })),
+  })}
+ return {
+  autoShare:createAutoShareService(pool,{account,mailbox,message,version,roomAccess,command,activity,shareInTransaction}),
+  personal:createPersonalOrganization(pool,{account,mailbox,message,command,bump}),
+  ready:async()=>{try{return !!await one(pool,'SELECT 1 FROM dice_mail.schema_version WHERE version=1')}catch(e){if(['42P01','3F000'].includes(e.code))return false;throw e}},
+  listMailboxes:actor=>read(actor,async c=>({mailboxes:(await c.query("SELECT m.id,m.address,m.provider,m.revision::int FROM dice_mail.mailboxes m LEFT JOIN dice_mail.mailbox_grants g ON g.mailbox_id=m.id AND g.user_id=$1 AND g.revoked_at IS NULL WHERE m.state='active' AND (m.owner_id=$1 OR g.can_read OR g.can_send) ORDER BY m.address,m.id",[actor])).rows})),
+  listMessages:(actor,mbId,q={})=>read(actor,async c=>{
+   const mb=await mailbox(c,mbId,actor);await account(c,mb.owner_id);
+   const folder=choice(q.folder??'inbox',['inbox','sent','archive','trash','spam','all']),needle=str(q.query??'',200,0),limit=q.limit==null?100:Number(q.limit);if(!Number.isSafeInteger(limit)||limit<1||limit>100)throw bad();
+   const labelId=q.labelId==null?null:uuid(q.labelId),params=[mbId,folder,needle,q.unread===true,limit+1,q.starred===true];
+   let labels='';
+   if(labelId){
+    if(!await personalReady(c))throw fail(503,'Labels unavailable');
+    if(!await one(c,"SELECT 1 FROM dice_mail.personal_entries WHERE id=$1 AND mailbox_id=$2 AND user_id=$3 AND kind='label' AND active",[labelId,mbId,actor]))throw missing();
+    params.push(labelId,actor);labels=' AND EXISTS(SELECT 1 FROM dice_mail.personal_labels l WHERE l.message_id=m.id AND l.label_id=$7 AND l.user_id=$8 AND l.active)'
+   }
+   const {rows}=await c.query("SELECT m.*,v.version,v.subject,v.sender_address,v.body_text FROM dice_mail.messages m JOIN dice_mail.message_versions v ON v.message_id=m.id AND v.version=1 WHERE m.mailbox_id=$1 AND ($2='all' OR m.folder=$2) AND ($3='' OR strpos(lower(v.subject),lower($3))>0 OR strpos(lower(v.sender_address),lower($3))>0 OR strpos(lower(v.body_text),lower($3))>0) AND (NOT $4::boolean OR NOT m.is_read) AND (NOT $6::boolean OR m.is_starred)"+labels+" ORDER BY m.received_at DESC,m.id LIMIT $5",params);
+   return {messages:rows.slice(0,limit).map(r=>summary(r,r)),more:rows.length>limit}
+  }),
+  getMessage:(actor,id)=>read(actor,c=>detail(c,id,actor)),
+  getThread:(actor,id)=>read(actor,async c=>{const t=await one(c,'SELECT mailbox_id FROM dice_mail.threads WHERE id=$1',[uuid(id)]);if(!t)throw missing();await mailbox(c,t.mailbox_id,actor);const {rows}=await c.query('SELECT id FROM dice_mail.messages WHERE thread_id=$1 ORDER BY received_at,id LIMIT 101',[id]);const messages=[];for(const x of rows.slice(0,100))messages.push(await detail(c,x.id,actor));return {messages,more:rows.length>100}}),
+  // Trusted internal adapter; never expose via an HTTP route. No real provider data accepted.
+  ingestFixture:(mbId,data)=>tx(async c=>{
+   const mb=await one(c,'SELECT * FROM dice_mail.mailboxes WHERE id=$1 FOR UPDATE',[uuid(mbId)]);if(!mb||mb.provider!=='fixture'||mb.state!=='active')throw denied();await account(c,mb.owner_id);
+   const d=object(data);if(d.html!=null)throw fail(422,'Only synthetic plain text is supported');
+   const attachments=normalizeFixtureAttachments(d.attachments);if(attachments.length&&!await attachmentsReady(c))throw fail(503,'Attachments unavailable');
+   const input={remoteMessageId:str(d.remoteMessageId,500),remoteThreadId:str(d.remoteThreadId,500),rfcMessageId:d.rfcMessageId==null?null:str(d.rfcMessageId,500),receivedAt:instant(d.receivedAt),folder:choice(d.folder??'inbox',['inbox','sent','archive','spam']),sender:address(d.sender),subject:str(d.subject??'',998,0),bodyText:str(d.bodyText??'',100000,0),...recipients(d.recipients??{}),initialSync:bool(d.initialSync??false)};
+   const fp=hash({...input,initialSync:undefined,...(attachments.length?{attachments:attachments.map(({bytes,...a})=>a)}:{})}),old=await one(c,'SELECT id,source_hash FROM dice_mail.messages WHERE mailbox_id=$1 AND remote_message_id=$2',[mb.id,input.remoteMessageId]);
+   if(old){if(old.source_hash!==fp)throw conflict();return {id:old.id,replayed:true}}
+   const thread=await one(c,'INSERT INTO dice_mail.threads(mailbox_id,remote_thread_id) VALUES($1,$2) ON CONFLICT(mailbox_id,remote_thread_id) DO UPDATE SET remote_thread_id=EXCLUDED.remote_thread_id RETURNING id',[mb.id,input.remoteThreadId]);
+   const m=await one(c,'INSERT INTO dice_mail.messages(mailbox_id,thread_id,remote_message_id,rfc_message_id,source_hash,received_at,folder,is_read) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',[mb.id,thread.id,input.remoteMessageId,input.rfcMessageId,fp,input.receivedAt,input.folder,input.folder==='sent']);
+   await c.query('INSERT INTO dice_mail.message_versions(message_id,version,subject,sender_address,body_text) VALUES($1,1,$2,$3,$4)',[m.id,input.subject,input.sender,input.bodyText]);
+   await insertFixtureAttachments(c,m.id,1,attachments,attachmentCipher,attachmentScanner);
+   let ordinal=0;for(const kind of ['to','cc','bcc'])for(const a of input[kind])await c.query('INSERT INTO dice_mail.recipients(message_id,version,ordinal,kind,address) VALUES($1,1,$2,$3,$4)',[m.id,ordinal++,kind,a]);
+   if(!input.initialSync&&input.folder==='inbox')await applyPersonalFilters(c,mb,{id:m.id,sender:input.sender,subject:input.subject});
+   await queueAutoShares(c,mb,m.id,input);
+   const p=await pref(c,mb.id,mb.owner_id);let notificationId=null;
+   if(!input.initialSync&&input.folder!=='sent'&&p.new_mail_enabled&&(p.scope==='all'||input.folder==='inbox'))notificationId=(await one(c,'INSERT INTO dice_mail.bot_notifications(mailbox_id,message_id,user_id,source_version) VALUES($1,$2,$3,1) RETURNING id',[mb.id,m.id,mb.owner_id])).id;
+   await activity(c,mb,null,null,'mail.received',{messageId:m.id,sourceVersion:1,initialSync:input.initialSync,notificationId});return {id:m.id,replayed:false,notificationId}
+  }),
+  setState:(actor,id,data,op)=>tx(c=>command(c,actor,op,'mail.state',[id,data],async key=>{
+   const {mb,m}=await message(c,id,actor,'read',true);if(rev(data.expectedRevision)!==Number(m.revision))throw conflict();
+   const read=data.read===undefined?m.is_read:bool(data.read),star=data.starred===undefined?m.is_starred:bool(data.starred),folder=data.folder===undefined?m.folder:choice(data.folder,['inbox','archive','trash','spam']);
+   if(data.read===undefined&&data.starred===undefined&&data.folder===undefined)throw bad();
+   const next=await one(c,'UPDATE dice_mail.messages SET is_read=$2,is_starred=$3,folder=$4,revision=revision+1 WHERE id=$1 RETURNING *',[id,read,star,folder]);
+   await activity(c,mb,actor,key,'mail.state_changed',{before:state(m),after:state(next)});return {ref:{id},value:state(next)}
+  },async ref=>state((await message(c,ref.id,actor)).m))),
+  getPreferences:(actor,mb)=>read(actor,async c=>{await mailbox(c,mb,actor);return prefDto(await pref(c,mb,actor))}),
+  setPreferences:(actor,mbId,data,op)=>tx(c=>command(c,actor,op,'mail.preferences',[mbId,data],async key=>{
+   const mb=await mailbox(c,mbId,actor,'read',true),old=await pref(c,mbId,actor);if(rev(data.expectedRevision,0)!==Number(old.revision))throw conflict();
+   const x={newMailEnabled:bool(data.newMailEnabled),scope:choice(data.scope,['inbox','all']),banner:bool(data.banner),sound:bool(data.sound),showPreview:bool(data.showPreview)};
+   const p=await one(c,'INSERT INTO dice_mail.notification_preferences(user_id,mailbox_id,new_mail_enabled,scope,banner,sound,show_preview) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(user_id,mailbox_id) DO UPDATE SET new_mail_enabled=EXCLUDED.new_mail_enabled,scope=EXCLUDED.scope,banner=EXCLUDED.banner,sound=EXCLUDED.sound,show_preview=EXCLUDED.show_preview,revision=dice_mail.notification_preferences.revision+1 RETURNING *',[actor,mbId,x.newMailEnabled,x.scope,x.banner,x.sound,x.showPreview]);
+   await activity(c,mb,actor,key,'mail.preferences_changed',{before:prefDto(old),after:prefDto(p)});return {ref:{id:mbId},value:prefDto(p)}
+  },async ref=>{await mailbox(c,ref.id,actor);return prefDto(await pref(c,ref.id,actor))})),
+  publishNotification:id=>tx(async c=>{
+   const i=await one(c,'SELECT mailbox_id FROM dice_mail.bot_notifications WHERE id=$1',[uuid(id)]);if(!i)throw missing();
+   const mb=await one(c,'SELECT * FROM dice_mail.mailboxes WHERE id=$1 FOR UPDATE',[i.mailbox_id]);
+   const n=await one(c,'SELECT * FROM dice_mail.bot_notifications WHERE id=$1 FOR UPDATE',[id]);if(n.state!=='pending')return {id,state:n.state,chatMessageId:n.chat_message_id};
+   if(mb.state!=='active'||mb.owner_id!==n.user_id)throw denied();await account(c,n.user_id);
+   const p=await pref(c,mb.id,n.user_id),m=await one(c,'SELECT folder FROM dice_mail.messages WHERE id=$1',[n.message_id]);if(!p.new_mail_enabled||p.scope==='inbox'&&m.folder!=='inbox'||['trash','spam','sent'].includes(m.folder)){await c.query("UPDATE dice_mail.bot_notifications SET state='cancelled' WHERE id=$1",[id]);return {id,state:'cancelled'}}
+   const b=await one(c,'SELECT * FROM dice_mail.bot_rooms WHERE user_id=$1',[n.user_id]);if(!b)throw fail(503,'Private bot room not provisioned');
+   const a=(await c.query('SELECT user_id FROM public.members WHERE room_id=$1 ORDER BY user_id',[b.room_id])).rows.map(x=>x.user_id);
+   if(a.length!==2||!a.includes(n.user_id)||!a.includes(b.bot_actor_id))throw denied();
+   const msg=await publish(c,{actor:b.bot_actor_id,roomId:b.room_id,kind:'mail_assistant',ref:id,fallback:'Mail Assistant'});
+   await c.query("UPDATE dice_mail.bot_notifications SET state='posted',room_id=$2,chat_message_id=$3 WHERE id=$1",[id,b.room_id,msg]);
+   await activity(c,mb,null,null,'mail.notification_posted',{notificationId:id,chatMessageId:msg});return {id,state:'posted',chatMessageId:msg}
+  }),
+  getNotification:(actor,id)=>read(actor,async c=>{const n=await one(c,"SELECT * FROM dice_mail.bot_notifications WHERE id=$1 AND user_id=$2 AND state='posted'",[uuid(id),actor]);if(!n||!await chatActive(c,n.room_id,actor,n.chat_message_id)||!await one(c,'SELECT 1 FROM public.members WHERE room_id=$1 AND user_id=$2',[n.room_id,actor]))throw missing();const {m,mb}=await message(c,n.message_id,actor);await account(c,mb.owner_id);const bot=await one(c,'SELECT bot_actor_id FROM dice_mail.bot_rooms WHERE user_id=$1 AND room_id=$2',[actor,n.room_id]);const members=(await c.query('SELECT user_id FROM public.members WHERE room_id=$1',[n.room_id])).rows.map(r=>r.user_id);if(!bot||members.length!==2||!members.includes(actor)||!members.includes(bot.bot_actor_id))throw missing();return {...card(m,await version(c,m.id,n.source_version)),kind:'mail_assistant',notificationId:id,chatMessageId:n.chat_message_id}}),
+  shareMail:(actor,id,data,op)=>tx(c=>shareInTransaction(c,actor,id,data,op)),
   getSharedMail:(actor,id)=>read(actor,c=>shared(c,id,actor)),
   getAttachment:(actor,messageId,attachmentId)=>read(actor,async c=>{
    const {mb}=await message(c,messageId,actor);await account(c,mb.owner_id);
