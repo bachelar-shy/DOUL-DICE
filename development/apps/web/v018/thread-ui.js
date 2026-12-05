@@ -1,0 +1,86 @@
+let threadRoot=null,threadRequest=0,threadSending=false,threadAnchor=null,threadRenderKey=null;
+const threadDrafts=new Map(),threadPending=new Map(),localThreadOperations=new Map();
+function clearThread(){
+ if(threadRoot&&!threadPending.has(threadRoot))threadDrafts.set(threadRoot,$('thread-text').value);
+ threadRoot=null;threadAnchor=null;threadRenderKey=null;threadRequest++;$('thread-panel').classList.add('hidden');
+}
+function openThread(id,targetReply=null){
+ if(!availableItem(id))return;
+ closeSidePanel();threadRoot=id;threadAnchor=targetReply;sidePanel='thread';document.querySelector('.chat').classList.add('panel-open');
+ $('thread-panel').classList.remove('hidden');$('thread-messages').replaceChildren();$('thread-error').textContent='';
+ const pending=threadPending.get(id);$('thread-text').value=pending?.text??threadDrafts.get(id)??'';$('thread-text').readOnly=!!pending;$('thread-send').disabled=!outboxReady||threadSending;
+ refreshThread().then(()=>resumeActiveQueue()).catch(e=>{if(threadRoot===id)$('thread-error').textContent=t(e.message)});
+ if(!targetReply)$('thread-text').focus()
+}
+async function refreshThread(){
+ if(!threadRoot||sidePanel!=='thread')return;
+ const id=threadRoot,r=room,request=++threadRequest,g=generation;
+ const item=availableItem(id);if(!item){closeSidePanel();return}
+ const root=$('thread-root');const rootText=document.createElement('div');renderFormatted(rootText,item.m.text,item.m.format||[],item.m.mention_spans||[]);root.replaceChildren(textNode('div','meta',item.m.sender_name+' · '+messageTime(item.m.created_at)),rootText);
+ const data=await api(messagePath(id,'thread',r));if(request!==threadRequest||g!==generation||threadRoot!==id)return;
+ const pending=threadPending.get(id);
+ if(pending&&!threadSending){
+  const accepted=data.replies.find(reply=>reply.client_id===pending.client_id&&reply.sender_id===person.id);
+  if(accepted)await reconcileConfirmedOperation('thread',id,accepted).catch(()=>{});
+  if(request!==threadRequest||g!==generation||threadRoot!==id)return;
+ }
+ const el=$('thread-messages');const atBottom=el.scrollHeight-el.scrollTop-el.clientHeight<25;const prior=el.scrollTop;
+ const canShare=!sharingRestricted();
+ const renderKey=JSON.stringify([canShare,data.replies.map(reply=>[reply.id,reply.sender_name])]);
+ if(renderKey!==threadRenderKey){
+  threadRenderKey=renderKey;
+  el.replaceChildren();
+  if(!data.replies.length)el.append(textNode('div','empty-list',t('No thread replies')));
+  for(const reply of data.replies){
+   const row=document.createElement('div');
+   row.className='thread-message';
+   row.dataset.threadReply=reply.id;
+   row.tabIndex=-1;
+   const body=document.createElement('div');
+   body.className='thread-content';
+   const bubble=document.createElement('div');bubble.className='bubble';renderFormatted(bubble,reply.text);body.append(textNode('div','meta',reply.sender_name+' · '+messageTime(reply.created_at)),bubble);
+   row.append(makeAvatar(reply.sender_id,reply.sender_name),body);
+   if(canShare){
+    const copy=document.createElement('button');
+    copy.type='button';
+    copy.className='icon-button thread-copy-link';
+    copy.title=t('Copy thread reply link');
+    copy.setAttribute('aria-label',copy.title);
+    copy.append(icon('copy'));
+    copy.onclick=()=>copyMessageLink(id,reply.id);
+    row.append(copy);
+   }
+   el.append(row);
+  }
+  el.scrollTop=atBottom?el.scrollHeight:prior;
+ }
+ if(threadAnchor){
+  const row=[...el.children].find(child=>child.dataset.threadReply===threadAnchor);
+  threadAnchor=null;
+  if(!row){notify('Message unavailable');return}
+  el.scrollTop+=row.getBoundingClientRect().top-el.getBoundingClientRect().top-(el.clientHeight-row.offsetHeight)/2;
+  row.focus({preventScroll:true});
+  row.classList.add('thread-link-target');
+  setTimeout(()=>row.classList.remove('thread-link-target'),1600);
+ }
+ const last=data.replies.at(-1)?.seq??0;
+ if(last>data.last_read&&document.visibilityState==='visible'&&el.scrollHeight-el.scrollTop-el.clientHeight<25)await api(messagePath(id,'thread-read',r),'POST',{seq:last});
+}
+function initThreadUI(){
+ $('thread-close').onclick=closeSidePanel;
+ $('thread-form').onsubmit=async e=>{
+  e.preventDefault();if(!outboxReady||!threadRoot||threadSending||!availableItem(threadRoot))return;
+  const id=threadRoot,r=room,g=generation;
+  if(!threadPending.has(id)){const text=$('thread-text').value;if(!text.trim())return;threadPending.set(id,{client_id:crypto.randomUUID(),text});localThreadOperations.set(id,threadPending.get(id).client_id)}
+  const payload=threadPending.get(id);threadSending=true;$('thread-text').readOnly=true;$('thread-send').disabled=true;
+  try{await sendPending('thread',id,payload,messagePath(id,'thread',r));threadPending.delete(id);threadDrafts.delete(id);const following=await nextPending('thread',id);if(following)threadPending.set(id,following);if(g===generation&&threadRoot===id){$('thread-text').value=following?.text||'';$('thread-error').textContent='';await refreshThread();await refreshSocial(g,r)}}
+  catch(e){
+   const blocked=await blockedOperation('thread',id,payload);
+   if(e.admissionRejected||blocked)threadPending.delete(id);
+   if(blocked){threadDrafts.delete(id);if(g===generation&&threadRoot===id)$('thread-text').value='';await updateOutboxReview();}
+   if(g===generation&&threadRoot===id)$('thread-error').textContent=t(blocked?'Delivery blocked. Review the saved item in Outbox.':e.admissionRejected?e.message:'Thread send not confirmed. Send again to retry.');
+  }
+  finally{if(threadPending.get(id)?.client_id!==payload.client_id&&localThreadOperations.get(id)===payload.client_id)localThreadOperations.delete(id);threadSending=false;$('thread-send').disabled=!outboxReady;$('thread-text').readOnly=!!threadPending.get(threadRoot)}
+ };
+ $('thread-text').addEventListener('keydown',e=>{if(shouldSendKey(e)){e.preventDefault();$('thread-form').requestSubmit()}})
+}

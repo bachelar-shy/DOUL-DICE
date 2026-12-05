@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import {execFile} from 'node:child_process';
+import {randomBytes,randomUUID,createHash} from 'node:crypto';
+import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';import {join} from 'node:path';import {promisify} from 'node:util';import {createRequire} from 'node:module';
+import {createDice} from '../services/server.mjs';import {createPostgresMessages} from '../services/postgres-messages.mjs';
+const pg=createRequire(import.meta.url)(process.env.DICE_PG_MODULE||'pg');
+const docker=promisify(execFile),name='dice-admin-translation-qa-'+randomBytes(5).toString('hex'),password=randomBytes(24).toString('hex'),dir=await mkdtemp(join(tmpdir(),'dice-pg-admin-translation-'));
+let started=false,pool,a,b;const results=[];
+function pass(name,detail={}){const r={name,status:'pass',...detail};results.push(r);console.log(JSON.stringify(r))}
+async function req(base,path,token,data,status=200,binary=false){
+ const r=await fetch(base+path,{method:data===undefined?'GET':'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(data===undefined?{}:{'Content-Type':'application/json'})},body:data===undefined?undefined:JSON.stringify(data),signal:AbortSignal.timeout(15000)});
+ if(r.status!==status)throw Error(path+' expected '+status+' got '+r.status+' '+(r.headers.get('content-type')?.includes('json')?await r.text():'binary'));
+ return binary?Buffer.from(await r.arrayBuffer()):r.json();
+}
+const q=(sql,args=[])=>pool.query(sql,args);
+const hash=b=>createHash('sha256').update(b).digest('hex');
+try{
+ await docker('docker',['run','--rm','-d','--name',name,'--publish','127.0.0.1::5432','--memory','512m','--cpus','2','--tmpfs','/var/lib/postgresql/data:rw,size=384m','-e','POSTGRES_PASSWORD','postgres:17-alpine'],{env:{...process.env,POSTGRES_PASSWORD:password},timeout:35000});started=true;
+ const address=(await docker('docker',['port',name,'5432/tcp'],{timeout:8000})).stdout.trim();assert.match(address,/^127\.0\.0\.1:\d+$/);
+ pool=new pg.Pool({host:'127.0.0.1',port:Number(address.split(':')[1]),user:'postgres',password,database:'postgres',max:8,connectionTimeoutMillis:2000});pool.on('error',()=>{});
+ let ready=false;for(let i=0;i<80;i++){try{await q('SELECT 1');ready=true;break}catch{await new Promise(r=>setTimeout(r,200))}}assert.ok(ready);
+ await q(await readFile(new URL('../infra/postgres/compatibility-schema-v15.sql',import.meta.url),'utf8'));
+ await q(await readFile(new URL('../infra/postgres/core-schema-v16.sql',import.meta.url),'utf8'));
+ await q(await readFile(new URL('../infra/postgres/workspace-schema-v17.sql',import.meta.url),'utf8'));
+ await q(await readFile(new URL('../infra/postgres/stream-notify-v18.sql',import.meta.url),'utf8'));
+ await q("INSERT INTO users VALUES('minh','Minh'),('jiwon','Jiwon'),('qa-other','Synthetic outsider'); INSERT INTO rooms(id,name) VALUES('general','General'),('qa-other-room','Other'),('private-minh','Private');INSERT INTO members VALUES('general','minh'),('general','jiwon'),('qa-other-room','minh'),('qa-other-room','jiwon'),('private-minh','minh')");
+
+ await q("INSERT INTO employee_profiles(user_id,role) SELECT id,CASE WHEN id='minh' THEN 'super_admin' ELSE 'member' END FROM users ON CONFLICT(user_id) DO UPDATE SET role=excluded.role");
+ let hold=null,calls=0,entered=null;
+ const provider=async(text,target)=>{calls++;if(hold){entered?.();await hold}return {text:target==='ko'?'합성 번역: '+text:'Synthetic translation: '+text,source:'vi'}};
+ a=createDice({database:join(dir,'a.sqlite'),postgresCore:createPostgresMessages(pool,{translationProvider:provider}),postgresWebFixture:true,postgresDomainAdmin:true});
+ b=createDice({database:join(dir,'b.sqlite'),postgresCore:createPostgresMessages(pool),postgresWebFixture:true,postgresDomainAdmin:true});
+ const X=await a.start(),Y=await b.start(),login=async(base,user)=>(await req(base,'/api/dev/login',null,{user})).token;
+ const A=await login(X,'minh'),B=await login(Y,'jiwon'),B2=await login(X,'jiwon');
+ const P='/api/admin/';
+ assert.equal((await req(X,'/api/me',A)).role,'super_admin');assert.equal((await req(Y,'/api/me',B)).role,'member');
+ await req(Y,P+'employees',B,undefined,403);await req(Y,P+'audit',B,undefined,403);await req(Y,P+'system',B,undefined,403);
+ assert.ok((await req(X,P+'employees',A)).employees.length>=3);
+ const h=await fetch(X+'/admin');assert.equal(h.status,200);assert.ok((await h.text()).includes('console'));
+ pass('admin_role_boundaries',{member_denied:true,admin_page:true});
+ const d=(await req(X,P+'departments',A,{action:'create',name:'SYNTHETIC root'})).departments[0];
+ await req(X,P+'departments',A,{action:'create',name:'SYNTHETIC root'},409);
+ const ds=(await req(X,P+'departments',A,{action:'create',name:'SYNTHETIC child',parent_id:d.id})).departments,child=ds.find(x=>x.parent_id===d.id);
+ await req(X,P+'departments',A,{action:'move',id:d.id,parent_id:child.id},409);
+ await req(X,P+'employees',A,{action:'profile',id:'jiwon',department_id:child.id,job_title:'SYNTHETIC architect'});
+ assert.equal((await req(Y,'/api/directory',B)).self.job_title,'SYNTHETIC architect');
+ await req(X,P+'departments',A,{action:'delete',id:child.id},409);
+ await req(X,P+'departments',A,{action:'rename',id:d.id,name:'SYNTHETIC renamed'});
+ await req(X,P+'departments',A,{action:'move',id:child.id,parent_id:null});
+ await req(X,P+'departments',A,{action:'delete',id:d.id});
+ pass('department_tree_and_profile',{cycle_denied:true,duplicate_denied:true,occupied_delete_denied:true,profile_visible_across_servers:true});
+ await req(X,P+'employees',A,{action:'role',id:'jiwon',role:'org_admin'});
+ assert.equal((await req(Y,'/api/me',B)).role,'org_admin');assert.ok((await req(Y,P+'employees',B)).employees.length);
+ await req(Y,P+'employees',B,{action:'role',id:'minh',role:'member'},403);
+ await req(X,P+'employees',A,{action:'role',id:'minh',role:'member'},400);
+ await req(X,P+'employees',A,{action:'role',id:'jiwon',role:'member'});
+ await req(Y,P+'employees',B,undefined,403);
+ const logs=(await req(X,P+'audit',A)).logs;assert.ok(logs.some(x=>x.action==='employee.profile'));assert.ok(logs.some(x=>x.action==='employee.role'));
+ const stats=await req(X,P+'system',A);assert.equal(stats.schema,18);assert.equal(stats.active_sessions,null);
+ pass('role_changes_and_audit',{cross_listener_effect:true,self_demotion_denied:true,unauthorized_role_change_denied:true});
+ await req(X,P+'employees',A,{action:'create',id:'synthetic-unsupported',name:'Synthetic'},501);
+ await req(X,P+'sessions',A,undefined,501);
+ pass('unmigrated_identity_actions_explicit',{no_hidden_fallback:true});
+ assert.equal((await req(X,'/api/translation/status',A)).enabled,true);assert.equal((await req(Y,'/api/translation/status',B)).enabled,false);
+ await req(Y,'/api/translation/draft',B,{text:'SYNTHETIC',target:'ko'},503);
+ const ep=(await req(X,'/api/rooms',A)).rooms.find(r=>r.id==='general').membership_epoch;
+ const m=(await req(X,'/api/rooms/general/messages',A,{client_id:randomUUID(),text:'SYNTHETIC original',membership_epoch:ep},201)).message;
+ const trans='/api/rooms/general/messages/'+m.id+'/translation';
+ const tr=await req(X,trans,B2,{target:'ko'});assert.ok(tr.text.includes('SYNTHETIC original'));
+ const n=calls;assert.deepEqual(await req(X,trans,B2,{target:'ko'}),tr);assert.equal(calls,n);
+ await req(X,trans,B2,{target:'xx'},400);
+ await req(X,'/api/translation/draft',A,{text:'SYNTHETIC draft',target:'vi'});
+ const privateEpoch=(await req(X,'/api/rooms',A)).rooms.find(r=>r.id==='private-minh').membership_epoch;
+ const privateMsg=(await req(X,'/api/rooms/private-minh/messages',A,{client_id:randomUUID(),text:'SYNTHETIC private',membership_epoch:privateEpoch},201)).message;
+ const before=calls;await req(X,'/api/rooms/private-minh/messages/'+privateMsg.id+'/translation',B2,{target:'ko'},403);assert.equal(calls,before);
+ pass('translation_cache_and_room_authorization',{cache_hit:true,unauthorized_not_sent_to_provider:true,disabled_provider_explicit:true});
+ let release,arrived;hold=new Promise(r=>release=r);const wait=new Promise(r=>arrived=r);entered=arrived;
+ const pending=req(X,trans,B2,{target:'ko',retry:true},409);
+ await wait;
+ await req(Y,'/api/rooms/general/messages/'+m.id+'/hide',B,{});
+ release();await pending;hold=null;entered=null;
+ await req(X,trans,B2,{target:'ko'},409);
+ pass('translation_rechecks_hidden_content_after_provider',{stale_result_denied:true,cached_result_denied:true});
+}finally{
+ await a?.close();await b?.close();await pool?.end();
+ let removed=!started;
+ if(started){await docker('docker',['stop','-t','3',name],{timeout:15000});try{await docker('docker',['container','inspect',name],{timeout:5000})}catch{removed=true}}
+ await rm(dir,{recursive:true,force:true});
+ await writeFile(process.argv[2]||join(tmpdir(),'dice-admin-translation-qa.json'),JSON.stringify({results,containerRemoved:removed,scope:'PostgreSQL room, directory and scheduling API with isolated SQLite identity; no production data'},null,2));
+}

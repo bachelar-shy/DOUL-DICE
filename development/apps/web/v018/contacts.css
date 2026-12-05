@@ -1,0 +1,57 @@
+/* The directory occupies the content workspace while Messenger retains its own pane state. */
+.shell[data-nav=contacts][data-organization-directory=true]>.sidebar{
+ grid-column:5/-1;display:flex;margin:6px 6px 6px 0;border-radius:10px;background:var(--surface)
+}
+.shell[data-nav=contacts][data-organization-directory=true]>.chat,
+.shell[data-nav=contacts][data-organization-directory=true]>#list-divider{display:none}
+.shell[data-organization-directory=true] #contacts-panel{display:grid;grid-template-columns:minmax(155px,215px) minmax(0,1fr)}
+.directory-sidebar{min-width:0;min-height:0;background:var(--list);border-inline-end:1px solid var(--line)}
+.directory-sidebar .sidebar-head{padding:12px;min-height:52px;height:auto}
+#contacts-panel .directory-sidebar #contact-filter{margin:0 12px 10px;width:calc(100% - 24px);min-width:0;padding:7px 9px;font-size:13px}
+#directory-navigation{display:flex;flex-direction:column;gap:4px;padding:0 8px 8px}
+.directory-tab{display:flex;align-items:center;gap:9px;min-width:0;padding:8px 9px;text-align:left;color:var(--muted)}
+.directory-tab[aria-current=page]{background:var(--selected);color:var(--accent-ink);font-weight:650}
+.directory-tab .icon{width:16px;height:16px}
+.directory-workspace{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.directory-header{padding:15px 20px 12px;border-bottom:1px solid var(--line)}
+.directory-header h1{font-size:21px;font-weight:680;overflow-wrap:anywhere}
+#directory-breadcrumb{display:flex;align-items:center;flex-wrap:wrap;gap:3px;min-width:0}
+#directory-breadcrumb:not(:empty){margin-bottom:5px}
+#directory-breadcrumb .icon{width:11px;height:11px;color:var(--faint);transform:rotate(-90deg)}
+.directory-crumb{max-width:100%;padding:2px 4px 2px 0;color:var(--accent-ink);text-align:left;font-size:12px;overflow-wrap:anywhere}
+.directory-workspace #contacts-error:not(:empty){padding:8px 20px 0;color:var(--danger)}
+.directory-workspace #contact-directory{flex:1;min-height:0;padding:12px 20px 20px;overflow:auto}
+.directory-section+.directory-section{margin-top:18px}
+.directory-section-label{padding:0 0 6px;font-size:12px;color:var(--muted);font-weight:650}
+.directory-department,.directory-person{display:flex;align-items:center;gap:10px;min-width:0;width:100%;min-height:49px;border-bottom:1px solid var(--line);text-align:left}
+.directory-department{padding:8px 9px;color:var(--ink)}
+.directory-department>.icon:first-child{color:var(--accent-ink)}
+.directory-department>.icon:last-child{width:13px;height:13px;margin-inline-start:auto;color:var(--muted);transform:rotate(-90deg)}
+.directory-person{padding:3px 7px 3px 0}
+.directory-person .avatar{width:31px;height:31px;font-size:11px}
+.directory-person-detail{display:flex;align-items:center;text-align:left;gap:9px;min-width:0;flex:1;padding:5px 6px}
+.directory-person-identity{display:flex;flex-direction:column;min-width:0}
+.directory-person-name{white-space:normal;overflow-wrap:anywhere}
+.directory-meta{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.directory-chat{flex:none;padding:3px 9px;font-size:12px}
+.directory-empty{padding:10px 0}
+.directory-profile-dialog{width:min(400px,calc(100% - 28px))}
+.directory-profile-head,.directory-profile-actions{display:flex;align-items:center;gap:10px;padding:14px 16px}
+.directory-profile-head{border-bottom:1px solid var(--line)}
+.directory-profile-head h2{overflow-wrap:anywhere}
+.directory-profile-body{min-width:0;padding:12px 16px}
+.directory-bio{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:5px}
+.directory-profile-actions{justify-content:flex-end;flex-wrap:wrap}
+.directory-profile-actions [data-star-contact]{display:flex;align-items:center;gap:6px}
+.directory-profile-actions [data-star-contact][aria-pressed=true]{background:var(--selected);color:var(--accent-ink)}
+.directory-profile-actions [data-star-contact][aria-pressed=true] .icon{fill:currentColor}
+@media(max-width:680px){
+ .shell[data-nav=contacts][data-organization-directory=true]>.sidebar{grid-column:1;margin:0;border-radius:0}
+ .shell[data-organization-directory=true] #contacts-panel{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+ .directory-sidebar{border-inline-end:0;border-bottom:1px solid var(--line)}
+ .directory-sidebar .sidebar-head{min-height:44px;padding:6px 10px}
+ #contacts-panel .directory-sidebar #contact-filter{margin:0 10px 5px;width:calc(100% - 20px)}
+ #directory-navigation{flex-direction:row;max-width:100%;overflow-x:auto;padding:0 8px 6px}
+ .directory-tab{white-space:nowrap;min-height:34px}
+ .directory-header,.directory-workspace #contact-directory{padding-inline:12px}
+}

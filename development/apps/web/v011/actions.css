@@ -1,0 +1,43 @@
+/* Message actions: separate room pins and selection mode, compact forward dialog. */
+#pins-toggle{position:relative}
+#pins-toggle.has-pins::after{content:"";position:absolute;right:2px;top:2px;width:6px;height:6px;background:var(--accent);border-radius:50%}
+#pins-panel{grid-column:2;grid-row:2/4;min-width:0;min-height:0;overflow:hidden;background:var(--surface);border-left:1px solid var(--line);display:flex;flex-direction:column;z-index:8}
+#pins-list{min-height:0;overflow:auto;padding:10px;flex:1}
+.pin-entry{display:flex;gap:7px;align-items:flex-start;padding:9px 4px;border-bottom:1px solid var(--line)}
+.pin-entry .pin-content{min-width:0;flex:1;text-align:left;padding:5px 6px}
+.pin-entry .pin-content .pin-text{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+.pin-entry .pin-content .note{display:block;font-size:11px;margin:4px 0}
+.pinned-marker{color:var(--accent-ink);font-size:11px;display:flex;align-items:center;gap:5px;margin:3px 0}
+.pinned-marker .icon{width:13px;height:13px}
+.message-select{display:none;flex:none;width:17px;height:17px;margin:8px 0 0;accent-color:var(--accent)}
+.timeline.selecting .message-select{display:block}
+.timeline.selecting .message.recalled .message-select{visibility:hidden}
+.timeline.selecting .message-content{max-width:calc(100% - 63px)}
+.timeline.selecting .msg-actions{display:none!important}
+.message.selected-message{background:var(--selected);border-radius:7px;padding-top:4px}
+#selection-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px}
+#selection-count{flex:1;min-width:80px;font-size:13px}
+#selection-bar button{display:flex;align-items:center;gap:5px;font-size:12px;padding:7px;border:1px solid var(--line)}
+#selection-bar button .icon{width:15px;height:15px}
+.composer.selecting>*:not(#selection-bar){display:none!important}
+#message-menu{max-height:calc(100dvh - 12px);overflow-y:auto}
+#forward-dialog{width:560px}
+.forward-preview{border:1px solid var(--line);border-radius:7px;max-height:180px;overflow:auto;margin-bottom:12px;background:var(--list);padding:9px}
+.forward-preview-row{padding:6px 4px;border-bottom:1px solid var(--line);overflow-wrap:anywhere;white-space:pre-wrap;font-size:13px}
+.forward-preview-row:last-child{border-bottom:0}
+.forward-preview-row .note{font-size:11px;white-space:normal}
+#forward-room-search,#forward-comment,#forward-mode{width:100%;padding:8px}
+#forward-rooms{max-height:175px;min-height:45px;overflow:auto;border:1px solid var(--line);border-radius:7px;margin:7px 0 10px}
+.forward-room{display:flex;align-items:center;gap:8px;padding:8px;font-size:13px;cursor:pointer}
+.forward-room:hover{background:var(--hover)}
+.forward-room .room-avatar{width:26px;height:26px;font-size:10px}
+.forward-room span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#forward-error,#selection-error{color:var(--danger);font-size:12px;margin-top:7px}
+.forwarded-tag{display:flex;align-items:center;gap:4px;color:var(--muted);font-size:11px;margin-bottom:4px}
+.forwarded-tag .icon{width:13px;height:13px}
+.forward-card{min-width:min(205px,100%);max-width:380px;text-align:left;border:1px solid var(--line);padding:10px 12px;background:var(--surface);border-radius:7px}
+.forward-card .note{display:block;margin-top:4px;overflow-wrap:anywhere;white-space:normal}
+.forward-card .forward-card-title{font-size:13px;font-weight:650;display:block}
+#forwarded-dialog{width:500px}#forwarded-body{max-height:60dvh;overflow:auto}
+@media(max-width:1160px){#pins-panel{position:absolute;grid-row:auto;grid-column:auto;inset:56px 0 0 auto;width:min(310px,100%);box-shadow:-4px 0 16px #0001}}
+@media(max-width:680px){#pins-panel{inset:54px 0 0 0;width:100%}#selection-bar button{padding:6px 8px}#forward-dialog .dialog-body{padding:10px}}

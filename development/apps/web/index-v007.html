@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>dice · Messenger</title>
+<link rel="stylesheet" href="/ui/v007/shell.css">
+<link rel="stylesheet" href="/ui/v007/conversation.css">
+<link rel="stylesheet" href="/ui/v007/panels.css">
+<script defer src="/ui/v007/i18n.js"></script><script defer src="/ui/v007/icons.js"></script>
+<script defer src="/ui/v007/shell.js"></script><script defer src="/ui/v007/timeline.js"></script>
+<script defer src="/ui/v007/panels.js"></script><link rel="stylesheet" href="/ui/v007/social.css">
+<script defer src="/ui/v007/social.js"></script><script defer src="/ui/v007/thread-ui.js"></script><script defer src="/ui/v007/file-ui.js"></script>
+<script defer src="/ui/v007/core.js"></script>
+<script defer src="/ui/v007/init.js"></script>
+</head>
+<body>
+<section id="login">
+ <div class="brand-head"><span class="brand-mark">d</span><span class="brand">dice</span></div>
+ <h2 data-i18n="Independent messenger">Independent messenger</h2><p class="note" data-i18n="Development preview">Development preview</p>
+ <div class="identity hidden" id="fixture-login"><button data-user="minh" data-test-login="Minh">Continue as Minh</button><button data-user="jiwon" data-test-login="Jiwon">Continue as Jiwon</button></div>
+ <form id="pilot-login" class="hidden"><input id="login-user" data-i18n-placeholder="User ID" placeholder="User ID" autocomplete="username" required><input id="login-password" type="password" data-i18n-placeholder="Password" placeholder="Password" autocomplete="current-password" required><button class="primary" type="submit" data-i18n="Sign in">Sign in</button></form>
+ <p id="loginerr" role="alert"></p><p class="note" id="fixture-note" data-i18n="Synthetic users only. Not production authentication.">Synthetic users only. Not production authentication.</p>
+ <div class="login-prefs"><select id="login-language" data-i18n-aria="Language" aria-label="Language"><option value="system" data-i18n="System">System</option><option value="en" data-i18n="English">English</option><option value="ko" data-i18n="Korean">한국어</option><option value="vi" data-i18n="Vietnamese">Tiếng Việt</option></select><select id="login-theme" data-i18n-aria="Theme" aria-label="Theme"><option value="system" data-i18n="System">System</option><option value="light" data-i18n="Light">Light</option><option value="dark" data-i18n="Dark">Dark</option></select></div>
+</section>
+<div class="shell hidden" id="app">
+ <nav class="rail" data-i18n-aria="Workspace navigation" aria-label="Workspace navigation">
+  <div class="brand-head"><span class="brand-mark">d</span><span class="brand">dice</span></div>
+  <button class="rail-search" id="rail-search" type="button" data-ui-icon="search" data-ui-label="Search all" data-ui-text="true">Search all</button>
+  <div class="rail-menu">
+   <button id="nav-messages" type="button" aria-current="page" data-ui-icon="messages" data-ui-label="Messages" data-ui-text="true">Messages</button>
+   <button id="nav-contacts" type="button" data-ui-icon="contacts" data-ui-label="Contacts" data-ui-text="true">Contacts</button>
+   <button id="nav-unread" type="button" data-ui-icon="messages" data-ui-label="Unread" data-ui-text="true">Unread</button>
+   <button id="nav-pinned" type="button" data-ui-icon="pin" data-ui-label="Pinned" data-ui-text="true">Pinned</button>
+  </div>
+  <div class="rail-spacer"></div>
+  <div class="rail-foot"><button id="settings-open" type="button" data-ui-icon="settings" data-ui-label="Settings" data-ui-text="true">Settings</button><button id="logout" type="button" data-ui-icon="logout" data-ui-label="Exit" data-ui-text="true">Exit</button><span class="preview-badge" data-i18n="Development preview">Development preview</span></div>
+  <div class="rail-profile" id="rail-profile" data-i18n-aria="Current account" aria-label="Current account"></div>
+ </nav>
+ <div id="nav-divider" class="pane-divider" data-pane="nav" role="separator" data-i18n-aria="Resize navigation" aria-label="Resize navigation" aria-orientation="vertical" tabindex="0"></div>
+ <aside class="sidebar">
+  <div id="message-list-panel">
+   <div class="sidebar-head"><div class="left"><button class="icon-button" id="filter-toggle" type="button" data-ui-icon="filter" data-ui-label="Chat filter" aria-expanded="false">Filter</button><h2 id="list-title" data-i18n="Chats">Chats</h2></div><div class="right"><button class="icon-button new-chat" id="new-chat" type="button" data-ui-icon="plus" data-ui-label="New chat">New chat</button><button class="mobile icon-button" id="mobile-settings" type="button" data-ui-icon="settings" data-ui-label="Settings">Settings</button><button class="mobile icon-button" id="mobile-global-search" type="button" data-ui-icon="search" data-ui-label="Search all">Search all</button></div></div>
+   <p class="note" id="user"></p>
+   <div class="list-tools"><div class="list-search"><span data-ui-inline-icon="search"></span><input id="room-filter" class="room-filter" data-i18n-placeholder="Find a chat" data-i18n-aria="Find a chat" placeholder="Find a chat" aria-label="Find a chat"></div></div>
+   <select id="room-mode" class="room-filter-mode" aria-hidden="true" tabindex="-1"><option value="all">All chats</option><option value="unread">Unread</option><option value="direct">Direct</option><option value="group">Groups</option><option value="pinned">Pinned</option><option value="muted">Muted</option><option value="mentions">Mentions</option></select>
+   <div id="filter-panel" class="hidden"></div><div id="favorites" class="hidden" data-i18n-aria="Pinned chats" aria-label="Pinned chats"></div>
+   <div id="rooms"></div><button id="mobile-exit" class="mobile-exit" data-ui-icon="logout" data-ui-label="Exit" data-ui-text="true">Exit</button>
+  </div>
+  <section id="contacts-panel" class="hidden"><div class="sidebar-head"><h2 data-i18n="Contacts">Contacts</h2><button class="icon-button" id="contacts-back" data-ui-icon="messages" data-ui-label="Messages">Messages</button></div><input id="contact-filter" data-i18n-aria="Find a contact" data-i18n-placeholder="Find a contact" placeholder="Find a contact" aria-label="Find a contact"><div id="contact-directory"></div><p id="contacts-error" role="alert"></p></section>
+ </aside>
+ <div id="list-divider" class="pane-divider" data-pane="list" role="separator" data-i18n-aria="Resize chat list" aria-label="Resize chat list" aria-orientation="vertical" tabindex="0"></div>
+ <main class="chat">
+  <header class="header"><div class="header-main"><button class="mobile icon-button" id="back" data-ui-icon="back" data-ui-label="Chats">Chats</button><div class="room-avatar" id="header-avatar" aria-hidden="true"></div><b id="roomname"></b><span id="member-count"></span></div>
+   <div class="room-tools"><span id="status"></span><button class="icon-button search-toggle" id="search-toggle" type="button" data-ui-icon="search" data-ui-label="Search" aria-expanded="false">Search</button><div id="chat-prefs"><button class="icon-button" id="pin" type="button" aria-pressed="false" data-ui-icon="pin" data-ui-label="Pin">Pin</button><button class="icon-button" id="mute" type="button" aria-pressed="false" data-ui-icon="mute" data-ui-label="Mute">Mute</button></div><button class="icon-button" id="details-toggle" type="button" data-ui-icon="more" data-ui-label="Chat details" aria-expanded="false">Chat details</button></div>
+  </header>
+  <section class="timeline" id="timeline" aria-live="polite"></section>
+  <section class="composer"><div id="reply-context" class="reply-context hidden"><span id="reply-label"></span><button class="icon-button cancel-reply" id="cancel-reply" type="button" data-ui-icon="close" data-ui-label="Cancel">Cancel</button></div>
+   <div id="attachment-pending" class="hidden"><span data-ui-inline-icon="file"></span><span id="attachment-name"></span><button id="attachment-remove" type="button" class="icon-button" data-ui-icon="close" data-ui-label="Remove attachment">Remove attachment</button></div>
+   <form id="form"><textarea id="text" rows="1" maxlength="4000" data-i18n-placeholder="Write a message" data-i18n-aria="Write a message" placeholder="Write a message"></textarea><div class="compose-tools"><button class="icon-button" id="emoji-toggle" type="button" data-ui-icon="smile" data-ui-label="Emoji" aria-expanded="false">Emoji</button><button class="icon-button" id="mention-toggle" type="button" data-ui-icon="mention" data-ui-label="Mention">Mention</button><button class="icon-button" id="attach-toggle" type="button" data-ui-icon="attach" data-ui-label="Attach file">Attach file</button><input type="file" id="file-input" class="hidden"><button class="icon-button" id="expand-compose" type="button" data-ui-icon="expand" data-ui-label="Expand composer" aria-pressed="false">Expand composer</button><button class="send" id="send" type="submit" data-ui-icon="send" data-ui-label="Send">Send</button></div></form>
+   <div id="mention-picker" class="hidden"></div><div id="emoji-popover" class="emoji-popover hidden"><h3 data-i18n="Emoji">Emoji</h3><div class="emoji-grid" id="emoji-grid"></div></div><div class="note" id="pending" role="status"></div>
+  </section>
+  <section id="search-panel" class="search-panel hidden"><div class="panel-head"><h2 data-i18n="Search this chat">Search this chat</h2><button class="icon-button" id="search-close" type="button" data-ui-icon="close" data-ui-label="Close">Close</button></div><form id="search-form"><input id="search-query" data-i18n-placeholder="Search this chat" data-i18n-aria="Search this chat" placeholder="Search this chat" aria-label="Search this chat" maxlength="120"><label data-i18n="Sender" for="search-sender">Sender</label><select id="search-sender"><option value="" data-i18n="All senders">All senders</option></select><div class="search-dates"><label><span data-i18n="From">From</span><input id="search-from" type="date"></label><label><span data-i18n="To">To</span><input id="search-to" type="date"></label></div><button class="primary" type="submit" data-i18n="Find">Find</button></form><div id="search-results" aria-live="polite"></div></section>
+  <section id="details-panel" class="hidden"><div class="panel-head"><h2 data-i18n="Chat details">Chat details</h2><button class="icon-button" id="details-close" type="button" data-ui-icon="close" data-ui-label="Close">Close</button></div><div class="panel-body" id="details-body"></div><p id="detail-error" role="alert"></p></section>
+  <section id="thread-panel" class="hidden"><div class="panel-head"><h2 data-i18n="Thread">Thread</h2><button id="thread-close" type="button" class="icon-button" data-ui-icon="close" data-ui-label="Close">Close</button></div><div id="thread-root"></div><div id="thread-messages" aria-live="polite"></div><form id="thread-form"><textarea id="thread-text" rows="2" maxlength="4000" data-i18n-aria="Reply in thread" data-i18n-placeholder="Reply in thread" placeholder="Reply in thread"></textarea><button class="send" id="thread-send" type="submit" data-ui-icon="send" data-ui-label="Send thread reply">Send thread reply</button></form><p id="thread-error" role="alert"></p></section>
+ </main>
+</div>
+<dialog id="new-chat-dialog"><div class="dialog-head"><h2 data-i18n="New chat">New chat</h2><button class="icon-button" id="new-chat-close" type="button" data-ui-icon="close" data-ui-label="Close">Close</button></div><div class="dialog-body"><form id="new-chat-panel">
+ <label class="form-field"><span data-i18n="Chat type">Chat type</span><select id="chat-kind" data-i18n-aria="Chat type" aria-label="Chat type"><option value="direct" data-i18n="Direct chat">Direct chat</option><option value="group" data-i18n="Group chat">Group chat</option></select></label>
+ <input type="text" id="chat-name" data-i18n-placeholder="Group name" placeholder="Group name" maxlength="100" class="hidden"><span class="note" data-i18n="Select people">Select people</span><div id="people-list"></div><p id="chat-error" role="alert"></p><div class="dialog-foot"><button class="subtle-button" type="button" id="chat-cancel" data-i18n="Cancel">Cancel</button><button class="primary" type="submit" data-i18n="Create">Create</button></div>
+ </form></div></dialog>
+<dialog id="global-dialog"><form id="global-form" class="global-input"><span data-ui-inline-icon="search"></span><input id="global-query" data-i18n-placeholder="Search messages, chats, people" data-i18n-aria="Search all" placeholder="Search messages, chats, people" aria-label="Search all" maxlength="120"><button class="primary" type="submit" data-i18n="Search">Search</button><button class="icon-button" id="global-close" type="button" data-ui-icon="close" data-ui-label="Close">Close</button></form><div class="search-tabs" id="global-scopes"><button data-scope="all" data-i18n="All" aria-pressed="true">All</button><button data-scope="messages" data-i18n="Messages" aria-pressed="false">Messages</button><button data-scope="chats" data-i18n="Chats" aria-pressed="false">Chats</button><button data-scope="people" data-i18n="People" aria-pressed="false">People</button></div><div id="global-results" aria-live="polite"></div><p id="global-error" role="alert"></p></dialog>
+<dialog id="settings-dialog"><div class="dialog-head"><h2 data-i18n="Settings">Settings</h2><button class="icon-button" id="settings-close" type="button" data-ui-icon="close" data-ui-label="Close">Close</button></div><div class="dialog-body"><div class="settings-row"><label for="ui-language" data-i18n="Language">Language</label><select id="ui-language"><option value="system" data-i18n="System">System</option><option value="en" data-i18n="English">English</option><option value="ko" data-i18n="Korean">한국어</option><option value="vi" data-i18n="Vietnamese">Tiếng Việt</option></select></div><div class="settings-row"><label for="ui-theme" data-i18n="Theme">Theme</label><select id="ui-theme"><option value="system" data-i18n="System">System</option><option value="light" data-i18n="Light">Light</option><option value="dark" data-i18n="Dark">Dark</option></select></div><p class="note" data-i18n="Preferences are saved on this browser.">Preferences are saved on this browser.</p></div></dialog>
+<dialog id="read-dialog"><div class="dialog-head"><h2 data-i18n="Read details">Read details</h2><button class="icon-button" id="read-close" type="button" data-ui-icon="close" data-ui-label="Close">Close</button></div><div class="dialog-body" id="read-body"></div></dialog>
+<dialog id="action-confirm"><div class="dialog-head"><h2 id="confirm-title"></h2></div><div class="dialog-body"><p id="confirm-copy"></p></div><div class="dialog-foot"><button type="button" id="confirm-cancel" class="subtle-button" data-i18n="Cancel">Cancel</button><button type="button" id="confirm-ok" class="primary"></button></div></dialog><div id="reaction-picker" class="hidden"></div><div id="message-menu" class="hidden" role="menu"></div><div id="toast" class="hidden" role="status"></div>
+</body></html>

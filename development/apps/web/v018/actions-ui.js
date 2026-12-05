@@ -1,0 +1,148 @@
+let selectionMode=false,selectedMessages=new Set(),selectionAnchor=null,forwardDraft=null,forwardPayload=null,forwardBusy=false,viewerId=null,bulkBusy=false;
+function isPinned(id){return (socialView.pins||[]).some(p=>p.message_id===id)}
+function updatePinUI(){
+ const pins=socialView.pins||[];
+ $('pins-toggle').classList.toggle('has-pins',pins.length>0);
+ if(sidePanel!=='pins')return;
+ const el=$('pins-list');
+ const fingerprint=JSON.stringify([uiLanguage(),pins,pins.map(p=>availableItem(p.message_id)?.m.revision??-1)]);
+ if(el.dataset.fingerprint===fingerprint)return;el.dataset.fingerprint=fingerprint;el.replaceChildren();
+ if(!pins.length)el.append(textNode('div','empty-list',t('No pinned messages')));
+ for(const p of pins){
+  const item=availableItem(p.message_id);if(!item)continue;
+  const row=document.createElement('div');row.className='pin-entry';
+  const content=document.createElement('button');content.type='button';content.className='pin-content';
+  content.append(textNode('span','note',item.m.sender_name+' · '+dateLabel(item.m.created_at)),textNode('span','pin-text',item.m.text),textNode('span','note',t('Pinned by {name}',{name:p.pinned_by})));
+  content.onclick=()=>jumpToMessage(room,p.message_id);
+  const unpin=document.createElement('button');unpin.type='button';unpin.className='icon-button';iconButton(unpin,'close','Unpin message');unpin.onclick=()=>toggleMessagePin(p.message_id,false);
+  row.append(content,unpin);el.append(row);
+ }
+}
+async function toggleMessagePin(id,active){
+ const r=room,g=generation;if(!availableItem(id))return;
+ try{await api(messagePath(id,'pin',r),'POST',{active});if(g===generation)await refreshSocial(g,r)}catch(e){notify(e.message)}
+}
+function openPins(){
+ if(!room)return;if(sidePanel==='pins'){closeSidePanel();return}
+ closeSidePanel();sidePanel='pins';document.querySelector('.chat').classList.add('panel-open');$('pins-panel').classList.remove('hidden');$('pins-toggle').setAttribute('aria-expanded','true');$('pins-list').dataset.fingerprint='';updatePinUI();
+}
+function orderedSelection(){return [...selectedMessages].map(availableItem).filter(Boolean).sort((a,b)=>a.m.seq-b.m.seq)}
+function updateSelectionUI(){
+ for(const id of [...selectedMessages])if(!availableItem(id))selectedMessages.delete(id);
+ $('timeline').classList.toggle('selecting',selectionMode);document.querySelector('.composer').classList.toggle('selecting',selectionMode);$('selection-bar').classList.toggle('hidden',!selectionMode);
+ $('selection-count').textContent=t('{count} selected',{count:selectedMessages.size});
+ $('selection-forward').disabled=sharingRestricted()||!selectedMessages.size;$('selection-delete').disabled=!selectedMessages.size;
+ for(const [id,item] of rendered){if(!item.selectBox)continue;item.selectBox.checked=selectedMessages.has(id);item.selectBox.disabled=!availableItem(id);item.block.classList.toggle('selected-message',selectionMode&&selectedMessages.has(id))}
+}
+function clearSelection(){selectionMode=false;selectedMessages.clear();selectionAnchor=null;updateSelectionUI();growComposer()}
+function selectMessage(id,shift=false,checked=!selectedMessages.has(id)){
+ if(!availableItem(id))return;
+ if(shift&&selectionAnchor){
+  const list=[...rendered.values()].filter(x=>availableItem(x.m.id)).map(x=>x.m.id);
+  const a=list.indexOf(selectionAnchor),b=list.indexOf(id);
+  if(a>=0&&b>=0){
+   const proposed=new Set(selectedMessages);for(const x of list.slice(Math.min(a,b),Math.max(a,b)+1))checked?proposed.add(x):proposed.delete(x);
+   if(proposed.size>20){notify('Select 1 to 20 distinct messages');updateSelectionUI();return}
+   selectedMessages=proposed;updateSelectionUI();return
+  }
+ }
+ if(checked&&selectedMessages.size>=20){notify('Select 1 to 20 distinct messages');updateSelectionUI();return}
+ if(checked)selectedMessages.add(id);else selectedMessages.delete(id);selectionAnchor=id;updateSelectionUI()
+}
+function startSelection(id){
+ if(sending||queued[room]||!availableItem(id))return;selectionMode=true;selectMessage(id,false,true);hideMessageMenu();
+}
+function attachActionControls(item){
+ const checkbox=document.createElement('input');checkbox.className='message-select';checkbox.type='checkbox';checkbox.setAttribute('aria-label',t('Select message'));checkbox.onclick=e=>{e.stopPropagation();selectMessage(item.m.id,e.shiftKey,checkbox.checked)};item.block.prepend(checkbox);item.selectBox=checkbox;
+ item.pinFlag=textNode('div','pinned-marker hidden','');item.contents.append(item.pinFlag);
+ item.forwardTag=textNode('div','forwarded-tag hidden','');item.bubble.before(item.forwardTag);
+}
+function fillForwardRows(el,items){
+ el.replaceChildren();
+ for(const x of items){const row=document.createElement('div');row.className='forward-preview-row';const body=document.createElement('div');renderFormatted(body,x.text);row.append(textNode('div','note',x.sender_name+' · '+new Date(x.created_at).toLocaleString(uiLanguage())),body);if(x.filename)row.append(textNode('div','note',x.filename));el.append(row)}
+}
+function showCombined(id){
+ const item=availableItem(id);if(!item||item.m.forwarded?.kind!=='combined')return;
+ viewerId=id;fillForwardRows($('forwarded-body'),item.m.forwarded.items);$('forwarded-dialog').showModal()
+}
+function renderActionControls(item){
+ if(!item.pinFlag)return;
+ const p=(socialView.pins||[]).find(p=>p.message_id===item.m.id);
+ item.pinFlag.classList.toggle('hidden',!p);if(p)item.pinFlag.replaceChildren(icon('pin'),textNode('span','',t('Pinned by {name}',{name:p.pinned_by})));
+ const f=item.m.forwarded;
+ if(f?.kind==='individual'){
+  item.forwardTag.classList.remove('hidden');item.forwardTag.replaceChildren(icon('forward'),textNode('span','',t('Forwarded from {name}',{name:f.items[0].sender_name})));
+ }else item.forwardTag.classList.add('hidden');
+ if(f?.kind==='combined'&&!item.bubble.querySelector('.forward-card')){
+  const b=document.createElement('button');b.type='button';b.className='forward-card';b.append(textNode('strong','forward-card-title',t('Combined message')),textNode('span','note',f.items.slice(0,3).map(x=>x.sender_name+': '+x.text.slice(0,80)).join(' · ')),textNode('span','note',t('View {count} messages',{count:f.items.length})));b.onclick=()=>showCombined(item.m.id);item.bubble.replaceChildren(b)
+ }
+ item.selectBox.checked=selectedMessages.has(item.m.id);item.selectBox.setAttribute('aria-label',t('Select message'));item.block.classList.toggle('selected-message',selectionMode&&item.selectBox.checked)
+}
+function unavailableActions(item){
+ item.pinFlag?.classList.add('hidden');item.forwardTag?.classList.add('hidden');item.m.forwarded=null;
+ if(item.selectBox){item.selectBox.disabled=true;item.selectBox.checked=false}
+ if(selectedMessages.delete(item.m.id))updateSelectionUI();
+ if(viewerId===item.m.id){$('forwarded-body').replaceChildren();if($('forwarded-dialog').open)$('forwarded-dialog').close();}
+ if(forwardDraft?.ids.includes(item.m.id)&&$('forward-dialog').open){$('forward-preview').replaceChildren();$('forward-error').textContent=t('Message unavailable');if(!forwardPayload)$('forward-send').disabled=true}
+}
+function renderForwardRooms(){
+ if(!forwardDraft)return;const q=$('forward-room-search').value.trim().toLocaleLowerCase(),el=$('forward-rooms');el.replaceChildren();
+ for(const r of rooms.filter(r=>r.name.toLocaleLowerCase().includes(q))){
+  const row=document.createElement('label');row.className='forward-room';const input=document.createElement('input');input.type='checkbox';input.value=r.id;input.checked=forwardDraft.dest.has(r.id);input.disabled=!!forwardPayload;
+  input.onchange=()=>{if(input.checked&&forwardDraft.dest.size>=5){input.checked=false;notify('Select 1 to 5 distinct chats');return}input.checked?forwardDraft.dest.add(r.id):forwardDraft.dest.delete(r.id);updateForwardSend()};
+  row.append(input,makeAvatar(r.id,r.name,'room-avatar'),textNode('span','',r.name));el.append(row)
+ }
+}
+function updateForwardSend(){
+ const valid=forwardDraft&&forwardDraft.dest.size&&forwardDraft.ids.every(id=>availableItem(id));$('forward-send').disabled=forwardBusy||(!forwardPayload&&!valid);
+}
+function openForward(ids){
+ if(forwardBusy||!room||$('forward-dialog').open||sharingRestricted())return;
+ const items=ids.map(availableItem).filter(Boolean).sort((a,b)=>a.m.seq-b.m.seq);
+ if(!items.length||items.length!==ids.length)return;
+ if(items.some(x=>x.m.forwarded?.kind==='combined')){notify('Forwarding combined cards again is not supported');return}
+ forwardDraft={room,g:generation,ids:items.map(x=>x.m.id),revisions:items.map(x=>x.m.revision||0),dest:new Set()};
+ forwardPayload=null;
+ $('forward-room-search').value='';$('forward-comment').value='';$('forward-mode').value='individual';
+ $('forward-mode').disabled=items.length===1||items.some(x=>x.m.attachment);$('forward-comment').readOnly=false;$('forward-room-search').readOnly=false;
+ $('forward-error').textContent='';$('forward-send').disabled=true;
+ fillForwardRows($('forward-preview'),items.map(x=>({...x.m,filename:x.m.attachment?.filename})));
+ renderForwardRooms();$('forward-dialog').showModal();$('forward-room-search').focus()
+}
+function closeForward(){
+ if(forwardBusy)return;
+ // An unconfirmed operation can only be retried using the same immutable request.
+ // Explicit cancellation ends that retry; a warning prevents silent duplication.
+ if(forwardPayload&&!window.confirm(t('Forward not confirmed. Cancel retry?')))return;
+ $('forward-dialog').close()
+}
+function initMessageActions(){
+ $('pins-toggle').onclick=openPins;$('pins-close').onclick=closeSidePanel;
+ $('selection-cancel').onclick=clearSelection;$('selection-forward').onclick=()=>openForward(orderedSelection().map(x=>x.m.id));
+ $('selection-delete').onclick=()=>{if(selectedMessages.size){$('selection-error').textContent='';$('bulk-delete-dialog').showModal()}};
+ $('bulk-delete-cancel').onclick=()=>{if(!bulkBusy)$('bulk-delete-dialog').close()};
+ $('bulk-delete-dialog').addEventListener('cancel',e=>{if(bulkBusy)e.preventDefault()});
+ $('bulk-delete-confirm').onclick=async()=>{
+  if(bulkBusy||!selectedMessages.size)return;const ids=orderedSelection().map(x=>x.m.id),r=room,g=generation;bulkBusy=true;$('bulk-delete-confirm').disabled=true;
+  try{await api('/api/rooms/'+r+'/bulk-hide','POST',{ids});$('bulk-delete-dialog').close();clearSelection();if(g===generation){await refreshSocial(g,r);await refreshRooms()}}
+  catch(e){$('selection-error').textContent=t(e.message)}finally{bulkBusy=false;$('bulk-delete-confirm').disabled=false}
+ };
+ $('forward-room-search').oninput=renderForwardRooms;
+ $('forward-close').onclick=$('forward-cancel').onclick=closeForward;
+ $('forward-dialog').addEventListener('cancel',e=>{e.preventDefault();closeForward()});
+ $('forward-dialog').addEventListener('close',()=>{forwardDraft=null;forwardPayload=null;});
+ $('forwarded-close').onclick=()=>$('forwarded-dialog').close();$('forwarded-dialog').addEventListener('close',()=>viewerId=null);
+ $('forward-form').onsubmit=async e=>{
+  e.preventDefault();if(!forwardDraft||forwardBusy||!forwardDraft.dest.size)return;
+  if(!forwardPayload){
+   if(forwardDraft.g!==generation||forwardDraft.ids.some((id,i)=>!availableItem(id)||availableItem(id).m.revision!==forwardDraft.revisions[i])){$('forward-error').textContent=t('Message changed; review the preview again');return}
+   forwardPayload={operation_id:crypto.randomUUID(),ids:forwardDraft.ids,revisions:forwardDraft.revisions,destinations:[...forwardDraft.dest],kind:$('forward-mode').value,comment:$('forward-comment').value};
+  }
+  forwardBusy=true;$('forward-send').disabled=true;$('forward-mode').disabled=true;$('forward-comment').readOnly=true;$('forward-room-search').readOnly=true;renderForwardRooms();$('forward-error').textContent='';
+  try{const result=await api('/api/rooms/'+forwardDraft.room+'/forward','POST',forwardPayload);
+   forwardPayload=null;$('forward-dialog').close();clearSelection();notify('Forwarded');await refreshRooms();sync();
+  }catch(e){$('forward-error').textContent=t(e.message)}
+  finally{forwardBusy=false;updateForwardSend()}
+ };
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&selectionMode&&!document.querySelector('dialog[open]'))clearSelection()});
+}

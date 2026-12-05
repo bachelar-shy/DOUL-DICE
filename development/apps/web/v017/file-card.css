@@ -1,0 +1,15 @@
+/* File names belong to attachment cards, not duplicated message bubbles. */
+.message-surface>.file-messages{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:fit-content;max-width:100%}
+.timeline[data-alignment=split] .own .message-surface>.file-messages{align-items:flex-end}
+.message-surface.attachment-only>.bubble{display:none!important}
+.message-surface .file-card{box-sizing:border-box;width:300px;max-width:100%;min-width:0;min-height:54px;padding:8px 10px;margin:0;border:1px solid var(--line);border-radius:5px;gap:9px;align-items:flex-start;background:var(--surface)}
+.message-surface .file-type-mark{width:27px;height:34px;position:relative;border-radius:3px;font-size:9px;flex:none;margin-top:1px;clip-path:polygon(0 0,72% 0,100% 24%,100% 100%,0 100%)}
+.message-surface .file-type-mark::after{content:"";position:absolute;right:0;top:0;width:8px;height:8px;background:#ffffff66}
+.message-surface .file-description{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.message-surface .file-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;word-break:break-all;font-size:13px;line-height:17px;font-weight:500}
+.message-surface .file-info{display:flex;align-items:center;justify-content:space-between;min-height:19px;gap:7px}
+.message-surface .file-info .note{font-size:11px;color:var(--muted);line-height:15px;margin:0}
+.message-surface .file-info .file-download{width:22px;height:20px;min-width:22px;padding:2px;color:var(--muted)}
+.message-surface .file-info .file-download .icon{width:14px;height:14px}
+.message-surface .image-file-meta{min-height:0;width:fit-content;max-width:100%;padding:3px 4px;border:0;background:transparent}
+.message-surface .image-file-meta .file-name{font-size:11px;color:var(--muted)}

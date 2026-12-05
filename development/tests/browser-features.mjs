@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createRequire} from 'node:module';
+import {createDice} from '../services/server.mjs';
+
+const path=process.env.DICE_PLAYWRIGHT_PATH;
+if(!path)throw new Error('Set DICE_PLAYWRIGHT_PATH');
+const {chromium}=createRequire(import.meta.url)(path);
+const dir=await mkdtemp(join(tmpdir(),'dice-web-features-'));
+const svc=createDice({database:join(dir,'test.sqlite')});
+let browser;
+try{
+  const base=await svc.start();
+  browser=await chromium.launch({headless:true,executablePath:process.env.DICE_CHROME_PATH});
+  const desktop=await browser.newContext({locale:"en-US",colorScheme:"light",viewport:{width:1280,height:800}});
+  const mobile=await browser.newContext({locale:"en-US",colorScheme:"light",viewport:{width:393,height:852},isMobile:true,hasTouch:true});
+  const a=await desktop.newPage(),b=await mobile.newPage();
+  const errors=[];for(const p of [a,b])p.on('pageerror',e=>errors.push(e.message));
+  await Promise.all([a.goto(base),b.goto(base)]);
+  await a.getByRole('button',{name:'Continue as Minh'}).click();
+  await b.getByRole('button',{name:'Continue as Jiwon'}).click();
+  await Promise.all([a.locator('#roomname').filter({hasText:'General'}).waitFor(),b.locator('#roomname').filter({hasText:'General'}).waitFor()]);
+  await a.locator('#text').fill('Coordination 안녕하세요');await a.locator('#send').click();
+  await b.locator('.message').filter({hasText:'Coordination 안녕하세요'}).locator('.bubble').click({button:'right'});await b.locator('#message-menu').getByRole('menuitem',{name:'Reply',exact:true}).click();
+  await b.getByText('Reply to Minh: Coordination 안녕하세요',{exact:true}).waitFor();
+  await b.locator('#text').fill('Reply acknowledged');await b.locator('#send').click();
+  await a.locator('.message').filter({hasText:'Reply acknowledged'}).locator('.reply-quote').getByText('Minh: Coordination 안녕하세요',{exact:true}).waitFor();
+  await a.locator('.receipt[data-read=true][aria-label*="Read by Jiwon"]').waitFor({timeout:6000});
+  await a.locator('#search-toggle').click();await a.locator('#search-query').fill('안녕하세요');await a.getByRole('button',{name:'Find',exact:true}).click();
+  await a.locator('.search-result').getByText('Minh: Coordination 안녕하세요',{exact:true}).waitFor();
+  await a.locator('.search-result').getByText('Minh: Coordination 안녕하세요',{exact:true}).click();
+  assert.equal(await a.locator('#search-panel').isVisible(),false);
+  await mobile.setOffline(true);
+  await b.locator('#text').fill('Pending through reload');await b.locator('#send').click();
+  await b.getByText('Not confirmed. Press Send to retry the same message.',{exact:true}).waitFor();
+  const operation=await b.evaluate(()=>queued[room].client_id);
+  const saved=await b.evaluate(()=>queueOp('inspect'));
+  assert.equal(saved.filter(x=>x.operation===operation&&!x.blocked).length,1);
+  // Close while offline so no send can take place before the next page loads.
+  await b.close();await mobile.setOffline(false);
+  const reopened=await mobile.newPage();reopened.on('pageerror',e=>errors.push(e.message));
+  await reopened.goto(base);
+  await reopened.getByRole('button',{name:'Continue as Jiwon'}).click();
+  await reopened.waitForFunction(()=>room==='general'&&!entryPending&&!sending&&!autoRetryRunning&&!queued[room]);
+  assert.equal(await reopened.locator('#text').inputValue(),'');
+  assert.equal((await reopened.evaluate(()=>queueOp('inspect'))).filter(x=>x.operation===operation).length,0);
+  await a.locator('.bubble').getByText('Pending through reload',{exact:true}).waitFor({timeout:6000});
+  assert.equal(await a.locator('.bubble').getByText('Pending through reload',{exact:true}).count(),1);
+  assert.deepEqual(errors,[]);
+  console.log('PASS reply UI, read receipts, search, room navigation, durable offline retry after page reopen, without manual send');
+}finally{if(browser)await browser.close();await svc.close();await rm(dir,{recursive:true,force:true});}

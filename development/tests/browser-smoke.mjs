@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createRequire} from 'node:module';
+import {createDice} from '../services/server.mjs';
+
+const path=process.env.DICE_PLAYWRIGHT_PATH;
+if(!path)throw new Error('Set DICE_PLAYWRIGHT_PATH to an installed Playwright package');
+const {chromium}=createRequire(import.meta.url)(path);
+const dir=await mkdtemp(join(tmpdir(),'dice-browser-'));
+const svc=createDice({database:join(dir,'test.sqlite')});
+let browser;
+try{
+  const base=await svc.start();
+  browser=await chromium.launch({headless:true,executablePath:process.env.DICE_CHROME_PATH});
+  const desktop=await browser.newContext({locale:"en-US",colorScheme:"light",viewport:{width:1280,height:800}});
+  const mobile=await browser.newContext({locale:"en-US",colorScheme:"light",viewport:{width:393,height:852},isMobile:true,hasTouch:true});
+  const a=await desktop.newPage(),b=await mobile.newPage();
+  const errors=[];
+  for(const p of [a,b])p.on('pageerror',e=>errors.push(e.message));
+  await Promise.all([a.goto(base),b.goto(base)]);
+  await a.getByRole('button',{name:'Continue as Minh'}).click();
+  await b.getByRole('button',{name:'Continue as Jiwon'}).click();
+  await Promise.all([a.locator('#roomname').filter({hasText:'General'}).waitFor(),b.locator('#roomname').filter({hasText:'General'}).waitFor()]);
+  const first='Xin chao / 안녕하세요 <script>not code</script>';
+  await a.locator('#text').fill(first);await a.locator('#send').click();
+  await b.getByText(first,{exact:true}).waitFor({timeout:5000});
+  const second='Received on mobile viewport';
+  await b.locator('#text').fill(second);await b.locator('#send').click();
+  await a.getByText(second,{exact:true}).waitFor({timeout:5000});
+  await mobile.setOffline(true);
+  await b.locator('#text').fill('Offline retry test');
+  await b.locator('#send').click();
+  await b.getByText('Not confirmed. Press Send to retry the same message.',{exact:true}).waitFor();
+  await mobile.setOffline(false);
+  await b.locator('#send').click();
+  await a.getByText('Offline retry test',{exact:true}).waitFor({timeout:5000});
+  assert.equal(await a.getByText('Offline retry test',{exact:true}).count(),1);
+  await b.locator('#back').click();
+  await b.getByRole('button',{name:'General',exact:true}).click();
+  await b.getByText(first,{exact:true}).waitFor();
+  assert.deepEqual(errors,[]);
+  console.log('PASS desktop and mobile browser contexts, two-way delivery, text escaping, manual offline retry, room navigation');
+}finally{if(browser)await browser.close();await svc.close();await rm(dir,{recursive:true,force:true});}

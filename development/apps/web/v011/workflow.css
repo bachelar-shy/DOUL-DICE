@@ -1,0 +1,40 @@
+/* Independent filter column; preferences are widths, not hard-coded screen ratios. */
+.shell{--dice-feed-preference:132px;--dice-feed-span:var(--dice-feed-preference);--dice-feed-gap:5px;
+ grid-template-columns:clamp(116px,var(--dice-nav-preference,var(--dice-navigation-width)),calc(100vw - var(--dice-list-min-width) - var(--dice-chat-min-width) - var(--dice-feed-span) - var(--dice-feed-gap) - 12px)) 6px var(--dice-feed-span) var(--dice-feed-gap) clamp(var(--dice-list-min-width),var(--dice-list-preference,var(--dice-list-preferred-width)),calc(100vw - var(--dice-actual-nav,var(--dice-navigation-width)) - var(--dice-feed-span) - var(--dice-feed-gap) - 12px - var(--dice-chat-min-width))) 6px minmax(0,1fr)}
+#feed-column{grid-column:3;grid-row:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--list);border-radius:7px;margin:6px 0;overflow:hidden}
+#feed-divider{grid-column:4;grid-row:1;cursor:col-resize;touch-action:none;min-width:0;outline-offset:-1px}
+#feed-divider:hover,#feed-divider:focus-visible,#feed-divider.dragging{background:var(--accent)}
+.sidebar{grid-column:5}.pane-divider[data-pane=list]{grid-column:6}.chat{grid-column:7}
+.feed-heading{height:45px;display:flex;align-items:center;justify-content:space-between;padding:7px 8px;font-size:12px;color:var(--muted);gap:2px;white-space:nowrap}
+.feed-heading .icon-button{width:25px;height:26px}.feed-heading>span{overflow:hidden;text-overflow:ellipsis}
+#feed-list{padding:3px 5px;overflow-y:auto;overflow-x:hidden;min-height:0;flex:1}
+#feed-list .feed-filter,#filter-panel .feed-filter{height:34px;display:flex;align-items:center;justify-content:flex-start;gap:8px;min-width:0;padding:6px 8px;width:100%;font-size:12px;white-space:nowrap;text-align:left;border-radius:5px;color:var(--muted);margin:2px 0}
+#feed-list .feed-filter .icon,#filter-panel .feed-filter .icon{width:17px;height:17px}
+.feed-label{overflow:hidden;text-overflow:ellipsis;flex:1}
+#feed-list .feed-filter.has-unread,#filter-panel .feed-filter.has-unread{font-weight:650;color:var(--ink)}
+#feed-list .feed-filter[aria-pressed=true],#filter-panel .feed-filter[aria-pressed=true]{background:var(--selected);color:var(--accent-ink);font-weight:650}
+.feed-unread{flex:none;min-width:15px;text-align:center;font-size:10px;line-height:16px;color:var(--muted)}
+.shell[data-feed=icons]{--dice-feed-span:48px}
+.shell[data-feed=icons] #feed-list{padding:3px 4px}
+.shell[data-feed=icons] #feed-list .feed-filter{justify-content:center;position:relative;padding:6px}
+.shell[data-feed=icons] #feed-list .feed-label,.shell[data-feed=icons] .feed-heading>span{display:none}
+.shell[data-feed=icons] .feed-heading{justify-content:center;padding:5px}
+.shell[data-feed=icons] #feed-list .feed-unread{position:absolute;right:1px;top:0;background:var(--danger);color:white;border-radius:9px;padding:0 3px;font-size:9px;line-height:13px;min-width:13px}
+.shell[data-feed=hidden],.shell[data-nav=contacts]{--dice-feed-span:0px;--dice-feed-gap:0px}
+.shell[data-feed=hidden] #feed-column,.shell[data-feed=hidden] #feed-divider,.shell[data-nav=contacts] #feed-column,.shell[data-nav=contacts] #feed-divider{display:none}
+#filter-panel .feed-filter{font-size:13px}
+.settings-section{font-size:12px;color:var(--muted);padding-top:12px;border-top:1px solid var(--line);margin:10px 0 4px}
+#settings-dialog .settings-row{gap:12px}#settings-dialog .settings-row select{max-width:60%}
+.filter-edit-row{display:flex;align-items:center;gap:7px;padding:8px 4px;border-bottom:1px solid var(--line)}
+.filter-edit-row label{display:flex;align-items:center;gap:8px;flex:1;min-width:0;font-size:13px}.filter-edit-row label span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.filter-order{width:28px;height:28px;border:1px solid var(--line)}
+.timeline[data-alignment=split] .message.own{flex-direction:row-reverse}
+.timeline[data-alignment=split] .message.own .message-content{align-items:flex-end}
+.timeline[data-alignment=split] .message.own .meta{justify-content:flex-end}
+.timeline[data-alignment=split] .message.own.grouped .meta{left:auto;right:-40px}
+.timeline[data-alignment=split] .message.own .msg-actions{right:auto;left:0}
+.timeline[data-alignment=split] .message.own .reply-quote{border-left:0;border-right:2px solid var(--accent)}
+.unread-marker{display:flex;align-items:center;gap:9px;color:var(--accent-ink);font-size:11px;margin:8px 0 13px;flex:none}
+.unread-marker::before,.unread-marker::after{content:"";height:1px;flex:1;background:var(--accent);opacity:.45}
+@media(max-width:999px){.shell{--dice-feed-span:0px!important;--dice-feed-gap:0px!important}#feed-column,#feed-divider{display:none!important}}
+@media(max-width:680px){.shell{grid-template-columns:minmax(0,1fr)}.chat,.shell.rooms-open .sidebar{grid-column:1}.filter-edit-row{font-size:12px}}

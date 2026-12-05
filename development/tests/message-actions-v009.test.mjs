@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {randomUUID} from 'node:crypto';
+import {createDice} from '../services/server.mjs';
+test('shared pins, ordered forward snapshots, membership, revision check, idempotency, attachment copy, atomic bulk hide and recall',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'dice-actions-'));const svc=createDice({database:join(dir,'test.sqlite')});
+ try{
+  const base=await svc.start();
+  async function req(path,token,method='GET',data,expected=200){const r=await fetch(base+path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(data?{'Content-Type':'application/json'}:{})},...(data?{body:JSON.stringify(data)}:{})});assert.equal(r.status,expected,path+' '+r.status);return r.headers.get('content-type')?.includes('application/json')?r.json():Buffer.from(await r.arrayBuffer())}
+  const A=(await req('/api/dev/login',null,'POST',{user:'minh'})).token,B=(await req('/api/dev/login',null,'POST',{user:'jiwon'})).token;
+  const shared='/api/rooms/general',privateRoom='/api/rooms/private-minh';
+  const dest=(await req('/api/rooms',A,'POST',{kind:'group',members:['jiwon'],name:'Forward test'},201)).room.id,D='/api/rooms/'+dest;
+  const send=async(r,tok,data)=>(await req(r+'/messages',tok,'POST',{client_id:randomUUID(),...data},201)).message;
+  const m1=await send(shared,A,{text:'source A'}),m2=await send(shared,B,{text:'source B'});
+  const path=id=>shared+'/messages/'+id;
+  await req(path(m1.id)+'/pin',A,'POST',{active:true});await req(path(m2.id)+'/pin',B,'POST',{active:true});await req(path(m1.id)+'/pin',A,'POST',{active:true});
+  assert.deepEqual((await req(shared+'/social',B)).pins.map(x=>x.message_id),[m2.id,m1.id]);
+  await req(path(m1.id)+'/pin',B,'POST',{active:false});assert.deepEqual((await req(shared+'/social',A)).pins.map(x=>x.message_id),[m2.id]);
+  const f={operation_id:randomUUID(),ids:[m2.id,m1.id],revisions:[0,0],destinations:[dest],kind:'combined',comment:'comment'};
+  await req(shared+'/forward',B,'POST',{...f,destinations:['private-minh']},403);
+  await req(privateRoom+'/forward',B,'POST',f,403);
+  await req(shared+'/forward',A,'POST',{...f,revisions:[1,0]},409);
+  const result=await req(shared+'/forward',A,'POST',f,201);assert.equal(result.count,2);
+  assert.equal((await req(shared+'/forward',A,'POST',f)).replayed,true);
+  await req(shared+'/forward',A,'POST',{...f,comment:'other'},409);
+  let history=(await req(D+'/messages',B)).messages;
+  assert.equal(history.length,2);const card=history[0];
+  assert.equal(card.forwarded.kind,'combined');assert.deepEqual(card.forwarded.items.map(x=>x.text),['source A','source B']);assert.equal(history[1].text,'comment');
+  assert.equal('room_id' in card.forwarded.items[0],false);assert.equal('id' in card.forwarded.items[0],false);
+  await req(D+'/messages/'+card.id+'/edit',A,'POST',{edit_id:randomUUID(),expected_revision:0,text:'change'},409);
+  await req(path(m1.id)+'/edit',A,'POST',{edit_id:randomUUID(),expected_revision:0,text:'revised source'},200);
+  await req(shared+'/forward',A,'POST',{...f,operation_id:randomUUID()},409);
+  assert.equal((await req(D+'/messages',B)).messages[0].forwarded.items[0].text,'source A');
+  const bytes=Buffer.from('file forwarded snapshot');const file=await send(shared,A,{text:'file',attachment:{filename:'test.txt',data:bytes.toString('base64')}});
+  const one={operation_id:randomUUID(),ids:[file.id],revisions:[0],destinations:[dest],kind:'individual',comment:''};
+  await req(shared+'/forward',A,'POST',{...one,kind:'combined'},400);
+  await req(shared+'/forward',A,'POST',one,201);
+  history=(await req(D+'/messages',B)).messages;const copied=history.at(-1);assert.equal(copied.forwarded.kind,'individual');assert.deepEqual(await req(D+'/messages/'+copied.id+'/attachment',B),bytes);
+  await req(path(file.id)+'/recall',A,'POST',{});assert.deepEqual(await req(D+'/messages/'+copied.id+'/attachment',B),bytes);
+  await req(shared+'/forward',B,'POST',{...one,operation_id:randomUUID()},409);
+  await req(shared+'/bulk-hide',B,'POST',{ids:[m2.id,randomUUID()]},404);
+  assert.equal((await req(shared+'/messages',B)).messages.find(x=>x.id===m2.id).hidden,false);
+  await req(shared+'/bulk-hide',B,'POST',{ids:[m1.id,m2.id]});
+  assert.deepEqual((await req(shared+'/social',B)).pins,[]);assert.equal((await req(shared+'/social',A)).pins.length,1);
+  await req(shared+'/forward',B,'POST',{...f,operation_id:randomUUID()},409);
+  await req(path(m2.id)+'/recall',B,'POST',{});assert.deepEqual((await req(shared+'/social',A)).pins,[]);
+  await req(D+'/messages/'+card.id+'/recall',A,'POST',{});assert.equal((await req(D+'/messages',B)).messages.find(x=>x.id===card.id).forwarded,null);
+  const ev=(await req(D+'/events?after=0',B)).events;assert.equal(ev.some(e=>e.message.id===card.id&&e.message.forwarded),false);
+ }finally{await svc.close();await rm(dir,{recursive:true,force:true})}
+});

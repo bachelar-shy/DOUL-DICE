@@ -1,0 +1,4 @@
+# dice Dev native Android fixture
+Java Activity and HTTP API client (no WebView). Test identity selection, room switching, message history, text send, long-press reply, explicit retry. In-memory pending message only; not yet durable across process death. App is deliberately debug-only with a fixed loopback endpoint and cleartext permitted for the local test. Do not use for actual staff.
+Build: apps/mobile/android/build-dev.sh (project-local Android SDK and JDK paths may be overridden). Output .data/android-build/dice-dev.apk; local development signing key is excluded from Git.
+Device validation: tests/android-device.mjs starts a disposable isolated Mac loopback server, installs only the distinct com.doul.dice.dev package if absent, uses a temporary adb reverse mapping, performs native HTTP round trips and removes the mapping. Does not read any other app. Device test is not a full visual UI or push test. No permanent VPN/tunnel, no production data.

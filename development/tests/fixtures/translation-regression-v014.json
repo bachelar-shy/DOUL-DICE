@@ -1,0 +1,6 @@
+{
+  "description": "User screenshot transcription, three paragraphs; test translation input only, not a claim about current events.",
+  "text": "Tổng Bí thư, Chủ tịch nước Tô Lâm chủ trì lễ đón Tổng thống Belarus Aleksandr Lukashenko thăm chính thức Việt Nam.\n\nTrong lễ đón tại nhà quốc hội sáng nay, Tổng Bí thư, Chủ tịch nước Tô Lâm và Tổng thống Aleksandr Lukashenko làm lễ chào cờ, duyệt Đội danh dự Quân đội Nhân dân Việt Nam.\n\nSau lễ đón, hai lãnh đạo tiến hành hội đàm, chứng kiến trao văn kiện hợp tác và gặp gỡ báo chí.",
+  "target": "ko",
+  "expected_units": 3
+}

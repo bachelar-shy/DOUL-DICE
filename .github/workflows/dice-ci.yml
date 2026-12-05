@@ -1,0 +1,50 @@
+name: DICE isolated checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: development
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: development/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: mkdir -p .data
+      - run: npm test
+      - run: npm run test:storage && npm run test:inventory
+  browser:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: development/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install chromium
+      - run: node infra/run-regression.mjs browser
+  postgres:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: development/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: node infra/run-regression.mjs postgres
+        env:
+          DICE_PLAYWRIGHT_PATH: ${{ github.workspace }}/development/node_modules/playwright

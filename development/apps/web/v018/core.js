@@ -1,0 +1,652 @@
+
+const $=id=>document.getElementById(id);
+let panelPrefs={nav:null,list:null};
+const panelStorage='dice.dev.panel-widths';
+try{
+  const stored=JSON.parse(localStorage.getItem(panelStorage)||'{}');
+  if(Number.isFinite(stored.nav))panelPrefs.nav=Math.max(116,Math.min(360,stored.nav));
+  if(Number.isFinite(stored.list))panelPrefs.list=Math.max(210,Math.min(680,stored.list));
+}catch{}
+function applyPanels(){
+ const shell=$('app');
+ for(const [pane,name] of [['nav','--dice-nav-preference'],['list','--dice-list-preference']]){
+  if(panelPrefs[pane]==null)shell.style.removeProperty(name);else shell.style.setProperty(name,panelPrefs[pane]+'px');
+ }
+ if(innerWidth>=681){
+  const nav=document.querySelector('.rail').getBoundingClientRect().width;
+  shell.style.setProperty('--dice-actual-nav',nav+'px');
+  for(const [id,sel,min,max] of [['nav-divider','.rail',116,360],['list-divider','.sidebar',210,680]]){
+   const e=$(id);e.setAttribute('aria-valuemin',String(min));e.setAttribute('aria-valuemax',String(max));e.setAttribute('aria-valuenow',String(Math.round(document.querySelector(sel).getBoundingClientRect().width)));
+  }
+ }
+}
+function changePanel(pane,width,save){
+ const [lo,hi]=pane==='nav'?[116,360]:[210,680];
+ panelPrefs[pane]=Math.round(Math.max(lo,Math.min(hi,width)));applyPanels();
+ if(save){try{localStorage.setItem(panelStorage,JSON.stringify(panelPrefs))}catch{}}
+}
+for(const e of document.querySelectorAll('.pane-divider')){
+ const pane=e.dataset.pane,selector=pane==='nav'?'.rail':'.sidebar';
+ let drag=null;
+ e.addEventListener('pointerdown',event=>{
+  if(event.button!==0)return;
+  drag={start:event.clientX,width:document.querySelector(selector).getBoundingClientRect().width,id:event.pointerId};
+  e.setPointerCapture(event.pointerId);e.classList.add('dragging');event.preventDefault()
+ });
+ e.addEventListener('pointermove',event=>{if(drag&&drag.id===event.pointerId)changePanel(pane,drag.width+event.clientX-drag.start,false)});
+ const finish=event=>{if(!drag||drag.id!==event.pointerId)return;changePanel(pane,panelPrefs[pane]??drag.width,true);drag=null;e.classList.remove('dragging')};
+ e.addEventListener('pointerup',finish);e.addEventListener('pointercancel',finish);
+ e.addEventListener('keydown',event=>{
+  if(!['ArrowLeft','ArrowRight','Home'].includes(event.key))return;event.preventDefault();
+  if(event.key==='Home'){panelPrefs[pane]=null;applyPanels();try{localStorage.setItem(panelStorage,JSON.stringify(panelPrefs))}catch{}}
+  else changePanel(pane,document.querySelector(selector).getBoundingClientRect().width+(event.key==='ArrowRight'?12:-12),true)
+ });
+}
+window.addEventListener('resize',applyPanels);
+let token='',person,room='',cursor=0,eventCursor=0,generation=0,syncing=false,sending=false;
+let rooms=[],reply=null,readers=[],lastRead=0,people=[],loginBusy=false,loginMode="fixture";
+let queued={},outboxReady=true;
+const drafts=new Map(),rendered=new Map(),admittedOperations=new Set(),outboxErrors=new Map(),localRoomOperations=new Map();
+async function api(path,method='GET',data){
+  const r=await fetch(path,{method,headers:{...(token?{Authorization:'Bearer '+token}:{}),...(data?{'Content-Type':'application/json'}:{})},...(data?{body:JSON.stringify(data)}:{})});
+  const j=await r.json();if(!r.ok){if(r.status===401&&person){token='';location.reload()}throw Object.assign(Error(j.error||'Request failed'),{status:r.status})}return j;
+}
+// Operation-keyed durable admission. The first active
+// operation per target is shown on reload; subsequent operations follow.
+function queueDB(){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open('dice.research.outbox.v1',2);
+  req.onupgradeneeded=()=>{
+   const db=req.result,tx=req.transaction;
+   const store=db.createObjectStore('operations',{keyPath:'order',autoIncrement:true});
+   store.createIndex('operation',['account','kind','target','operation'],{unique:true});
+   if(db.objectStoreNames.contains('pending')){
+    const cursor=tx.objectStore('pending').openCursor();
+    cursor.onsuccess=()=>{
+     const c=cursor.result;
+     if(c){const v=c.value;if(v.payload?.client_id)store.add({...v,operation:v.payload.client_id});else{tx.abort();return}c.continue()}
+     else db.deleteObjectStore('pending');
+    };
+   }
+  };
+  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+  req.onblocked=()=>reject(Error('Outbox migration blocked'));
+ });
+}
+async function queueOp(action,kind,target,payload,targetRoom=null){
+ const account=person?.id;if(!account)throw Error('No active account');
+ const db=await queueDB();
+ try{
+  return await new Promise((resolve,reject)=>{
+   const tx=db.transaction('operations',['load','inspect'].includes(action)?'readonly':'readwrite',{durability:'strict'}),store=tx.objectStore('operations');
+   let result,reason;
+   tx.oncomplete=()=>resolve(result);
+   tx.onerror=e=>{reason=reason||e.target.error||tx.error};
+   tx.onabort=()=>reject(reason||tx.error||Error('Queue transaction aborted'));
+   const all=store.getAll();
+   all.onsuccess=()=>{
+    const rows=all.result.filter(x=>x.account===account);
+    if(['load','inspect'].includes(action)){result=rows.filter(x=>action==='inspect'||!x.blocked);return}
+    if(action==='import-legacy'){
+     for(const entry of payload){
+      const existing=rows.find(x=>x.kind==='room'&&x.target===entry.target&&x.operation===entry.payload.client_id);
+      if(existing){if(JSON.stringify(existing.payload)!==JSON.stringify(entry.payload)){reason=Error('Legacy outbox conflict');tx.abort();return}}
+      else store.add({account,kind:'room',target:entry.target,room:entry.target,operation:entry.payload.client_id,payload:entry.payload,blocked:true,reason:'legacy-membership-unknown'});
+     }
+     return;
+    }
+    const matching=rows.filter(x=>x.kind===kind&&x.target===target),old=matching.find(x=>x.operation===payload?.client_id);
+    if(action==='put'){
+     if(!payload?.client_id){reason=Error('Missing operation identifier');tx.abort();return}
+     if(matching.some(x=>x.blocked&&x.reason==='target-unavailable'&&x.payload.membership_epoch===payload.membership_epoch)&&!old){reason=Error('Pending operation is blocked');tx.abort();return}
+     if(old){
+      if(old.blocked){reason=Error('Pending operation is blocked');tx.abort();return}
+      if(JSON.stringify(old.payload)!==JSON.stringify(payload)){reason=Error('Pending operation payload conflict');tx.abort();return}
+     }else store.add({account,kind,target,operation:payload.client_id,payload,...(targetRoom?{room:targetRoom}:{})});
+    }else if(action==='block-room'){
+     result=[];
+     for(const row of rows){
+      const matchesRoom=row.kind==='room'&&row.target===target;
+      const matchesThread=row.kind==='thread'&&(row.room===target||payload.has(row.target));
+      if(matchesRoom||matchesThread){
+       if(!row.blocked)store.put({...row,blocked:true,reason:'target-unavailable'});
+       if(matchesThread)result.push(row.target);
+      }
+     }
+    }else if(action==='block'){
+     for(const r of matching)if(!r.blocked)store.put({...r,blocked:true,reason:'target-unavailable'});
+    }else if(action==='block-operation'&&old){store.put({...old,blocked:true,reason:'operation-rejected'})}
+    else if(action==='discard-blocked'&&old&&old.blocked)store.delete(old.order);
+    else if(action==='delete'&&old&&!old.blocked)store.delete(old.order);
+   };
+  });
+ }finally{db.close()}
+}
+function saveQueue(){}
+async function nextPending(kind,target){
+ return (await queueOp('load')).find(x=>x.kind===kind&&x.target===target)?.payload;
+}
+async function importLegacyQueue(){
+ const key='dice.dev.queue.'+person.id,raw=sessionStorage.getItem(key);
+ if(raw===null)return;
+ const old=JSON.parse(raw);
+ if(!old||typeof old!=='object'||Array.isArray(old))throw Error('Legacy outbox invalid');
+ const entries=Object.entries(old).map(([target,payload])=>{
+  if(!/^[a-z0-9-]+$/.test(target)||!payload||typeof payload.client_id!=='string'||typeof payload.text!=='string')throw Error('Legacy outbox invalid');
+  return {target,payload};
+ });
+ await queueOp('import-legacy',null,null,entries);
+ // Only clear the previous store after the durable transaction commits.
+ sessionStorage.removeItem(key);
+}
+async function loadQueue(targetRoom=null){
+ await importLegacyQueue();
+ queued={};threadPending.clear();
+ for(const item of await queueOp('load')){
+  if(!item.payload.membership_epoch){await queueOp('block-operation',item.kind,item.target,item.payload);continue}
+  if(targetRoom&&!(item.kind==='room'&&item.target===targetRoom))continue;
+  admittedOperations.add(item.operation);
+  if(item.kind==='room'&&!queued[item.target])queued[item.target]=item.payload;
+  if(item.kind==='thread'&&!threadPending.has(item.target))threadPending.set(item.target,item.payload);
+ }
+}
+async function persistPending(kind,target,payload,targetRoom=null){
+ try{
+  await queueOp('put',kind,target,payload,targetRoom);
+  admittedOperations.add(payload.client_id);
+  void updateOutboxReview().catch(()=>{});
+ }catch(error){
+  if(error?.name==='QuotaExceededError'&&!admittedOperations.has(payload.client_id)){
+   throw Object.assign(Error('Local outbox storage is full. Keep this draft and free up storage.'),{admissionRejected:true});
+  }
+  throw error;
+ }
+}
+async function clearPending(kind,target,payload){
+ await queueOp('delete',kind,target,payload);
+ admittedOperations.delete(payload.client_id);
+ void updateOutboxReview().catch(()=>{});
+}
+// An authorized server projection confirms a send even when another tab
+// delivered it or the initial POST response was lost.
+async function reconcileConfirmedOperation(kind,target,accepted){
+ const main=kind==='room',current=()=>main?queued[target]:threadPending.get(target);
+ const busy=()=>main?sending:threadSending;
+ const operation=current(),account=person?.id,session=token;
+ if(!operation||!account||busy()||accepted?.sender_id!==account||accepted.client_id!==operation.client_id)return;
+ await clearPending(kind,target,operation);
+ const following=await nextPending(kind,target);
+ if(person?.id!==account||session!==token||busy()||current()?.client_id!==operation.client_id)return;
+ if(main){
+  delete queued[target];
+  if(following)queued[target]=following;
+  outboxErrors.delete(target);
+  if(localRoomOperations.get(target)===operation.client_id){
+   localRoomOperations.delete(target);
+   drafts.delete(target);fileDrafts.delete(target);formatDrafts.delete(target);mentionDrafts.delete(target);
+  }
+  if(room===target){
+   if($('text').value===operation.text){
+    $('text').value=following?.text??drafts.get(target)?.text??'';
+    reply=following?null:drafts.get(target)?.reply??null;
+   }
+   updateComposer();saveDrafts();
+  }
+  return;
+ }
+ threadPending.delete(target);
+ if(following)threadPending.set(target,following);
+ if(localThreadOperations.get(target)===operation.client_id){
+  localThreadOperations.delete(target);threadDrafts.delete(target);
+ }
+ if(threadRoot===target){
+  if($('thread-text').value===operation.text)$('thread-text').value=following?.text??threadDrafts.get(target)??'';
+  $('thread-text').readOnly=!!following;
+  $('thread-error').textContent='';
+ }
+}
+
+async function sendPending(kind,target,payload,path){
+ const account=person?.id,sessionToken=token;
+ if(!account||!navigator.locks)throw Error('Durable send unavailable');
+ const targetRoom=kind==='room'?target:path.match(/^\/api\/rooms\/([a-z0-9-]+)\/messages\//)?.[1];
+ if(!targetRoom)throw Error('Invalid target');
+ // Bind to the last observed membership when this operation is first admitted.
+ // Legacy durable records lacking an epoch must not silently acquire a new one.
+ const known=(await queueOp('inspect')).find(x=>x.kind===kind&&x.target===target&&x.operation===payload.client_id);
+ if(known&&!known.payload.membership_epoch){
+  await queueOp('block-operation',kind,target,payload);throw Error('Membership unknown; review pending message');
+ }
+ if(!payload.membership_epoch){
+  const observed=rooms.find(x=>x.id===targetRoom)?.membership_epoch;
+  if(!observed)throw Error('Membership unknown; review pending message');
+  payload.membership_epoch=observed;
+ }
+ await persistPending(kind,target,payload,targetRoom);
+ return navigator.locks.request('dice.research.send:'+JSON.stringify([account,kind,target]),{mode:'exclusive'},async()=>{
+  if(person?.id!==account||token!==sessionToken)throw Error('Session changed');
+  let result;
+  // Only drain the durable prefix through the explicitly requested operation.
+  for(let attempt=0;attempt<64;attempt++){
+   if(person?.id!==account||token!==sessionToken)throw Error('Session changed');
+   const rows=await queueOp('inspect'),matching=rows.filter(x=>x.kind===kind&&x.target===target);
+   if(matching.some(x=>x.blocked&&x.operation===payload.client_id))throw Error('Pending operation is blocked');
+   const requested=matching.find(x=>x.operation===payload.client_id);
+   const head=requested?matching.find(x=>!x.blocked):null;
+   const operation=head?.payload||payload;
+   // No new POST until room access and thread availability are rechecked.
+   const membership=await api('/api/rooms');
+   if(!membership.rooms.some(x=>x.id===targetRoom)){
+    await queueOp('block',kind,target);throw Error('Pending operation is blocked');
+   }
+   if(!operation.membership_epoch||membership.rooms.find(x=>x.id===targetRoom)?.membership_epoch!==operation.membership_epoch){
+    await queueOp('block-operation',kind,target,operation);throw Error('Membership changed; review pending message');
+   }
+   if(kind==='thread'){
+    try{await api(path)}catch(e){
+     if([403,404,409].includes(e.status)){await queueOp('block',kind,target);throw Error('Pending operation is blocked')}
+     throw e;
+    }
+   }
+   if(person?.id!==account||token!==sessionToken)throw Error('Session changed');
+   const check=await queueOp('inspect');
+   if(check.some(x=>x.kind===kind&&x.target===target&&x.operation===operation.client_id&&x.blocked))throw Error('Pending operation is blocked');
+   try{result=await api(path,'POST',operation)}
+   catch(e){
+    if(e.message==='Membership changed; review pending message')await queueOp('block-operation',kind,target,operation);
+    else if(e.status===403||e.status===404)await queueOp('block',kind,target);
+    else if(e.status===409&&kind==='thread')await queueOp('block',kind,target);
+    throw e;
+   }
+   if(person?.id!==account||token!==sessionToken)throw Error('Session changed');
+   await clearPending(kind,target,operation);
+   if(operation.client_id===payload.client_id)return result;
+  }
+  throw Error('Queue drain limit reached');
+ });
+}
+let autoRetryEnabled=false,autoRetryRunning=false;
+async function resumeActiveQueue(){
+ if(!autoRetryEnabled||!outboxReady||autoRetryRunning||!person||!room||!navigator.onLine)return;
+ const account=person.id,session=token,r=room,root=threadRoot;
+ autoRetryRunning=true;
+ try{
+  for(let n=0;n<8;n++){
+   if(person?.id!==account||token!==session||room!==r||!navigator.onLine)break;
+   const pending=queued[r];
+   if(pending&&!sending){
+    const durable=(await queueOp('load')).some(x=>x.kind==='room'&&x.target===r&&x.operation===pending.client_id);
+    if(!durable)break;
+    await $('form').onsubmit({preventDefault(){}});
+    if(queued[r]?.client_id===pending.client_id)break;
+    continue;
+   }
+   if(root&&root===threadRoot&&!threadSending&&threadPending.has(root)){
+    const p=threadPending.get(root);
+    const durable=(await queueOp('load')).some(x=>x.kind==='thread'&&x.target===root&&x.operation===p.client_id);
+    if(!durable||!availableItem(root))break;
+    await $('thread-form').onsubmit({preventDefault(){}});
+    if(threadPending.get(root)?.client_id===p.client_id)break;
+    continue;
+   }
+   break;
+  }
+ }finally{autoRetryRunning=false}
+}
+// Recover admitted work from inactive rooms without navigating or sending unsent drafts.
+let inactiveRetryRunning=false;
+async function resumeInactiveQueues(){
+ if(!autoRetryEnabled||!outboxReady||inactiveRetryRunning||!person||dedicatedChatId||!navigator.onLine)return;
+ const account=person.id,session=token,failed=new Set();
+ const current=()=>person?.id===account&&token===session&&navigator.onLine;
+ inactiveRetryRunning=true;
+ try{
+  // Bounded work per wake; each failed target waits for the next network/user wake.
+  for(let n=0;n<12&&current();n++){
+   const rows=await queueOp('load');
+   if(!current())break;
+   const row=rows.find(x=>!failed.has(JSON.stringify([x.kind,x.target]))&&(x.kind==='room'?x.target!==room:x.target!==threadRoot)&&x.payload.membership_epoch&&(x.kind==='room'||x.room));
+   if(!row)break;
+   const targetRoom=row.kind==='room'?row.target:row.room,key=JSON.stringify([row.kind,row.target]);
+   const path='/api/rooms/'+targetRoom+'/messages'+(row.kind==='thread'?'/'+row.target+'/thread':'');
+   let sent=null;
+   try{sent=await sendPending(row.kind,row.target,row.payload,path)}
+   catch{failed.add(key)}
+   if(!current())break;
+   const blocked=await blockedOperation(row.kind,row.target,row.payload);
+   if(!current())break;
+   if(!sent&&!blocked)continue;
+   const next=await nextPending(row.kind,row.target);
+   if(!current())break;
+   if(row.kind==='room'&&queued[targetRoom]?.client_id===row.operation&&!(room===targetRoom&&sending)){
+    delete queued[targetRoom];
+    if(next)queued[targetRoom]=next;
+    // Text equality is not ownership: another tab may have saved an identical
+    // draft with a different reply or attachment. Clear only this tab's own admission.
+    if(localRoomOperations.get(targetRoom)===row.operation){
+     localRoomOperations.delete(targetRoom);
+     drafts.delete(targetRoom);fileDrafts.delete(targetRoom);formatDrafts.delete(targetRoom);mentionDrafts.delete(targetRoom);
+     if(sent)afterDraftSend(targetRoom,sent.draft);
+    }
+    if(blocked)outboxErrors.set(targetRoom,'Delivery blocked. Review the saved item in Outbox.');
+    if(room===targetRoom){
+     if($('text').value===row.payload.text){$('text').value=drafts.get(targetRoom)?.text||'';reply=drafts.get(targetRoom)?.reply||null}
+     updateComposer();saveDrafts();
+    }
+   }
+   if(row.kind==='thread'&&threadPending.get(row.target)?.client_id===row.operation&&!(threadRoot===row.target&&threadSending)){
+    threadPending.delete(row.target);if(next)threadPending.set(row.target,next);
+    if(localThreadOperations.get(row.target)===row.operation){localThreadOperations.delete(row.target);threadDrafts.delete(row.target)}
+    if(threadRoot===row.target){
+     if($('thread-text').value===row.payload.text)$('thread-text').value=next?.text||threadDrafts.get(row.target)||'';
+     $('thread-text').readOnly=!!next;
+     $('thread-error').textContent=blocked?t('Delivery blocked. Review the saved item in Outbox.'):'';
+    }
+   }
+   if(sent)requestSync();
+  }
+ }finally{inactiveRetryRunning=false;void updateOutboxReview().catch(()=>{})}
+}
+async function resumeDurableQueues(){
+ await Promise.all([resumeActiveQueue(),resumeInactiveQueues()]);
+}
+window.addEventListener('online',()=>{void resumeDurableQueues().catch(()=>{})});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void resumeDurableQueues().catch(()=>{})});
+async function blockedOperation(kind,target,payload){
+ try{return (await queueOp('inspect')).some(x=>x.kind===kind&&x.target===target&&x.operation===payload.client_id&&x.blocked)}
+ catch{return false}
+}
+let outboxViewGeneration=0;
+async function updateOutboxReview(){
+ if(!person)return;
+ const account=person.id,request=++outboxViewGeneration,records=await queueOp('inspect');
+ if(person?.id!==account||request!==outboxViewGeneration)return;
+ const button=$('outbox-open'),blocked=records.filter(x=>x.blocked).length;
+ button.classList.toggle('hidden',!records.length);
+ button.textContent=t('Outbox')+' ('+records.length+')';
+ button.title=t('Blocked outbox items')+': '+blocked;
+ if(!$('outbox-dialog').open)return;
+ const list=$('outbox-list');list.replaceChildren();
+ if(!records.length){list.append(textNode('div','note',t('Outbox is empty')));return}
+ for(const row of records){
+  const entry=document.createElement('article');entry.className='outbox-entry';entry.dataset.operation=row.operation;
+  const name=rooms.find(r=>r.id===(row.room||row.target))?.name||t('Unavailable chat');
+  entry.append(textNode('div','outbox-title',name+' · '+t(row.kind==='thread'?'Thread':'Message')),
+   textNode('div','note',t(row.blocked?'Blocked - review required':'Pending confirmation')),
+   textNode('div','outbox-text',row.payload.text||''));
+  const files=row.payload.attachments||(row.payload.attachment?[row.payload.attachment]:[]);
+  for(const file of files){
+   const line=document.createElement('div');line.className='outbox-file';
+   line.append(textNode('span','',file.filename||t('Attachment')));
+   if(row.blocked&&typeof file.data==='string'){
+    const save=document.createElement('button');save.type='button';save.textContent=t('Save attachment');
+    save.onclick=()=>{
+     if(person?.id!==account)return;
+     try{
+      const bytes=Uint8Array.from(atob(file.data),x=>x.charCodeAt(0)),url=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));
+      const a=document.createElement('a');a.href=url;a.download=String(file.filename||'attachment').replace(/[\\/]/g,'_');a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+     }catch{notify('Attachment unavailable')}
+    };
+    line.append(save)
+   }
+   entry.append(line);
+  }
+  if(row.blocked){
+   const remove=document.createElement('button');remove.type='button';remove.textContent=t('Discard blocked item');
+   remove.onclick=async()=>{
+    if(person?.id!==account||!confirm(t('Discard this locally saved item? This cannot be undone.')))return;
+    await queueOp('discard-blocked',row.kind,row.target,row.payload);
+    await updateOutboxReview()
+   };
+   entry.append(remove);
+  }
+  list.append(entry);
+ }
+}
+$('outbox-open').onclick=async()=>{
+ if(!person)return;
+ $('outbox-dialog').showModal();
+ try{await updateOutboxReview()}catch{$('outbox-list').replaceChildren(textNode('div','note',t('Local outbox unavailable. Reload before sending.')))}
+};
+$('outbox-close').onclick=()=>$('outbox-dialog').close();
+function setStatus(key){const el=$('status');el.dataset.i18n=key;el.textContent=t(key)}
+function updateComposer(){
+  const pending=queued[room];
+  $('text').readOnly=!!pending||sending;
+  if(pending){$('text').value=pending.text;$('pending').textContent=t('Not confirmed. Press Send to retry the same message.')}
+  else if(!sending){$('pending').textContent=!outboxReady?t('Local outbox unavailable. Reload before sending.'):t(outboxErrors.get(room)||'')}
+  $('send').disabled=!outboxReady||sending||!room||!!reply?.pending;renderScheduled();
+  $('reply-context').classList.toggle('hidden',!reply||!!reply.pending);
+  if(reply&&!reply.pending)$('reply-label').textContent=t('Reply to {name}: {text}',{name:reply.sender_name,text:reply.quoteRange?reply.text.slice(reply.quoteRange.start,reply.quoteRange.end):reply.text});
+  $('draft-translate').disabled=!translationEnabled||!!pending||sending||!room;
+  $('cancel-reply').disabled=!!pending||sending;showFileDraft();showFormat();$('mention-toggle').disabled=!!pending||sending||!room;growComposer();syncComposeToolState();if(draftTranslation){if(!pending&&!sending&&!$('text').value.trim())invalidateDraftTranslation();updateDraftTranslationAction();}
+}
+function setReply(m,quoteRange=null){
+  if(queued[room]||sending||!m||m.hidden||m.recalled)return;
+  if(quoteRange&&quoteRange.revision!==(m.revision||0)){notify('Message unavailable');return}
+  if(reply&&(reply.id!==m.id||!sameDraftQuote(reply.quoteRange,quoteRange)))stashQuoteDraft();
+  reply={...m,quoteRange};restoreQuoteDraft(m.id,quoteRange);
+  updateComposer();saveDrafts();$('text').focus();
+}
+function refreshReplySource(m){
+  if(reply?.id!==m.id)return;
+  const {quoteRange}=reply;
+  reply=m.hidden||m.recalled||(quoteRange&&quoteRange.revision!==(m.revision||0))?null:{...m,quoteRange};
+  updateComposer();
+}
+function replyQuoteLabel(m){
+  return m.reply_sender&&typeof m.reply_text==='string'?m.reply_sender+': '+m.reply_text:t('Unavailable');
+}
+function showMessage(m){renderMessageUI(m)}
+function refreshQuotes(m){
+  for(const entry of rendered.values()){
+    if(entry.m.reply_to!==m.id||!entry.quote||entry.m.hidden||entry.m.recalled)continue;
+    const range=entry.m.reply_range;
+    const validPartial=range&&range.revision===(m.revision||0);
+    const available=!m.hidden&&!m.recalled&&(!entry.m.reply_partial||validPartial);
+    entry.m.reply_text=available?(validPartial?m.text.slice(range.start,range.end):m.text):null;
+    entry.m.reply_sender=available?m.sender_name:null;
+    entry.quote.textContent=replyQuoteLabel(entry.m);
+  }
+}
+function openEditor(id){
+  const item=rendered.get(id);if(!item||item.m.forwarded||item.m.hidden||item.m.recalled||item.m.sender_id!==person.id||item.contents.querySelector('.message-editor'))return;
+  const r=room,g=generation,revision=item.m.revision||0,original=item.m.text;
+  const form=document.createElement('form');form.className='message-editor';
+  const input=document.createElement('textarea');input.setAttribute('aria-label',t('Edit message'));input.maxLength=4000;input.value=original;
+  const save=document.createElement('button');save.type='submit';save.textContent=t('Save edit');
+  const cancel=document.createElement('button');cancel.type='button';cancel.textContent=t('Cancel edit');
+  const error=document.createElement('div');error.className='edit-error';error.setAttribute('role','alert');
+  let payload=null,locked=false;
+  if(item.m.format?.length)form.append(textNode('div','note',t('Editing resets formatting')));
+  form.append(input,save,cancel,error);item.bubble.classList.add('hidden');item.bubble.after(form);input.focus();
+  function close(){form.remove();item.bubble.classList.remove('hidden')}
+  cancel.onclick=()=>{if(!locked)close()};
+  form.onsubmit=async e=>{
+    e.preventDefault();if(locked||g!==generation||!input.value.trim())return;
+    if(!payload||payload.text!==input.value)payload={edit_id:crypto.randomUUID(),expected_revision:revision,text:input.value};
+    locked=true;save.disabled=true;cancel.disabled=true;input.readOnly=true;error.textContent='';
+    try{
+      const result=await api('/api/rooms/'+r+'/messages/'+id+'/edit','POST',payload);
+      if(g!==generation)return;
+      showMessage(result.message);close();
+      if(!$('search-panel').classList.contains('hidden'))$('search-form').requestSubmit();
+      sync();
+    }catch(e){error.textContent=t(e.message);save.disabled=false;cancel.disabled=false;input.readOnly=false;}
+    finally{locked=false}
+  }
+}
+function renderReceipts(){renderReceiptsUI()}
+function renderRooms(){renderRoomsUI()}
+async function refreshRooms(){
+ const data=await api('/api/rooms'),changed=JSON.stringify(rooms)!==JSON.stringify(data.rooms);
+ if(!changed)return;
+ const visible=new Set(data.rooms.map(item=>item.id));
+ const revoked=rooms.filter(item=>!visible.has(item.id));
+ rooms=data.rooms;
+ for(const item of revoked){
+  const roots=new Set(item.id===room?rendered.keys():[]);
+  if(outboxReady){
+   try{for(const root of await queueOp('block-room','room',item.id,roots))roots.add(root)}
+   catch{outboxReady=false}
+  }
+  for(const root of roots){threadPending.delete(root);threadDrafts.delete(root)}
+  delete queued[item.id];outboxErrors.delete(item.id);void updateOutboxReview().catch(()=>{});
+ }
+ if(room&&!visible.has(room)){
+  const lost=room;generation++;room='';cursor=eventCursor=lastRead=0;readers=[];reply=null;entryPending=false;
+  closeReactionProfile();closeFileInformation();closeComposerMenus();closeTextPreview();resetScheduled();clearActivity();releaseMedia();resetTranslations();closeSidePanel();clearSelection();hideMessageMenu();clearSocial();rendered.clear();$('timeline').replaceChildren();$('text').value='';$('roomname').textContent=t(dedicatedChatId?'Message unavailable':'Create a chat to start');
+  if(synced.has(lost)){clearTimeout(synced.get(lost).timer);synced.delete(lost)}drafts.delete(lost);fileDrafts.delete(lost);formatDrafts.delete(lost);mentionDrafts.delete(lost);saveQueue();saveDrafts();
+  for(const dlg of document.querySelectorAll('dialog[open]'))dlg.close();
+  $('global-results').replaceChildren();$('search-results').replaceChildren();$('forward-preview').replaceChildren();$('forwarded-body').replaceChildren();
+  $('app').classList.toggle('rooms-open',!dedicatedChatId);
+  if(dedicatedChatId)document.title=t('Message unavailable')+' · DICE';
+  updateComposer();
+ }
+ renderRooms();renderGroupBanner();const current=rooms.find(r=>r.id===room);
+ if(current){$('roomname').textContent=current.name;if(sidePanel==='details')loadGroupInfo()}
+}
+function atEnd(){const el=$('timeline');return el.scrollHeight-el.scrollTop-el.clientHeight<35}
+async function sync(){
+  if(!room)return;if(syncing){syncRequested=true;return}syncing=true;const g=generation,r=room;
+  try{
+    await refreshRooms();if(g!==generation)return;
+    const initialEntry=entryPending;
+    let data;const follow=!entryPending&&atEnd();
+    do{data=await api('/api/rooms/'+r+'/events?after='+eventCursor);if(g!==generation)return;for(const e of data.events){if(e.message){showMessage(e.message);cursor=Math.max(cursor,e.message.seq)}}eventCursor=data.next;}while(data.more);
+    if(queued[r]&&!sending){
+     const accepted=[...rendered.values()].find(x=>x.m.client_id===queued[r].client_id&&x.m.sender_id===person.id)?.m;
+     if(accepted)await reconcileConfirmedOperation('room',r,accepted).catch(()=>{});
+     if(g!==generation)return;
+    }
+    await refreshSocial(g,r);if(g!==generation)return;
+    if(initialEntry&&reply?.pending&&!rendered.has(reply.id)){reply=null;updateComposer();saveDrafts()}
+    if(!positionInitialHistory()&&follow)$('timeline').scrollTop=$('timeline').scrollHeight;
+    if(g!==generation)return;
+    if(document.visibilityState==='visible'&&!$('app').classList.contains('rooms-open')&&atEnd()&&cursor>lastRead){
+      const read=await api('/api/rooms/'+r+'/read','POST',{seq:cursor});if(g!==generation)return;lastRead=read.last_seq;
+    }
+    const state=await api('/api/rooms/'+r+'/read');if(g!==generation)return;const changed=JSON.stringify(readers)!==JSON.stringify(state.readers);readers=state.readers;if(mentionSession&&changed)renderMentionPicker();renderReceipts();if(changed){if(sidePanel==='search')renderSenderFilter();if(sidePanel==='details')loadGroupInfo();}
+    await refreshLabels();await refreshRooms();if(g===generation){refreshScheduled();pullSyncedDraft(r);if($('inbox-dialog').open)refreshInbox(true);queueFlaggedView()}if(sidePanel==='details'&&g===generation)loadGroupInfo();if(g===generation)setStatus('Connected · local test');
+  }catch(e){if(g===generation)setStatus('Offline / retrying')}finally{syncing=false;if(syncRequested){syncRequested=false;queueMicrotask(requestSync)}}
+}
+function choose(r){
+  if(sending||dedicatedChatId&&r.id!==dedicatedChatId)return;
+  if(room===r.id&&!$('app').classList.contains('rooms-open')&&!$('message-list-panel').classList.contains('hidden'))return;
+  saveDrafts();closeReactionProfile();closeFileInformation();closeComposerMenus();closeTextPreview();resetScheduled();clearActivity();releaseMedia();resetTranslations();saveRoomAnchor();clearSelection();hideMessageMenu();closeSidePanel();clearSocial();
+  if(room&&!queued[room])drafts.set(room,{text:$('text').value,reply});
+  room=r.id;generation++;cursor=0;eventCursor=0;lastRead=r.last_read||0;prepareRoomEntry(r);readers=[];reply=drafts.get(room)?.reply||null;rendered.clear();
+  $('roomname').textContent=r.name;if(dedicatedChatId)document.title=r.name+' · DICE';$('timeline').replaceChildren();updateEmptyTimeline();$('text').value=drafts.get(room)?.text||'';$('text').placeholder=t('Message {room}',{room:r.name});$('search-results').replaceChildren();$('search-query').value='';$('search-from').value='';$('search-to').value='';$('search-sender').value='';
+  $('app').classList.remove('rooms-open');showNavigation('messages');renderRooms();renderGroupBanner();updateComposer();if(r.marked_unread)api('/api/rooms/'+r.id+'/marked-unread','POST',{active:false}).then(refreshRooms).catch(()=>{});enterSyncedWorkspace();sync();void resumeDurableQueues().catch(()=>{})
+}
+async function activateSession(accessToken,authenticatedUser=null){
+  await appInfo;
+  token=accessToken;
+  const me=await api('/api/me');
+  const profile=authenticatedUser??(await api('/api/me/profile')).profile;
+  if(!profile?.id)throw Error('Message unavailable');
+  person={id:profile.id,name:profile.name};
+  $('admin-open').classList.toggle('hidden',!me.capabilities.length);
+  loadWorkflowPreferences();await synchronizeWorkflowPreferences();loadDrafts();
+  translationEnabled=(await api('/api/translation/status')).enabled;loadTranslationPrefs();
+  $('user').textContent=person.name+(loginMode==='fixture'?' · '+t('Test account'):'');
+  renderProfile();
+  await refreshProfileDirectory();await refreshLabels();await refreshRooms();
+  const target=dedicatedChatId?rooms.find(r=>r.id===dedicatedChatId):rooms.find(r=>!r.archived)||rooms[0];
+  if(dedicatedChatId&&!target)throw Error('Message unavailable');
+  try{await loadQueue(dedicatedChatId);outboxReady=true;await updateOutboxReview()}
+  catch{outboxReady=false}
+  $('login').classList.add('hidden');$('app').classList.remove('hidden');applyPanels();
+  if(target)choose(target);else{$('roomname').textContent=t('Create a chat to start');setStatus('Connected');$('app').classList.add('rooms-open');$('send').disabled=true;}
+  startUpdates();startActivity();if(!dedicatedChatId)followInitialLink()
+}
+async function login(id,password){
+  if(loginBusy)return;loginBusy=true;
+  try{
+    $('loginerr').textContent='';
+    const usePassword=typeof password==='string';
+    const data=await api(usePassword?'/api/auth/login':'/api/dev/login','POST',usePassword?{user:id,password}:{user:id});
+    await activateSession(data.token,data.user)
+  }catch(e){token='';person=null;$('loginerr').textContent=t(e.message)}finally{loginBusy=false;$('login-password').value=''}
+}
+document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>login(b.dataset.user));
+$('pilot-login').onsubmit=e=>{e.preventDefault();login($('login-user').value,$('login-password').value)};
+const appInfo=api('/api/info').then(info=>{autoRetryEnabled=['0.0.23','0.0.24'].includes(info.version);loginMode=info.mode;workflowSyncEnabled=!!info.chat_list_sync;extendedProfiles=!!info.profile_directory;$('my-profile-open').classList.toggle('hidden',!extendedProfiles);$('fixture-note').classList.toggle('hidden',loginMode!=='fixture');$('fixture-login').classList.toggle('hidden',loginMode!=='fixture');$('pilot-login').classList.toggle('hidden',!info.password_login)}).catch(e=>{$('loginerr').textContent=t(e.message)});
+$('logout').onclick=$('mobile-exit').onclick=async()=>{try{await api('/api/auth/logout','POST',{})}catch{}location.reload()};
+$('back').onclick=()=>{saveRoomAnchor();clearSelection();closeSidePanel();hideMessageMenu();$('app').classList.add('rooms-open')};
+$('room-filter').oninput=renderRooms;$('room-mode').onchange=renderRooms;
+function renderPeople(){
+  $('people-list').replaceChildren();const direct=$('chat-kind').value==='direct';$('chat-name').classList.toggle('hidden',direct);
+  for(const p of people){const label=document.createElement('label');const input=document.createElement('input');input.type=direct?'radio':'checkbox';input.name='member';input.value=p.id;const t=document.createElement('span');t.textContent=p.name;label.append(input,t);$('people-list').append(label)}
+}
+$('new-chat').onclick=async()=>{
+  $('new-chat-panel').classList.remove('hidden');$('chat-error').textContent='';if(!$('new-chat-dialog').open)$('new-chat-dialog').showModal();
+  try{people=(await api('/api/people')).people;renderPeople()}catch(e){$('chat-error').textContent=t(e.message)}
+};
+function showNavigation(view){
+  const isContacts=view==='contacts';$('app').dataset.nav=isContacts?'contacts':'messages';applyWorkflowPreferences();
+  $('message-list-panel').classList.toggle('hidden',isContacts);
+  $('contacts-panel').classList.toggle('hidden',!isContacts);
+  if(isContacts){$('nav-messages').removeAttribute('aria-current');$('nav-contacts').setAttribute('aria-current','page')}
+  else{$('nav-messages').setAttribute('aria-current','page');$('nav-contacts').removeAttribute('aria-current')}
+}
+function renderDirectory(){renderDirectoryUI()}
+$('nav-messages').onclick=$('contacts-back').onclick=()=>{showNavigation('messages');selectRoomFilter('all')};
+$('nav-contacts').onclick=async()=>{
+  showNavigation('contacts');
+  if(extendedProfiles){await loadOrganizationContacts();return;}
+  $('contacts-error').textContent='';$('contact-directory').replaceChildren();
+  try{people=(await api('/api/people')).people;renderDirectory()}catch(e){$('contacts-error').textContent=t(e.message)}
+};
+$('contact-filter').oninput=renderDirectory;
+$('chat-kind').onchange=renderPeople;
+$('chat-cancel').onclick=closeNewChat;
+$('new-chat-panel').onsubmit=async e=>{
+  e.preventDefault();if(sending)return;
+  try{const members=Array.from($('people-list').querySelectorAll('input:checked')).map(x=>x.value);
+  const result=await api('/api/rooms','POST',{kind:$('chat-kind').value,name:$('chat-name').value,members});
+  await refreshRooms();$('room-mode').value='all';$('room-filter').value='';closeNewChat();choose(result.room)}
+  catch(e){$('chat-error').textContent=t(e.message)}
+};
+$('cancel-reply').onclick=()=>{stashQuoteDraft();reply=null;updateComposer();saveDrafts()};
+// Observed Lark desktop behavior: Enter sends, Shift+Enter inserts a line.
+$('text').addEventListener('keydown',e=>{
+  if(e.defaultPrevented||!shouldSendKey(e))return;
+  e.preventDefault();
+  if(room&&!sending)$('form').requestSubmit();
+});
+$('form').onsubmit=async e=>{
+  e.preventDefault();if(!outboxReady||!room||sending||reply?.pending)return;
+  outboxErrors.delete(room);
+  if(!queued[room]){
+   const r=room;
+   sending=true;updateComposer();
+   const deadline=Date.now()+1500;
+   while(synced.get(r)?.busy&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,30));
+   sending=false;updateComposer();
+   if(r!==room)return;
+   const files=fileDrafts.get(room)||[];const text=$('text').value.trim()?$('text').value:files.map(a=>a.filename).join(', ');if(!text.trim()||fileReading)return;const format=$('text').value.trim()?formatPayload():[];queued[room]={client_id:crypto.randomUUID(),...draftSendVersion(room),text,reply_to:reply?.id||null,...(reply?.quoteRange?{reply_range:reply.quoteRange}:{}),mentions:mentionIds(text,room),mention_spans:mentionSpans(text,room),format,...(files.length===1?{attachment:files[0]}:files.length?{attachments:files}:{})};localRoomOperations.set(room,queued[room].client_id);drafts.delete(room);saveQueue();saveDrafts()}
+  const r=room,pending=queued[r];sending=true;updateComposer();$('pending').textContent=t('Sending…');
+  try{const sent=await sendPending('room',r,pending,'/api/rooms/'+r+'/messages');if(localRoomOperations.get(r)===pending.client_id)localRoomOperations.delete(r);afterDraftSend(r,sent.draft);delete queued[r];drafts.delete(r);fileDrafts.delete(r);formatDrafts.delete(r);mentionDrafts.delete(r);saveQueue();reply=null;$('text').value='';$('pending').textContent='';const following=await nextPending('room',r);if(following)queued[r]=following;sync()}
+  catch(e){
+    if(e.admissionRejected){
+      delete queued[r];
+      outboxErrors.set(r,e.message);
+    }else if(pending.reply_range&&['Quoted message has changed','Message unavailable'].includes(e.message)){
+      await queueOp('block-operation','room',r,pending);delete queued[r];saveQueue();reply=null;
+      if(pending.attachments||pending.attachment)fileDrafts.set(r,pending.attachments||[pending.attachment]);
+      $('text').value=pending.text;
+      formatDrafts.set(r,{text:pending.text,ranges:pending.format});
+      mentionDrafts.set(r,{text:pending.text,spans:pending.mention_spans});
+      notify('Message unavailable');sync();
+    }else if(await blockedOperation('room',r,pending)){
+      delete queued[r];drafts.delete(r);fileDrafts.delete(r);formatDrafts.delete(r);mentionDrafts.delete(r);
+      if(room===r){reply=null;$('text').value=''}
+      outboxErrors.set(r,'Delivery blocked. Review the saved item in Outbox.');
+      await updateOutboxReview();
+    }else $('pending').textContent=t('Not confirmed. Press Send to retry the same message.');
+  }
+  finally{if(!queued[r]&&localRoomOperations.get(r)===pending.client_id)localRoomOperations.delete(r);sending=false;updateComposer();saveDrafts()}
+};
+
+$('admin-open').onclick=()=>window.open('/admin','_blank','noopener');

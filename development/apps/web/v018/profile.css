@@ -1,0 +1,11 @@
+.profile-avatar-image{display:block;width:100%;height:100%;border-radius:inherit;object-fit:cover}
+#my-profile-dialog{width:min(440px,calc(100vw - 32px))}
+.profile-editor-fields{display:grid;gap:16px;padding:16px 20px}
+.profile-photo-row{display:flex;align-items:center;gap:14px}
+.profile-photo-preview{display:grid;flex:0 0 64px;width:64px;height:64px;place-items:center;border-radius:18px;background:var(--panel-soft,var(--panel));border:1px solid var(--border);font-size:1.3rem;font-weight:650;overflow:hidden}
+.profile-photo-actions{display:flex;gap:8px;flex-wrap:wrap}
+.profile-upload{display:inline-flex;align-items:center;padding:6px 10px;border:1px solid var(--border);border-radius:8px;cursor:pointer;position:relative}
+.profile-upload input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.profile-upload:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.profile-editor-fields textarea{resize:vertical}
+

@@ -1,0 +1,112 @@
+// All visible interface labels (not user messages) use this local dictionary.
+// Language/theme preferences belong to this browser; no third-party translation.
+const translations={
+ 'React':['반응','Thả cảm xúc'],'Thread':['스레드','Luồng thảo luận'],
+ 'Reply in thread':['스레드에서 회신','Trả lời trong luồng'],'Send thread reply':['스레드 회신 보내기','Gửi trả lời trong luồng'],
+ '{count} thread replies':['스레드 답글 {count}개','{count} trả lời trong luồng'],
+ 'No thread replies':['스레드 답글 없음','Chưa có trả lời trong luồng'],
+ 'Thread send not confirmed. Send again to retry.':['스레드 전송 미확인. 다시 보내기를 누르세요.','Chưa xác nhận gửi. Nhấn gửi lại để thử lại.'],
+ 'Mention':['멘션','Nhắc tên'],'Mentions':['멘션','Được nhắc tên'],'Mentioned you':['나를 멘션함','Đã nhắc đến bạn'],
+ 'No other members':['다른 구성원이 없습니다','Không có thành viên khác'],
+ 'Attach file':['파일 첨부','Đính kèm tệp'],'Remove attachment':['첨부 제거','Bỏ tệp đính kèm'],
+ 'Download file':['파일 다운로드','Tải tệp xuống'],'Attachment exceeds 5 MB':['첨부파일은 최대 5MB입니다','Tệp đính kèm tối đa 5 MB'],
+ 'Could not read file':['파일을 읽을 수 없습니다','Không thể đọc tệp'],'Attachment unavailable':['첨부파일을 사용할 수 없습니다','Tệp không khả dụng'],
+ 'Delete for me':['내 기록에서 삭제','Xóa với tôi'],'Recall message':['전송 취소','Thu hồi tin nhắn'],
+ 'Message recalled':['전송 취소된 메시지','Tin nhắn đã thu hồi'],
+ 'Only your chat history will hide this message. Other participants can still see it.':['내 대화 기록에서만 삭제됩니다. 다른 참여자는 계속 볼 수 있습니다.','Chỉ ẩn trong lịch sử của bạn. Những người khác vẫn có thể xem.'],
+ 'Remove the content from everyone’s chat history and leave a recall notice.':['모든 참여자의 대화 기록에서 내용을 제거하고 전송 취소 안내를 표시합니다.','Xóa nội dung khỏi lịch sử của mọi người và hiển thị thông báo thu hồi.'],
+ 'Message unavailable':['메시지를 사용할 수 없습니다','Tin nhắn không khả dụng'],
+
+ 'Messages':['메신저','Tin nhắn'],'Chats':['채팅','Trò chuyện'],'Contacts':['연락처','Danh bạ'],
+ 'Settings':['설정','Cài đặt'],'Exit':['로그아웃','Đăng xuất'],'Search':['검색','Tìm kiếm'],
+ 'Find a chat':['대화 찾기','Tìm cuộc trò chuyện'],'Find a contact':['연락처 찾기','Tìm liên hệ'],
+ 'Search all':['전체 검색','Tìm kiếm tất cả'],'Search this chat':['이 대화에서 검색','Tìm trong cuộc trò chuyện'],
+ 'New chat':['새 채팅','Cuộc trò chuyện mới'],'Chat filter':['채팅 분류','Bộ lọc trò chuyện'],
+ 'All chats':['모든 채팅','Tất cả'],'Unread':['읽지 않음','Chưa đọc'],'Direct':['개인 채팅','Trò chuyện riêng'],
+ 'Groups':['그룹 채팅','Nhóm'],'Pinned':['고정됨','Đã ghim'],'Muted':['알림 끔','Đã tắt thông báo'],
+ 'All':['전체','Tất cả'],'People':['사람','Mọi người'],'No results':['검색 결과 없음','Không có kết quả'],
+ 'Search messages, chats, people':['메시지·채팅·연락처 검색','Tìm tin nhắn, cuộc trò chuyện, liên hệ'],
+ 'Type a search term':['검색어를 입력하세요','Nhập từ khóa tìm kiếm'],
+ 'Recent searches':['최근 검색','Tìm kiếm gần đây'],'Clear history':['검색 기록 지우기','Xóa lịch sử'],
+ 'Searching…':['검색 중…','Đang tìm kiếm…'],'Find':['찾기','Tìm'],
+ 'Direct chat':['개인 채팅','Trò chuyện riêng'],'Group chat':['그룹 채팅','Trò chuyện nhóm'],
+ 'Chat type':['채팅 유형','Loại trò chuyện'],'Group name':['그룹 이름','Tên nhóm'],
+ 'Select people':['구성원 선택','Chọn thành viên'],'Create':['만들기','Tạo'],'Cancel':['취소','Hủy'],
+ 'Close':['닫기','Đóng'],'Pin':['채팅 고정','Ghim trò chuyện'],'Mute':['알림 끄기','Tắt thông báo'],
+ 'Chat details':['채팅 정보','Thông tin trò chuyện'],'Members':['구성원','Thành viên'],
+ 'All senders':['모든 보낸 사람','Tất cả người gửi'],'Sender':['보낸 사람','Người gửi'],
+ 'From':['시작일 (UTC)','Từ ngày (UTC)'],'To':['종료일 (UTC)','Đến ngày (UTC)'],
+ 'Write a message':['메시지 입력','Nhập tin nhắn'],'Message {room}':['메시지 {room}','Nhắn tin {room}'],
+ 'Send':['보내기','Gửi'],'Emoji':['이모지','Biểu tượng cảm xúc'],'Expand composer':['작성창 확대','Mở rộng ô soạn'],
+ 'Collapse composer':['작성창 축소','Thu gọn ô soạn'],'Reply':['회신','Trả lời'],'Edit':['편집','Chỉnh sửa'],
+ 'More actions':['더 보기','Thêm thao tác'],'Copy text':['텍스트 복사','Sao chép văn bản'],
+ 'Copied':['복사됨','Đã sao chép'],'Could not copy text':['복사할 수 없습니다','Không thể sao chép'],
+ 'Read details':['읽음 상세','Chi tiết đã đọc'],'Read':['읽음','Đã đọc'],'Not read':['읽지 않음','Chưa đọc'],
+ 'Edited':['편집됨','Đã chỉnh sửa'],'Edit message':['메시지 편집','Chỉnh sửa tin nhắn'],
+ 'Save edit':['저장','Lưu'],'Cancel edit':['취소','Hủy'],'Original message':['원문 메시지','Tin nhắn gốc'],
+ 'Unavailable':['확인할 수 없음','Không khả dụng'],'Reply to {name}: {text}':['{name}에게 회신: {text}','Trả lời {name}: {text}'],
+ 'Sent':['전송 완료','Đã gửi'],'Read by {names}':['{names} 읽음','{names} đã đọc'],
+ 'Sending…':['전송 중…','Đang gửi…'],'Not confirmed. Press Send to retry the same message.':['전송 미확인. 보내기를 눌러 같은 메시지를 다시 전송하세요.','Chưa xác nhận. Nhấn Gửi để gửi lại cùng tin nhắn.'],
+ 'Connected · local test':['연결됨 · 개발용','Đã kết nối · thử nghiệm'],'Connected':['연결됨','Đã kết nối'],
+ 'Offline / retrying':['오프라인 / 재연결 중','Ngoại tuyến / đang kết nối lại'],
+ 'Create a chat to start':['채팅을 만들어 시작하세요','Tạo cuộc trò chuyện để bắt đầu'],
+ 'No messages yet':['아직 메시지가 없습니다','Chưa có tin nhắn'],
+ 'Start a conversation':['대화를 시작하세요','Bắt đầu cuộc trò chuyện'],
+ 'This is the beginning of your conversation.':['대화의 시작입니다.','Đây là phần bắt đầu cuộc trò chuyện.'],
+ 'No chats match this filter':['조건에 맞는 채팅이 없습니다','Không có cuộc trò chuyện phù hợp'],
+ 'Today':['오늘','Hôm nay'],'Yesterday':['어제','Hôm qua'],'You':['나','Bạn'],
+ 'Chat with {name}':['{name}에게 메시지 보내기','Trò chuyện với {name}'],'Chat':['채팅','Trò chuyện'],
+ 'Test account':['시험 계정','Tài khoản thử nghiệm'],'Development preview':['개발용 미리보기','Bản xem trước phát triển'],
+ 'Independent messenger':['독립 업무 메신저','Ứng dụng nhắn tin độc lập'],
+ 'Synthetic users only. Not production authentication.':['시험용 계정입니다. 정식 사용자 인증이 아닙니다.','Chỉ dùng tài khoản thử nghiệm. Không phải xác thực chính thức.'],
+ 'Continue as {name}':['{name}(으)로 접속','Tiếp tục với {name}'],'Sign in':['로그인','Đăng nhập'],
+ 'User ID':['사용자 ID','Tên đăng nhập'],'Password':['비밀번호','Mật khẩu'],
+ 'Language':['언어','Ngôn ngữ'],'Theme':['테마','Giao diện'],'System':['시스템 설정','Theo hệ thống'],
+ 'Light':['밝게','Sáng'],'Dark':['어둡게','Tối'],'English':['English','English'],
+ 'Korean':['한국어','한국어'],'Vietnamese':['Tiếng Việt','Tiếng Việt'],
+ 'Preferences are saved on this browser.':['이 브라우저에 설정을 저장합니다.','Cài đặt được lưu trên trình duyệt này.'],
+ 'Preview only · no real staff data':['개발용 · 실제 직원 데이터 사용 금지','Bản thử nghiệm · không dùng dữ liệu nhân viên thật'],
+ 'Login required':['로그인이 필요합니다','Cần đăng nhập'],'Invalid credentials':['로그인 정보가 올바르지 않습니다','Thông tin đăng nhập không hợp lệ'],
+ 'Request failed':['요청에 실패했습니다','Yêu cầu thất bại'],'Not a room member':['채팅방 접근 권한이 없습니다','Không có quyền truy cập cuộc trò chuyện'],
+ 'Message has changed; reload before editing':['메시지가 변경됐습니다. 다시 확인 후 편집하세요.','Tin nhắn đã thay đổi; hãy tải lại trước khi sửa'],
+ 'Search query must contain 1–120 characters':['검색어는 1~120자여야 합니다','Từ khóa phải có 1–120 ký tự'],
+ 'Invalid date range':['날짜 범위가 올바르지 않습니다','Khoảng ngày không hợp lệ'],
+ 'Select valid members':['구성원을 선택하세요','Hãy chọn thành viên hợp lệ'],
+ 'Chat name required':['그룹 이름을 입력하세요','Hãy nhập tên nhóm'],
+ 'Invalid message':['메시지가 올바르지 않습니다','Tin nhắn không hợp lệ'],
+ 'Resize navigation':['탐색 영역 크기 조절','Đổi độ rộng thanh điều hướng'],
+ 'Resize chat list':['채팅 목록 크기 조절','Đổi độ rộng danh sách'],
+ 'Workspace navigation':['업무 공간 탐색','Điều hướng không gian làm việc'],
+ 'Current account':['현재 계정','Tài khoản hiện tại'],'Pinned chats':['고정된 채팅','Cuộc trò chuyện đã ghim'],
+ 'Pinned chat {name}':['고정 채팅 {name}','Cuộc trò chuyện đã ghim {name}'],
+ 'Open search result':['검색 결과 열기','Mở kết quả tìm kiếm'],
+ 'Read status':['읽음 상태','Trạng thái đã đọc'],'Unavailable action':['아직 지원하지 않는 기능입니다','Tính năng chưa được hỗ trợ']
+};
+function readPreference(key,fallback){try{return localStorage.getItem(key)||fallback}catch{return fallback}}
+let languageChoice=readPreference('dice.ui.language','system');
+let themeChoice=readPreference('dice.ui.theme','system');
+if(!['system','en','ko','vi'].includes(languageChoice))languageChoice='system';
+if(!['system','light','dark'].includes(themeChoice))themeChoice='system';
+function uiLanguage(){const value=languageChoice==='system'?String(navigator.language||'en').split('-')[0]:languageChoice;return ['ko','vi'].includes(value)?value:'en'}
+function t(key,vars={}){
+ const lang=uiLanguage(), entry=translations[key];
+ const result=lang==='ko'&&entry?entry[0]:lang==='vi'&&entry?entry[1]:key;
+ return String(result??'').replace(/\{([a-z]+)\}/g,(m,k)=>Object.hasOwn(vars,k)?String(vars[k]):m);
+}
+function updateStaticLabels(){
+ document.documentElement.lang=uiLanguage();
+ document.querySelectorAll('[data-i18n]').forEach(e=>{e.textContent=t(e.dataset.i18n)});
+ document.querySelectorAll('[data-i18n-placeholder]').forEach(e=>{e.placeholder=t(e.dataset.i18nPlaceholder)});
+ document.querySelectorAll('[data-i18n-aria]').forEach(e=>{e.setAttribute('aria-label',t(e.dataset.i18nAria))});
+ document.querySelectorAll('[data-label]').forEach(e=>{e.title=t(e.dataset.label);e.setAttribute('aria-label',t(e.dataset.label))});
+ document.querySelectorAll('[data-test-login]').forEach(e=>{e.textContent=t('Continue as {name}',{name:e.dataset.testLogin})});
+}
+function applyTheme(){const current=themeChoice==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):themeChoice;document.documentElement.dataset.theme=current}
+function setUiPreference(key,value){
+ if(key==='language'){languageChoice=value;try{localStorage.setItem('dice.ui.language',value)}catch{}}
+ else{themeChoice=value;try{localStorage.setItem('dice.ui.theme',value)}catch{}}
+ applyTheme();updateStaticLabels();
+ document.dispatchEvent(new Event('dice-language-change'));
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(themeChoice==='system')applyTheme()});
+applyTheme();

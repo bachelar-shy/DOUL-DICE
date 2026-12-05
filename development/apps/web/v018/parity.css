@@ -1,0 +1,51 @@
+/* Independent UI derived from observed behavior, no vendor assets.
+   Candidate only; original file-card and picker fidelity remain unverified. */
+.message-surface{position:relative;display:flex;flex-direction:column;align-items:stretch;min-width:0;max-width:min(700px,100%);width:fit-content}
+.message-surface>.bubble{max-width:100%;width:fit-content}
+.message-surface>.file-messages:empty{display:none}
+.message-surface.has-translation{background:var(--bubble);border-radius:7px}
+.own .message-surface.has-translation{background:var(--bubble-own)}
+.message-surface.has-translation>.bubble{background:transparent;width:100%;max-width:100%;border-radius:0}
+.message-surface .translation-box{position:relative;min-width:150px;max-width:100%;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;margin:0 10px;padding:7px 0 8px;font-size:14px;line-height:1.5}
+.message-surface .bubble.translation-original-hidden+.translation-box{border-top:0}
+.translation-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:3px}
+.translation-foot small{font-size:11px;line-height:16px;color:var(--muted)}
+.translation-more{display:flex;align-items:center;justify-content:center;width:23px;height:21px;padding:2px;color:var(--muted)}
+.translation-more .icon{width:16px;height:16px}
+.translation-menu{position:absolute;right:0;bottom:26px;z-index:16;min-width:145px;max-width:min(230px,70vw);padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow)}
+.translation-menu-item{width:100%;text-align:left;white-space:normal;padding:6px 8px;font-size:12px;display:block}
+.translation-language-choices{padding:3px 0 3px 8px;border-left:2px solid var(--line);margin-left:6px}
+/* Reserve a compact tool strip when the viewport has enough room.
+   No fixed panel proportions; no reflow when hover is activated. */
+@media(pointer:fine){
+ .timeline[data-toolbar-room=wide]:not(.selecting) .message-content{max-width:calc(100% - 39px - 115px)}
+}
+.timeline .message .message-surface .msg-actions{top:var(--action-y,0px);left:var(--action-x,calc(100% + 3px));right:auto;display:flex;flex-wrap:nowrap;width:max-content;padding:0;gap:0;border:1px solid var(--line);border-radius:4px;background:var(--surface);box-shadow:none}
+.message-surface .msg-actions button{width:21px;height:21px;padding:3px;border-radius:0;border-right:1px solid var(--line);flex:none}
+.message-surface .msg-actions button:last-child{border-right:0}
+.message-surface .msg-actions button .icon{width:12px;height:12px}
+@media(pointer:fine){
+ .timeline .message .message-surface .msg-actions{display:none;opacity:0;pointer-events:none;visibility:hidden}
+ .timeline:not(.selecting) .message.action-hover .message-surface .msg-actions,.timeline:not(.selecting) .message.menu-open .message-surface .msg-actions,.timeline:not(.selecting) .message.reaction-open .message-surface .msg-actions,.timeline:not(.selecting) .message:focus-visible .message-surface .msg-actions,.timeline:not(.selecting) .message .message-surface:focus-within .msg-actions{display:flex;opacity:1;pointer-events:auto;visibility:visible}
+}
+.timeline .message.recalled .msg-actions,.timeline.selecting .message .msg-actions{display:none!important}
+.chat[data-sharing=restricted] .hover-forward{display:none!important}
+.reaction-chip{border:0;border-radius:5px;background:var(--bubble);font-size:11px;padding:3px 6px;gap:5px}
+.reaction-chip[aria-pressed=true]{border:0;background:var(--selected)}
+.reaction-emoji{font-size:14px;line-height:1}.reaction-names{overflow:hidden;text-overflow:ellipsis;max-width:150px;white-space:nowrap;color:var(--muted)}
+.reaction-overflow{font-size:11px;color:var(--accent-ink);padding:3px 5px}
+#reaction-picker{width:max-content;max-width:calc(100vw - 16px);gap:2px;padding:5px;border-radius:6px}
+#reaction-picker button{height:28px;width:27px;font-size:18px}
+.message-surface.attachment-only>.bubble{display:none}
+.message.recalled .message-surface>.bubble{display:block}
+.message-surface .file-card{margin:0 0 4px;width:min(300px,100%);max-width:100%;min-width:0;min-height:65px;padding:10px 11px;border-radius:6px;gap:10px;background:var(--surface)}
+.message-surface .file-card .file-description strong{font-size:13px;font-weight:500;line-height:1.45}
+.file-type-mark{height:38px;width:32px;flex:none;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;letter-spacing:-.3px;border-radius:4px;background:#788597;color:#fff}
+.file-type-mark[data-file-type=pdf]{background:#b84040}.file-type-mark[data-file-type=word]{background:#3463b5}.file-type-mark[data-file-type=sheet]{background:#288052}.file-type-mark[data-file-type=slides]{background:#ba5d31}.file-type-mark[data-file-type=cad]{background:#57677c}.file-type-mark[data-file-type=archive]{background:#83724c}
+.message-surface .image-thumb{max-width:min(300px,100%);margin:4px 0 0}
+.message-surface .image-file-meta{min-height:0;padding:4px 7px;border:0;background:transparent;margin:0;max-width:100%}
+.message-surface .image-file-meta .file-description strong{font-size:11px;color:var(--muted)}
+.message-surface:has(.message-editor) .translation-box{display:none}
+@media(pointer:coarse){.timeline .message .message-surface .msg-actions{position:static;opacity:1;pointer-events:auto;visibility:visible;box-shadow:none;align-self:flex-start;margin-top:3px}.timeline[data-alignment=split] .message.own .msg-actions{align-self:flex-end}.message-surface .msg-actions button{width:29px;height:29px}.message-surface .msg-actions button .icon{width:16px;height:16px}}
+
+.timeline[data-alignment=split] .message.own .message-surface{align-items:flex-end}
