@@ -106,15 +106,15 @@ function initDedicatedChatWindow(){
   // session only through the existing authenticated popup handshake.
   clearSavedWebSession();
   const channel=new MessageChannel();
-  const timeout=setTimeout(()=>channel.port1.close(),8000);
+  const timeout=setTimeout(()=>{channel.port1.close();finishWebStartup(true)},8000);
   channel.port1.onmessage=async event=>{
    channel.port1.close();clearTimeout(timeout);
    const accessToken=event.data?.accessToken;
-   if(loginBusy||person||typeof accessToken!=='string'||!accessToken)return;
+   if(loginBusy||person)return;if(!validAccessToken(accessToken)){finishWebStartup(true);return}
    window.opener=null;
    loginBusy=true;
    try{await activateSession(accessToken)}
-   catch(error){token='';person=null;$('loginerr').textContent=t(error.message)}
+   catch(error){token='';person=null;$('loginerr').textContent=t(error.message);finishWebStartup(true)}
    finally{loginBusy=false}
   };
   window.opener.postMessage({type:'dice.chat-window.request',roomId:requested},location.origin,[channel.port2]);

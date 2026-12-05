@@ -75,3 +75,5 @@ dialog.detail-drawer[open]{display:block}#employee-detail.detail-drawer{width:mi
 
 .invitation-link{padding:14px;margin-top:14px;border:1px solid var(--line);border-radius:6px;background:#f8fafc;display:grid;gap:8px}.invitation-link p{margin:0;font-size:13px}.invitation-link input{font-size:12px}.invitation-link button{justify-self:start}
 .join-page .login-card{margin:8vh auto;position:relative}.join-logo{width:130px;height:auto;display:block;margin-bottom:24px}.join-language{display:flex;align-items:center;gap:6px;position:absolute;top:24px;right:22px}.join-language span{display:none}.join-language select{max-width:115px}.join-page h1{margin:12px 0}.join-page #join-result{white-space:pre-wrap;line-height:1.5;font-size:13px}.join-page #join-form{margin:20px 0}
+
+#session-startup{min-height:calc(100dvh - 57px);display:grid;place-items:center;color:#68778b;font-size:13px}

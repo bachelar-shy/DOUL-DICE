@@ -161,7 +161,7 @@ function initNativeSearch(){
  if(!window.__diceNativeShell)return;
  if(new URLSearchParams(location.search).get('search-window')==='1'){
   nativeSearchMode=true;document.body.dataset.nativeSearchWindow='true';
-  $('login').classList.add('hidden');$('app').classList.add('hidden');
+  $('login').classList.add('hidden');$('app').classList.add('hidden');finishWebStartup();
   if(!window.opener){window.close();return}
   const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();window.close()},8000);
   channel.port1.onmessage=async e=>{

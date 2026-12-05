@@ -19,7 +19,8 @@
 <link rel="stylesheet" href="/ui/v018/tasks.css"><script defer src="/ui/v018/tasks-ui.js"></script><script defer src="/ui/v018/tasks-management-ui.js"></script>
 </head>
 <body>
-<section id="login" aria-labelledby="login-title">
+<div id="session-startup" role="status" aria-live="polite"><span data-i18n="Loading…">Loading…</span></div>
+<section id="login" class="hidden" hidden aria-labelledby="login-title">
  <header class="dice-login-header">
   <div class="brand-head dice-brand-login"><img class="dice-logo-light" src="/ui/v018/dice-logo.svg" alt="dice" width="500" height="162"><img class="dice-logo-dark" src="/ui/v018/dice-logo-dark.svg" alt="dice" width="500" height="162"></div>
  </header>

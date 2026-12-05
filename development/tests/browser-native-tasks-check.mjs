@@ -5,13 +5,44 @@ export async function checkNativeTaskBrowser({base,actor,credential,adminActor,a
  const browser=await chromium.launch({headless:true,executablePath:process.env.DICE_CHROME_PATH});
  const errors=[];
  const newPage=async()=>{const p=await browser.newPage({viewport:{width:1500,height:900},locale:'en-US'});p.setDefaultTimeout(15000);p.on('pageerror',e=>errors.push(e.message));return p};
+ // Observe rendered frames, including before deferred scripts run, under
+ // deliberately delayed authentication. No token or personal data captured.
+ const checkNoLoginFlash=async(p,target)=>{
+  await p.addInitScript(()=>{
+   window.__startupPaint={frames:0,loginVisible:false};
+   function frame(){
+    const login=document.getElementById('login'),startup=document.getElementById('session-startup');
+    if(login){window.__startupPaint.frames++;if(login.getClientRects().length&&getComputedStyle(login).visibility!=='hidden')window.__startupPaint.loginVisible=true}
+    if(!startup||startup.getClientRects().length)requestAnimationFrame(frame);
+   }
+   requestAnimationFrame(frame)
+  });
+  let release,requested=false;
+  const gate=new Promise(resolve=>{release=resolve});
+  await p.route('**/api/me',async route=>{requested=true;await gate;await route.continue()});
+  try{
+   await p.reload({waitUntil:'domcontentloaded'});
+   await p.locator('#session-startup').waitFor({state:'visible'});
+   await p.waitForFunction(()=>window.__startupPaint?.frames>=5);
+   assert.equal(await p.locator('#login').isVisible(),false);
+   assert.equal(await p.locator(target).isVisible(),false);
+   assert.equal(await p.evaluate(()=>window.__startupPaint.loginVisible),false);
+  }finally{release()}
+  await p.locator(target).waitFor({state:'visible'});
+  await p.locator('#session-startup').waitFor({state:'hidden'});
+  assert.equal(requested,true);
+  assert.equal(await p.evaluate(()=>window.__startupPaint.loginVisible),false);
+  await p.unroute('**/api/me');
+ };
  try{
   const p=await newPage();let webLogins=0;
   p.on('request',r=>{if(r.method()==='POST'&&new URL(r.url()).pathname==='/api/auth/login')webLogins++});
-  await p.goto(base);await p.locator('#login-user').fill(actor);await p.locator('#login-password').fill(credential);await p.locator('#pilot-login button[type=submit]').click();
+  await p.goto(base);await p.locator('#login').waitFor({state:'visible'});await p.locator('#session-startup').waitFor({state:'hidden'});await p.locator('#login-user').fill(actor);await p.locator('#login-password').fill(credential);await p.locator('#pilot-login button[type=submit]').click();
   await p.locator('#app:not(.hidden)').waitFor();
   assert.equal(webLogins,1);
   assert.equal(await p.evaluate(()=>savedWebSession()===token&&!!token),true);
+  await checkNoLoginFlash(p,'#app:not(.hidden)');assert.equal(webLogins,1);
+  console.log('PASS messenger login never painted during delayed session restoration');
   for(let i=0;i<3;i++){
    await p.reload();await p.locator('#app:not(.hidden)').waitFor();
    assert.equal(await p.evaluate(()=>savedWebSession()===token&&!!token),true);
@@ -68,6 +99,8 @@ export async function checkNativeTaskBrowser({base,actor,credential,adminActor,a
   await ad.goto(base+'/admin');
   await ad.locator('#username').fill(adminActor);await ad.locator('#password').fill(adminCredential);await ad.locator('#pilot button[type=submit]').click();
   await ad.locator('#console:not([hidden])').waitFor();assert.equal(adminLogins,1);
+  await checkNoLoginFlash(ad,'#console:not([hidden])');assert.equal(adminLogins,1);
+  console.log('PASS admin login never painted during delayed session restoration');
   for(let i=0;i<2;i++){
    await ad.reload();await ad.locator('#console:not([hidden])').waitFor();
    assert.equal(await ad.evaluate(()=>savedAdminSession()===token&&!!token),true);

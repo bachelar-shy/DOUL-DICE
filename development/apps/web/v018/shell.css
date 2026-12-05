@@ -24,6 +24,7 @@ input::placeholder,textarea::placeholder{color:var(--faint)}
 button{border:0;background:transparent;border-radius:6px}
 button:hover:not(:disabled){background:var(--hover)}
 .hidden,[hidden]{display:none!important}
+#session-startup{position:absolute;inset:0;display:grid;place-items:center;background:var(--canvas);color:var(--muted);font-size:13px}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .note{font-size:12px;color:var(--muted)}
 .icon{width:18px;height:18px;flex:none;vertical-align:middle}

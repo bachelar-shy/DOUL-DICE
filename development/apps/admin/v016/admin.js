@@ -1,5 +1,6 @@
 // Admin UI localization; same preference key as the messenger. User data stays literal.
 const adminTranslations=Object.freeze({
+ "Loading\u2026":["\ub85c\ub4dc \uc911\u2026","\u0110ang t\u1ea3i\u2026"],
  "Edit task project":["\uc5c5\ubb34 \ud504\ub85c\uc81d\ud2b8 \uc218\uc815", "S\u1eeda d\u1ef1 \u00e1n c\u00f4ng vi\u1ec7c"],
  "Project lifecycle":["\ud504\ub85c\uc81d\ud2b8 \uc0c1\ud0dc", "Tr\u1ea1ng th\u00e1i d\u1ef1 \u00e1n"],
  "Active project":["\uc9c4\ud589 \ud504\ub85c\uc81d\ud2b8", "D\u1ef1 \u00e1n \u0111ang ho\u1ea1t \u0111\u1ed9ng"],
@@ -1262,6 +1263,10 @@ const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.
 const btn=(label,fn,cls)=>{const b=make('button',tr(label),cls);b.type='button';b.onclick=fn;return b};
 // Independent per-tab admin session; no stored password or session extension.
 const adminSessionKey='dice.admin.session.v1';
+function finishAdminStartup(){
+ $('session-startup').hidden=true;
+ $('login').hidden=!$('console').hidden
+}
 function savedAdminSession(){try{const v=sessionStorage.getItem(adminSessionKey);return /^[a-f0-9]{64}$/.test(v||'')?v:''}catch{return ''}}
 function saveAdminSession(value){if(mode==='pilot'&&/^[a-f0-9]{64}$/.test(value))try{sessionStorage.setItem(adminSessionKey,value)}catch{}}
 function clearSavedAdminSession(){try{sessionStorage.removeItem(adminSessionKey)}catch{}}
@@ -1278,7 +1283,7 @@ async function activateAdminSession(accessToken,authenticatedUser=null){
  identity=authenticatedUser??(await api('/api/me/profile')).profile;
  if(!identity?.id)throw Error('Login required');
  saveAdminSession(accessToken);
- $('account').textContent=identity.name+' · '+roleName(auth.role);$('signout').hidden=false;$('login').hidden=true;$('console').hidden=false;
+ $('account').textContent=identity.name+' · '+roleName(auth.role);$('signout').hidden=false;$('login').hidden=true;$('console').hidden=false;finishAdminStartup();
  $('admin-modes').hidden=false;$('product-mode').hidden=!has('messenger_policy');
  for(const b of $('nav').querySelectorAll('[data-page],[data-product-page],[data-org-page]'))b.hidden=!has(required[b.dataset.page||b.dataset.productPage||b.dataset.orgPage]);
  await openPage(Object.keys(required).find(k=>has(required[k])))
@@ -1897,4 +1902,4 @@ window.addEventListener('storage',e=>{if(e.key===languageKey||e.key===null)chang
 window.addEventListener('languagechange',()=>{if(adminLanguage==='system')changeLanguage('system')});
 for(const d of document.querySelectorAll('dialog'))d.addEventListener('close',flushLanguage);
 applyAdminLabels();
-api('/api/info').then(info=>{mode=info.mode;$('fixture').hidden=mode!=='fixture';$('pilot').hidden=mode!=='pilot';applyAdminLabels();return restoreAdminSession()}).catch(e=>showError('login-error',e))
+api('/api/info').then(info=>{mode=info.mode;$('fixture').hidden=mode!=='fixture';$('pilot').hidden=mode!=='pilot';applyAdminLabels();return restoreAdminSession()}).catch(e=>showError('login-error',e)).finally(finishAdminStartup)

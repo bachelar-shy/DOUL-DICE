@@ -50,6 +50,13 @@ const drafts=new Map(),rendered=new Map(),admittedOperations=new Set(),outboxErr
 // Keep the existing bearer session only for this origin/tab. Never retain a
 // password or extend the server's expiry; every restoration is reauthorized.
 const webSessionKey='dice.web.session.v1';
+const initialSessionQuery=new URLSearchParams(location.search);
+// The sign-in form is hidden in the initial HTML, including before scripts
+// and API requests finish. Only reveal it if authentication cannot resume.
+function finishWebStartup(showLogin=false){
+ $('session-startup')?.classList.add('hidden');
+ if(showLogin&&$('app').classList.contains('hidden')){$('login').hidden=false;$('login').classList.remove('hidden')}
+}
 const validAccessToken=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 function savedWebSession(){try{const value=sessionStorage.getItem(webSessionKey);return validAccessToken(value)?value:''}catch{return ''}}
 function saveWebSession(value){if(loginMode==='pilot'&&validAccessToken(value))try{sessionStorage.setItem(webSessionKey,value)}catch{}}
@@ -573,7 +580,7 @@ async function activateSession(accessToken,authenticatedUser=null){
   if(dedicatedChatId&&!target)throw Error('Message unavailable');
   try{await loadQueue(dedicatedChatId);outboxReady=true;await updateOutboxReview()}
   catch{outboxReady=false}
-  $('login').classList.add('hidden');$('app').classList.remove('hidden');applyPanels();
+  $('login').classList.add('hidden');$('app').classList.remove('hidden');finishWebStartup();applyPanels();
   if(target)choose(target);else{$('roomname').textContent=t('Create a chat to start');setStatus('Connected');$('app').classList.add('rooms-open');$('send').disabled=true;}
   startUpdates();startActivity();if(!dedicatedChatId)followInitialLink()
 }
@@ -590,12 +597,16 @@ document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>login(b.datase
 $('pilot-login').onsubmit=e=>{e.preventDefault();login($('login-user').value,$('login-password').value)};
 const appInfo=api('/api/info').then(info=>{autoRetryEnabled=['0.0.23','0.0.24','0.0.25'].includes(info.version);loginMode=info.mode;workflowSyncEnabled=!!info.chat_list_sync;extendedProfiles=!!info.profile_directory;$('my-profile-open').classList.toggle('hidden',!extendedProfiles);$('fixture-note').classList.toggle('hidden',loginMode!=='fixture');$('fixture-login').classList.toggle('hidden',loginMode!=='fixture');$('pilot-login').classList.toggle('hidden',!info.password_login);return info}).catch(e=>{$('loginerr').textContent=t(e.message)});
 async function restoreWebSession(){
- if(loginBusy||person||new URLSearchParams(location.search).get('search-window')==='1'||new URLSearchParams(location.search).get('oidc_preview')==='1'||(dedicatedChatId&&window.opener))return;
- const stored=savedWebSession();if(!stored)return;
+ const info=await appInfo;
+ if(nativeSearchMode){finishWebStartup();return}
+ if(initialSessionQuery.get('oidc_preview')==='1'&&info?.oidc_preview)return;
+ if(loginBusy||person||(dedicatedChatId&&window.opener))return;
+ const stored=savedWebSession();
+ if(!stored||info?.mode!=='pilot'||initialSessionQuery.get('search-window')==='1'){finishWebStartup(true);return}
  loginBusy=true;
- try{const info=await appInfo;if(info?.mode!=='pilot')return;await activateSession(stored)}
+ try{await activateSession(stored)}
  catch(e){if(e.status===401)clearSavedWebSession();token='';person=null;$('loginerr').textContent=t(e.message)}
- finally{loginBusy=false}
+ finally{loginBusy=false;finishWebStartup(!person)}
 }
 document.addEventListener('DOMContentLoaded',()=>void restoreWebSession(),{once:true});
 $('logout').onclick=$('mobile-exit').onclick=async()=>{clearSavedWebSession();try{await api('/api/auth/logout','POST',{})}catch{}finally{token='';person=null;location.reload()}};

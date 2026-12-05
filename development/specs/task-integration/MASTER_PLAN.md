@@ -52,3 +52,6 @@ See [NATIVE_POSTGRES_PARALLEL_02.md](db-design/NATIVE_POSTGRES_PARALLEL_02.md) f
 
 ## Browser session restoration v0.0.28
 [NATIVE_POSTGRES_RELEASE_028.md](db-design/NATIVE_POSTGRES_RELEASE_028.md) records the scoped session fix and verified reload, transient error, revocation and sign-out behavior.
+
+## Initial render session restoration v0.0.29
+[NATIVE_POSTGRES_RELEASE_029.md](db-design/NATIVE_POSTGRES_RELEASE_029.md) records the first-paint sign-in visibility fix and delayed-response browser tests.
