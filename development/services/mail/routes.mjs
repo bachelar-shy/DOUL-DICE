@@ -4,6 +4,8 @@ export async function mailRoute(s,{actor,method,url,body,idempotencyKey:k}){
  if(!url.pathname.startsWith('/api/phase2/v1/'))throw fail(404,'Not found');
  const p=url.pathname.replace(/^\/api\/phase2\/v1/,'');
  if(method==='GET'&&p==='/mail/accounts')return s.listMailboxes(actor);
+ let attachment=p.match(/^\/mail\/(messages|shares)\/([^/]+)\/attachments\/([^/]+)$/);
+ if(attachment&&method==='GET')return attachment[1]==='messages'?s.getAttachment(actor,attachment[2],attachment[3]):s.getSharedAttachment(actor,attachment[2],attachment[3]);
  let m=p.match(/^\/mail\/accounts\/([^/]+)\/(messages|drafts|senders|notification-preferences)$/);
  if(m){const [,id,kind]=m;if(method==='GET'&&kind==='messages')return s.listMessages(actor,id,{folder:url.searchParams.get('folder')??'inbox',query:url.searchParams.get('query')??'',unread:url.searchParams.get('unread')==='true',limit:url.searchParams.get('limit')});if(method==='GET'&&kind==='drafts')return s.listDrafts(actor,id);if(method==='GET'&&kind==='senders')return s.listSenders(actor,id);if(kind==='notification-preferences'){if(method==='GET')return s.getPreferences(actor,id);if(method==='PATCH')return s.setPreferences(actor,id,await body(),k)}}
  m=p.match(/^\/mail\/messages\/([^/]+)(?:\/(state|shares|reply-drafts))?$/);

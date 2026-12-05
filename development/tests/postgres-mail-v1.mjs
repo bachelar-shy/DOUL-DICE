@@ -39,6 +39,7 @@ try{
  const runtimePassword=randomBytes(24).toString('hex');await pool.query("CREATE ROLE dice_mail_runtime LOGIN PASSWORD '"+runtimePassword+"'");
  await pool.query(await readFile(new URL('../infra/postgres/mail-runtime-grants.sql',import.meta.url),'utf8'));
  await pool.query(await readFile(new URL('../infra/postgres/mail-draft-sources-v1.sql',import.meta.url),'utf8'));
+ await pool.query(await readFile(new URL('../infra/postgres/mail-attachments-v1.sql',import.meta.url),'utf8'));
  // Only this disposable database grants its fake publisher core INSERT rights.
  await pool.query('GRANT INSERT ON public.messages,public.attachment_inventory,public.room_events TO dice_mail_runtime;GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO dice_mail_runtime');
  rolePool=new Pool({host:'127.0.0.1',port:Number(port.split(':')[1]),database:'dice_mail_fixture',user:'dice_mail_runtime',password:runtimePassword,max:8,connectionTimeoutMillis:2000});rolePool.on('error',()=>{});
@@ -196,5 +197,44 @@ try{
   assert.equal(await page.getByRole('heading',{name:'Fixture shared viewer',exact:true}).count(),0)
  });
  pass('J17 Chrome shared card detail uses fresh scoped DTO, safe text, no reply and revoked access');
+ const attachmentData=[{name:'fixture-a.txt',mediaType:'text/plain',base64:Buffer.from('Synthetic attachment A').toString('base64')},{name:'fixture-b.txt',mediaType:'text/plain',base64:Buffer.from('Synthetic attachment B').toString('base64')}];
+ const attMail=await s.ingestFixture(mb,{...input,remoteMessageId:'attachment-fixture',subject:'Fixture attachment mail',attachments:attachmentData});
+ const attDetail=await s.getMessage(a,attMail.id),[fileA,fileB]=attDetail.attachments;
+ assert.equal(attDetail.attachments.length,2);assert.ok(!JSON.stringify(attDetail).includes(attachmentData[0].base64));
+ assert.equal((await s.getAttachment(a,attMail.id,fileA.id)).base64,attachmentData[0].base64);
+ assert.equal((await s.ingestFixture(mb,{...input,remoteMessageId:'attachment-fixture',subject:'Fixture attachment mail',attachments:attachmentData})).id,attMail.id);
+ await rejects(s.ingestFixture(mb,{...input,remoteMessageId:'attachment-fixture',subject:'Fixture attachment mail',attachments:[attachmentData[1]]}),409);
+ await rejects(s.ingestFixture(mb,{...input,remoteMessageId:'invalid-attachment',attachments:[{...attachmentData[0],name:'../escape.txt'}]}),400);
+ await rejects(s.getAttachment(f,attMail.id,fileA.id),404);
+ await rejects(s.getAttachment(a,received.id,fileA.id),404);
+ await assert.rejects(rolePool.query("UPDATE dice_mail.attachments SET filename='forged'"),{code:'42501'});
+ pass('J18 fixture attachment immutable content and SHA-256, replay, source ACL and unsafe filename');
+ const explicit=await s.shareMail(a,attMail.id,{sourceVersion:1,targets:[target2],attachmentIds:[fileA.id],confirmScope:true},randomUUID());
+ const cardAttachment=await s.getSharedMail(f,explicit.targetId);assert.deepEqual(cardAttachment.attachments.map(x=>x.id),[fileA.id]);
+ assert.equal((await s.getSharedAttachment(f,explicit.targetId,fileA.id)).base64,attachmentData[0].base64);
+ await rejects(s.getSharedAttachment(f,explicit.targetId,fileB.id),404);await rejects(s.getSharedAttachment(b,explicit.targetId,fileA.id),403);
+ await pool.query('UPDATE public.employee_profiles SET enabled=1 WHERE user_id=$1',[b]);await rejects(s.getSharedAttachment(b,explicit.targetId,fileA.id),404);
+ await rejects(s.shareMail(a,received.id,{sourceVersion:1,targets:[target2],attachmentIds:[fileA.id],confirmScope:true},randomUUID()),404);
+ const noAttachment=await s.shareMail(a,attMail.id,{sourceVersion:1,targets:[target2],confirmScope:true},randomUUID());
+ assert.deepEqual((await s.getSharedMail(f,noAttachment.targetId)).attachments,[]);await rejects(s.getSharedAttachment(f,noAttachment.targetId,fileA.id),404);
+ await s.revokeShare(a,explicit.targetId,{expectedRevision:1},randomUUID());await rejects(s.getSharedAttachment(f,explicit.targetId,fileA.id),404);
+ pass('J19 attachment selection, target-scoped download, exclusion by default and revocation');
+ let selectedAttachmentTarget;
+ await withModuleBrowser({actor:a,route:x=>mailRoute(s,x),shareTargets:[{id:mr2,name:'Fixture second chat',membershipEpoch:target2.membershipEpoch}]},async(page,base)=>{
+  await page.goto(base);await page.getByRole('button',{name:/Fixture attachment mail/}).click();
+  await page.getByRole('button',{name:'Share to chat',exact:true}).click();const picker=page.locator('.dm-share-picker');
+  await picker.getByRole('checkbox',{name:'Fixture second chat'}).check();await picker.getByRole('checkbox',{name:'fixture-a.txt'}).check();
+  assert.equal(await picker.getByRole('checkbox',{name:'fixture-b.txt'}).isChecked(),false);
+  await picker.getByRole('button',{name:'Share to chat',exact:true}).click();await picker.waitFor({state:'hidden'});
+  await page.waitForFunction(()=>window.__lastShare?.targets?.length===1);selectedAttachmentTarget=await page.evaluate(()=>window.__lastShare.targets[0].targetId)
+ });
+ assert.deepEqual((await s.getSharedMail(f,selectedAttachmentTarget)).attachments.map(x=>x.id),[fileA.id]);
+ await withModuleBrowser({actor:f,route:x=>mailRoute(s,x)},async(page,base)=>{
+  await page.goto(base+'?share='+selectedAttachmentTarget);await page.getByText('fixture-a.txt · 1 KB',{exact:true}).waitFor();
+  assert.equal(await page.getByText(/fixture-b.txt/).count(),0);
+  const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Download',exact:true}).click();
+  const download=await downloaded;assert.equal(download.suggestedFilename(),'fixture-a.txt');const bytes=await readFile(await download.path());assert.equal(bytes.toString('base64'),attachmentData[0].base64)
+ });
+ pass('J20 Chrome explicit attachment share selection and integrity-verified recipient download');
  console.log('MAIL_FIXTURE_OK')
 }finally{if(rolePool)await rolePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}

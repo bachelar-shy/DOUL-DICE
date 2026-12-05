@@ -1816,5 +1816,18 @@
       "core publisher and realtime bot",
       "provider and real RFC delivery"
     ]
+  },
+  "increment_05": {
+    "status": "implemented and fixture verified; live host not mounted",
+    "completed_subsets": [
+      "fixture attachment provenance and hash",
+      "explicit attachment share and scoped download",
+      "Chrome attachment selection and byte verification"
+    ],
+    "remaining": [
+      "encrypted object storage and scan/quarantine",
+      "large attachments/draft uploads/forwarding",
+      "actual provider, core Messenger and Mail Assistant"
+    ]
   }
 }

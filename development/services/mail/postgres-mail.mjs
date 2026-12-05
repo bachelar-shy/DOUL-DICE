@@ -1,5 +1,6 @@
 import {withPgTransaction} from '../postgres-workspace.mjs';
 import {replyDraftContent} from './reply-envelope.mjs';
+import {attachmentsReady,normalizeFixtureAttachments,insertFixtureAttachments,nativeAttachments,selectedAttachments,sharedAttachments,readFixtureAttachment} from './attachments.mjs';
 import {fail,bad,denied,missing,conflict,object,uuid,str,choice,rev,bool,address,instant,hash,recipients,envelope} from './validation.mjs';
 const one=async(c,q,p=[])=>(await c.query(q,p)).rows[0]??null;
 const iso=x=>x==null?null:new Date(x).toISOString();
@@ -19,7 +20,7 @@ export async function version(c,id,n=1){const v=await one(c,'SELECT * FROM dice_
 const state=m=>({id:m.id,folder:m.folder,isRead:m.is_read,isStarred:m.is_starred,revision:Number(m.revision)});
 function summary(m,v){return {...state(m),mailboxId:m.mailbox_id,threadId:m.thread_id,sourceVersion:Number(v.version),receivedAt:iso(m.received_at),subject:v.subject,sender:v.sender_address,preview:v.body_text.slice(0,500)}}
 const card=(m,v)=>({kind:'mail_share',schemaVersion:1,sourceVersion:Number(v.version),subject:v.subject,sender:v.sender_address,receivedAt:iso(m.received_at),preview:v.body_text.slice(0,500)});
-async function detail(c,id,actor){const {m}=await message(c,id,actor);const v=await version(c,id);return {...summary(m,v),bodyText:v.body_text,recipients:(await c.query('SELECT kind,address FROM dice_mail.recipients WHERE message_id=$1 AND version=1 ORDER BY ordinal',[id])).rows}}
+async function detail(c,id,actor){const {m,mb}=await message(c,id,actor);await account(c,mb.owner_id);const v=await version(c,id);return {...summary(m,v),bodyText:v.body_text,attachments:await nativeAttachments(c,id,1),recipients:(await c.query('SELECT kind,address FROM dice_mail.recipients WHERE message_id=$1 AND version=1 ORDER BY ordinal',[id])).rows}}
 async function bump(c,ids){for(const id of [...new Set(ids)].sort())await c.query('INSERT INTO public.dice_core_stream(user_id,revision) VALUES($1,1) ON CONFLICT(user_id) DO UPDATE SET revision=dice_core_stream.revision+1',[id])}
 async function audience(c,mb){return [mb.owner_id,...(await c.query('SELECT user_id FROM dice_mail.mailbox_grants WHERE mailbox_id=$1 AND revoked_at IS NULL AND can_read',[mb.id])).rows.map(x=>x.user_id)]}
 async function activity(c,mb,actor,op,kind,details){await c.query('INSERT INTO dice_mail.activity(mailbox_id,actor_id,operation_id,kind,details) VALUES($1,$2,$3,$4,$5)',[mb.id,actor,op,kind,JSON.stringify(details)]);await bump(c,await audience(c,mb))}
@@ -50,7 +51,7 @@ async function shared(c,id,actor){
  const x=await one(c,'SELECT t.*,s.source_message_id,s.source_version,s.actor_id,COALESCE(to_jsonb(s)->>\'note\',\'\') AS note FROM dice_mail.share_targets t JOIN dice_mail.shares s ON s.id=t.share_id JOIN dice_mail.share_grants g ON g.target_id=t.id AND g.user_id=$2 JOIN public.member_epochs e ON e.room_id=t.room_id AND e.user_id=g.user_id AND e.epoch=g.membership_epoch WHERE t.id=$1 AND t.revoked_at IS NULL AND g.revoked_at IS NULL',[uuid(id),actor]);if(!x||!await chatActive(c,x.room_id,actor,x.chat_message_id))throw missing();
  if(await one(c,'SELECT 1 FROM public.group_policies WHERE room_id=$1 AND restrict_sharing=1',[x.room_id]))throw missing();
  const m=await one(c,'SELECT * FROM dice_mail.messages WHERE id=$1',[x.source_message_id]);try{await account(c,x.actor_id);const mb=await mailbox(c,m.mailbox_id,x.actor_id,'share');await account(c,mb.owner_id)}catch(e){if([403,404].includes(e.status))throw missing();throw e}const v=await version(c,m.id,x.source_version);
- return {targetId:id,chatMessageId:x.chat_message_id,roomId:x.room_id,...card(m,v),bodyText:v.body_text,note:x.note,revision:Number(x.revision)}
+ return {targetId:id,chatMessageId:x.chat_message_id,roomId:x.room_id,...card(m,v),bodyText:v.body_text,note:x.note,attachments:await sharedAttachments(c,x.share_id),revision:Number(x.revision)}
 }
 async function getJob(c,id,actor){const j=await one(c,'SELECT j.*,d.mailbox_id FROM dice_mail.send_jobs j JOIN dice_mail.drafts d ON d.id=j.draft_id WHERE j.id=$1 AND j.actor_id=$2',[uuid(id),actor]);if(!j)throw missing();await mailbox(c,j.mailbox_id,actor,'send');return {jobId:j.id,draftId:j.draft_id,state:j.state,notBefore:iso(j.not_before),revision:Number(j.revision),fixtureOnly:true}}
 // Adapter contracts are intentionally not mounted in production. publishCard must perform
@@ -70,13 +71,15 @@ export function createPostgresMail(pool,{publishCard=null}={}){
   // Trusted internal adapter; never expose via an HTTP route. No real provider data accepted.
   ingestFixture:(mbId,data)=>tx(async c=>{
    const mb=await one(c,'SELECT * FROM dice_mail.mailboxes WHERE id=$1 FOR UPDATE',[uuid(mbId)]);if(!mb||mb.provider!=='fixture'||mb.state!=='active')throw denied();await account(c,mb.owner_id);
-   const d=object(data);if(d.attachments?.length||d.html!=null)throw fail(422,'Only synthetic plain text is supported');
+   const d=object(data);if(d.html!=null)throw fail(422,'Only synthetic plain text is supported');
+   const attachments=normalizeFixtureAttachments(d.attachments);if(attachments.length&&!await attachmentsReady(c))throw fail(503,'Attachments unavailable');
    const input={remoteMessageId:str(d.remoteMessageId,500),remoteThreadId:str(d.remoteThreadId,500),rfcMessageId:d.rfcMessageId==null?null:str(d.rfcMessageId,500),receivedAt:instant(d.receivedAt),folder:choice(d.folder??'inbox',['inbox','sent','archive','spam']),sender:address(d.sender),subject:str(d.subject??'',998,0),bodyText:str(d.bodyText??'',100000,0),...recipients(d.recipients??{}),initialSync:bool(d.initialSync??false)};
-   const fp=hash({...input,initialSync:undefined}),old=await one(c,'SELECT id,source_hash FROM dice_mail.messages WHERE mailbox_id=$1 AND remote_message_id=$2',[mb.id,input.remoteMessageId]);
+   const fp=hash({...input,initialSync:undefined,...(attachments.length?{attachments:attachments.map(({bytes,...a})=>a)}:{})}),old=await one(c,'SELECT id,source_hash FROM dice_mail.messages WHERE mailbox_id=$1 AND remote_message_id=$2',[mb.id,input.remoteMessageId]);
    if(old){if(old.source_hash!==fp)throw conflict();return {id:old.id,replayed:true}}
    const thread=await one(c,'INSERT INTO dice_mail.threads(mailbox_id,remote_thread_id) VALUES($1,$2) ON CONFLICT(mailbox_id,remote_thread_id) DO UPDATE SET remote_thread_id=EXCLUDED.remote_thread_id RETURNING id',[mb.id,input.remoteThreadId]);
    const m=await one(c,'INSERT INTO dice_mail.messages(mailbox_id,thread_id,remote_message_id,rfc_message_id,source_hash,received_at,folder,is_read) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',[mb.id,thread.id,input.remoteMessageId,input.rfcMessageId,fp,input.receivedAt,input.folder,input.folder==='sent']);
    await c.query('INSERT INTO dice_mail.message_versions(message_id,version,subject,sender_address,body_text) VALUES($1,1,$2,$3,$4)',[m.id,input.subject,input.sender,input.bodyText]);
+   await insertFixtureAttachments(c,m.id,1,attachments);
    let ordinal=0;for(const kind of ['to','cc','bcc'])for(const a of input[kind])await c.query('INSERT INTO dice_mail.recipients(message_id,version,ordinal,kind,address) VALUES($1,1,$2,$3,$4)',[m.id,ordinal++,kind,a]);
    const p=await pref(c,mb.id,mb.owner_id);let notificationId=null;
    if(!input.initialSync&&input.folder!=='sent'&&p.new_mail_enabled&&(p.scope==='all'||input.folder==='inbox'))notificationId=(await one(c,'INSERT INTO dice_mail.bot_notifications(mailbox_id,message_id,user_id,source_version) VALUES($1,$2,$3,1) RETURNING id',[mb.id,m.id,mb.owner_id])).id;
@@ -113,7 +116,8 @@ export function createPostgresMail(pool,{publishCard=null}={}){
   shareMail:(actor,id,data,op)=>tx(c=>command(c,actor,op,'mail.share',[id,data],async key=>{
    const {mb}=await message(c,id,actor,'share',true);
    if(data.confirmScope!==true||data.sourceVersion!==1)throw bad('Review source scope');
-   if(data.attachmentIds?.length)throw fail(422,'Attachments not implemented');
+   const attachments=await selectedAttachments(c,id,1,data.attachmentIds);
+   await account(c,mb.owner_id);
    const note=str(data.note??'',2000,0);
    let targets;
    if(data.targets!==undefined){
@@ -128,6 +132,7 @@ export function createPostgresMail(pool,{publishCard=null}={}){
    for(const t of targets)await roomAccess(c,t.roomId,actor,t.membershipEpoch);
    if(note&&!await one(c,"SELECT 1 FROM information_schema.columns WHERE table_schema='dice_mail' AND table_name='shares' AND column_name='note'"))throw fail(503,'Share notes unavailable');
    const s=note?await one(c,'INSERT INTO dice_mail.shares(source_message_id,source_version,actor_id,operation_id,note) VALUES($1,1,$2,$3,$4) RETURNING id',[id,actor,key,note]):await one(c,'INSERT INTO dice_mail.shares(source_message_id,source_version,actor_id,operation_id) VALUES($1,1,$2,$3) RETURNING id',[id,actor,key]);
+   for(const a of attachments)await c.query('INSERT INTO dice_mail.share_attachments(share_id,attachment_id,source_message_id,source_version) VALUES($1,$2,$3,1)',[s.id,a.id,id]);
    const results=[];
    // Atomic batch: if any target fails, all cards, grants and receipts roll back.
    for(const t of targets){
@@ -138,7 +143,7 @@ export function createPostgresMail(pool,{publishCard=null}={}){
     await c.query('INSERT INTO dice_mail.share_grants(target_id,user_id,membership_epoch) SELECT $1,e.user_id,e.epoch FROM public.member_epochs e JOIN public.employee_profiles p ON p.user_id=e.user_id AND p.enabled=1 WHERE e.room_id=$2',[target.id,t.roomId]);
     results.push({targetId:target.id,roomId:t.roomId,chatMessageId:msg});
    }
-   await activity(c,mb,actor,key,'mail.shared',{shareId:s.id,targets:results,sourceVersion:1,hasNote:!!note});
+   await activity(c,mb,actor,key,'mail.shared',{shareId:s.id,targets:results,sourceVersion:1,hasNote:!!note,attachmentCount:attachments.length});
    const members=(await c.query('SELECT DISTINCT user_id FROM public.members WHERE room_id=ANY($1::text[])',[targets.map(t=>t.roomId)])).rows;
    await bump(c,members.map(x=>x.user_id));
    return {ref:{ids:results.map(t=>t.targetId),shareId:s.id},value:{shareId:s.id,targets:results,...(results.length===1?results[0]:{})}}
@@ -148,6 +153,13 @@ export function createPostgresMail(pool,{publishCard=null}={}){
    return {shareId:ref.shareId??null,targets:results,...(results.length===1?results[0]:{})}
   })),
   getSharedMail:(actor,id)=>read(actor,c=>shared(c,id,actor)),
+  getAttachment:(actor,messageId,attachmentId)=>read(actor,async c=>{
+   const {mb}=await message(c,messageId,actor);await account(c,mb.owner_id);
+   return readFixtureAttachment(c,attachmentId,await nativeAttachments(c,messageId,1))
+  }),
+  getSharedAttachment:(actor,targetId,attachmentId)=>read(actor,async c=>{
+   const v=await shared(c,targetId,actor);return readFixtureAttachment(c,attachmentId,v.attachments)
+  }),
   revokeShare:(actor,id,data,op)=>tx(c=>command(c,actor,op,'mail.revoke',[id,data],async key=>{
    const t=await one(c,'SELECT t.*,s.actor_id,s.source_message_id FROM dice_mail.share_targets t JOIN dice_mail.shares s ON s.id=t.share_id WHERE t.id=$1 FOR UPDATE OF t',[uuid(id)]);if(!t||t.actor_id!==actor)throw missing();if(t.revoked_at||rev(data.expectedRevision)!==Number(t.revision))throw conflict();
    await c.query('UPDATE dice_mail.share_targets SET revoked_at=now(),revision=revision+1 WHERE id=$1',[id]);const m=await one(c,'SELECT mailbox_id FROM dice_mail.messages WHERE id=$1',[t.source_message_id]);const mb=await one(c,'SELECT * FROM dice_mail.mailboxes WHERE id=$1',[m.mailbox_id]);

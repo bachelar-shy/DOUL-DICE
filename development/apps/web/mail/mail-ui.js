@@ -8,6 +8,24 @@ const labels={
 const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
 const button=(s,fn,cls)=>{const b=node('button',s,cls);b.type='button';b.addEventListener('click',fn);return b};
 const stamp=(value,locale)=>{if(!value||!Number.isFinite(Date.parse(value)))return '';return new Intl.DateTimeFormat(locale==='ko'?'ko-KR':locale==='vi'?'vi-VN':'en-US',{dateStyle:'short',timeStyle:'short'}).format(new Date(value))};
+const attachmentLabel=locale=>locale==='ko'?'첨부파일':locale==='vi'?'Tệp đính kèm':'Attachments';
+function attachmentList(items,{locale,api,path}){
+ const out=node('section',undefined,'dm-attachments');if(!items?.length)return out;
+ out.append(node('h4',attachmentLabel(locale)));
+ for(const a of items){
+  const row=node('div',undefined,'dm-card-meta'),info=node('span',a.name+' · '+Math.ceil(a.size/1024)+' KB');
+  row.append(info);
+  if(api&&path){const b=button(locale==='ko'?'저장':locale==='vi'?'Tải xuống':'Download',async()=>{
+   b.disabled=true;try{const r=await api('GET',path+'/'+encodeURIComponent(a.id));if(r.fixtureOnly!==true||r.id!==a.id||r.sha256!==a.sha256)throw Error('Attachment mismatch');
+    const bytes=Uint8Array.from(atob(r.base64),c=>c.charCodeAt(0));if(bytes.length!==a.size)throw Error('Attachment size mismatch');
+    const digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');if(digest!==a.sha256)throw Error('Attachment digest mismatch');
+    const url=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'})),link=node('a');link.href=url;link.download=a.name;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+   }catch{info.textContent=a.name+' · '+(labels[locale]??labels.en).unavailable}finally{b.disabled=false}
+  });row.append(b)}
+  out.append(row)
+ }
+ return out
+}
 // Card receives a capability-gated DTO, never a raw provider message or HTML.
 export function renderMailCard(value,{locale='en',onOpen,onShare,onMore}={}){
  const t=labels[locale]??labels.en,card=node('article',undefined,'dm-card'),bot=value?.kind==='mail_assistant';
@@ -16,7 +34,7 @@ export function renderMailCard(value,{locale='en',onOpen,onShare,onMore}={}){
  const title=button(value.subject||t.preview,()=>onOpen?.(value),'dm-card-title');title.disabled=!onOpen;
  const inner=node('div',undefined,'dm-card-inner'),preview=node('p',value.preview??'','dm-card-preview'),meta=node('div',undefined,'dm-card-meta');
  meta.append(node('span',t.from+': '+(value.sender??'')),node('time',stamp(value.receivedAt,locale)));
- inner.append(preview,meta);card.append(title,inner);if(value.note)card.append(node('p',value.note,'dm-card-note'));
+ inner.append(preview,meta);card.append(title,inner);if(value.note)card.append(node('p',value.note,'dm-card-note'));if(value.attachments?.length)card.append(attachmentList(value.attachments,{locale}));
  if(onShare||onMore){const actions=node('div',undefined,'dm-card-actions');if(onShare)actions.append(button(t.share,()=>onShare(value)));if(onMore)actions.append(button('…',()=>onMore(value),'dm-card-more'));card.append(actions)}
  return card
 }
@@ -27,10 +45,12 @@ export function openMailSharePicker(root,{message,api,targets,locale='en',onShar
  const d=node('dialog',undefined,'dm-share-picker'),h=node('h3',t.share),search=node('input'),columns=node('div',undefined,'dm-share-columns'),list=node('div',undefined,'dm-share-list'),selected=node('div',undefined,'dm-share-selected'),preview=node('p',message.subject,'dm-share-subject'),footer=node('footer'),error=node('p',undefined,'dm-error'),note=node('textarea');
  error.setAttribute('role','alert');search.type='search';search.placeholder=copy.search;search.setAttribute('aria-label',copy.search);
  note.placeholder=copy.note;note.setAttribute('aria-label',copy.note);note.maxLength=2000;note.rows=2;
- const chosen=new Map();let busy=false,submitted=false,operationId=crypto.randomUUID(),payload=null;
+ const chosen=new Map(),attachmentIds=new Set(),attach=node('section',undefined,'dm-attachments');
+ if(message.attachments?.length){attach.append(node('h4',attachmentLabel(locale)));for(const a of message.attachments){const l=node('label',undefined,'dm-share-option'),cb=node('input');cb.type='checkbox';cb.onchange=()=>{if(cb.checked)attachmentIds.add(a.id);else attachmentIds.delete(a.id)};l.append(cb,node('span',a.name));attach.append(l)}}
+ let busy=false,submitted=false,operationId=crypto.randomUUID(),payload=null;
  const send=button(t.share,async()=>{
   if(!chosen.size||busy)return;
-  if(!submitted){payload={sourceVersion:message.sourceVersion,targets:[...chosen.values()].map(x=>({roomId:x.id,membershipEpoch:x.membershipEpoch})),note:note.value,confirmScope:true};submitted=true}
+  if(!submitted){payload={sourceVersion:message.sourceVersion,targets:[...chosen.values()].map(x=>({roomId:x.id,membershipEpoch:x.membershipEpoch})),note:note.value,attachmentIds:[...attachmentIds],confirmScope:true};submitted=true}
   busy=true;cancel.disabled=true;error.textContent='';draw();
   try{const result=await api('POST','/mail/messages/'+message.id+'/shares',payload,{idempotencyKey:operationId});d.close();onShared(result)}
   catch{busy=false;cancel.disabled=false;error.textContent=copy.retry;draw()}
@@ -45,15 +65,15 @@ export function openMailSharePicker(root,{message,api,targets,locale='en',onShar
   }
   selected.replaceChildren(node('h4',copy.selected+' ('+chosen.size+'/10)'));
   for(const v of chosen.values()){const b=button(v.name+' ×',()=>{if(!submitted){chosen.delete(v.id);draw()}});b.disabled=submitted;selected.append(b)}
-  note.disabled=submitted;send.disabled=!chosen.size||busy
+  note.disabled=submitted;for(const cb of attach.querySelectorAll('input'))cb.disabled=submitted;send.disabled=!chosen.size||busy
  }
- search.oninput=draw;columns.append(list,selected);footer.append(cancel,send);d.append(h,search,columns,preview,node('p',copy.scope,'dm-hint'),note,error,footer);root.append(d);d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();draw();return d
+ search.oninput=draw;columns.append(list,selected);footer.append(cancel,send);d.append(h,search,columns,preview,node('p',copy.scope,'dm-hint'),attach,note,error,footer);root.append(d);d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();draw();return d
 }
 // Host mounts this viewer from an existing shared-card click. Always refetch the
 // target DTO, do not open the private mailbox or authorize reply from a card.
 export async function openSharedMailViewer(root,{api,targetId,locale='en'}){
  const t=labels[locale]??labels.en,d=node('dialog',undefined,'dm-compose'),body=node('section',t.loading),close=button(t.close,()=>d.close());d.append(body,close);root.append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();
- try{const v=await api('GET','/mail/shares/'+encodeURIComponent(targetId));if(!d.open)return d;body.replaceChildren(node('h3',v.subject),node('p',t.from+': '+v.sender),node('p',stamp(v.receivedAt,locale)),node('p',v.bodyText,'dm-body'));if(v.note)body.append(node('p',v.note,'dm-card-note'))}catch{if(d.open)body.textContent=t.unavailable}
+ try{const v=await api('GET','/mail/shares/'+encodeURIComponent(targetId));if(!d.open)return d;body.replaceChildren(node('h3',v.subject),node('p',t.from+': '+v.sender),node('p',stamp(v.receivedAt,locale)),node('p',v.bodyText,'dm-body'));if(v.note)body.append(node('p',v.note,'dm-card-note'));if(v.attachments?.length)body.append(attachmentList(v.attachments,{locale,api,path:'/mail/shares/'+encodeURIComponent(targetId)+'/attachments'}))}catch{if(d.open)body.textContent=t.unavailable}
  return d
 }
 export function mountMail(root,{api,locale='en',onShare=null}){
@@ -82,7 +102,7 @@ export function mountMail(root,{api,locale='en',onShare=null}){
   for(const kind of ['reply','reply_all','forward'])actions.append(button(replyLabels[kind],()=>void beginReply(m,kind)));
   const h=node('h2',m.subject),metadata=node('div',undefined,'dm-mail-meta');metadata.append(node('div',t.from+': '+m.sender),node('time',stamp(m.receivedAt,locale)));
   for(const kind of ['to','cc','bcc']){const vals=m.recipients.filter(x=>x.kind===kind).map(x=>x.address);if(vals.length)metadata.append(node('div',t[kind]+': '+vals.join(', ')))}
-  reader.append(actions,h,metadata,node('p',m.bodyText,'dm-body'));
+  reader.append(actions,h,metadata,node('p',m.bodyText,'dm-body'));if(m.attachments?.length)reader.append(attachmentList(m.attachments,{locale,api,path:'/mail/messages/'+m.id+'/attachments'}));
  }
  async function openMail(id,{markRead=true}={}){const seq=++detailGeneration;selected=id;for(const b of list.children)b.setAttribute('aria-selected',String(b.dataset.messageId===id));reader.textContent=t.loading;try{
   let m=await api('GET','/mail/messages/'+id);if(disposed||seq!==detailGeneration)return;
