@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict';
+import {execFile} from 'node:child_process';
+import {randomBytes,randomUUID} from 'node:crypto';
+import {createRequire} from 'node:module';
+import {readFile} from 'node:fs/promises';
+import {promisify} from 'node:util';
+import {createPostgresMail} from '../services/mail/postgres-mail.mjs';
+import {mailRoute} from '../services/mail/routes.mjs';
+import {withModuleBrowser} from './browser-mail-fixture.mjs';
+const {Pool}=createRequire(import.meta.url)('pg'),run=promisify(execFile),name='dice-mail-qa-'+randomBytes(6).toString('hex'),password=randomBytes(24).toString('hex');
+let pool,rolePool,started=false;
+const pass=s=>console.log('PASS '+s),rejects=(p,status)=>assert.rejects(p,{status});
+const a='fixture-owner',b='fixture-member',d='fixture-admin',f='fixture-outsider',bot='fixture-bot',room='fixture-room',botRoom='fixture-bot-room';
+const input={remoteMessageId:'provider-1',remoteThreadId:'thread-1',receivedAt:'2026-12-06T02:00:00Z',sender:'sender@example.test',subject:'Fixture mail',bodyText:'Fixture plain text',recipients:{to:['owner@example.test'],bcc:['hidden@example.test']}};
+try{
+ await run('docker',['run','--rm','-d','--name',name,'--publish','127.0.0.1::5432','--memory','384m','--cpus','1','--tmpfs','/var/lib/postgresql/data:rw,size=256m','-e','POSTGRES_PASSWORD','-e','POSTGRES_DB=dice_mail_fixture','postgres:17-alpine'],{env:{...process.env,POSTGRES_PASSWORD:password},timeout:35000});started=true;
+ const port=(await run('docker',['port',name,'5432/tcp'])).stdout.trim();assert.match(port,/^127\.0\.0\.1:\d+$/);
+ pool=new Pool({host:'127.0.0.1',port:Number(port.split(':')[1]),database:'dice_mail_fixture',user:'postgres',password,max:8,connectionTimeoutMillis:2000});pool.on('error',()=>{});
+ for(let i=0;;i++){try{await pool.query('SELECT 1');break}catch(e){if(i>=60)throw e;await new Promise(r=>setTimeout(r,250))}}
+ for(const f of ['compatibility-schema-v15','core-schema-v16','workspace-schema-v17','stream-notify-v18','meetings-schema-v1','tasks-schema-v1','tasks-schema-v2','tasks-schema-v3','tasks-schema-v4','mail-schema-v1'])await pool.query(await readFile(new URL('../infra/postgres/'+f+'.sql',import.meta.url),'utf8'));
+ for(const [id,role] of [[a,'member'],[b,'member'],[d,'super_admin'],[f,'member']]){await pool.query('INSERT INTO public.users(id,name) VALUES($1,$1)',[id]);await pool.query('INSERT INTO public.employee_profiles(user_id,role) VALUES($1,$2)',[id,role])}
+ await pool.query('INSERT INTO public.users(id,name) VALUES($1,$1)',[bot]);
+ await pool.query("INSERT INTO public.rooms(id,name,kind,created_by) VALUES($1,'Fixture room','group',$3),($2,'Fixture bot room','direct',$3)",[room,botRoom,a]);
+ await pool.query('INSERT INTO public.members(room_id,user_id) VALUES($1,$3),($1,$4),($2,$3),($2,$5)',[room,botRoom,a,b,bot]);
+ await pool.query('INSERT INTO dice_mail.bot_rooms(user_id,room_id,bot_actor_id) VALUES($1,$2,$3)',[a,botRoom,bot]);
+ const mailbox=async(owner,remote,address)=>(await pool.query("INSERT INTO dice_mail.mailboxes(owner_id,provider,authority,remote_mailbox_id,address) VALUES($1,'fixture','fixture',$2,$3) RETURNING id",[owner,remote,address])).rows[0].id;
+ const mb=await mailbox(a,'owner','owner@example.test'),mb2=await mailbox(b,'member','member@example.test');
+ const sender=(await pool.query("INSERT INTO dice_mail.sender_identities(mailbox_id,address,verified) VALUES($1,'owner@example.test',true) RETURNING id",[mb])).rows[0].id;
+ const otherSender=(await pool.query("INSERT INTO dice_mail.sender_identities(mailbox_id,address,verified) VALUES($1,'member@example.test',true) RETURNING id",[mb2])).rows[0].id;
+ // Test-only implementation of transaction-bound publisher. Production adapter must
+ // additionally apply the existing core organization policy and room message rules.
+ const adapter=async(c,r)=>{
+  const id=randomUUID(),at=new Date().toISOString();
+  await c.query('INSERT INTO public.messages(id,room_id,sender_id,client_id,text,created_at) VALUES($1,$2,$3,$4,$5,$6)',[id,r.roomId,r.actor,randomUUID(),r.fallback,at]);
+  await c.query("INSERT INTO public.attachment_inventory VALUES($1,'[]','captured')",[id]);
+  await c.query("INSERT INTO public.room_events(room_id,message_id,event_type,created_at,revision) VALUES($1,$2,'message.created',$3,0)",[r.roomId,id,at]);
+  return {messageId:id}
+ };
+ const runtimePassword=randomBytes(24).toString('hex');await pool.query("CREATE ROLE dice_mail_runtime LOGIN PASSWORD '"+runtimePassword+"'");
+ await pool.query(await readFile(new URL('../infra/postgres/mail-runtime-grants.sql',import.meta.url),'utf8'));
+ // Only this disposable database grants its fake publisher core INSERT rights.
+ await pool.query('GRANT INSERT ON public.messages,public.attachment_inventory,public.room_events TO dice_mail_runtime;GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO dice_mail_runtime');
+ rolePool=new Pool({host:'127.0.0.1',port:Number(port.split(':')[1]),database:'dice_mail_fixture',user:'dice_mail_runtime',password:runtimePassword,max:8,connectionTimeoutMillis:2000});rolePool.on('error',()=>{});
+ await assert.rejects(rolePool.query("UPDATE public.employee_profiles SET enabled=0"),{code:'42501'});
+ await assert.rejects(rolePool.query("DELETE FROM dice_mail.messages"),{code:'42501'});
+ const s=createPostgresMail(rolePool,{publishCard:adapter}),noChat=createPostgresMail(rolePool);
+ assert.equal(await s.ready(),true);assert.deepEqual((await s.listMailboxes(d)).mailboxes,[]);await rejects(s.listMailboxes('unknown'),403);pass('J01 additive schema; reuse DICE account and mailbox scope; no admin content bypass');
+ const received=await s.ingestFixture(mb,input),replay=await s.ingestFixture(mb,input);assert.equal(received.id,replay.id);assert.ok(replay.replayed);
+ await rejects(s.ingestFixture(mb,{...input,subject:'tampered'}),409);
+ const collision=await s.ingestFixture(mb2,input);assert.notEqual(collision.id,received.id);
+ const concurrent=await Promise.all([s.ingestFixture(mb,{...input,remoteMessageId:'provider-2'}),s.ingestFixture(mb,{...input,remoteMessageId:'provider-2'})]);assert.equal(concurrent[0].id,concurrent[1].id);
+ assert.equal((await s.getThread(a,(await s.getMessage(a,received.id)).threadId)).messages.length,2);
+ assert.equal((await s.listMessages(a,mb,{query:'Fixture'})).messages.length,2);await rejects(s.getMessage(b,received.id),404);await rejects(s.getMessage(d,received.id),404);pass('J02 per-mailbox provider IDs, retry deduplication, thread and search ACL');
+ const before=(await pool.query('SELECT count(*)::int n FROM dice_mail.bot_notifications WHERE mailbox_id=$1',[mb])).rows[0].n;
+ await s.ingestFixture(mb,{...input,remoteMessageId:'history-1',initialSync:true});
+ await s.ingestFixture(mb,{...input,remoteMessageId:'spam-1',folder:'spam'});
+ assert.equal((await pool.query('SELECT count(*)::int n FROM dice_mail.bot_notifications WHERE mailbox_id=$1',[mb])).rows[0].n,before);pass('J03 initial import and inbox-only notification suppression');
+ const notification=received.notificationId;await rejects(noChat.publishNotification(notification),503);
+ const posted=await s.publishNotification(notification),again=await s.publishNotification(notification);assert.equal(posted.chatMessageId,again.chatMessageId);assert.equal((await s.getNotification(a,notification)).kind,'mail_assistant');await rejects(s.getNotification(b,notification),404);
+ assert.equal((await pool.query('SELECT text FROM public.messages WHERE id=$1',[posted.chatMessageId])).rows[0].text,'Mail Assistant');
+ const detail=await s.getMessage(a,received.id);assert.equal(detail.isRead,false);assert.ok(detail.recipients.some(x=>x.kind==='bcc'));
+ await s.setState(a,received.id,{expectedRevision:1,read:true},randomUUID());
+ assert.equal((await pool.query('SELECT count(*)::int n FROM public.room_reads WHERE room_id=$1',[botRoom])).rows[0].n,0);
+ const seq=(await pool.query('SELECT seq FROM public.messages WHERE id=$1',[posted.chatMessageId])).rows[0].seq;
+ await pool.query('INSERT INTO public.room_reads(room_id,user_id,last_seq) VALUES($1,$2,$3)',[botRoom,a,seq]);
+ assert.equal((await s.getMessage(a,received.id)).isRead,true);assert.equal((await s.getMessage(a,concurrent[0].id)).isRead,false);pass('J04 private bot publication, retry, generic core text, independent mail/chat read state');
+ const state=await s.setState(a,received.id,{expectedRevision:2,starred:true},randomUUID());assert.equal(state.isStarred,true);await rejects(s.setState(a,received.id,{expectedRevision:2,read:false},randomUUID()),409);
+ await rejects(s.setState(b,received.id,{expectedRevision:3,read:false},randomUUID()),404);pass('J05 explicit mail state, optimistic concurrency and private mailbox');
+ const epoch=(await pool.query('SELECT epoch FROM public.member_epochs WHERE room_id=$1 AND user_id=$2',[room,a])).rows[0].epoch;
+ const share={sourceVersion:1,roomIds:[room],membershipEpoch:epoch,confirmScope:true},op=randomUUID();
+ await rejects(noChat.shareMail(a,received.id,share,randomUUID()),503);
+ assert.equal((await pool.query('SELECT count(*)::int n FROM dice_mail.shares')).rows[0].n,0);
+ await rejects(s.shareMail(b,received.id,share,randomUUID()),404);
+ const result=await s.shareMail(a,received.id,share,op),retry=await s.shareMail(a,received.id,share,op);assert.equal(result.targetId,retry.targetId);
+ const shared=await s.getSharedMail(b,result.targetId);assert.equal(shared.subject,input.subject);assert.ok(!JSON.stringify(shared).includes('hidden@example.test'));assert.ok(!('mailboxId'in shared)&&!('recipients'in shared));await rejects(s.getSharedMail(f,result.targetId),404);assert.equal((await pool.query('SELECT text FROM public.messages WHERE id=$1',[result.chatMessageId])).rows[0].text,'Shared email');
+ pass('J06 transactional card adapter, rollback on unavailable writer, share scope, Bcc excluded and idempotent posting');
+ await pool.query('INSERT INTO public.members(room_id,user_id) VALUES($1,$2)',[room,f]);await rejects(s.getSharedMail(f,result.targetId),404);
+ await pool.query('DELETE FROM public.members WHERE room_id=$1 AND user_id=$2',[room,b]);await rejects(s.getSharedMail(b,result.targetId),404);
+ await pool.query('INSERT INTO public.members(room_id,user_id) VALUES($1,$2)',[room,b]);await rejects(s.getSharedMail(b,result.targetId),404);
+ const r2=await s.shareMail(a,received.id,share,randomUUID());assert.equal((await s.getSharedMail(b,r2.targetId)).subject,input.subject);
+ await s.revokeShare(a,r2.targetId,{expectedRevision:1},randomUUID());await rejects(s.getSharedMail(b,r2.targetId),404);
+ await pool.query('INSERT INTO public.group_policies(room_id,restrict_sharing) VALUES($1,1)',[room]);await rejects(s.shareMail(a,received.id,share,randomUUID()),403);pass('J07 join/rejoin epoch isolation, revocation and room restriction');
+ const draftInput={mailboxId:mb,senderIdentityId:sender,envelope:{to:['to@example.test'],subject:'Fixture draft'},bodyText:'Draft body'};
+ await rejects(s.createDraft(a,{...draftInput,senderIdentityId:otherSender},randomUUID()),403);
+ const draft=await s.createDraft(a,draftInput,randomUUID());await rejects(s.getDraft(b,draft.id),404);
+ const next=await s.updateDraft(a,draft.id,{...draftInput,expectedRevision:1,bodyText:'Edited'},randomUUID());assert.equal(next.revision,2);
+ await rejects(s.updateDraft(a,draft.id,{...draftInput,expectedRevision:1},randomUUID()),409);
+ await assert.rejects(pool.query("UPDATE dice_mail.draft_versions SET body_text='forged'"),{code:'23514'});
+ await rejects(s.queueDraft(a,draft.id,{expectedRevision:2,confirmRecipientHash:'incorrect'},randomUUID()),400);
+ const job=await s.queueDraft(a,draft.id,{expectedRevision:2,confirmRecipientHash:next.recipientHash},randomUUID());assert.equal(job.fixtureOnly,true);
+ await rejects(s.queueDraft(a,draft.id,{expectedRevision:2,confirmRecipientHash:next.recipientHash},randomUUID()),409);
+ await s.cancelJob(a,job.jobId,{expectedRevision:1},randomUUID());assert.equal((await s.getDraft(a,draft.id)).state,'editing');
+ await rejects(mailRoute(s,{actor:a,method:'POST',url:new URL('http://localhost/api/phase2/v1/mail/drafts/'+draft.id+'/send'),idempotencyKey:randomUUID(),body:async()=>({})}),503);pass('J08 immutable draft versions, sender scope, recipient review, fixture queue/cancel, no real send endpoint');
+ const p=await s.getPreferences(a,mb);await s.setPreferences(a,mb,{...p,newMailEnabled:false,expectedRevision:0},randomUUID());
+ const muted=await s.ingestFixture(mb,{...input,remoteMessageId:'muted'});assert.equal(muted.notificationId,null);
+ const via=await mailRoute(s,{actor:a,method:'GET',url:new URL('http://localhost/api/phase2/v1/mail/accounts')});assert.equal(via.mailboxes[0].id,mb);await pool.query('UPDATE public.employee_profiles SET enabled=0 WHERE user_id=$1',[b]);await rejects(s.listMailboxes(b),403);pass('J09 notification preference and session actor revalidation');
+ await assert.rejects(pool.query("UPDATE dice_mail.message_versions SET subject='tampered'"),{code:'23514'});pass('J10 immutable original mail source versions');
+ const fixture=await s.ingestFixture(mb,{...input,remoteMessageId:'browser-1',subject:'Browser fixture mail',bodyText:'<img src=x onerror=alert(1)> plain text'});
+ const browserRoom='fixture-browser-share';await pool.query("INSERT INTO public.rooms(id,name,kind,created_by) VALUES($1,'Fixture browser share','group',$2)",[browserRoom,a]);await pool.query('INSERT INTO public.members(room_id,user_id) VALUES($1,$2),($1,$3)',[browserRoom,a,f]);
+ const browserEpoch=(await pool.query('SELECT epoch FROM public.member_epochs WHERE room_id=$1 AND user_id=$2',[browserRoom,a])).rows[0].epoch;
+ await withModuleBrowser({actor:a,route:x=>mailRoute(s,x),shareTargets:[{id:browserRoom,name:'Fixture browser share',membershipEpoch:browserEpoch}]},async(page,base)=>{
+  await page.goto(base);await page.getByRole('button',{name:/Browser fixture mail/}).waitFor();await page.getByRole('button',{name:/Browser fixture mail/}).click();
+  await page.locator('.dm-reader h2').filter({hasText:'Browser fixture mail'}).waitFor();assert.equal(await page.locator('.dm-reader img').count(),0);assert.ok((await page.locator('.dm-body').textContent()).includes('<img'));
+  assert.equal((await s.getMessage(a,fixture.id)).isRead,true);await page.getByRole('button',{name:'Mark unread',exact:true}).click();await page.getByRole('button',{name:'Mark read',exact:true}).waitFor();assert.equal((await s.getMessage(a,fixture.id)).isRead,false);
+  await page.getByRole('button',{name:'Share to chat',exact:true}).click();const picker=page.locator('.dm-share-picker');await picker.waitFor();assert.equal(await picker.getByRole('button',{name:'Share to chat',exact:true}).isEnabled(),false);
+  await picker.getByRole('checkbox',{name:'Fixture browser share'}).check();assert.equal(await picker.getByRole('button',{name:'Share to chat',exact:true}).isEnabled(),true);
+  await picker.getByRole('checkbox',{name:'Fixture browser share'}).uncheck();assert.equal(await picker.getByRole('button',{name:'Share to chat',exact:true}).isEnabled(),false);
+  await picker.getByRole('checkbox',{name:'Fixture browser share'}).check();await picker.getByRole('button',{name:'Share to chat',exact:true}).click();await picker.waitFor({state:'hidden'});
+  await page.waitForFunction(()=>!!window.__lastShare?.targetId);
+  const targetId=await page.evaluate(()=>window.__lastShare.targetId);assert.equal((await s.getSharedMail(f,targetId)).subject,'Browser fixture mail');
+
+  await page.getByRole('button',{name:'Compose',exact:true}).click();await page.getByLabel('To',{exact:true}).fill('test@example.test');await page.getByLabel('Subject',{exact:true}).fill('Browser draft');await page.getByLabel('Message',{exact:true}).fill('Synthetic draft body');await page.getByRole('button',{name:'Save draft',exact:true}).click();await page.getByRole('button',{name:/Browser draft/}).waitFor();
+  await page.setViewportSize({width:1000,height:700});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await page.goto(base+'?locale=vi&dark=1');await page.getByRole('button',{name:'Soạn thư',exact:true}).waitFor();assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
+  await page.goto(base+'?notification='+notification+'&locale=ko');await page.locator('.dm-card-title').waitFor();assert.equal(await page.locator('.dm-card-title').textContent(),input.subject);
+  const wide=await page.locator('.dm-card').boundingBox();assert.ok(wide.width<=607&&wide.width>=590);
+  assert.equal(await page.locator('.dm-card-actions').evaluate(x=>getComputedStyle(x).flexDirection),'row');
+  await page.locator('#cards').evaluate(x=>x.style.width='250px');
+  const narrow=await page.locator('.dm-card').boundingBox();assert.ok(narrow.width<=250);
+  assert.equal(await page.locator('.dm-card-actions').evaluate(x=>getComputedStyle(x).flexDirection),'column');
+  assert.ok(!(await page.locator('.dm-card').textContent()).includes('hidden@example.test'));
+ });
+ pass('J11 Chrome inbox/read/draft, safe text, KR/VI/EN and responsive private bot card sample');
+ pass('J12 Chrome single-target share picker select/deselect/confirm and authorized recipient card');
+ console.log('MAIL_FIXTURE_OK')
+}finally{if(rolePool)await rolePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}
