@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 import {composeProjectWorkReview} from './project-work-review.mjs';
+import {rankDomainConcepts,CONCEPT_VERSION} from './domain-concepts.mjs';
 import {rankExistingWork,deadlineEvidence,EXISTING_WORK_RULESET} from './existing-work-evidence.mjs';
 import {withPgTransaction} from '../postgres-workspace.mjs';
 import {classifyProjectEvidence,summarizeProjectEvidence,PROJECT_RULESET,PROJECT_MODEL} from './project-identification.mjs';
@@ -112,9 +113,9 @@ export function createProjectDecisionService(pool,{assertProjectAccess,loadSourc
      tasks.push({task_id:t.id,revision,title:v.text,status:t.status,due_at:new Date(t.due_at).toISOString()})
     }catch(e){if(![403,404,409].includes(e.status))throw e}
    }
-   const candidates=rankExistingWork(source.text,tasks,{limit});
+   const candidates=rankExistingWork(source.text,tasks,{limit}),conceptCandidates=rankDomainConcepts(source.text,tasks,{limit});
    const outstanding=tasks.map(t=>deadlineEvidence(t,asOf)).filter(Boolean).sort((a,b)=>a.due_at.localeCompare(b.due_at)||a.task_id.localeCompare(b.task_id)).slice(0,limit);
-   return {ruleset:EXISTING_WORK_RULESET,source:context.source,source_hash:context.source_hash,project_decision_id:context.decision_id,project_decision_revision:context.decision_revision,project_id:context.project_id,project_revision:context.project_revision,candidates,outstanding_deadline_evidence:outstanding,coverage:'authorized_active_or_hold_owner_requester_only',requires_review:true,may_mutate:false}
+   return {ruleset:EXISTING_WORK_RULESET,source:context.source,source_hash:context.source_hash,project_decision_id:context.decision_id,project_decision_revision:context.decision_revision,project_id:context.project_id,project_revision:context.project_revision,candidates,concept_candidates:conceptCandidates,concept_ruleset:CONCEPT_VERSION,outstanding_deadline_evidence:outstanding,coverage:'authorized_active_or_hold_owner_requester_only',requires_review:true,may_mutate:false}
  }
  return Object.freeze({
   // Only a trusted, explicitly enabled host provider may receive the evidence.
@@ -141,7 +142,7 @@ export function createProjectDecisionService(pool,{assertProjectAccess,loadSourc
    if(likely('missing_information'))signals.push({kind:'missing_scope_review',origin:'model_advisory',confirmed_risk:false});
    if(advisory.work.contradictions.length)signals.push({kind:'contradictory_evidence_review',origin:'model_advisory',reasons:advisory.work.contradictions,confirmed_risk:false});
    for(const item of current.outstanding_deadline_evidence)signals.push({...item,origin:'native_task_deadline'});
-   return {ruleset:'doul.project-risk-review.v1',advisory_id:advisory.id,model_version:advisory.assessment_model,source:context.source,source_hash:context.source_hash,project_id:context.project_id,project_revision:context.project_revision,project_decision_revision:context.decision_revision,as_of:new Date(options.asOf).toISOString(),signals,existing_task_candidates:current.candidates,coverage:current.coverage,project_risk_complete:false,requires_review:true,may_mutate:false}
+   return {ruleset:'doul.project-risk-review.v1',advisory_id:advisory.id,model_version:advisory.assessment_model,source:context.source,source_hash:context.source_hash,project_id:context.project_id,project_revision:context.project_revision,project_decision_revision:context.decision_revision,as_of:new Date(options.asOf).toISOString(),signals,existing_task_candidates:current.candidates,concept_candidates:current.concept_candidates,coverage:current.coverage,project_risk_complete:false,requires_review:true,may_mutate:false}
   })},
   async reviewWork(actor,id,expectedRevision,selectedProject,assessment,taskRefs=[]){return tx(async c=>{
    const context=await workContext(c,actor,id,expectedRevision,selectedProject),existingTasks=await validatedTasks(c,actor,context,taskRefs);

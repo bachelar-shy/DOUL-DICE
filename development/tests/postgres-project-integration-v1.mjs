@@ -6,6 +6,7 @@ import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {promisify} from 'node:util';
+import {withDecisionBrowser} from './browser-project-decision-fixture.mjs';
 import {createProjectWorkProvider} from '../services/decision-engine/project-work-provider.mjs';
 import {createProjectDecisionService} from '../services/decision-engine/project-decision-service.mjs';
 import {createProjectSourceLoader} from '../services/decision-engine/project-source-adapters.mjs';
@@ -16,7 +17,9 @@ const {assertProjectAccess,createProjectRegistry}=await load('common','projects/
 const {createProjectService}=await load('common','projects/overview.mjs');
 const {createPostgresCalendar}=await load('calendar','calendar/postgres-calendar.mjs');
 const {createCalendarProjectLinks,calendarProjectRoute}=await load('calendar','calendar/project-links.mjs');
-const {createTaskMilestoneProjection}=await load('calendar','calendar/task-milestones.mjs');
+const {createTaskMilestoneProjection,taskMilestoneRoute}=await load('calendar','calendar/task-milestones.mjs');
+const {calendarRoute}=await load('calendar','calendar/routes.mjs');
+const {withModuleBrowser:withCalendarBrowser}=await import(pathToFileURL(resolve(roots.calendar,'development/tests/browser-calendar-fixture.mjs')));
 const {createPostgresMail}=await load('mail','mail/postgres-mail.mjs');
 const {createAttachmentCipher}=await load('mail','mail/attachment-crypto.mjs');
 const {createMailProjectLinks,mailProjectRoute}=await load('mail','mail/project-links.mjs');
@@ -40,6 +43,8 @@ try{
  await external('common','projects-links-schema-v1');
  for(const m of ['calendar','mail']){await external(m,m+'-schema-v1');await external(m,m+'-project-links-v1')}
  await external('calendar','calendar-recurrence-v1');await external('mail','mail-share-notes-v1');await external('mail','mail-draft-sources-v1');await external('mail','mail-attachments-v1');await external('mail','mail-attachment-encryption-v1');await q('CREATE EXTENSION btree_gist');await external('calendar','calendar-resources-reminders-v1');
+ for(const f of ['calendar-recurrence-rule-updates-v1','calendar-resource-admin-v1','calendar-preferences-transfer-v1'])await external('calendar',f);
+ for(const f of ['mail-personal-organization-v1','mail-notification-retry-v1','mail-attachment-scan-v1','mail-auto-share-v1'])await external('mail',f);
  await schema('project-decision-schema-v1');await schema('project-decision-runtime-grants');await schema('project-work-advisories-v1');
  await schema('tasks-runtime-grants');
  // Existing shared runtime capabilities needed for FOR SHARE and stream invalidation.
@@ -55,7 +60,7 @@ try{
  const p3=await registry.createProject(admin,{code:'GAMMA-03',name:'Hidden Project',members:[outsider]});
  const P=p1.project_id,Q=p2.project_id,R=p3.project_id;
  const fixtureKey=randomBytes(32),attachmentCipher=createAttachmentCipher({activeKeyId:'integration-fixture',resolveKey:async id=>id==='integration-fixture'?fixtureKey:undefined});
- const cal=createPostgresCalendar(pool),mail=createPostgresMail(pool,{attachmentCipher});
+ const cal=createPostgresCalendar(pool),mail=createPostgresMail(pool,{attachmentCipher,attachmentScanner:async()=>({verdict:'clean',engineVersion:'integration-fixture'})});
  const ci=createCalendarProjectLinks(pool,{assertProjectAccess});
  // This synthetic policy adapter is deliberately not the production policy.
  const denyPolicy=new Set();
@@ -132,6 +137,15 @@ try{
  assert.ok((await projectMilestones(a,range)).milestones.some(x=>x.taskId===task));
  assert.equal((await one('SELECT count(*)::int n FROM dice_calendar.events')).n,countBefore);
  await rejects(projectMilestones(outsider,{...range,projectId:P}),403);pass('IP03 read-only Task milestones, summary-only project scope, no duplicate Calendar rows');
+ await withCalendarBrowser({actor:a,route:x=>x.url.pathname.endsWith('/task-milestones')?taskMilestoneRoute(projectMilestones,x):calendarRoute(cal,x)},async(page,base)=>{
+  await page.goto(base+'?tasks=1');await page.getByRole('button',{name:'Task deadlines',exact:true}).click();
+  await page.getByText(/ALPHA-01 execution · requested/).waitFor();
+  await page.locator('dialog').getByRole('button',{name:'Edit',exact:true}).first().click();await page.waitForFunction(()=>!!window.__taskHandoff);
+  assert.equal((await page.evaluate(()=>window.__taskHandoff)).id,task)
+ });
+ assert.equal((await one('SELECT count(*)::int n FROM dice_calendar.events')).n,countBefore);
+ pass('K10 Chrome native Task deadline projection with explicit navigation handoff and no event clone');
+
  const room='fixture-room',message='fixture-message',meeting=op();
  await q("INSERT INTO public.rooms(id,name,kind,created_by) VALUES($1,'Fixture room','group',$2)",[room,a]);
  await q('INSERT INTO public.members(room_id,user_id) VALUES($1,$2),($1,$3)',[room,a,b]);
@@ -203,6 +217,25 @@ try{
  await rejects(engine.getRiskReview(b,advisory.id,{asOf:'2026-12-07T06:00:00Z'}),404);
  await rejects(engine.getRiskReview(a,advisory.id,{asOf:'invalid'}),400);
  pass('DP08 scoped source risk review and live deadline evidence without risk registration');
+ await withDecisionBrowser({actor:a,service:engine,decisionId:decision.id,advisoryId:advisory.id,projectNames:{[P]:'Alpha Factory',[Q]:'Beta Tower'}},async(page,base)=>{
+  await page.goto(base);await page.getByRole('heading',{name:'Risk review',exact:true}).waitFor();await page.getByRole('button',{name:'Open native Task draft',exact:true}).click();await page.waitForFunction(()=>!!window.__draftHandoff);
+  const handoff=await page.evaluate(()=>window.__draftHandoff);assert.equal(handoff.projectId,P);assert.equal(handoff.confirmInNativeWorkflow,true);
+  assert.equal((await engine.get(a,decision.id)).revision,2);
+ });
+ // Separate run: edit a proposed selection by using the real review endpoint.
+ const uiDecision=await engine.propose(a,refs[0],op());
+ await withDecisionBrowser({actor:a,service:engine,decisionId:uiDecision.id,advisoryId:null,projectNames:{[P]:'Alpha Factory',[Q]:'Beta Tower'}},async(page,base)=>{
+  await page.goto(base);await page.getByRole('checkbox',{name:/Alpha Factory/}).check();await page.getByRole('button',{name:'Save review',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelectorAll('input[type=checkbox]:checked').length===1);
+  // Wait for actual committed review before correcting it.
+  for(let i=0;i<40&&(await engine.get(a,uiDecision.id)).revision!==2;i++)await new Promise(r=>setTimeout(r,50));
+  assert.equal((await engine.get(a,uiDecision.id)).revision,2);
+  await page.getByRole('button',{name:'Unassigned',exact:true}).click();
+  for(let i=0;i<40&&(await engine.get(a,uiDecision.id)).revision!==3;i++)await new Promise(r=>setTimeout(r,50));
+  assert.equal((await engine.get(a,uiDecision.id)).review_history.at(-1).outcome,'unassigned')
+ });
+ pass('DP09 Chrome project selection/correction, authorized risk review and native draft handoff without operational writes');
+
 
 
 
