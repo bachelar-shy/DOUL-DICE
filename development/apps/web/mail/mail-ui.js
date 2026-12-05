@@ -49,8 +49,16 @@ export function openMailSharePicker(root,{message,api,targets,locale='en',onShar
  }
  search.oninput=draw;columns.append(list,selected);footer.append(cancel,send);d.append(h,search,columns,preview,node('p',copy.scope,'dm-hint'),note,error,footer);root.append(d);d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();draw();return d
 }
+// Host mounts this viewer from an existing shared-card click. Always refetch the
+// target DTO, do not open the private mailbox or authorize reply from a card.
+export async function openSharedMailViewer(root,{api,targetId,locale='en'}){
+ const t=labels[locale]??labels.en,d=node('dialog',undefined,'dm-compose'),body=node('section',t.loading),close=button(t.close,()=>d.close());d.append(body,close);root.append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();
+ try{const v=await api('GET','/mail/shares/'+encodeURIComponent(targetId));if(!d.open)return d;body.replaceChildren(node('h3',v.subject),node('p',t.from+': '+v.sender),node('p',stamp(v.receivedAt,locale)),node('p',v.bodyText,'dm-body'));if(v.note)body.append(node('p',v.note,'dm-card-note'))}catch{if(d.open)body.textContent=t.unavailable}
+ return d
+}
 export function mountMail(root,{api,locale='en',onShare=null}){
  const t=labels[locale]??labels.en;
+ const replyLabels=locale==='ko'?{reply:'회신',reply_all:'전체 회신',forward:'전달',choose:'발신 계정 선택'}:locale==='vi'?{reply:'Trả lời',reply_all:'Trả lời tất cả',forward:'Chuyển tiếp',choose:'Chọn người gửi'}:{reply:'Reply',reply_all:'Reply all',forward:'Forward',choose:'Choose sender'};
  root.replaceChildren();root.classList.add('dice-mail-module');let mailbox='',folder='inbox',query='',selected=null,accounts=[],generation=0,detailGeneration=0,disposed=false;
  const head=node('header',undefined,'dm-header'),heading=node('h2',t.mail),accountSelect=node('select'),search=node('input'),compose=button(t.compose,()=>void openDraft(),'dm-primary');
  accountSelect.setAttribute('aria-label',t.mail);search.type='search';search.placeholder=t.search;search.setAttribute('aria-label',t.search);head.append(heading,accountSelect,search,compose);
@@ -71,6 +79,7 @@ export function mountMail(root,{api,locale='en',onShare=null}){
   reader.replaceChildren();const actions=node('div',undefined,'dm-reader-actions');
   actions.append(button(m.isRead?t.unread:t.read,()=>void change(m,{read:!m.isRead})),button(m.isStarred?t.unstar:t.star,()=>void change(m,{starred:!m.isStarred})));
   if(onShare)actions.append(button(t.share,()=>onShare(m)));
+  for(const kind of ['reply','reply_all','forward'])actions.append(button(replyLabels[kind],()=>void beginReply(m,kind)));
   const h=node('h2',m.subject),metadata=node('div',undefined,'dm-mail-meta');metadata.append(node('div',t.from+': '+m.sender),node('time',stamp(m.receivedAt,locale)));
   for(const kind of ['to','cc','bcc']){const vals=m.recipients.filter(x=>x.kind===kind).map(x=>x.address);if(vals.length)metadata.append(node('div',t[kind]+': '+vals.join(', ')))}
   reader.append(actions,h,metadata,node('p',m.bodyText,'dm-body'));
@@ -81,6 +90,18 @@ export function mountMail(root,{api,locale='en',onShare=null}){
   if(disposed||seq!==detailGeneration)return;drawMail(m);void refresh()
  }catch{if(!disposed&&seq===detailGeneration)reader.textContent=t.error}}
  async function change(m,patch){try{await api('PATCH','/mail/messages/'+m.id+'/state',{expectedRevision:m.revision,...patch});await openMail(m.id,{markRead:false})}catch{status.textContent=t.error}}
+ async function beginReply(m,kind){
+  try{
+   const chosen=mailbox,senders=(await api('GET','/mail/accounts/'+m.mailboxId+'/senders')).senders;
+   if(disposed||chosen!==mailbox)return;
+   if(!senders.length){status.textContent=t.invalid;return}
+   const d=node('dialog',undefined,'dm-compose'),h=node('h3',replyLabels[kind]),field=node('label',replyLabels.choose),sel=node('select'),err=node('p',undefined,'dm-error');err.setAttribute('role','alert');
+   for(const x of senders){const o=node('option',x.address);o.value=x.id;sel.append(o)}field.append(sel);
+   let submitted=false,op=crypto.randomUUID(),payload;
+   const create=button(t.compose,async()=>{if(!submitted){payload={kind,sourceVersion:m.sourceVersion,senderIdentityId:sel.value};submitted=true;sel.disabled=true}create.disabled=true;cancel.disabled=true;try{const draft=await api('POST','/mail/messages/'+m.id+'/reply-drafts',payload,{idempotencyKey:op});d.close();await openDraft(draft.id)}catch{create.disabled=false;cancel.disabled=false;err.textContent=t.invalid}},'dm-primary'),cancel=button(t.cancel,()=>d.close());
+   d.append(h,field,err,cancel,create);root.append(d);d.addEventListener('cancel',e=>{if(cancel.disabled)e.preventDefault()});d.addEventListener('close',()=>d.remove(),{once:true});d.showModal()
+  }catch{status.textContent=t.invalid}
+ }
  async function openDraft(id){
   try{
    const chosen=mailbox,senders=(await api('GET','/mail/accounts/'+chosen+'/senders')).senders;

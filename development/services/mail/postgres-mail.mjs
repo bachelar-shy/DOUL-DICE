@@ -1,4 +1,5 @@
 import {withPgTransaction} from '../postgres-workspace.mjs';
+import {replyDraftContent} from './reply-envelope.mjs';
 import {fail,bad,denied,missing,conflict,object,uuid,str,choice,rev,bool,address,instant,hash,recipients,envelope} from './validation.mjs';
 const one=async(c,q,p=[])=>(await c.query(q,p)).rows[0]??null;
 const iso=x=>x==null?null:new Date(x).toISOString();
@@ -31,8 +32,17 @@ async function command(c,actor,op,kind,data,work,replay){
 async function pref(c,mb,actor){return await one(c,'SELECT * FROM dice_mail.notification_preferences WHERE user_id=$1 AND mailbox_id=$2',[actor,mb])??{new_mail_enabled:true,scope:'inbox',banner:true,sound:true,show_preview:false,revision:0}}
 const prefDto=x=>({newMailEnabled:x.new_mail_enabled,scope:x.scope,banner:x.banner,sound:x.sound,showPreview:x.show_preview,revision:Number(x.revision)});
 async function checkSender(c,mb,id){if(!await one(c,'SELECT 1 FROM dice_mail.sender_identities WHERE mailbox_id=$1 AND id=$2 AND verified AND enabled',[mb,uuid(id)]))throw denied()}
-async function draft(c,id,actor,write=false){const i=await one(c,'SELECT mailbox_id FROM dice_mail.drafts WHERE id=$1 AND owner_id=$2',[uuid(id),actor]);if(!i)throw missing();const mb=await mailbox(c,i.mailbox_id,actor,'send',write);const d=await one(c,'SELECT * FROM dice_mail.drafts WHERE id=$1 AND owner_id=$2'+(write?' FOR UPDATE':''),[id,actor]);if(!d)throw missing();const v=await one(c,'SELECT * FROM dice_mail.draft_versions WHERE draft_id=$1 AND revision=$2',[id,d.revision]);return {mb,d,v}}
-const draftDto=({d,v})=>({id:d.id,mailboxId:d.mailbox_id,senderIdentityId:d.sender_identity_id,state:d.state,revision:Number(d.revision),envelope:v.envelope,bodyText:v.body_text,recipientHash:hash({senderIdentityId:d.sender_identity_id,envelope:v.envelope})});
+async function draftSourceReady(c){return !!(await one(c,"SELECT to_regclass('dice_mail.draft_sources') IS NOT NULL AS ready")).ready}
+async function draft(c,id,actor,write=false){
+ const i=await one(c,'SELECT mailbox_id FROM dice_mail.drafts WHERE id=$1 AND owner_id=$2',[uuid(id),actor]);if(!i)throw missing();
+ const mb=await mailbox(c,i.mailbox_id,actor,'send',write);
+ const d=await one(c,'SELECT * FROM dice_mail.drafts WHERE id=$1 AND owner_id=$2'+(write?' FOR UPDATE':''),[id,actor]);if(!d)throw missing();
+ const v=await one(c,'SELECT * FROM dice_mail.draft_versions WHERE draft_id=$1 AND revision=$2',[id,d.revision]);
+ const source=await draftSourceReady(c)?await one(c,'SELECT * FROM dice_mail.draft_sources WHERE draft_id=$1',[id]):null;
+ if(source){await account(c,mb.owner_id);await mailbox(c,mb.id,actor,'read');await version(c,source.message_id,Number(source.source_version))}
+ return {mb,d,v,source}
+}
+const draftDto=({d,v,source})=>({id:d.id,mailboxId:d.mailbox_id,senderIdentityId:d.sender_identity_id,state:d.state,revision:Number(d.revision),envelope:v.envelope,bodyText:v.body_text,recipientHash:hash({senderIdentityId:d.sender_identity_id,envelope:v.envelope}),...(source?{source:{messageId:source.message_id,sourceVersion:Number(source.source_version),kind:source.kind}}:{})});
 async function storeDraft(c,id,n,data){const e=envelope(data.envelope),bodyText=str(data.bodyText??'',100000,0);await c.query('INSERT INTO dice_mail.draft_versions(draft_id,revision,envelope,body_text,content_hash) VALUES($1,$2,$3,$4,$5)',[id,n,JSON.stringify(e),bodyText,hash([e,bodyText])])}
 async function roomAccess(c,room,actor,epoch){const r=await one(c,"SELECT r.kind,m.epoch FROM public.rooms r JOIN public.member_epochs m ON m.room_id=r.id WHERE r.id=$1 AND m.user_id=$2",[str(room,200),actor]);if(!r||r.epoch!==epoch)throw denied();if(await one(c,'SELECT 1 FROM public.group_policies WHERE room_id=$1 AND restrict_sharing=1',[room]))throw denied();return r}
 async function chatActive(c,room,actor,id){return !!await one(c,'SELECT 1 FROM public.messages m WHERE m.id=$1 AND m.room_id=$2 AND NOT EXISTS(SELECT 1 FROM public.message_recalls r WHERE r.message_id=m.id) AND NOT EXISTS(SELECT 1 FROM public.message_visibility v WHERE v.message_id=m.id AND v.user_id=$3)',[id,room,actor])}
@@ -149,8 +159,23 @@ export function createPostgresMail(pool,{publishCard=null}={}){
    const d=await one(c,'INSERT INTO dice_mail.drafts(mailbox_id,owner_id,sender_identity_id) VALUES($1,$2,$3) RETURNING id',[mb.id,actor,data.senderIdentityId]);await storeDraft(c,d.id,1,data);
    await activity(c,mb,actor,key,'mail.draft_created',{draftId:d.id,revision:1});return {ref:{id:d.id},value:draftDto(await draft(c,d.id,actor))}
   },async ref=>draftDto(await draft(c,ref.id,actor)))),
+  createReplyDraft:(actor,id,data,op)=>tx(c=>command(c,actor,op,'draft.from_source',[id,data],async key=>{
+   if(!await draftSourceReady(c))throw fail(503,'Reply draft unavailable');
+   const {mb,m}=await message(c,id,actor,'read',true);
+   await account(c,mb.owner_id);await mailbox(c,mb.id,actor,'send');await checkSender(c,mb.id,data.senderIdentityId);
+   const n=rev(data.sourceVersion),v=await version(c,id,n),kind=choice(data.kind,['reply','reply_all','forward']);
+   if(data.attachments?.length)throw fail(422,'Attachment forwarding unavailable');
+   const own=(await c.query('SELECT address FROM dice_mail.sender_identities WHERE mailbox_id=$1 AND verified',[mb.id])).rows.map(x=>x.address);
+   const rs=(await c.query("SELECT kind,address FROM dice_mail.recipients WHERE message_id=$1 AND version=$2 AND kind IN ('to','cc') ORDER BY ordinal",[id,n])).rows;
+   const initial=replyDraftContent({kind,subject:v.subject,sender:v.sender_address,bodyText:v.body_text,receivedAt:iso(m.received_at),recipients:rs,ownAddresses:[mb.address,...own],folder:m.folder});
+   const d=await one(c,'INSERT INTO dice_mail.drafts(mailbox_id,owner_id,sender_identity_id) VALUES($1,$2,$3) RETURNING id',[mb.id,actor,data.senderIdentityId]);
+   await storeDraft(c,d.id,1,initial);
+   await c.query('INSERT INTO dice_mail.draft_sources(draft_id,mailbox_id,message_id,source_version,kind) VALUES($1,$2,$3,$4,$5)',[d.id,mb.id,id,n,kind]);
+   await activity(c,mb,actor,key,'mail.source_draft_created',{draftId:d.id,messageId:id,sourceVersion:n,kind});
+   return {ref:{id:d.id},value:draftDto(await draft(c,d.id,actor))}
+  },async ref=>draftDto(await draft(c,ref.id,actor)))),
   getDraft:(actor,id)=>read(actor,async c=>draftDto(await draft(c,id,actor))),
-  listDrafts:(actor,mbId)=>read(actor,async c=>{await mailbox(c,mbId,actor,'send');const {rows}=await c.query("SELECT id FROM dice_mail.drafts WHERE mailbox_id=$1 AND owner_id=$2 AND state IN ('editing','queued','scheduled') ORDER BY id LIMIT 101",[mbId,actor]);const drafts=[];for(const r of rows.slice(0,100))drafts.push(draftDto(await draft(c,r.id,actor)));return {drafts,more:rows.length>100}}),
+  listDrafts:(actor,mbId)=>read(actor,async c=>{await mailbox(c,mbId,actor,'send');const {rows}=await c.query("SELECT id FROM dice_mail.drafts WHERE mailbox_id=$1 AND owner_id=$2 AND state IN ('editing','queued','scheduled') ORDER BY id LIMIT 101",[mbId,actor]);const drafts=[];for(const r of rows.slice(0,100)){try{drafts.push(draftDto(await draft(c,r.id,actor)))}catch(e){if(![403,404].includes(e.status))throw e}}return {drafts,more:rows.length>100}}),
   updateDraft:(actor,id,data,op)=>tx(c=>command(c,actor,op,'draft.update',[id,data],async key=>{
    const {mb,d,v}=await draft(c,id,actor,true);if(d.state!=='editing'||rev(data.expectedRevision)!==Number(d.revision))throw conflict();if(data.attachments?.length)throw fail(422,'Attachments not implemented');if(data.senderIdentityId!=null&&data.senderIdentityId!==d.sender_identity_id||data.mailboxId!=null&&data.mailboxId!==d.mailbox_id)throw bad('Draft identity cannot change yet');await checkSender(c,mb.id,d.sender_identity_id);
    await storeDraft(c,id,Number(d.revision)+1,data);await c.query('UPDATE dice_mail.drafts SET revision=revision+1 WHERE id=$1',[id]);await activity(c,mb,actor,key,'mail.draft_updated',{draftId:id,beforeRevision:Number(d.revision),afterRevision:Number(d.revision)+1,beforeHash:v.content_hash});return {ref:{id},value:draftDto(await draft(c,id,actor))}

@@ -38,6 +38,7 @@ try{
  };
  const runtimePassword=randomBytes(24).toString('hex');await pool.query("CREATE ROLE dice_mail_runtime LOGIN PASSWORD '"+runtimePassword+"'");
  await pool.query(await readFile(new URL('../infra/postgres/mail-runtime-grants.sql',import.meta.url),'utf8'));
+ await pool.query(await readFile(new URL('../infra/postgres/mail-draft-sources-v1.sql',import.meta.url),'utf8'));
  // Only this disposable database grants its fake publisher core INSERT rights.
  await pool.query('GRANT INSERT ON public.messages,public.attachment_inventory,public.room_events TO dice_mail_runtime;GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO dice_mail_runtime');
  rolePool=new Pool({host:'127.0.0.1',port:Number(port.split(':')[1]),database:'dice_mail_fixture',user:'dice_mail_runtime',password:runtimePassword,max:8,connectionTimeoutMillis:2000});rolePool.on('error',()=>{});
@@ -119,6 +120,31 @@ try{
  await rejects(s.queueDraft(a,draft.id,{expectedRevision:2,confirmRecipientHash:next.recipientHash},randomUUID()),409);
  await s.cancelJob(a,job.jobId,{expectedRevision:1},randomUUID());assert.equal((await s.getDraft(a,draft.id)).state,'editing');
  await rejects(mailRoute(s,{actor:a,method:'POST',url:new URL('http://localhost/api/phase2/v1/mail/drafts/'+draft.id+'/send'),idempotencyKey:randomUUID(),body:async()=>({})}),503);pass('J08 immutable draft versions, sender scope, recipient review, fixture queue/cancel, no real send endpoint');
+ // New source-specific draft: exact immutable source version, same verified mailbox.
+ const replyMail=await s.ingestFixture(mb,{...input,remoteMessageId:'reply-source',subject:'Fixture reply source',recipients:{to:['owner@example.test','colleague@example.test'],cc:['cc@example.test'],bcc:['hidden@example.test']}});
+ const replyInput={sourceVersion:1,senderIdentityId:sender,kind:'reply_all'},replyOp=randomUUID();
+ const reply=await s.createReplyDraft(a,replyMail.id,replyInput,replyOp);
+ assert.equal((await s.createReplyDraft(a,replyMail.id,replyInput,replyOp)).id,reply.id);
+ assert.deepEqual(reply.envelope.to,['sender@example.test','colleague@example.test']);assert.deepEqual(reply.envelope.cc,['cc@example.test']);assert.deepEqual(reply.envelope.bcc,[]);
+ assert.ok(!JSON.stringify(reply).includes('hidden@example.test'));
+ assert.deepEqual(reply.source,{messageId:replyMail.id,sourceVersion:1,kind:'reply_all'});
+ await rejects(s.createReplyDraft(a,replyMail.id,{...replyInput,senderIdentityId:otherSender},randomUUID()),403);
+ await rejects(s.createReplyDraft(f,replyMail.id,replyInput,randomUUID()),404);
+ await rejects(s.createReplyDraft(a,replyMail.id,{...replyInput,sourceVersion:2},randomUUID()),404);
+ const forwarded=await s.createReplyDraft(a,replyMail.id,{...replyInput,kind:'forward'},randomUUID());assert.deepEqual(forwarded.envelope.to,[]);
+ assert.equal(forwarded.source.kind,'forward');
+ const revised=await s.updateDraft(a,reply.id,{expectedRevision:1,envelope:{...reply.envelope,subject:'Edited source draft'},bodyText:'Reviewed text'},randomUUID());
+ assert.deepEqual(revised.source,reply.source);
+ await assert.rejects(pool.query("UPDATE dice_mail.draft_sources SET kind='forward' WHERE draft_id=$1",[reply.id]),{code:'23514'});
+ await rejects(s.queueDraft(a,forwarded.id,{expectedRevision:1,confirmRecipientHash:forwarded.recipientHash},randomUUID()),400);
+ pass('J14 reply/reply-all/forward drafts, source version, identity, Bcc and provenance');
+ // Delegated reader+sender can create a draft, but source read revocation prevents opening it.
+ await pool.query('INSERT INTO dice_mail.mailbox_grants(mailbox_id,user_id,can_read,can_send,can_share) VALUES($1,$2,true,true,false)',[mb,f]);
+ const delegated=await s.createReplyDraft(f,replyMail.id,{...replyInput,kind:'reply'},randomUUID());
+ await pool.query('UPDATE dice_mail.mailbox_grants SET can_read=false WHERE mailbox_id=$1 AND user_id=$2',[mb,f]);
+ await rejects(s.getDraft(f,delegated.id),404);assert.ok(!(await s.listDrafts(f,mb)).drafts.some(x=>x.id===delegated.id));
+ await rejects(s.queueDraft(f,delegated.id,{expectedRevision:1,confirmRecipientHash:delegated.recipientHash},randomUUID()),404);
+ pass('J15 delegated source read revocation and chat card grants do not grant reply authority');
  const p=await s.getPreferences(a,mb);await s.setPreferences(a,mb,{...p,newMailEnabled:false,expectedRevision:0},randomUUID());
  const muted=await s.ingestFixture(mb,{...input,remoteMessageId:'muted'});assert.equal(muted.notificationId,null);
  const via=await mailRoute(s,{actor:a,method:'GET',url:new URL('http://localhost/api/phase2/v1/mail/accounts')});assert.equal(via.mailboxes[0].id,mb);await pool.query('UPDATE public.employee_profiles SET enabled=0 WHERE user_id=$1',[b]);await rejects(s.listMailboxes(b),403);pass('J09 notification preference and session actor revalidation');
@@ -139,6 +165,10 @@ try{
   await page.waitForFunction(()=>window.__lastShare?.targets?.length===2);
   const targets=await page.evaluate(()=>window.__lastShare.targets);for(const target of targets){const card=await s.getSharedMail(f,target.targetId);assert.equal(card.subject,'Browser fixture mail');assert.equal(card.note,'Browser review note')}
 
+  await page.getByRole('button',{name:'Reply all',exact:true}).click();await page.locator('dialog').getByRole('button',{name:'Compose',exact:true}).click();
+  await page.getByLabel('To',{exact:true}).waitFor();assert.equal(await page.getByLabel('To',{exact:true}).inputValue(),'sender@example.test');assert.equal(await page.getByLabel('Bcc',{exact:true}).inputValue(),'');
+  await page.getByLabel('Message',{exact:true}).fill('Browser reviewed reply');await page.getByRole('button',{name:'Save draft',exact:true}).click();
+  await page.getByRole('button',{name:/Re: Browser fixture mail/}).waitFor();
   await page.getByRole('button',{name:'Compose',exact:true}).click();await page.getByLabel('To',{exact:true}).fill('test@example.test');await page.getByLabel('Subject',{exact:true}).fill('Browser draft');await page.getByLabel('Message',{exact:true}).fill('Synthetic draft body');await page.getByRole('button',{name:'Save draft',exact:true}).click();await page.getByRole('button',{name:/Browser draft/}).waitFor();
   await page.setViewportSize({width:1000,height:700});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.goto(base+'?locale=vi&dark=1');await page.getByRole('button',{name:'Soạn thư',exact:true}).waitFor();assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
@@ -152,5 +182,19 @@ try{
  });
  pass('J11 Chrome inbox/read/draft, safe text, KR/VI/EN and responsive private bot card sample');
  pass('J12 Chrome multi-target picker selection, note and authorized recipient cards');
+ pass('J16 Chrome source reply draft and explicit sender selection');
+ // Test the actual card recipient viewer, without mailbox or sending access.
+ const viewerMail=await s.ingestFixture(mb,{...input,remoteMessageId:'viewer-fixture',subject:'Fixture shared viewer',bodyText:'<b>safe plain text</b>'});
+ const viewerShare=await s.shareMail(a,viewerMail.id,{sourceVersion:1,targets:[target2],note:'Viewer note',confirmScope:true},randomUUID());
+ await withModuleBrowser({actor:f,route:x=>mailRoute(s,x)},async(page,base)=>{
+  await page.goto(base+'?share='+viewerShare.targetId);
+  await page.getByRole('heading',{name:'Fixture shared viewer',exact:true}).waitFor();
+  assert.equal(await page.locator('dialog .dm-body').innerText(),'<b>safe plain text</b>');assert.equal(await page.locator('dialog .dm-body b').count(),0);
+  assert.equal(await page.getByText('Viewer note',{exact:true}).count(),1);assert.equal(await page.getByRole('button',{name:'Reply',exact:true}).count(),0);
+  await s.revokeShare(a,viewerShare.targetId,{expectedRevision:1},randomUUID());
+  await page.reload();await page.getByText('Unavailable',{exact:true}).waitFor();
+  assert.equal(await page.getByRole('heading',{name:'Fixture shared viewer',exact:true}).count(),0)
+ });
+ pass('J17 Chrome shared card detail uses fresh scoped DTO, safe text, no reply and revoked access');
  console.log('MAIL_FIXTURE_OK')
 }finally{if(rolePool)await rolePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}

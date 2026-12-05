@@ -6,8 +6,8 @@ export async function mailRoute(s,{actor,method,url,body,idempotencyKey:k}){
  if(method==='GET'&&p==='/mail/accounts')return s.listMailboxes(actor);
  let m=p.match(/^\/mail\/accounts\/([^/]+)\/(messages|drafts|senders|notification-preferences)$/);
  if(m){const [,id,kind]=m;if(method==='GET'&&kind==='messages')return s.listMessages(actor,id,{folder:url.searchParams.get('folder')??'inbox',query:url.searchParams.get('query')??'',unread:url.searchParams.get('unread')==='true',limit:url.searchParams.get('limit')});if(method==='GET'&&kind==='drafts')return s.listDrafts(actor,id);if(method==='GET'&&kind==='senders')return s.listSenders(actor,id);if(kind==='notification-preferences'){if(method==='GET')return s.getPreferences(actor,id);if(method==='PATCH')return s.setPreferences(actor,id,await body(),k)}}
- m=p.match(/^\/mail\/messages\/([^/]+)(?:\/(state|shares))?$/);
- if(m){if(method==='GET'&&!m[2])return s.getMessage(actor,m[1]);if(method==='PATCH'&&m[2]==='state')return s.setState(actor,m[1],await body(),k);if(method==='POST'&&m[2]==='shares')return s.shareMail(actor,m[1],await body(),k)}
+ m=p.match(/^\/mail\/messages\/([^/]+)(?:\/(state|shares|reply-drafts))?$/);
+ if(m){if(method==='GET'&&!m[2])return s.getMessage(actor,m[1]);if(method==='PATCH'&&m[2]==='state')return s.setState(actor,m[1],await body(),k);if(method==='POST'&&m[2]==='shares')return s.shareMail(actor,m[1],await body(),k);if(method==='POST'&&m[2]==='reply-drafts')return s.createReplyDraft(actor,m[1],await body(),k)}
  m=p.match(/^\/mail\/threads\/([^/]+)$/);if(m&&method==='GET')return s.getThread(actor,m[1]);
  m=p.match(/^\/mail\/shares\/([^/]+)(?:\/(revoke))?$/);if(m){if(method==='GET'&&!m[2])return s.getSharedMail(actor,m[1]);if(method==='POST'&&m[2])return s.revokeShare(actor,m[1],await body(),k)}
  m=p.match(/^\/mail\/notifications\/([^/]+)$/);if(m&&method==='GET')return s.getNotification(actor,m[1]);

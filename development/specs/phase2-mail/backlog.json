@@ -1803,5 +1803,18 @@
       "production publisher and Mail Assistant delivery",
       "reply/forward/provider connection"
     ]
+  },
+  "increment_04": {
+    "status": "implemented and fixture verified; live host not mounted",
+    "completed_subsets": [
+      "reply/reply-all/forward source draft",
+      "sender review and immutable provenance",
+      "shared-card scoped detail UI"
+    ],
+    "remaining": [
+      "attachments and full native viewer",
+      "core publisher and realtime bot",
+      "provider and real RFC delivery"
+    ]
   }
 }
