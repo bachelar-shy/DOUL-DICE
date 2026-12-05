@@ -186,5 +186,23 @@ try{
  });
  assert.ok(!(await s.resources.dueReminders(a)).items.some(x=>x.eventId===remEvent.id));
  pass('I20 Chrome resource reservation/release and personal reminder acknowledgement');
+ const gridCal=await s.createCalendar(a,{name:'Grid fixture',zone:'Asia/Bangkok'},randomUUID());
+ const gridEvent=await s.createEvent(a,gridCal.id,{title:'Fixture drag event',time:timed},randomUUID());
+ await s.createEvent(a,gridCal.id,{title:'Fixture overlapping event',time:timed},randomUUID());
+ await withModuleBrowser({actor:a,route:x=>calendarRoute(s,x)},async(page,base)=>{
+  await page.goto(base);const event=page.getByRole('button',{name:/Fixture drag event/});await event.waitFor();
+  assert.equal(await event.getAttribute('draggable'),'true');
+  const track=page.locator('.dc-time-track[data-date="2026-12-06"]');assert.equal(await track.count(),1);
+  const aligned=await page.locator('.dc-time-track').evaluateAll(xs=>xs.map(x=>Math.round(x.getBoundingClientRect().top)));assert.equal(new Set(aligned).size,1);
+
+  await event.scrollIntoViewIfNeeded();
+  const aBox=await event.boundingBox(),bBox=await page.getByRole('button',{name:/Fixture overlapping event/}).boundingBox();assert.ok(aBox.x+aBox.width<=bBox.x+1||bBox.x+bBox.width<=aBox.x+1);
+  // Use actual HTML drag/drop, not a direct API call.
+  await event.dragTo(track,{targetPosition:{x:8,y:48*11+24}});
+  await page.getByRole('heading',{name:'Confirm event move',exact:true}).waitFor();await page.getByRole('button',{name:'Save',exact:true}).click();await page.locator('dialog').waitFor({state:'hidden'});
+  assert.equal((await s.getEvent(a,gridEvent.id)).time.startsAt,'2026-12-06T04:30:00.000Z');
+  for(const width of [1788,1400,1200,1000,720]){await page.setViewportSize({width,height:653});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));const tops=await page.locator('.dc-time-track').evaluateAll(xs=>xs.map(x=>Math.round(x.getBoundingClientRect().top)));assert.equal(new Set(tops).size,1)}
+ });
+ pass('I21 Chrome time grid overlapping lanes, drag confirmation, persisted time and responsive window');
  console.log('CALENDAR_FIXTURE_OK')
 }finally{if(rolePool)await rolePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}

@@ -1,0 +1,38 @@
+// Local-day wall-clock projection; no native data writes or inferred permissions.
+const minute=60000;
+const fmt=new Map();
+export function localParts(value,zone){
+ let f=fmt.get(zone);if(!f){f=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});if(fmt.size>32)fmt.clear();fmt.set(zone,f)}
+ const p=Object.fromEntries(f.formatToParts(new Date(value)).map(x=>[x.type,x.value]));
+ return {day:p.year+'-'+p.month+'-'+p.day,minute:Number(p.hour)*60+Number(p.minute)}
+}
+export function daySlots(events,day,zone){
+ const allDay=[],timed=[];
+ for(const event of events){
+  const t=event.time;
+  if(t.allDay){if(t.startDate<=day&&day<t.endDateExclusive)allDay.push(event);continue}
+  const a=localParts(t.startsAt,zone),b=localParts(t.endsAt,zone);
+  if(a.day>day||b.day<day||b.day===day&&b.minute===0&&a.day<day)continue;
+  const start=a.day<day?0:a.minute,end=b.day>day?1440:b.minute;
+  // A fold can make elapsed time positive even if wall clock goes backwards.
+  if(end<=start){if(a.day===day)timed.push({event,start,end:Math.min(1440,start+Math.max(15,(Date.parse(t.endsAt)-Date.parse(t.startsAt))/minute)),ambiguous:true});continue}
+  timed.push({event,start,end,ambiguous:false})
+ }
+ timed.sort((a,b)=>a.start-b.start||b.end-a.end);
+ // Allocate non-overlapping lanes inside connected overlap groups.
+ let group=[],lanes=[],groupEnd=-1;
+ const flush=()=>{for(const item of group)item.lanes=lanes.length;group=[];lanes=[];groupEnd=-1};
+ for(const item of timed){
+  if(item.start>=groupEnd)flush();
+  let lane=lanes.findIndex(e=>e<=item.start);if(lane<0)lane=lanes.length;lanes[lane]=item.end;
+  item.lane=lane;group.push(item);groupEnd=Math.max(groupEnd,item.end)
+ }
+ flush();return {allDay,timed}
+}
+export function moveTimed(event,day,minutes,zone,resolve){
+ if(!event||event.kind==='busy'||event.time.allDay||!(event.canEdit||event.canEditOccurrence)||!Number.isInteger(minutes)||minutes<0||minutes>=1440||minutes%15!==0)throw Error('Move not permitted');
+ const h=String(Math.floor(minutes/60)).padStart(2,'0'),m=String(minutes%60).padStart(2,'0');
+ const startsAt=resolve(day,h+':'+m,zone),duration=Date.parse(event.time.endsAt)-Date.parse(event.time.startsAt);
+ if(!(duration>0))throw Error('Invalid duration');
+ return {allDay:false,zone:event.time.zone,startsAt,endsAt:new Date(Date.parse(startsAt)+duration).toISOString()}
+}

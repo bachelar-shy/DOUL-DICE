@@ -1,3 +1,4 @@
+import {daySlots,moveTimed} from './time-grid.js';
 // Provisional native module. Host provides the existing authenticated API client,
 // locale and theme. No login, storage, independent session or global namespace.
 const messages={
@@ -37,13 +38,33 @@ export function mountCalendar(root,{api,locale='en',zone='Asia/Bangkok',now=()=>
   api('GET','/calendar/availability?'+q).then(r=>{if(!d.open)return;out.replaceChildren();for(const cal of r.calendars){const h=node('h4',calendars.find(c=>c.id===cal.calendarId)?.name??copy.unknown);out.append(h);if(cal.state!=='known'){out.append(node('p',copy.unknown));continue}if(!cal.busy.length)out.append(node('p',copy.none));for(const x of cal.busy)out.append(node('p',x.allDay?x.startDate+' – '+x.endDateExclusive+' · '+t.allDay:dayIn(x.startsAt,zone)+' '+timeIn(x.startsAt,zone)+' – '+dayIn(x.endsAt,zone)+' '+timeIn(x.endsAt,zone)))}}).catch(()=>{if(d.open)out.textContent=t.error})
  }
  bar.append(btn(locale==='ko'?'가용시간':locale==='vi'?'Thời gian bận':'Availability',openAvailability));
+ let drag=null;
+ const moveLabel=locale==='ko'?'일정 이동 확인':locale==='vi'?'Xác nhận đổi lịch':'Confirm event move';
+ function eventButton(e){const title=e.kind==='busy'?t.busy:e.title,time=e.time.allDay?t.allDay:timeIn(e.time.startsAt,zone);const b=btn(time+' · '+title,()=>{if(e.kind!=='busy'){if(e.occurrenceKey)openOccurrence(e);else void openEvent(e.id)}},'dc-event');b.disabled=e.kind==='busy';if(e.id)b.dataset.eventId=e.id;return b}
+ function confirmMove(e,day,minute){
+  try{const time=moveTimed(e,day,minute,zone,fromLocal),{d,form,err}=dialog(moveLabel);form.append(node('p',e.title),node('p',dayIn(time.startsAt,zone)+' '+timeIn(time.startsAt,zone)+' – '+dayIn(time.endsAt,zone)+' '+timeIn(time.endsAt,zone)));
+   footer(form,d,err,()=>e.occurrenceKey?occurrenceCommand(e,'moved',time):api('PATCH','/calendar/events/'+e.id,{expectedRevision:e.revision,patch:{time}}))
+  }catch{status.textContent=t.invalid}
+ }
  function draw(){
-  const [start,end]=dates();label.textContent=mode==='month'?anchor.slice(0,7):start+(mode==='day'?'':' – '+dadd(end,-1));for(const [m,b] of Object.entries(modeButtons))b.setAttribute('aria-pressed',String(mode===m));
-  grid.replaceChildren();grid.dataset.mode=mode;
+  const [start,end]=dates(),timeGrid=mode==='day'||mode==='week';label.textContent=mode==='month'?anchor.slice(0,7):start+(mode==='day'?'':' – '+dadd(end,-1));for(const [m,b] of Object.entries(modeButtons))b.setAttribute('aria-pressed',String(mode===m));
+  grid.replaceChildren();grid.dataset.mode=mode;drag=null;
   for(let d=start;d<end;d=dadd(d,1)){
    const cell=node('section',undefined,'dc-day');cell.dataset.date=d;const heading=node('h4',new Intl.DateTimeFormat(locale==='vi'?'vi-VN':locale==='ko'?'ko-KR':'en-US',{weekday:'short',month:'numeric',day:'numeric',timeZone:'UTC'}).format(new Date(d+'T12:00:00Z')));cell.append(heading);
-   const daily=events.filter(e=>{const x=e.time;if(x.allDay)return x.startDate<=d&&x.endDateExclusive>d;const endDay=dayIn(new Date(+new Date(x.endsAt)-1),zone);return dayIn(x.startsAt,zone)<=d&&endDay>=d});
-   for(const e of daily){const title=e.kind==='busy'?t.busy:e.title;const time=e.time.allDay?t.allDay:timeIn(e.time.startsAt,zone);const b=btn(time+' · '+title,()=>{if(e.kind!=='busy'){if(e.occurrenceKey)openOccurrence(e);else void openEvent(e.id)}},'dc-event');b.disabled=e.kind==='busy';if(e.id)b.dataset.eventId=e.id;cell.append(b)}
+   const slots=daySlots(events,d,zone),daily=[...slots.allDay,...slots.timed.map(x=>x.event)];
+   if(timeGrid){
+    const all=node('div',undefined,'dc-all-day');for(const e of slots.allDay)all.append(eventButton(e));cell.append(all);
+    const track=node('div',undefined,'dc-time-track');track.dataset.date=d;
+    for(let h=0;h<24;h++){const tick=node('span',String(h).padStart(2,'0')+':00','dc-hour');tick.style.top=h/24*100+'%';track.append(tick)}
+    for(const item of slots.timed){const e=item.event,b=eventButton(e);b.classList.add('dc-timed');b.style.top=item.start/1440*100+'%';b.style.height=(item.end-item.start)/1440*100+'%';b.style.left=item.lane/item.lanes*100+'%';b.style.width=100/item.lanes+'%';b.title=b.textContent;
+     if(!item.ambiguous&&e.kind!=='busy'&&(e.canEdit||e.canEditOccurrence)&&dayIn(e.time.startsAt,zone)===d){
+      b.draggable=true;b.ondragstart=ev=>{drag={event:e,seq:generation};ev.dataTransfer.effectAllowed='move';ev.dataTransfer.setData('text/plain','DICE calendar move')};b.ondragend=()=>{drag=null}
+     }track.append(b)
+    }
+    track.ondragover=ev=>{if(drag?.seq===generation){ev.preventDefault();ev.dataTransfer.dropEffect='move'}};
+    track.ondrop=ev=>{if(!drag||drag.seq!==generation)return;ev.preventDefault();const e=drag.event;drag=null;const box=track.getBoundingClientRect(),minute=Math.max(0,Math.min(1425,Math.round((ev.clientY-box.top)/box.height*96)*15));confirmMove(e,d,minute)};
+    cell.append(track)
+   }else for(const e of daily)cell.append(eventButton(e));
    if(mode==='agenda'&&!daily.length)continue;grid.append(cell)
   }
   if(!grid.children.length)grid.append(node('p',t.empty));

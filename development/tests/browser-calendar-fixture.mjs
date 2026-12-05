@@ -17,6 +17,7 @@ export async function withModuleBrowser({actor,route},check){
    if(req.method==='GET'&&u.pathname==='/'){send(200,'text/html; charset=utf-8','<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/module.css"><style>html,body{margin:0;height:100%;font:14px system-ui}#app{height:100vh}#cards{display:none}body.card-test #app{display:none}body.card-test #cards{display:block;width:600px;max-width:100%;margin:12px}</style><main id="app"></main><section id="cards"></section><script type="module" src="/boot.js"></script>');return}
    if(req.method==='GET'&&u.pathname==='/theme.css'){send(200,'text/css',theme);return}
    if(req.method==='GET'&&u.pathname==='/module.css'){send(200,'text/css',moduleCss);return}
+   if(req.method==='GET'&&u.pathname==='/time-grid.js'){send(200,'text/javascript',await asset('../apps/web/calendar/time-grid.js'));return}
    if(req.method==='GET'&&u.pathname==='/module.js'){send(200,'text/javascript',moduleCode);return}
    if(req.method==='GET'&&u.pathname==='/boot.js'){send(200,'text/javascript',BOOT);return}
    if(!u.pathname.startsWith('/api/phase2/v1/')){send(404,'application/json','{}');return}
