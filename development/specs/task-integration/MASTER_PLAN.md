@@ -17,8 +17,8 @@ Owner decision: integrate DOUL Task as a native DICE capability and use existing
 |---|---|---|---|
 | M0 | Baseline inventory, feature mapping, UI rules and contract | Review all existing feature and regression obligations | Baseline recorded; full parity audit pending |
 | M1 | OIDC client, reviewed identity mappings, session/revocation policy, native Tasks API contract | Signed-token/PKCE/state/nonce/issuer/audience, disabled-user and cross-account denial tests; no production account changes | TLS discovery, persistent mapping, fixture session revocation and delegation signature verified; production client and refresh pending |
-| M2 | Native rail/navigation/list/details and core Task actions | Existing feature matrix, DICE shared UI tokens and KR/VI/EN, existing backend permissions, browser and visual tests | SQLite fixture behavior verified; native PostgreSQL commands and full UI/admin parity pending |
-| M3 | Chat-to-task, task request card, source links | Membership and privacy tests, request/accept/change/complete, retries and idempotency | Two-account fixture flow verified; native PostgreSQL source checks and update delivery pending |
+| M2 | Native rail/navigation/list/details and core Task actions | Existing feature matrix, DICE shared UI tokens and KR/VI/EN, existing backend permissions, browser and visual tests | Native PostgreSQL core commands and authenticated API verified in isolated fixture; UI/admin parity pending |
+| M3 | Chat-to-task, task request card, source links | Membership and privacy tests, request/accept/change/complete, retries and idempotency | Native PostgreSQL source and transactional stream checks verified; browser/UI parity pending |
 | M4 | AI, quick-add, desktop and notifications | Existing AI review, date semantics, explicit registration, hotkey/installation on actual platforms, reporting | Not started |
 | M5 | Data migration rehearsal, full regression and recovery | No lost/duplicated records, permissions verified, rollback tested, no release-blocking defects | Not started |
 | M6 | Pilot, explicit production approval and cutover | Single authoritative writer, verified backup and restore, employee pilot, release approval | Not started |
@@ -31,3 +31,6 @@ Reuse the current v018 DICE rail, navigation state, typography, icons, common in
 
 ## Security and release
 One DICE application session for native Tasks; separate IdP authentication session; browser/desktop login through OIDC authorization code + PKCE, not password forwarding. Validate identity at the trusted server boundary and map exact (issuer, subject) to immutable existing IDs. Never auto-link by name/email or import password hashes. Missing/ambiguous/disabled links fail closed. Task access is separately authorized by the Task domain. No shared admin credential or client-supplied identity override. Specify revocation and session behavior before production use. Existing local DICE auth is retained for isolated legacy tests and transition until cutover gates. No production realm changes, rollout, or data migration in M0/M1.
+
+## Native PostgreSQL implementation ledger
+See [NATIVE_POSTGRES_V1.md](db-design/NATIVE_POSTGRES_V1.md) for the active 13-table schema, core repository/API and test evidence. The native service is not deployed; no semantic-model runtime dependency.

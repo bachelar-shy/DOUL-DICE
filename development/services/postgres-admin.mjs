@@ -1,3 +1,4 @@
+import {validLegacyPassword,LEGACY_PASSWORD_ERROR} from './password-policy.mjs';
 // PostgreSQL authorizes administration. Password identity and session revocation
 // stay in the SQLite identity store. Lifecycle operations stage credentials
 // disabled and publish the domain account before enabling password login.
@@ -67,7 +68,7 @@ export function createPostgresAdmin(pool,{bumpUser=async()=>{},translationStatus
     if(!Array.isArray(rows)||!rows.length||rows.length>10)throw fail(400,'Add 1 to 10 employees at a time');
     const ids=new Set(),entries=[];
     for(const a of rows){
-     if(!a||typeof a!=='object'||Array.isArray(a)||!accountId(a.id)||ids.has(a.id)||!bounded(a.name,80)||typeof a.password!=='string'||a.password.length<12||Buffer.byteLength(a.password,'utf8')>256||!jobTitle(a.job_title??''))throw fail(400,'Invalid or duplicate account fields');
+     if(!a||typeof a!=='object'||Array.isArray(a)||!accountId(a.id)||ids.has(a.id)||!bounded(a.name,80)||!validLegacyPassword(a.password)||!jobTitle(a.job_title??''))throw fail(400,'Invalid or duplicate account fields');
      if(Object.keys(a).some(k=>!['action','id','name','password','department_id','job_title'].includes(k)))throw fail(400,'Invalid account fields');
      ids.add(a.id);entries.push({id:a.id,name:a.name.trim(),password:a.password,department_id:a.department_id||null,job_title:(a.job_title??'').trim()});
     }
@@ -108,7 +109,7 @@ export function createPostgresAdmin(pool,{bumpUser=async()=>{},translationStatus
     if(!target)throw fail(404,'Employee not found');
     if(!canManage(own,target))throw fail(403,'Administrator permission required; use self-service for your own account');
     if(action==='password'){
-     if(typeof data.password!=='string'||data.password.length<12||Buffer.byteLength(data.password,'utf8')>256)throw fail(400,'Password must be at least 12 characters');
+     if(!validLegacyPassword(data.password))throw fail(400,LEGACY_PASSWORD_ERROR);
      await checkNoActiveMeeting(c,data.id);
      const {rows:[u]}=await c.query('SELECT name FROM users WHERE id=$1',[data.id]);
      await audit(c,actor,'employee.password.request',data.id,{});

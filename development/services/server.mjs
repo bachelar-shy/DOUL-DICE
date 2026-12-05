@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import {createIdentity} from './identity.mjs';
 import {createOidcPreviewRoutes} from './task-integration/oidc-preview-routes.mjs';
+import {nativeTasksRoute} from './tasks/native-routes.mjs';
 import {createAdmin} from './admin.mjs';
 import {createGroupManagement} from './group-management.mjs';
 import {createRooms} from './rooms.mjs';
@@ -51,7 +52,7 @@ for(const name of ['admin.css','admin.js'])assets.set('/admin-assets/v012/'+name
 for(const name of ['admin.css','admin.js'])assets.set('/admin-assets/v016/'+name,{path:fileURLToPath(new URL('../apps/admin/v016/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
 const fail = (status, message) => Object.assign(new Error(message), {status});
 
-export function createDice({database, port=0, mode='fixture',translationProvider=null,postgresWorkspace=null,postgresCore=null,postgresWebFixture=false,postgresPasswordIdentity=false,postgresDomainAdmin=false,meetingService=null,taskPreview=null,oidcPreview=null,oidcRegistry=null,releaseVersion=null,uiVersion=mode==='fixture'?'v024':'v014'}={}) {
+export function createDice({database, port=0, mode='fixture',translationProvider=null,postgresWorkspace=null,postgresCore=null,postgresWebFixture=false,postgresPasswordIdentity=false,postgresDomainAdmin=false,meetingService=null,taskPreview=null,nativeTasks=null,oidcPreview=null,oidcRegistry=null,releaseVersion=null,uiVersion=mode==='fixture'?'v024':'v014'}={}) {
   if(!['v014','v015','v016','v017','v018','v019','v020','v021','v022','v023','v024'].includes(uiVersion)||mode==='pilot'&&!['v014','v019','v020','v021','v022','v023','v024'].includes(uiVersion))throw Error('Invalid preview UI version');
   const extendedProfiles=['v021','v022','v023','v024'].includes(uiVersion);
   const syncChatList=['v019','v020','v021','v022','v023','v024'].includes(uiVersion);
@@ -61,6 +62,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
   const release=releaseVersion??(meetingService?'0.0.25':uiVersion==='v024'?'0.0.24':uiVersion==='v023'?'0.0.23':uiVersion==='v022'?'0.0.22':extendedProfiles?'0.0.21':uiVersion==='v020'?'0.0.20':uiVersion==='v019'?'0.0.19':uiVersion==='v018'?'0.0.18':uiVersion==='v017'?'0.0.17':uiVersion==='v016'?'0.0.16':uiVersion==='v015'?'0.0.15':'0.0.14');
   if(!['fixture','pilot'].includes(mode))throw new Error('Invalid mode');
   if(taskPreview&&(mode!=='fixture'||postgresCore||postgresWorkspace||!['v018','v019','v020','v021','v022','v023','v024'].includes(uiVersion)))throw Error('Tasks preview is isolated SQLite fixture only');
+  if(nativeTasks&&(mode!=='pilot'||!postgresCore||!postgresPasswordIdentity||!postgresDomainAdmin||taskPreview||uiVersion!=='v024'))throw Error('Native Tasks require authenticated PostgreSQL pilot');
   if(oidcPreview&&(mode!=='fixture'||postgresCore||postgresWorkspace||typeof oidcPreview!=='function'||!['v018','v019','v020','v021','v022','v023','v024'].includes(uiVersion)))throw Error('OIDC preview is isolated fixture only');
   // A separate authenticated, single-organization migration mode uses the
   // established password verifier against a dedicated identity-only SQLite DB.
@@ -210,7 +212,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
         if(coreRoutes){let ready=false;try{ready=await postgresCore.health()}catch{}json(res,ready?200:503,{service:'dice',mode:postgresPasswordIdentity?'loopback-postgres-password-pilot':'loopback-postgres-core-fixture',version:release,database:ready});return;}
         json(res,200,{service:'dice',mode:'loopback-'+mode,version:release,database:db.prepare('SELECT 1 AS ok').get().ok===1});return;
       }
-      if(method==='GET'&&url.pathname==='/api/info'){json(res,200,{mode,version:release,chat_list_sync:syncChatList,profile_directory:extendedProfiles,password_login:mode==='pilot'||fixturePasswords&&!!hasPasswordUsers.get(),...(meetingService?{meetings:true}:{}),...(taskPreview?{tasks_preview:true}:{}),...(oidcPreview?{oidc_preview:true}:{}),backend:coreRoutes?(postgresPasswordIdentity?'postgres-password-pilot':'postgres-core-fixture'):postgresWorkspace?'hybrid-workspace-fixture':'sqlite'});return;}
+      if(method==='GET'&&url.pathname==='/api/info'){json(res,200,{mode,version:release,chat_list_sync:syncChatList,profile_directory:extendedProfiles,password_login:mode==='pilot'||fixturePasswords&&!!hasPasswordUsers.get(),...(meetingService?{meetings:true}:{}),...(taskPreview?{tasks_preview:true}:{}),...(nativeTasks?{tasks_native_api:true}:{}),...(oidcPreview?{oidc_preview:true}:{}),backend:coreRoutes?(postgresPasswordIdentity?'postgres-password-pilot':'postgres-core-fixture'):postgresWorkspace?'hybrid-workspace-fixture':'sqlite'});return;}
       if(method==='POST'&&url.pathname==='/api/dev/login'){
         json(res,200,identity.fixtureLogin(await body(req)));return;
       }
@@ -237,6 +239,12 @@ export function createDice({database, port=0, mode='fixture',translationProvider
         json(res,200,identity.logout(req,url.pathname.endsWith('logout-all')));return;
       }
       const id=identity.user(req);req.diceUser=id;await enforcePilotSession(req);
+      if(nativeTasks&&(url.pathname.startsWith('/api/tasks/')||url.pathname.startsWith('/api/admin/tasks/'))){
+        await postgresCore.authorize(id);
+        const result=await nativeTasksRoute(nativeTasks,{actor:id,method,url,body:()=>body(req,32768)});
+        if(identity.user(req)!==id)throw fail(401,'Login required');
+        await postgresCore.authorize(id);json(res,200,result);return;
+      }
       if(url.pathname.startsWith('/api/tasks/')){
         if(!taskPreview)throw fail(404,'Not found');
         const linked=identity.taskIdentity(req);if(linked&&taskPreview.accountFor(id)!==linked.taskId)throw fail(403,'Task access unavailable');
@@ -503,7 +511,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
     } catch(e){const policyStatus=e.code==='P2201'?403:e.code==='P2202'?409:undefined;const status=e.status??policyStatus??500;if(!res.headersSent)json(res,status,{error:e.status||policyStatus?e.message:'Internal error'});else res.end();}
   });
   return {
-    async start(){if(coreRoutes&&!await postgresCore.health())throw Error('PostgreSQL core schema not ready');if(meetingService&&!await meetingService.schemaReady())throw Error('Meeting schema not ready');await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',resolve);});if(coreRoutes)postgresCore.start?.();else schedules.start();meetingService?.start();taskPreview?.start(ids=>updates.users(ids));return 'http://127.0.0.1:'+server.address().port;},
+    async start(){if(coreRoutes&&!await postgresCore.health())throw Error('PostgreSQL core schema not ready');if(nativeTasks&&!await nativeTasks.ready())throw Error('Native Tasks schema not ready');if(meetingService&&!await meetingService.schemaReady())throw Error('Meeting schema not ready');await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',resolve);});if(coreRoutes)postgresCore.start?.();else schedules.start();meetingService?.start();taskPreview?.start(ids=>updates.users(ids));return 'http://127.0.0.1:'+server.address().port;},
     async close(){schedules.close();if(taskPreview)await taskPreview.close();if(meetingService)await meetingService.close();if(coreRoutes)await postgresCore.close?.();updates.close();await new Promise(resolve=>server.close(resolve));db.close();},
     snapshot(path){db.prepare('VACUUM INTO ?').run(path);},
     provision:identity.provision,

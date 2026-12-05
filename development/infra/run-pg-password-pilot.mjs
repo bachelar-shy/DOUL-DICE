@@ -29,6 +29,8 @@ try{
  try{const ms=await stat(mc);if(!ms.isFile()||(ms.mode&0o077))throw Error('Private meetings configuration required');const opts=JSON.parse(await readFile(mc,'utf8'));if(opts.egress!==false||opts.maxParticipants!==12)throw Error('Meeting pilot must disable recording and cap media participants');let recordingReader=null;
  if(typeof cfg.recordingArchive==='string'&&typeof cfg.recordingMount==='string')try{recordingReader=await createRecordingReader({nasRoot:cfg.recordingArchive,mountRoot:cfg.recordingMount})}catch{console.warn('Recording archive reader unavailable; messaging remains active')}
  meetings=createPostgresMeetings(pool,{media:createLiveKitMedia(opts),recordingReader,createGroupInTransaction:core.createMeetingGroupInTransaction});}catch(e){if(e.code!=='ENOENT')throw e;}
+ // Owner superseded the sample SQLite pilot. Never activate it in runtime.
+ if(cfg.tasksSample!==undefined)throw Error('Sample Tasks pilot retired; native PostgreSQL Tasks release is pending');
  const ready=(await pool.query("SELECT to_regclass('dice_governance') IS NOT NULL AS ready")).rows[0].ready;
  svc=createDice({releaseVersion:ready?'0.0.26':null,meetingService:meetings,database:cfg.identity,mode:'pilot',port:cfg.port,uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:cfg.domainAdmin===true});
  const base=await svc.start();

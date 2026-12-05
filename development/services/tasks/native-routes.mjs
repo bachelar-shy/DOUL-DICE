@@ -1,0 +1,19 @@
+// Authenticated adapter for the new native repository, not the legacy preview.
+// The caller must supply the DICE session actor and recheck session after work.
+export async function nativeTasksRoute(tasks,{actor,method,url,body}){
+ const path=url.pathname;
+ if(method==='GET'&&path==='/api/tasks/access'){
+  await tasks.catalog(actor);return {available:true,native:true}
+ }
+ if(method==='GET'&&path==='/api/tasks/catalog')return tasks.catalog(actor);
+ if(method==='GET'&&path==='/api/tasks/items')return tasks.list(actor);
+ if(method==='GET'&&path==='/api/tasks/detail')return tasks.detail(actor,url.searchParams.get('id'));
+ if(method==='POST'&&path==='/api/tasks/action'){
+  const d=await body();
+  if(!d||typeof d.action!=='string'||!d.data||typeof d.data!=='object'||Array.isArray(d.data))throw Object.assign(Error('Invalid task request'),{status:400});
+  return tasks.command(actor,d.action,d.data,d.sources);
+ }
+ if(method==='POST'&&path==='/api/admin/tasks/projects')return tasks.createProject(actor,await body());
+ if(method==='POST'&&path==='/api/admin/tasks/membership')return tasks.setProjectMembership(actor,await body());
+ throw Object.assign(Error('Not found'),{status:404});
+}

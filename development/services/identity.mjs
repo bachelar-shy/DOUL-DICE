@@ -1,3 +1,4 @@
+import {validLegacyPassword,LEGACY_PASSWORD_ERROR} from './password-policy.mjs';
 import {createHash,randomBytes,scrypt,timingSafeEqual} from 'node:crypto';
 import {promisify} from 'node:util';
 
@@ -9,7 +10,7 @@ const digest=token=>createHash('sha256').update(token).digest('hex');
 const sessionHandle=hash=>digest('dice.admin.session.v1:'+hash);
 const adminSessionAction='employee.sessions.revoke';
 const validId=id=>typeof id==='string'&&/^[a-z][a-z0-9_-]{2,39}$/.test(id);
-const validPassword=p=>typeof p==='string'&&p.length>=12&&Buffer.byteLength(p,'utf8')<=256;
+const validPassword=validLegacyPassword;
 const demo=[{id:'minh',name:'Minh'},{id:'jiwon',name:'Jiwon'}];
 
 export function createIdentity(db,mode,{fixturePasswords=false,oidcRegistry=null}={}){
@@ -187,7 +188,7 @@ export function createIdentity(db,mode,{fixturePasswords=false,oidcRegistry=null
     });
   }
   async function lifecycleHash(password){
-    if(!validPassword(password))throw fail(400,'Password must be at least 12 characters');
+    if(!validPassword(password))throw fail(400,LEGACY_PASSWORD_ERROR);
     if(busy>=4)throw fail(429,'Try again later');busy++;
     try{const salt=randomBytes(16);return {salt:salt.toString('hex'),hash:(await derive(password,salt,64,options)).toString('hex')}}finally{busy--}
   }

@@ -1,3 +1,4 @@
+import {validLegacyPassword} from './password-policy.mjs';
 // Invitation approval and single-use redemption. The recipient chooses their
 // password; no initial password, raw invite token, or mail delivery is stored.
 import {randomUUID,randomBytes,createHash} from 'node:crypto';
@@ -53,7 +54,7 @@ export async function modifyInvitation(c,d,actor,check){
 }
 export async function redeemInvitation(pool,data,{lock,audit,notify,stage,activate}){
  fields(data,['token','password']);
- if(!tokenOk(data.token)||typeof data.password!=='string'||data.password.length<12||Buffer.byteLength(data.password,'utf8')>256)throw fail(400,'Invalid invitation or password');
+ if(!tokenOk(data.token)||!validLegacyPassword(data.password))throw fail(400,'Invalid invitation or password');
  const tokenHash=digest(data.token);
  // The token is consumed in the same domain transaction that publishes the
  // account. SQLite is staged disabled until the PG transaction commits.

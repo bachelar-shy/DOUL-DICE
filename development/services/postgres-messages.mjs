@@ -47,6 +47,16 @@ async function target(c,room,actor,id){
  return r;
 }
 async function active(c,room,actor,id){const r=await target(c,room,actor,id);if(r.unavailable)throw fail(409,'Message unavailable');return r}
+// Same transaction as the task write; do not grant source access by task ownership.
+export async function authorizeTaskSource(c,room,actor,id,{expectedRevision}={}){
+ if(typeof id!=='string'||!id||id.length>200||typeof room!=='string'||!room||room.length>200)throw fail(400,'Invalid source message');
+ await access(c,room,actor);await active(c,room,actor,id);
+ if((await c.query('SELECT 1 FROM group_policies WHERE room_id=$1 AND restrict_sharing=1',[room])).rowCount)throw fail(403,'Sharing is restricted');
+ const {rows:[r]}=await c.query('SELECT COALESCE(max(revision),0) AS revision FROM message_edits WHERE message_id=$1',[id]);
+ const revision=integer(r.revision);
+ if(expectedRevision!==undefined&&expectedRevision!==revision)throw fail(409,'Source message changed; review again');
+ return revision;
+}
 function storedMetadata(row){
  if(!row)return null;
  const part=Number(row.part),size=Number(row.size);
