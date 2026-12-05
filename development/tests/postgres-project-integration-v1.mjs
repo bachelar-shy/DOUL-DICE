@@ -37,7 +37,7 @@ try{
  await q('CREATE ROLE dice_calendar_runtime NOLOGIN; CREATE ROLE dice_mail_runtime NOLOGIN');
  await external('common','projects-links-schema-v1');
  for(const m of ['calendar','mail']){await external(m,m+'-schema-v1');await external(m,m+'-project-links-v1')}
- await external('calendar','calendar-recurrence-v1');await external('mail','mail-share-notes-v1');
+ await external('calendar','calendar-recurrence-v1');await external('mail','mail-share-notes-v1');await external('mail','mail-draft-sources-v1');
  await schema('project-decision-schema-v1');await schema('project-decision-runtime-grants');
  await schema('tasks-runtime-grants');
  // Existing shared runtime capabilities needed for FOR SHARE and stream invalidation.
@@ -93,7 +93,7 @@ try{
  pass('IP02 native busy/detail gate, stable revision-pinned identity, edit/relink and immutable audit');
  const pg=await ci.listProject(a,P,{limit:1});assert.equal(pg.items.length,1);assert.equal(pg.next_cursor,pg.items[0].object_id);const pg2=await ci.listProject(a,P,{limit:1,after:pg.next_cursor});assert.equal(pg2.items.length,1);assert.notEqual(pg2.items[0].object_id,pg.items[0].object_id);
  const mb=(await one("INSERT INTO dice_mail.mailboxes(owner_id,provider,authority,remote_mailbox_id,address) VALUES($1,'fixture','fixture','owner','owner@example.test') RETURNING id",[a])).id;
- const mailData={remoteMessageId:'message1',remoteThreadId:'thread1',receivedAt:'2026-12-06T02:00:00Z',sender:'sender@example.test',subject:'ALPHA-01 / BETA-02 submittal',bodyText:'Fixture source text',recipients:{to:['owner@example.test'],bcc:['hidden@example.test']}};
+ const mailData={remoteMessageId:'message1',remoteThreadId:'thread1',receivedAt:'2026-12-06T02:00:00Z',sender:'sender@example.test',subject:'ALPHA-01 / BETA-02 submittal',bodyText:'ALPHA-01 execution needs follow-up',recipients:{to:['owner@example.test'],bcc:['hidden@example.test']}};
  const m1=await mail.ingestFixture(mb,mailData),m2=await mail.ingestFixture(mb,{...mailData,remoteMessageId:'message2',subject:'Unlinked message'});
  const thread=(await mail.getMessage(a,m1.id)).threadId;
  const ma={active:true,expected_revision:0,source_version:1,reason:'Fixture reviewed'};
@@ -166,6 +166,20 @@ try{
  await rejects(engine.reviewWork(a,decision.id,2,Q,assessment),409);
  await rejects(engine.reviewWork(a,decision.id,2,P,assessment,[{task_id:task,revision:999}]),409);
  pass('DP04 reviewed project-to-work handoff, explicit source/task revision checks, mixed advice and no Task writes');
+ const evidenceTime='2026-12-06T06:00:00Z';
+ const otherTask=await one("INSERT INTO dice_tasks.items(category_id,owner_id,created_by,title,kind,visibility,due_at) VALUES($1,$2,$2,'ALPHA-01 execution','action','private','2026-12-06T03:00:00Z') RETURNING id",[p2.category_id,a]);
+ const privateTask=await one("INSERT INTO dice_tasks.items(category_id,owner_id,created_by,title,kind,visibility,due_at) VALUES($1,$2,$2,'ALPHA-01 execution','action','private','2026-12-06T03:00:00Z') RETURNING id",[p1.category_id,c]);
+ const found=await engine.findExistingWork(a,decision.id,2,P,{asOf:evidenceTime});
+ assert.deepEqual(found.candidates.map(x=>x.task_id),[task]);
+ assert.deepEqual(found.outstanding_deadline_evidence.map(x=>x.task_id),[task]);
+ assert.equal(found.candidates[0].identity_confirmed,false);assert.equal(found.outstanding_deadline_evidence[0].confirmed_risk,false);
+ assert.ok(!JSON.stringify(found).includes(otherTask.id)&&!JSON.stringify(found).includes(privateTask.id));
+ await rejects(engine.findExistingWork(a,decision.id,1,P,{asOf:evidenceTime}),409);
+ await rejects(engine.findExistingWork(a,decision.id,2,Q,{asOf:evidenceTime}),409);
+ await rejects(engine.findExistingWork(a,decision.id,2,P,{asOf:'not-time'}),400);
+ // Keep synthetic records; subsequent fixture checks do not count these private tasks.
+ pass('DP06 native authorized task evidence, lexical retrieval, overdue review and cross-project/private exclusion');
+
  await rejects(engine.review(a,decision.id,{...review,selected_projects:[{project_id:R,project_revision:1}]},op()),409);
  await rejects(engine.review(a,decision.id,{...review,expected_revision:2,selected_projects:[{project_id:R,project_revision:1}]},op()),403);
  const corrected=await engine.review(a,decision.id,{expected_revision:2,outcome:'unassigned',selected_projects:[]},op());assert.equal(corrected.review_history.length,2);
@@ -224,6 +238,16 @@ try{
  await rejects(sharing.getMessage(outsider,m1.id),404);await rejects(mi.getLinks(outsider,m1.id),404);
  assert.equal((await proj.overview(a,P)).sections.mail.items.length,1);
  pass('K06 mail share notes, separate chat-card grant and original project link scope');
+ const sender=(await one("INSERT INTO dice_mail.sender_identities(mailbox_id,address,verified) VALUES($1,'owner@example.test',true) RETURNING id",[mb])).id;
+ const draft=await mail.createReplyDraft(a,m1.id,{kind:'reply_all',sourceVersion:1,senderIdentityId:sender},op());
+ assert.equal(draft.source.messageId,m1.id);assert.deepEqual(draft.envelope.bcc,[]);
+ await rejects(mail.createReplyDraft(outsider,m1.id,{kind:'reply',sourceVersion:1,senderIdentityId:sender},op()),404);
+ assert.equal((await proj.overview(a,P)).sections.mail.items.length,1);
+ assert.equal((await one('SELECT count(*)::int n FROM dice_mail.message_project_links')).n,2);
+ const avail=await cal.availability(a,{...range,calendarIds:[personal.id,scoped.id]});
+ assert.equal(avail.calendars.length,2);assert.equal(avail.personAvailabilityComplete,false);
+ pass('K07 source draft migration and availability projection preserve project objects and grants');
+
 
  await q('UPDATE dice_tasks.projects SET archived_at=now(),revision=revision+1 WHERE id=$1',[P]);
  assert.equal((await proj.overview(a,P)).sections.calendar.items.length,2);

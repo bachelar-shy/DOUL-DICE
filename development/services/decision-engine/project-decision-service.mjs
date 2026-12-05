@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 import {composeProjectWorkReview} from './project-work-review.mjs';
+import {rankExistingWork,deadlineEvidence,EXISTING_WORK_RULESET} from './existing-work-evidence.mjs';
 import {withPgTransaction} from '../postgres-workspace.mjs';
 import {classifyProjectEvidence,summarizeProjectEvidence,PROJECT_RULESET,PROJECT_MODEL} from './project-identification.mjs';
 const fail=(status,message)=>Object.assign(Error(message),{status});
@@ -77,6 +78,30 @@ export function createProjectDecisionService(pool,{assertProjectAccess,loadSourc
   async prepareWorkEvidence(actor,id,expectedRevision,selectedProject){return tx(async c=>{
    const context=await workContext(c,actor,id,expectedRevision,selectedProject),s=await evidence(c,actor,context.source);
    return {...context,text:s.text}
+  })},
+  // Internal, read-only retrieval; source and reviewed project selection are
+  // reauthorized before each query. No project-wide private-task access.
+  async findExistingWork(actor,id,expectedRevision,selectedProject,{asOf,limit=10}={}){return tx(async c=>{
+   const context=await workContext(c,actor,id,expectedRevision,selectedProject),source=await evidence(c,actor,context.source);
+   // A caller may not supply source text, candidates, deadlines or task identities.
+   if(typeof asOf!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(asOf)||!Number.isFinite(Date.parse(asOf))||!Number.isSafeInteger(limit)||limit<1||limit>20)throw bad();
+   const {rows}=await c.query(`SELECT i.id,i.revision,i.status,i.due_at FROM dice_tasks.items i
+     JOIN dice_tasks.categories cat ON cat.id=i.category_id
+     LEFT JOIN dice_tasks.assignments a ON a.item_id=i.id
+     WHERE i.deleted_at IS NULL AND i.status IN ('active','hold')
+       AND cat.project_id IS NOT DISTINCT FROM $2::uuid
+       AND (i.owner_id=$1 OR a.requester_id=$1)
+     ORDER BY i.id LIMIT 501`,[actor,context.project_id]);
+   if(rows.length>500)throw fail(422,'Narrow authorized work scope');
+   const tasks=[];
+   for(const t of rows){try{
+     const revision=Number(t.revision),v=await evidence(c,actor,{module:'tasks',object_id:t.id,revision});
+     tasks.push({task_id:t.id,revision,title:v.text,status:t.status,due_at:new Date(t.due_at).toISOString()})
+    }catch(e){if(![403,404,409].includes(e.status))throw e}
+   }
+   const candidates=rankExistingWork(source.text,tasks,{limit});
+   const outstanding=tasks.map(t=>deadlineEvidence(t,asOf)).filter(Boolean).sort((a,b)=>a.due_at.localeCompare(b.due_at)||a.task_id.localeCompare(b.task_id)).slice(0,limit);
+   return {ruleset:EXISTING_WORK_RULESET,source:context.source,source_hash:context.source_hash,project_decision_id:id,project_decision_revision:context.decision_revision,project_id:context.project_id,project_revision:context.project_revision,candidates,outstanding_deadline_evidence:outstanding,coverage:'authorized_active_or_hold_owner_requester_only',requires_review:true,may_mutate:false}
   })},
   async reviewWork(actor,id,expectedRevision,selectedProject,assessment,taskRefs=[]){return tx(async c=>{
    const context=await workContext(c,actor,id,expectedRevision,selectedProject);
