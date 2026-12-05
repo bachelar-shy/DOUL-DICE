@@ -9,12 +9,12 @@ async function mailbox(c,id,actor,cap='read',write=false){
  const g=await one(c,'SELECT can_read,can_send,can_share FROM dice_mail.mailbox_grants WHERE mailbox_id=$1 AND user_id=$2 AND revoked_at IS NULL',[r.id,actor]);
  if(!g?.['can_'+cap])throw missing();return r
 }
-async function message(c,id,actor,cap='read',write=false){
+export async function message(c,id,actor,cap='read',write=false){
  const i=await one(c,'SELECT mailbox_id FROM dice_mail.messages WHERE id=$1',[uuid(id)]);if(!i)throw missing();
  const mb=await mailbox(c,i.mailbox_id,actor,cap,write);
  const m=await one(c,'SELECT * FROM dice_mail.messages WHERE id=$1'+(write?' FOR UPDATE':''),[id]);if(!m)throw missing();return {mb,m}
 }
-async function version(c,id,n=1){const v=await one(c,'SELECT * FROM dice_mail.message_versions WHERE message_id=$1 AND version=$2',[id,n]);if(!v)throw missing();return v}
+export async function version(c,id,n=1){const v=await one(c,'SELECT * FROM dice_mail.message_versions WHERE message_id=$1 AND version=$2',[id,n]);if(!v)throw missing();return v}
 const state=m=>({id:m.id,folder:m.folder,isRead:m.is_read,isStarred:m.is_starred,revision:Number(m.revision)});
 function summary(m,v){return {...state(m),mailboxId:m.mailbox_id,threadId:m.thread_id,sourceVersion:Number(v.version),receivedAt:iso(m.received_at),subject:v.subject,sender:v.sender_address,preview:v.body_text.slice(0,500)}}
 const card=(m,v)=>({kind:'mail_share',schemaVersion:1,sourceVersion:Number(v.version),subject:v.subject,sender:v.sender_address,receivedAt:iso(m.received_at),preview:v.body_text.slice(0,500)});

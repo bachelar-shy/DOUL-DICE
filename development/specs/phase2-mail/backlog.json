@@ -1773,5 +1773,21 @@
         "J04"
       ]
     }
-  ]
+  ],
+  "project_integration": {
+    "status": "initial implementation and shared fixture verified; live host not mounted",
+    "completed_subsets": [
+      "message-version project links / multiple projects",
+      "derived thread project summary",
+      "audit / native mailbox and policy gates",
+      "native project overview adapter",
+      "decision source adapter"
+    ],
+    "remaining": [
+      "real provider policy / attachments / reply provenance",
+      "multi-target card and real bot / source link commands",
+      "project UI / live auth and integrated runtime",
+      "remaining prior milestones"
+    ]
+  }
 }

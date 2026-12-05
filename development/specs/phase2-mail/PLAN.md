@@ -31,3 +31,6 @@ MC04/05/07 multi-target/note/new chat, MC10/11/12 attachment/unavailable, MC13/1
 - DOUL Auth and Decision Engine are independently developed A-H contracts. No second identity service or mandatory AI dependency. AI suggestions need explicit user confirmation. No Level 2-5 ontology.
 - Reference evidence: 151 public documents, 337 FAQ answers, 155 inherited cases (10 bounded verified, 27 partial, 118 open); 21 previous design-SQL tests are not implementation verification. No raw screenshots, proprietary artifacts or employee data committed. Keep the remaining original/runtime gaps separate from new implementation results.
 - Integrated database rehearsal: both new migrations applied after core18/Tasks4 in one network-none disposable PostgreSQL 17 container. Schema dump restored into a second synthetic DB; table counts 21 Tasks, 8 Calendar, 19 Mail, core18/Tasks4 preserved. This is schema restore, not production-data or combined application acceptance.
+
+## Increment 02: common Projects integration
+See PROJECT_LINK_HANDOFF.md and project-contract-evidence.json for the implemented link adapters, API, schema, verification and remaining scope. Prior feature/REA obligations remain open.
