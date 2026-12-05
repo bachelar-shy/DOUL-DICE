@@ -5,6 +5,16 @@ export async function calendarRoute(service,{actor,method,url,body,idempotencyKe
  const path=url.pathname.replace(/^\/api\/phase2\/v1/,'');
  if(method==='GET'&&path==='/calendars')return service.listCalendars(actor);
  if(method==='POST'&&path==='/calendars')return service.createCalendar(actor,await body(),idempotencyKey);
+ if(path==='/calendar/view-preferences'){if(method==='GET')return service.getViewPreferences(actor);if(method==='PATCH')return service.setViewPreferences(actor,await body(),idempotencyKey)}
+ let transfer=path.match(/^\/calendar\/events\/([^/]+)\/organizer-transfers$/);
+ if(transfer){if(method==='GET')return service.listTransfers(actor,transfer[1]);if(method==='POST')return service.requestTransfer(actor,transfer[1],await body(),idempotencyKey)}
+ transfer=path.match(/^\/calendar\/organizer-transfers\/([^/]+)$/);
+ if(transfer&&method==='POST')return service.resolveTransfer(actor,transfer[1],await body(),idempotencyKey);
+ transfer=path.match(/^\/calendars\/([^/]+)\/grants$/);
+ if(transfer&&method==='GET')return service.listGrants(actor,transfer[1]);
+ if(method==='GET'&&path==='/calendar/search')return service.searchEvents(actor,{query:url.searchParams.get('query'),startDate:url.searchParams.get('startDate'),endDateExclusive:url.searchParams.get('endDateExclusive'),zone:url.searchParams.get('zone'),calendarIds:url.searchParams.getAll('calendarId')});
+ let lifecycle=path.match(/^\/calendar\/events\/([^/]+)\/(duplicate|move-calendar)$/);
+ if(method==='POST'&&lifecycle)return lifecycle[2]==='duplicate'?service.duplicateEvent(actor,lifecycle[1],await body(),idempotencyKey):service.moveCalendar(actor,lifecycle[1],await body(),idempotencyKey);
  if(method==='GET'&&path==='/calendar/events')return service.listEvents(actor,{startDate:url.searchParams.get('startDate'),endDateExclusive:url.searchParams.get('endDateExclusive'),zone:url.searchParams.get('zone'),calendarIds:url.searchParams.getAll('calendarId')});
  if(method==='GET'&&path==='/calendar/availability')return service.availability(actor,{startDate:url.searchParams.get('startDate'),endDateExclusive:url.searchParams.get('endDateExclusive'),zone:url.searchParams.get('zone'),calendarIds:url.searchParams.getAll('calendarId')});
  if(method==='GET'&&path==='/calendar/resources')return service.resources.listResources(actor);
@@ -13,6 +23,8 @@ export async function calendarRoute(service,{actor,method,url,body,idempotencyKe
  if(extra&&method==='GET')return service.resources.resourceBusy(actor,extra[1],{startsAt:url.searchParams.get('startsAt'),endsAt:url.searchParams.get('endsAt')});
  extra=path.match(/^\/calendar\/events\/([^/]+)\/(bookings|reminder|reminder-ack)$/);
  if(extra){if(method==='GET'&&extra[2]==='bookings')return service.resources.listBookings(actor,extra[1]);if(method==='POST'&&extra[2]==='bookings')return service.resources.reserve(actor,extra[1],await body(),idempotencyKey);if(method==='GET'&&extra[2]==='reminder')return service.resources.getReminder(actor,extra[1]);if(method==='POST'&&extra[2]==='reminder')return service.resources.setReminder(actor,extra[1],await body(),idempotencyKey);if(method==='POST'&&extra[2]==='reminder-ack')return service.resources.acknowledge(actor,extra[1],await body(),idempotencyKey)}
+ extra=path.match(/^\/calendar\/bookings\/([^/]+)\/check-in$/);
+ if(extra&&method==='POST')return service.resources.checkIn(actor,extra[1],await body(),idempotencyKey);
  extra=path.match(/^\/calendar\/bookings\/([^/]+)\/release$/);
  if(extra&&method==='POST')return service.resources.release(actor,extra[1],await body(),idempotencyKey);
  let m=path.match(/^\/calendars\/([^/]+)\/events$/);
@@ -22,6 +34,7 @@ export async function calendarRoute(service,{actor,method,url,body,idempotencyKe
  m=path.match(/^\/calendar\/events\/([^/]+)\/recurrence$/);
  if(m&&method==='GET')return service.recurrence.get(actor,m[1]);
  if(m&&method==='POST')return service.recurrence.create(actor,m[1],await body(),idempotencyKey);
+ if(m&&method==='PATCH')return service.recurrence.update(actor,m[1],await body(),idempotencyKey);
  m=path.match(/^\/calendar\/events\/([^/]+)\/occurrences\/([^/]+)$/);
  if(m&&method==='POST')return service.recurrence.exception(actor,m[1],m[2],await body(),idempotencyKey);
  m=path.match(/^\/calendar\/events\/([^/]+)(?:\/(cancel|rsvp))?$/);

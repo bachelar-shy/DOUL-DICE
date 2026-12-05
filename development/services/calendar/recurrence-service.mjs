@@ -43,6 +43,22 @@ export function createCalendarRecurrence(pool,{loadEvent,eventDto,account,bump,a
    return {before:null,value:seriesDto(r),ref:{id}}
   },ref=>get(c,actor,ref.id))
  })}
+ async function update(actor,id,data,op){return tx(async c=>{
+  const x=await source(c,actor,id,true),d=object(data);
+  return apply(c,actor,x,op,'recurrence.update',d,async()=>{
+   if(!(await one(c,"SELECT to_regclass('dice_calendar.recurrence_rule_updates') IS NOT NULL AS ready")).ready)throw fail(503,'Rule update unavailable');
+   const s=await series(c,id);
+   if(rev(d.expectedSeriesRevision)!==Number(s.revision)||rev(d.expectedEventRevision)!==Number(x.r.revision))throw conflict();
+   const rule=ruleFor(d.rule,s.anchor_time),all=expandRecurrence(s.anchor_time,rule,addDays(anchorDay(s.anchor_time),3660));
+   if(rule.count!==null&&all.length!==rule.count)throw fail(422,'Repeat count exceeds supported horizon');
+   const keys=new Set(all.map(o=>o.occurrenceKey));
+   const exceptions=(await c.query('SELECT occurrence_key::text AS key FROM dice_calendar.recurrence_exceptions WHERE event_id=$1',[id])).rows;
+   if(exceptions.some(e=>!keys.has(e.key)))throw fail(422,'Rule would orphan existing occurrence history');
+   if(fingerprint(rule)===fingerprint(s.rule))throw conflict();
+   const r=await one(c,'UPDATE dice_calendar.recurrence_series SET rule=$2,revision=revision+1 WHERE event_id=$1 RETURNING *',[id,JSON.stringify(rule)]);
+   return {before:seriesDto(s),value:seriesDto(r),ref:{id}}
+  },ref=>get(c,actor,ref.id))
+ })}
  async function exception(actor,id,keyDate,data,op){return tx(async c=>{
   const x=await source(c,actor,id,true),d=object(data),k=date(keyDate);
   return apply(c,actor,x,op,'recurrence.exception',[k,d],async()=>{
@@ -90,5 +106,5 @@ export function createCalendarRecurrence(pool,{loadEvent,eventDto,account,bump,a
   }
   return out
  }
- return {ready:()=>recurrenceReady(pool),get:(actor,id)=>tx(c=>get(c,actor,id)),create,exception,list}
+ return {ready:()=>recurrenceReady(pool),get:(actor,id)=>tx(c=>get(c,actor,id)),create,update,exception,list}
 }

@@ -27,7 +27,7 @@ export async function loadEvent(c,id,actor,write=false){
  const edit=own||p==='edit'&&r.visibility!=='private';
  return {r,cal,p,attendee,detail,edit}
 }
-async function eventDetail(c,id,actor){const x=await loadEvent(c,id,actor);if(!x.detail||x.r.state==='cancelled'&&x.r.organizer_id!==actor&&x.cal.owner_id!==actor)throw missing();return {...eventDto(x.r),canManageRecurrence:!!x.edit&&[x.r.organizer_id,x.cal.owner_id].includes(actor),attendees:(await c.query('SELECT user_id AS "userId",role,response,revision::int FROM dice_calendar.attendees WHERE event_id=$1 ORDER BY user_id',[id])).rows,canEdit:!!x.edit}}
+async function eventDetail(c,id,actor){const x=await loadEvent(c,id,actor);if(!x.detail||x.r.state==='cancelled'&&x.r.organizer_id!==actor&&x.cal.owner_id!==actor)throw missing();return {...eventDto(x.r),canManageRecurrence:!!x.edit&&[x.r.organizer_id,x.cal.owner_id].includes(actor),canTransferOrganizer:x.r.organizer_id===actor,attendees:(await c.query('SELECT user_id AS "userId",role,response,revision::int FROM dice_calendar.attendees WHERE event_id=$1 ORDER BY user_id',[id])).rows,canEdit:!!x.edit}}
 async function bump(c,ids){for(const id of [...new Set(ids)].sort())await c.query('INSERT INTO public.dice_core_stream(user_id,revision) VALUES($1,1) ON CONFLICT(user_id) DO UPDATE SET revision=dice_core_stream.revision+1',[id])}
 async function audience(c,cal,eventId){return [cal.owner_id,...(await c.query('SELECT user_id FROM dice_calendar.calendar_grants WHERE calendar_id=$1 AND revoked_at IS NULL',[cal.id])).rows.map(x=>x.user_id),...(eventId?(await c.query('SELECT user_id FROM dice_calendar.attendees WHERE event_id=$1',[eventId])).rows.map(x=>x.user_id):[])]}
 async function record(c,actor,op,cal,event,kind,details){await c.query('INSERT INTO dice_calendar.activity(actor_id,operation_id,calendar_id,event_id,kind,details) VALUES($1,$2,$3,$4,$5,$6)',[actor,op,cal.id,event?.id??null,kind,JSON.stringify(details)]);if(event&&['event.created','event.updated','event.cancelled'].includes(kind))await c.query('INSERT INTO dice_calendar.event_versions(event_id,revision,actor_id,snapshot) VALUES($1,$2,$3,$4)',[event.id,event.revision,actor,JSON.stringify(eventDto(event))]);await bump(c,await audience(c,cal,event?.id))}
@@ -46,6 +46,10 @@ export function createPostgresCalendar(pool){
  const tx=fn=>withPgTransaction(pool,fn,{isolation:'SERIALIZABLE'});
  const read=(actor,fn)=>tx(async c=>{await account(c,actor);return fn(c)});
  const recurrence=createCalendarRecurrence(pool,{loadEvent,eventDto,account,bump,audience});
+ async function preferenceReady(c){if(!(await one(c,"SELECT to_regclass('dice_calendar.view_preferences') IS NOT NULL AS ready")).ready)throw fail(503,'Calendar preferences unavailable')}
+ const prefDto=r=>r?{zone:r.zone,defaultView:r.default_view,revision:Number(r.revision)}:{zone:null,defaultView:'week',revision:0};
+ const transferDto=r=>({id:r.id,eventId:r.event_id,sourceRevision:Number(r.source_revision),fromUserId:r.from_user_id,toUserId:r.to_user_id,state:r.state,revision:Number(r.revision)});
+ async function transfer(c,actor,id){await preferenceReady(c);const r=await one(c,'SELECT * FROM dice_calendar.organizer_transfers WHERE id=$1',[uuid(id)]);if(!r||![r.from_user_id,r.to_user_id].includes(actor))throw missing();const x=await loadEvent(c,r.event_id,actor);if(!x.detail)throw missing();return r}
  async function eventsInRange(c,actor,q){
    const [start,end,z]=range(q);const ids=q.calendarIds??[];if(!Array.isArray(ids)||ids.length>100)throw bad();
    const recurrenceEnabled=await recurrenceReady(c);
@@ -61,6 +65,38 @@ export function createPostgresCalendar(pool){
   recurrence,
   resources:createResourceReminderService(pool,{account,loadEvent,command,record,bump}),
   ready:async()=>{try{return !!await one(pool,'SELECT 1 FROM dice_calendar.schema_version WHERE version=1')}catch(e){if(e.code==='42P01'||e.code==='3F000')return false;throw e}},
+  getViewPreferences:actor=>read(actor,async c=>{await preferenceReady(c);return prefDto(await one(c,'SELECT * FROM dice_calendar.view_preferences WHERE user_id=$1',[actor]))}),
+  setViewPreferences:(actor,data,op)=>tx(c=>command(c,actor,op,'calendar.view_preferences',data,async key=>{
+   await preferenceReady(c);const d=object(data),prior=await one(c,'SELECT * FROM dice_calendar.view_preferences WHERE user_id=$1',[actor]);
+   if(rev(d.expectedRevision,0)!==Number(prior?.revision??0))throw conflict();
+   const r=await one(c,'INSERT INTO dice_calendar.view_preferences(user_id,zone,default_view) VALUES($1,$2,$3) ON CONFLICT(user_id) DO UPDATE SET zone=EXCLUDED.zone,default_view=EXCLUDED.default_view,revision=dice_calendar.view_preferences.revision+1 RETURNING *',[actor,zone(d.zone),choice(d.defaultView,['day','week','month','agenda'])]);
+   await c.query('INSERT INTO dice_calendar.activity(actor_id,operation_id,kind,details) VALUES($1,$2,$3,$4)',[actor,key,'calendar.view_preferences',JSON.stringify({before:prefDto(prior),after:prefDto(r)})]);await bump(c,[actor]);return {ref:{actor},value:prefDto(r)}
+  },async()=>prefDto(await one(c,'SELECT * FROM dice_calendar.view_preferences WHERE user_id=$1',[actor])))),
+  listGrants:(actor,id)=>read(actor,async c=>{const {p}=await calendar(c,id,actor);if(p!=='manage')throw denied();const {rows}=await c.query('SELECT user_id,permission,revision,revoked_at FROM dice_calendar.calendar_grants WHERE calendar_id=$1 ORDER BY user_id LIMIT 201',[id]);if(rows.length>200)throw fail(422,'Too many calendar grants');return {grants:rows.map(r=>({userId:r.user_id,permission:r.revoked_at?'none':r.permission,revision:Number(r.revision)}))}}),
+  listTransfers:(actor,id)=>read(actor,async c=>{await preferenceReady(c);const x=await loadEvent(c,id,actor);if(!x.detail)throw missing();return {transfers:(await c.query('SELECT * FROM dice_calendar.organizer_transfers WHERE event_id=$1 AND (from_user_id=$2 OR to_user_id=$2) ORDER BY created_at DESC LIMIT 100',[id,actor])).rows.map(transferDto)}}),
+  requestTransfer:(actor,id,data,op)=>tx(c=>command(c,actor,op,'event.transfer_request',[id,data],async key=>{
+   await preferenceReady(c);const x=await loadEvent(c,id,actor,true),target=string(data.userId,200);
+   if(x.r.organizer_id!==actor||!x.detail)throw denied();
+   if(x.r.state!=='confirmed'||rev(data.expectedRevision)!==Number(x.r.revision)||target===actor)throw conflict();
+   if(await hasSeries(c,id)||await activeBooking(c,id))throw fail(422,'Recurring/booked event transfer unavailable');
+   await account(c,target);if(x.cal.project_id)await project(c,x.cal.project_id,target);
+   if(!await one(c,"SELECT 1 FROM dice_calendar.attendees WHERE event_id=$1 AND user_id=$2 AND response<>'no'",[id,target]))throw denied();
+   if(await one(c,"SELECT 1 FROM dice_calendar.organizer_transfers WHERE event_id=$1 AND state='pending'",[id]))throw conflict();
+   const r=await one(c,'INSERT INTO dice_calendar.organizer_transfers(event_id,source_revision,from_user_id,to_user_id) VALUES($1,$2,$3,$4) RETURNING *',[id,x.r.revision,actor,target]);
+   await record(c,actor,key,x.cal,x.r,'organizer.transfer_requested',{transfer:transferDto(r)});return {ref:{id:r.id},value:transferDto(r)}
+  },async ref=>transferDto(await transfer(c,actor,ref.id)))),
+  resolveTransfer:(actor,id,data,op)=>tx(c=>command(c,actor,op,'event.transfer_resolve',[id,data],async key=>{
+   const prior=await transfer(c,actor,id),x=await loadEvent(c,prior.event_id,actor,true),state=choice(data.state,['accepted','cancelled']);
+   if(prior.state!=='pending'||rev(data.expectedRevision)!==Number(prior.revision))throw conflict();
+   if(state==='accepted'){
+    if(actor!==prior.to_user_id||!x.attendee||x.attendee.response==='no'||x.r.organizer_id!==prior.from_user_id||Number(x.r.revision)!==Number(prior.source_revision)||x.r.state!=='confirmed')throw conflict();
+    await account(c,prior.from_user_id);
+    if(await hasSeries(c,x.r.id)||await activeBooking(c,x.r.id))throw fail(422,'Recurring/booked event transfer unavailable');
+    const e=await one(c,'UPDATE dice_calendar.events SET organizer_id=$2,revision=revision+1,updated_at=now() WHERE id=$1 RETURNING *,start_date::text AS start_date,end_date::text AS end_date',[x.r.id,actor]);
+    await record(c,actor,key,x.cal,e,'event.updated',{before:eventDto(x.r),after:eventDto(e),kind:'organizer_transfer',transferId:id})
+   }else await record(c,actor,key,x.cal,x.r,'organizer.transfer_cancelled',{transferId:id});
+   const r=await one(c,'UPDATE dice_calendar.organizer_transfers SET state=$2,revision=revision+1 WHERE id=$1 RETURNING *',[id,state]);return {ref:{id},value:transferDto(r)}
+  },async ref=>transferDto(await transfer(c,actor,ref.id)))),
   listCalendars:actor=>read(actor,async c=>{const {rows}=await c.query('SELECT c.* FROM dice_calendar.calendars c LEFT JOIN dice_calendar.calendar_grants g ON g.calendar_id=c.id AND g.user_id=$1 AND g.revoked_at IS NULL WHERE c.archived_at IS NULL AND (c.owner_id=$1 OR g.user_id IS NOT NULL) ORDER BY c.name,c.id LIMIT 201',[actor]);if(rows.length>200)throw fail(422,'Too many calendars');const out=[];for(const r of rows){try{const p=await permission(c,r,actor);if(p)out.push(calDto(r,p))}catch(e){if(e.status!==403)throw e}}return {calendars:out}}),
   createCalendar:(actor,data,op)=>tx(c=>command(c,actor,op,'calendar.create',data,async key=>{
    const d=object(data),kind=choice(d.kind??'personal',['personal','project']),projectId=kind==='project'?uuid(d.projectId):null;if(kind==='personal'&&d.projectId!=null)throw bad();
@@ -83,7 +119,39 @@ export function createPostgresCalendar(pool){
    for(const g of a)await c.query('INSERT INTO dice_calendar.attendees(event_id,user_id,role) VALUES($1,$2,$3)',[e.id,g.userId,g.role]);
    await record(c,actor,key,r,e,'event.created',{after:eventDto(e),attendees:a});return {ref:{id:e.id},value:await eventDetail(c,e.id,actor)}
   },ref=>eventDetail(c,ref.id,actor))),
+  duplicateEvent:(actor,id,data,op)=>tx(c=>command(c,actor,op,'event.duplicate',[id,data],async key=>{
+   const d=object(data),x=await loadEvent(c,id,actor,true);
+   if(!x.detail||x.r.state!=='confirmed')throw missing();
+   if(rev(d.expectedRevision)!==Number(x.r.revision)||d.confirmScope!==true)throw conflict();
+   if(await hasSeries(c,id))throw fail(422,'Select a single occurrence via a separate reviewed command');
+   const {r,p}=await calendar(c,d.calendarId,actor,true);if(!['edit','manage'].includes(p))throw denied();
+   // Preserve privacy and require the same project scope; never copy attendees,
+   // resources, reminders, meeting links or explicit project relations.
+   if(r.project_id!==x.cal.project_id||r.owner_id!==actor)throw denied();
+   const base=eventDto(x.r),input=eventInput({...base,time:d.time??base.time,visibility:'private'});
+   const e=await one(c,'INSERT INTO dice_calendar.events(calendar_id,organizer_id,created_by,title,description,location,visibility,availability,all_day,zone,starts_at,ends_at,start_date,end_date) VALUES($1,$2,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *,start_date::text AS start_date,end_date::text AS end_date',[r.id,actor,...values(input)]);
+   await record(c,actor,key,r,e,'event.created',{after:eventDto(e),duplicateOf:{eventId:id,revision:Number(x.r.revision)}});
+   return {ref:{id:e.id},value:await eventDetail(c,e.id,actor)}
+  },ref=>eventDetail(c,ref.id,actor))),
+  moveCalendar:(actor,id,data,op)=>tx(c=>command(c,actor,op,'event.move_calendar',[id,data],async key=>{
+   const d=object(data),x=await loadEvent(c,id,actor,true);
+   if(x.r.state!=='confirmed'||rev(d.expectedRevision)!==Number(x.r.revision))throw conflict();
+   if(x.cal.owner_id!==actor||x.r.organizer_id!==actor||!x.edit)throw denied();
+   const {r,p}=await calendar(c,d.calendarId,actor,true);
+   if(r.id===x.cal.id)throw bad();
+   // Conservative boundary: no transfer of authority or project scope.
+   if(p!=='manage'||r.owner_id!==actor||r.project_id!==x.cal.project_id)throw denied();
+   if(x.r.visibility!=='private'||await hasSeries(c,id)||await activeBooking(c,id)||await enabledReminder(c,id)||await one(c,'SELECT 1 FROM dice_calendar.attendees WHERE event_id=$1',[id]))throw fail(422,'Only unshared private single events can be moved');
+   if(await one(c,'SELECT 1 FROM dice_calendar.calendar_grants WHERE calendar_id=ANY($1::uuid[]) AND revoked_at IS NULL',[[x.cal.id,r.id]]))throw fail(422,'Calendar grants require explicit scope review');
+   const e=await one(c,'UPDATE dice_calendar.events SET calendar_id=$2,revision=revision+1,updated_at=now() WHERE id=$1 RETURNING *,start_date::text AS start_date,end_date::text AS end_date',[id,r.id]);
+   await record(c,actor,key,r,e,'event.updated',{before:eventDto(x.r),after:eventDto(e),kind:'calendar_move'});
+   return {ref:{id},value:await eventDetail(c,id,actor)}
+  },ref=>eventDetail(c,ref.id,actor))),
   getEvent:(actor,id)=>read(actor,c=>eventDetail(c,id,actor)),
+  searchEvents:(actor,q)=>read(actor,async c=>{
+   const needle=string(q.query,200).normalize('NFKC').toLocaleLowerCase(),out=await eventsInRange(c,actor,q);
+   return {events:out.events.filter(e=>e.kind==='event'&&[e.title,e.description,e.location].some(v=>String(v??'').normalize('NFKC').toLocaleLowerCase().includes(needle)))}
+  }),
   listEvents:(actor,q)=>read(actor,c=>eventsInRange(c,actor,q)),
   availability:(actor,q)=>read(actor,async c=>{
    const [startDate,endDateExclusive,z]=range(q),raw=q.calendarIds;

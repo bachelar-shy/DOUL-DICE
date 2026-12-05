@@ -17,7 +17,15 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360046550873",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I26",
+          "I27"
+        ],
+        "remaining_acceptance": "Display zone/default view persistence; common theme and platform behavior still require host test."
+      }
     },
     {
       "id": "C02",
@@ -37,7 +45,16 @@
         "I03",
         "I07",
         "I11"
-      ]
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I03",
+          "I07",
+          "I11"
+        ],
+        "remaining_acceptance": "Native creation with guests API; guest editor and actual invitation delivery remain."
+      }
     },
     {
       "id": "C03",
@@ -52,7 +69,15 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360024340293",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I21",
+          "I28"
+        ],
+        "remaining_acceptance": "Timed and all-day reviewed drag; cancel/no-write and resize-handle parity need dedicated verification."
+      }
     },
     {
       "id": "C04",
@@ -67,7 +92,15 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360024340293",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I19",
+          "I20"
+        ],
+        "remaining_acceptance": "Individual timed reminder and due acknowledgement; default reminder rules and background delivery pending."
+      }
     },
     {
       "id": "C05",
@@ -85,7 +118,14 @@
       "verification": "fixture subset verified; not full original/candidate equivalence",
       "implementation_tests": [
         "I07"
-      ]
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I07"
+        ],
+        "remaining_acceptance": "Native participant RSVP states; external invitation and occurrence RSVP pending."
+      }
     },
     {
       "id": "C06",
@@ -100,7 +140,16 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/578051475941",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I13",
+          "I17",
+          "I24"
+        ],
+        "remaining_acceptance": "Occurrence time/cancel/restore; per-occurrence guests and related group behavior pending."
+      }
     },
     {
       "id": "C07",
@@ -115,7 +164,16 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/578051475941",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I13",
+          "I23",
+          "I24"
+        ],
+        "remaining_acceptance": "Finite rule change preserving exception keys; guest editing and following split pending."
+      }
     },
     {
       "id": "C08",
@@ -130,7 +188,15 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/578051475941",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I13",
+          "I15"
+        ],
+        "remaining_acceptance": "Organizer series/occurrence cancellation; participant exit of one occurrence pending."
+      }
     },
     {
       "id": "C09",
@@ -145,7 +211,14 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488080",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I22"
+        ],
+        "remaining_acceptance": "Private single-event move between own same-scope calendars; broader shared/series moves pending."
+      }
     },
     {
       "id": "C10",
@@ -160,7 +233,14 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048487964",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I26"
+        ],
+        "remaining_acceptance": "Existing internal attendee acceptance of transfer; full transfer UI and provider delivery pending."
+      }
     },
     {
       "id": "C11",
@@ -175,7 +255,14 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048487964",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I26"
+        ],
+        "remaining_acceptance": "Transfer to current attendee only; explicit external and recurrence negatives need dedicated coverage."
+      }
     },
     {
       "id": "C12",
@@ -190,7 +277,14 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/345471652194",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I22"
+        ],
+        "remaining_acceptance": "Single native event duplicate only; individual recurring occurrence copy pending."
+      }
     },
     {
       "id": "C13",
@@ -205,7 +299,15 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/345471652194",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I05",
+          "I22"
+        ],
+        "remaining_acceptance": "Native detail and destination checks; explicit read-only detail duplication and busy-only negative coverage pending."
+      }
     },
     {
       "id": "C14",
@@ -224,7 +326,17 @@
       "implementation_tests": [
         "I05",
         "I08"
-      ]
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I05",
+          "I08",
+          "I26",
+          "I27"
+        ],
+        "remaining_acceptance": "Internal grants and busy/detail/edit; public/external policy matrix pending."
+      }
     },
     {
       "id": "C15",
@@ -244,7 +356,15 @@
         "I05",
         "I06",
         "I08"
-      ]
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I06",
+          "I27"
+        ],
+        "remaining_acceptance": "Delegated edit and audit; complete delegated management workflow pending."
+      }
     },
     {
       "id": "C16",
@@ -259,7 +379,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/319383408498",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "External guest organization policy and authorization required."
+      }
     },
     {
       "id": "C17",
@@ -274,7 +399,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488180",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native event share card/link/QR and expiration not implemented."
+      }
     },
     {
       "id": "C18",
@@ -289,7 +419,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488180",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Explicit series share scope and recipient authorization not implemented."
+      }
     },
     {
       "id": "C19",
@@ -304,7 +439,15 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/394878129682",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I16",
+          "I17"
+        ],
+        "remaining_acceptance": "Selected calendar busy-only projection; complete member/group availability pending."
+      }
     },
     {
       "id": "C20",
@@ -322,7 +465,15 @@
       ],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/317115458214",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I18",
+          "I20"
+        ],
+        "remaining_acceptance": "Overlap failure after separately saved event; provider and approval-specific failure recovery pending."
+      }
     },
     {
       "id": "C21",
@@ -337,7 +488,14 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/317115458214",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I25"
+        ],
+        "remaining_acceptance": "Approval-required direct reservation blocked; pending request/approval lifecycle not implemented."
+      }
     },
     {
       "id": "C22",
@@ -352,7 +510,14 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/317115458214",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I25"
+        ],
+        "remaining_acceptance": "Deactivation refuses active bookings; full time/capacity reservation policy pending."
+      }
     },
     {
       "id": "C23",
@@ -367,7 +532,14 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488165",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I25"
+        ],
+        "remaining_acceptance": "Explicit check-in with 15-minute early window; missed check-in automatic release and configurable policy pending."
+      }
     },
     {
       "id": "C24",
@@ -382,7 +554,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/805497614173",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Employee departure/handover retention policy not integrated."
+      }
     },
     {
       "id": "C25",
@@ -397,7 +574,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/503649493092",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Google OAuth, pairing, sync direction and test account required."
+      }
     },
     {
       "id": "C26",
@@ -412,7 +594,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048487988",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Exchange provider/OAuth test account required."
+      }
     },
     {
       "id": "C27",
@@ -427,7 +614,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488156",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Google sync cursor and one-way provider implementation required."
+      }
     },
     {
       "id": "C28",
@@ -442,7 +634,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/391129168412",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Calendar export format, ACL and timezone tests pending."
+      }
     },
     {
       "id": "A01",
@@ -457,7 +654,15 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/465288365707",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I05",
+          "I27"
+        ],
+        "remaining_acceptance": "Internal grants; organization-wide/external policy pending."
+      }
     },
     {
       "id": "A02",
@@ -472,7 +677,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488059",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Actual email alias lifecycle/provider admin authority pending."
+      }
     },
     {
       "id": "A03",
@@ -487,7 +697,14 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488196",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J26"
+        ],
+        "remaining_acceptance": "Delegation/revoke only; public mailbox handover/removal pending."
+      }
     },
     {
       "id": "A04",
@@ -502,7 +719,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488293",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Organization external recipient policy approval/integration pending."
+      }
     },
     {
       "id": "A05",
@@ -517,7 +739,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488268",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Mail retention/deletion/restore and provider reconciliation pending."
+      }
     },
     {
       "id": "A06",
@@ -532,7 +759,14 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488483",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J24"
+        ],
+        "remaining_acceptance": "Synthetic quarantine fail-closed; real review/release and administration pending."
+      }
     },
     {
       "id": "A07",
@@ -547,7 +781,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488497",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Provider sending limits and approved policy pending."
+      }
     },
     {
       "id": "A08",
@@ -562,7 +801,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/920701241992",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Mailing-list approval and actual sending policy pending."
+      }
     },
     {
       "id": "A09",
@@ -577,7 +821,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488154",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Real provider delivery audit/monitoring pending."
+      }
     },
     {
       "id": "A10",
@@ -592,7 +841,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/924733577078",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Encrypted per-device mail cache controls pending."
+      }
     },
     {
       "id": "X01",
@@ -609,7 +863,16 @@
       "verification": "fixture subset verified; not full original/candidate equivalence",
       "implementation_tests": [
         "I06"
-      ]
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I06",
+          "I22",
+          "I23"
+        ],
+        "remaining_acceptance": "Native CAS and stale rule/move; full concurrent integrated host verification pending."
+      }
     },
     {
       "id": "X02",
@@ -630,7 +893,17 @@
       "verification": "fixture subset verified; not full original/candidate equivalence",
       "implementation_tests": [
         "I04"
-      ]
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I04",
+          "I12",
+          "I21",
+          "I28"
+        ],
+        "remaining_acceptance": "Native date/instant, DST recurrence and geometry; complete cross-platform timezone verification pending."
+      }
     },
     {
       "id": "X03",
@@ -644,7 +917,12 @@
       "runtime_limit": "No controlled original runtime proof for full scenario.",
       "candidate_sql_tests": [],
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "External Calendar cursor expiration and deletion reconciliation pending."
+      }
     },
     {
       "id": "X04",
@@ -661,7 +939,12 @@
         "T15"
       ],
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Actual provider send ambiguous acceptance/reconciliation pending."
+      }
     },
     {
       "id": "X05",
@@ -675,7 +958,18 @@
       "runtime_limit": "No controlled original runtime proof for full scenario.",
       "candidate_sql_tests": [],
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I08",
+          "J09",
+          "J15",
+          "J26",
+          "DP03"
+        ],
+        "remaining_acceptance": "Disabled account/current source ACL; OAuth and token revocation pending."
+      }
     },
     {
       "id": "X06",
@@ -689,7 +983,15 @@
       "runtime_limit": "No controlled original runtime proof for full scenario.",
       "candidate_sql_tests": [],
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "IP03",
+          "K10"
+        ],
+        "remaining_acceptance": "Read-only native Task projection; live host and full date precision pending."
+      }
     },
     {
       "id": "X07",
@@ -703,7 +1005,16 @@
       "runtime_limit": "No controlled original runtime proof for full scenario.",
       "candidate_sql_tests": [],
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "DP01",
+          "DP04",
+          "DP09"
+        ],
+        "remaining_acceptance": "Source evidence and explicit Task draft handoff; actual native creation/meeting minutes flow pending."
+      }
     },
     {
       "id": "X08",
@@ -717,7 +1028,12 @@
       "runtime_limit": "No controlled original runtime proof for full scenario.",
       "candidate_sql_tests": [],
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native offline/cross-device restart and recovery pending."
+      }
     },
     {
       "id": "X09",
@@ -744,7 +1060,22 @@
         "I05",
         "I08",
         "I09"
-      ]
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I05",
+          "I08",
+          "I22",
+          "J07",
+          "J19",
+          "J24",
+          "JP01",
+          "JP02",
+          "K09"
+        ],
+        "remaining_acceptance": "Fixture negative ACL gates; integrated live role and all routes pending."
+      }
     },
     {
       "id": "X10",
@@ -761,7 +1092,18 @@
       "verification": "fixture subset verified; not full original/candidate equivalence",
       "implementation_tests": [
         "I11"
-      ]
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I11",
+          "I21",
+          "J11",
+          "J12",
+          "DP09"
+        ],
+        "remaining_acceptance": "Fixture web multilingual/responsive sample; full desktop/keyboard parity pending."
+      }
     },
     {
       "id": "C29",
@@ -776,7 +1118,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/613888417964",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Event attendee check-in (distinct from room booking) pending."
+      }
     },
     {
       "id": "C30",
@@ -791,7 +1138,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/059854660943",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "One-to-one booking/scheduler and complete availability pending."
+      }
     },
     {
       "id": "C31",
@@ -806,7 +1158,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/044837265410",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native Meetings/meeting notes source-link and permissions pending."
+      }
     },
     {
       "id": "C32",
@@ -821,7 +1178,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/110481335099",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Document source linkage and access verification pending."
+      }
     },
     {
       "id": "C33",
@@ -836,7 +1198,15 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/092579044327",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "IP03",
+          "K10"
+        ],
+        "remaining_acceptance": "Task milestones in read-only panel; date-only precision and full timeline layout pending."
+      }
     },
     {
       "id": "C34",
@@ -851,7 +1221,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488149",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "QR room booking/check-in and expiry pending."
+      }
     },
     {
       "id": "C35",
@@ -866,7 +1241,15 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/842732822324",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I18",
+          "I25"
+        ],
+        "remaining_acceptance": "Authorized early release; QR and real room release notifications pending."
+      }
     },
     {
       "id": "A11",
@@ -881,7 +1264,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048487969",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "All-staff calendar scope/organization authorization pending."
+      }
     },
     {
       "id": "A12",
@@ -896,7 +1284,14 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488450",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I25"
+        ],
+        "remaining_acceptance": "Injected admin authority and resource grant; actual delegated admin UI/policy pending."
+      }
     },
     {
       "id": "A13",
@@ -911,7 +1306,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488151",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "QR room check-in policy pending."
+      }
     },
     {
       "id": "A14",
@@ -926,7 +1326,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488484",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Room reservation form and approval policy pending."
+      }
     },
     {
       "id": "A15",
@@ -941,7 +1346,14 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488107",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I25"
+        ],
+        "remaining_acceptance": "Active-booking deactivation guard; approved bulk reconciliation pending."
+      }
     },
     {
       "id": "A16",
@@ -956,7 +1368,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/454547055141",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "External sender warnings and provider metadata pending."
+      }
     },
     {
       "id": "A17",
@@ -971,7 +1388,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488025",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native host navigation defaults by platform/group pending."
+      }
     },
     {
       "id": "A18",
@@ -986,7 +1408,14 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048487925",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08"
+        ],
+        "remaining_acceptance": "Verified sender identity separated from login; actual DOUL Auth and aliases pending."
+      }
     },
     {
       "id": "X11",
@@ -1001,7 +1430,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/786357372479",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Actual email calendar invitation generation and delivery pending."
+      }
     },
     {
       "id": "X12",
@@ -1016,7 +1450,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/360047961573",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "External RSVP from mail and provider reconciliation pending."
+      }
     },
     {
       "id": "X13",
@@ -1031,7 +1470,12 @@
       "candidate_sql_tests": [],
       "public_reference": "https://www.larksuite.com/hc/en-US/articles/280067856732",
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Mail-event sync policy and external provider required."
+      }
     },
     {
       "id": "X14",
@@ -1045,7 +1489,12 @@
       "runtime_limit": "No controlled original runtime proof for full scenario.",
       "candidate_sql_tests": [],
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Transactional cross-provider send/event retry contract pending."
+      }
     },
     {
       "id": "X15",
@@ -1059,7 +1508,15 @@
       "runtime_limit": "No controlled original runtime proof for full scenario.",
       "candidate_sql_tests": [],
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J15",
+          "J26"
+        ],
+        "remaining_acceptance": "Delegated read revocation; offline cache revocation pending."
+      }
     },
     {
       "id": "X16",
@@ -1076,7 +1533,15 @@
         "T21"
       ],
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I18",
+          "I25"
+        ],
+        "remaining_acceptance": "Actual concurrent exclusion and release; recurring/resource approval/QR pending."
+      }
     },
     {
       "id": "U01",
@@ -1091,7 +1556,15 @@
       "verification": "fixture subset verified; not full original/candidate equivalence",
       "implementation_tests": [
         "I11"
-      ]
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I11",
+          "I21"
+        ],
+        "remaining_acceptance": "Day/week/month navigation and native grid geometry; exact original density/platform parity pending."
+      }
     },
     {
       "id": "U02",
@@ -1103,7 +1576,15 @@
       "runtime_limit": "Only the named observation; no broader feature parity asserted.",
       "candidate_sql_tests": [],
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I17",
+          "I20"
+        ],
+        "remaining_acceptance": "Availability and resource dialogs; original Rooms/Scheduler tabs pending."
+      }
     },
     {
       "id": "U03",
@@ -1115,7 +1596,14 @@
       "runtime_limit": "Only the named observation; no broader feature parity asserted.",
       "candidate_sql_tests": [],
       "implementation": "open",
-      "verification": "not implemented"
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I11"
+        ],
+        "remaining_acceptance": "Event editor create/edit; exact original dialog geometry and cancel evidence pending."
+      }
     },
     {
       "id": "U05",
@@ -1130,7 +1618,14 @@
       "verification": "fixture subset verified; not full original/candidate equivalence",
       "implementation_tests": [
         "I11"
-      ]
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I21"
+        ],
+        "remaining_acceptance": "Five fixture widths no document overflow; original full shell/platform comparison pending."
+      }
     }
   ],
   "project_integration": {
@@ -1201,5 +1696,31 @@
       "recurrence resource and reminder support",
       "native Meetings/Tasks/deliverable UI and external Calendar sync"
     ]
+  },
+  "qa_reconciliation_07": {
+    "policy": "Original reference status preserved. All mapped evidence is fixture subset, not full original equivalence. No full-completion inference from grouped tests.",
+    "counts": {
+      "fixture_subset_linked": 41,
+      "open_no_matched_fixture": 32
+    },
+    "total": 73
+  },
+  "increment_07": {
+    "status": "implemented and fixture verified subsets; milestone remains open",
+    "completed_subsets": [
+      "restricted event lifecycle and organizer transfer",
+      "all-day drag and duration editor",
+      "recurrence rule CAS and exception preservation",
+      "resource catalog, grants, check-in and release",
+      "preferences, internal grants, search and read-only Task panel"
+    ],
+    "remaining": [
+      "per-occurrence guests, booking and reminders; series split",
+      "pending room approval, QR and automatic release",
+      "external calendar subscription/sync and complete native Meetings/deliverables/Tasks host integration",
+      "remaining ledger acceptance"
+    ],
+    "module_pg_chrome_groups_passed": 28,
+    "unit_tests_passed": 90
   }
 }

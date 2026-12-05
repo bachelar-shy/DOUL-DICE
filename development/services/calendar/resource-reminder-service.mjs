@@ -20,11 +20,22 @@ export function createResourceReminderService(pool,{account,loadEvent,command,re
   resourceBusy:(actor,id,q)=>tx(async c=>{await account(c,actor);await ready(c);await resource(c,actor,id);const start=instant(q.startsAt),end=instant(q.endsAt);if(end<=start||Date.parse(end)-Date.parse(start)>31*86400000)throw bad();const {rows}=await c.query('SELECT starts_at,ends_at FROM dice_calendar.resource_bookings WHERE resource_id=$1 AND released_at IS NULL AND starts_at<$3 AND ends_at>$2 ORDER BY starts_at LIMIT 501',[id,start,end]);if(rows.length>500)throw fail(422,'Narrow range');return {busy:rows.map(x=>({startsAt:iso(x.starts_at),endsAt:iso(x.ends_at)}))}}),
   listBookings:(actor,id)=>tx(async c=>{await account(c,actor);await ready(c);await native(c,actor,id);return {bookings:(await c.query('SELECT * FROM dice_calendar.resource_bookings WHERE event_id=$1 ORDER BY id',[id])).rows.map(booking)}}),
   reserve:(actor,id,input,op)=>tx(c=>command(c,actor,op,'resource.reserve',[id,input],async key=>{
-   await ready(c);const d=object(input),x=await native(c,actor,id,true,true);await single(c,x);await resource(c,actor,d.resourceId);
+   await ready(c);const d=object(input),x=await native(c,actor,id,true,true);await single(c,x);const catalog=await resource(c,actor,d.resourceId);
+   if(catalog.approval_required===true)throw fail(422,'Approval-controlled resource; direct booking unavailable');
    if(rev(d.expectedEventRevision)!==Number(x.r.revision))throw conflict();
    let r;try{r=await one(c,'INSERT INTO dice_calendar.resource_bookings(resource_id,event_id,source_revision,actor_id,starts_at,ends_at) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',[d.resourceId,id,x.r.revision,actor,x.r.starts_at,x.r.ends_at])}catch(e){if(['23P01','23505'].includes(e.code))throw conflict();throw e}
    await record(c,actor,key,x.cal,x.r,'resource.reserved',{bookingId:r.id,resourceId:r.resource_id});return {ref:{id:r.id},value:booking(r)}
   },ref=>getBooking(c,actor,ref.id))),
+  checkIn:(actor,id,input,op)=>tx(c=>command(c,actor,op,'resource.checkin',[id,input],async key=>{
+   await ready(c);if(!(await one(c,"SELECT to_regclass('dice_calendar.resource_checkins') IS NOT NULL AS ready")).ready)throw fail(503,'Check-in unavailable');
+   const r=await one(c,'SELECT * FROM dice_calendar.resource_bookings WHERE id=$1',[uuid(id)]);if(!r)throw missing();
+   const x=await native(c,actor,r.event_id,true,true);await resource(c,actor,r.resource_id);
+   if(r.released_at||rev(input.expectedRevision)!==Number(r.revision)||x.r.state!=='confirmed')throw conflict();
+   if(!await one(c,"SELECT 1 WHERE now()>=$1::timestamptz-interval '15 minutes' AND now()<$2::timestamptz",[r.starts_at,r.ends_at]))throw fail(422,'Outside check-in window');
+   const inserted=await one(c,'INSERT INTO dice_calendar.resource_checkins(booking_id,actor_id,booking_revision) VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING *',[id,actor,r.revision]);if(!inserted)throw conflict();
+   await record(c,actor,key,x.cal,x.r,'resource.checked_in',{bookingId:id});
+   return {ref:{id},value:{bookingId:id,checkedInAt:iso(inserted.checked_in_at),bookingRevision:Number(r.revision)}}
+  },async ref=>{const r=await one(c,'SELECT * FROM dice_calendar.resource_bookings WHERE id=$1',[ref.id]);if(!r)throw missing();await native(c,actor,r.event_id,false,true);await resource(c,actor,r.resource_id);const check=await one(c,'SELECT * FROM dice_calendar.resource_checkins WHERE booking_id=$1',[ref.id]);if(!check)throw missing();return {bookingId:ref.id,checkedInAt:iso(check.checked_in_at),bookingRevision:Number(check.booking_revision)}})),
   release:(actor,id,input,op)=>tx(c=>command(c,actor,op,'resource.release',[id,input],async key=>{
    await ready(c);const r=await one(c,'SELECT * FROM dice_calendar.resource_bookings WHERE id=$1',[uuid(id)]);if(!r)throw missing();
    const x=await native(c,actor,r.event_id,true,true);

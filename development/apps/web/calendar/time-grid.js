@@ -36,3 +36,10 @@ export function moveTimed(event,day,minutes,zone,resolve){
  if(!(duration>0))throw Error('Invalid duration');
  return {allDay:false,zone:event.time.zone,startsAt,endsAt:new Date(Date.parse(startsAt)+duration).toISOString()}
 }
+
+export function moveAllDay(event,day){
+ if(!event||event.kind==='busy'||!event.time.allDay||!(event.canEdit||event.canEditOccurrence)||!/^\d{4}-\d{2}-\d{2}$/.test(day))throw Error('Move not permitted');
+ const start=Date.parse(day+'T00:00:00Z'),length=Date.parse(event.time.endDateExclusive+'T00:00:00Z')-Date.parse(event.time.startDate+'T00:00:00Z');
+ if(!Number.isFinite(start)||new Date(start).toISOString().slice(0,10)!==day||!(length>0))throw Error('Invalid day');
+ return {...event.time,startDate:day,endDateExclusive:new Date(start+length).toISOString().slice(0,10)}
+}

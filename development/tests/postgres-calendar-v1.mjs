@@ -4,6 +4,7 @@ import {randomBytes,randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {readFile} from 'node:fs/promises';
 import {promisify} from 'node:util';
+import {createResourceAdmin} from '../services/calendar/resource-admin.mjs';
 import {createPostgresCalendar} from '../services/calendar/postgres-calendar.mjs';
 import {calendarRoute} from '../services/calendar/routes.mjs';
 import {withModuleBrowser} from './browser-calendar-fixture.mjs';
@@ -24,7 +25,7 @@ try{
  for(const f of ['compatibility-schema-v15','core-schema-v16','workspace-schema-v17','stream-notify-v18','meetings-schema-v1','tasks-schema-v1','tasks-schema-v2','tasks-schema-v3','tasks-schema-v4','calendar-schema-v1'])await schema(f);
  for(const [id,role] of [[a,'member'],[b,'member'],[d,'super_admin'],[f,'member']]){await pool.query('INSERT INTO public.users(id,name) VALUES($1,$1)',[id]);await pool.query('INSERT INTO public.employee_profiles(user_id,role) VALUES($1,$2)',[id,role])}
  const rolePassword=randomBytes(24).toString('hex');await pool.query("CREATE ROLE dice_calendar_runtime LOGIN PASSWORD '"+rolePassword+"'");
- await schema('calendar-runtime-grants');await schema('calendar-recurrence-v1');await pool.query('CREATE EXTENSION btree_gist');await schema('calendar-resources-reminders-v1');rolePool=new Pool({...config,user:'dice_calendar_runtime',password:rolePassword});rolePool.on('error',()=>{});
+ await schema('calendar-runtime-grants');await schema('calendar-recurrence-v1');await pool.query('CREATE EXTENSION btree_gist');await schema('calendar-resources-reminders-v1');await schema('calendar-recurrence-rule-updates-v1');await schema('calendar-resource-admin-v1');await schema('calendar-preferences-transfer-v1');rolePool=new Pool({...config,user:'dice_calendar_runtime',password:rolePassword});rolePool.on('error',()=>{});
  const s=createPostgresCalendar(rolePool);assert.equal(await s.ready(),true);
  await assert.rejects(rolePool.query("UPDATE public.employee_profiles SET enabled=0"),{code:'42501'});
  await assert.rejects(rolePool.query("DELETE FROM dice_calendar.events"),{code:'42501'});
@@ -204,5 +205,83 @@ try{
   for(const width of [1788,1400,1200,1000,720]){await page.setViewportSize({width,height:653});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));const tops=await page.locator('.dc-time-track').evaluateAll(xs=>xs.map(x=>Math.round(x.getBoundingClientRect().top)));assert.equal(new Set(tops).size,1)}
  });
  pass('I21 Chrome time grid overlapping lanes, drag confirmation, persisted time and responsive window');
+ const own1=await s.createCalendar(a,{name:'Lifecycle source',zone:'Asia/Bangkok'},randomUUID()),own2=await s.createCalendar(a,{name:'Lifecycle destination',zone:'Asia/Bangkok'},randomUUID());
+ const privateEvent=await s.createEvent(a,own1.id,{title:'Lifecycle private source',visibility:'private',time:timed},randomUUID());
+ const duplicateInput={calendarId:own2.id,expectedRevision:1,confirmScope:true},dupOp=randomUUID();
+ const copy=await s.duplicateEvent(a,privateEvent.id,duplicateInput,dupOp);
+ assert.notEqual(copy.id,privateEvent.id);assert.equal(copy.visibility,'private');assert.deepEqual(copy.attendees,[]);assert.equal((await s.duplicateEvent(a,privateEvent.id,duplicateInput,dupOp)).id,copy.id);
+ await rejects(s.duplicateEvent(b,privateEvent.id,duplicateInput,randomUUID()),404);
+ const lifecycleMoved=await s.moveCalendar(a,privateEvent.id,{calendarId:own2.id,expectedRevision:1},randomUUID());assert.equal(lifecycleMoved.id,privateEvent.id);assert.equal(lifecycleMoved.revision,2);assert.equal(lifecycleMoved.calendarId,own2.id);
+ await rejects(s.moveCalendar(a,privateEvent.id,{calendarId:own1.id,expectedRevision:1},randomUUID()),409);
+ const search=await s.searchEvents(a,{...range,query:'Lifecycle private source',calendarIds:[own2.id]});assert.equal(search.events.length,2);
+ assert.deepEqual((await s.searchEvents(b,{...range,query:'Lifecycle private source',calendarIds:[own2.id]})).events,[]);
+ pass('I22 native duplicate and restricted move, immutable source identity, search ACL');
+ const repeat=await s.createEvent(a,own1.id,{title:'Fixture editable series',time:timed},randomUUID());
+ await s.recurrence.create(a,repeat.id,{expectedRevision:1,rule:{frequency:'daily',count:4}},randomUUID());
+ await s.recurrence.exception(a,repeat.id,'2026-12-07',{state:'cancelled',expectedRevision:0,expectedSeriesRevision:1,expectedEventRevision:1},randomUUID());
+ const changed=await s.recurrence.update(a,repeat.id,{expectedSeriesRevision:1,expectedEventRevision:1,rule:{frequency:'daily',count:5}},randomUUID());assert.equal(changed.revision,2);
+ await rejects(s.recurrence.update(a,repeat.id,{expectedSeriesRevision:2,expectedEventRevision:1,rule:{frequency:'weekly',count:2}},randomUUID()),422);
+ assert.equal((await s.recurrence.get(a,repeat.id)).exceptions[0].state,'cancelled');
+ await rejects(s.recurrence.update(a,repeat.id,{expectedSeriesRevision:1,expectedEventRevision:1,rule:{frequency:'daily',count:6}},randomUUID()),409);
+ pass('I23 series rule revisions and exception preservation');
+ await withModuleBrowser({actor:a,route:x=>calendarRoute(s,x)},async(page,base)=>{
+  await page.goto(base);await page.getByRole('button',{name:'Search events',exact:true}).click();
+  await page.getByRole('searchbox',{name:'Search events'}).fill('Lifecycle private source');await page.locator('dialog').getByRole('button',{name:'Search events',exact:true}).click();
+  await page.locator('dialog').getByRole('button',{name:'Lifecycle private source',exact:true}).first().waitFor();assert.equal(await page.locator('dialog').getByRole('button',{name:'Lifecycle private source',exact:true}).count(),2);
+  await page.locator('dialog').getByRole('button',{name:'Close',exact:true}).click();
+  await page.getByRole('button',{name:/Fixture editable series/}).first().click();await page.getByRole('button',{name:'Edit repeat rule',exact:true}).click();
+  await page.getByRole('spinbutton',{name:'Repeat count',exact:true}).fill('6');await page.getByRole('button',{name:'Save',exact:true}).click();await page.locator('dialog').waitFor({state:'hidden'});assert.equal((await s.recurrence.get(a,repeat.id)).rule.count,6)
+ });
+ pass('I24 Chrome calendar search and rule update');
+ const catalogAdmin=createResourceAdmin(pool,{authorizeAdmin:async(c,actor)=>!!(await c.query("SELECT 1 FROM public.employee_profiles WHERE user_id=$1 AND role='super_admin'",[actor])).rows.length});
+ await rejects(catalogAdmin.list(a),403);
+ const catalogInput={name:'Approval fixture',kind:'room',capacity:12,active:true,approvalRequired:true,expectedRevision:0};
+ const adminOp=randomUUID(),catalogRoom=await catalogAdmin.set(d,null,catalogInput,adminOp);
+ assert.equal((await catalogAdmin.set(d,null,catalogInput,adminOp)).id,catalogRoom.id);
+ const grant=await catalogAdmin.setGrant(d,catalogRoom.id,a,{enabled:true,expectedResourceRevision:1},randomUUID());
+ await rejects(s.resources.reserve(a,privateEvent.id,{resourceId:catalogRoom.id,expectedEventRevision:2},randomUUID()),422);
+ const policy=await catalogAdmin.set(d,catalogRoom.id,{...catalogInput,approvalRequired:false,expectedRevision:grant.resourceRevision},randomUUID());
+ const checkNow=Date.now(),checkEvent=await s.createEvent(a,own2.id,{title:'Fixture check-in',time:{allDay:false,zone:'Asia/Bangkok',startsAt:new Date(checkNow-60000).toISOString(),endsAt:new Date(checkNow+1800000).toISOString()}},randomUUID());
+ const booked=await s.resources.reserve(a,checkEvent.id,{resourceId:catalogRoom.id,expectedEventRevision:1},randomUUID());
+ await rejects(catalogAdmin.set(d,catalogRoom.id,{...catalogInput,active:false,expectedRevision:policy.revision},randomUUID()),422);
+ const checkOp=randomUUID(),check=await s.resources.checkIn(a,booked.id,{expectedRevision:1},checkOp);assert.equal(check.bookingId,booked.id);assert.deepEqual(await s.resources.checkIn(a,booked.id,{expectedRevision:1},checkOp),check);
+ await rejects(s.resources.checkIn(a,booked.id,{expectedRevision:1},randomUUID()),409);
+ await s.resources.release(a,booked.id,{expectedRevision:1},randomUUID());
+ const inactive=await catalogAdmin.set(d,catalogRoom.id,{...catalogInput,active:false,expectedRevision:policy.revision},randomUUID());assert.equal(inactive.active,false);
+ assert.ok(!(await s.resources.listResources(a)).resources.some(x=>x.id===catalogRoom.id));
+ pass('I25 explicit admin authority, catalog revisions, approval guard, check-in and early release');
+ const prefs=await s.setViewPreferences(a,{zone:'Asia/Seoul',defaultView:'week',expectedRevision:0},randomUUID());assert.equal(prefs.zone,'Asia/Seoul');assert.equal((await s.getViewPreferences(b)).revision,0);
+ assert.equal((await s.getEvent(a,privateEvent.id)).time.startsAt,'2026-12-06T02:00:00.000Z');
+ await rejects(s.setViewPreferences(a,{zone:'UTC',defaultView:'day',expectedRevision:0},randomUUID()),409);
+ await s.setViewPreferences(a,{zone:'Asia/Bangkok',defaultView:'week',expectedRevision:1},randomUUID());
+ const transferEvent=await s.createEvent(a,own1.id,{title:'Fixture organizer transfer',time:timed,attendees:[{userId:b,role:'required'}]},randomUUID());
+ const pending=await s.requestTransfer(a,transferEvent.id,{expectedRevision:1,userId:b},randomUUID());
+ await rejects(s.resolveTransfer(a,pending.id,{state:'accepted',expectedRevision:1},randomUUID()),409);
+ const accepted=await s.resolveTransfer(b,pending.id,{state:'accepted',expectedRevision:1},randomUUID());assert.equal(accepted.state,'accepted');
+ assert.equal((await s.getEvent(b,transferEvent.id)).organizerId,b);assert.equal((await s.getEvent(a,transferEvent.id)).revision,2);
+ assert.equal((await s.listTransfers(b,transferEvent.id)).transfers[0].id,pending.id);
+ await rejects(s.listTransfers(f,transferEvent.id),404);
+ await s.setGrant(a,own1.id,b,{permission:'detail',expectedRevision:0},randomUUID());
+ assert.equal((await s.listGrants(a,own1.id)).grants[0].permission,'detail');await rejects(s.listGrants(b,own1.id),403);
+ pass('I26 persistent personal timezone/view, recipient-accepted organizer transfer, native grants and private scope');
+ await withModuleBrowser({actor:a,route:x=>calendarRoute(s,x)},async(page,base)=>{
+  await page.goto(base);await page.getByRole('button',{name:'Display preferences',exact:true}).click();await page.getByLabel('Display time zone',{exact:true}).fill('Asia/Seoul');await page.getByRole('button',{name:'Save',exact:true}).click();await page.locator('dialog').waitFor({state:'hidden'});assert.equal((await s.getViewPreferences(a)).zone,'Asia/Seoul');
+  await page.getByRole('button',{name:'Sharing permissions · Lifecycle source',exact:true}).click();await page.getByRole('button',{name:b+' · detail',exact:true}).click();await page.getByLabel('Permission',{exact:true}).selectOption('busy');await page.getByRole('button',{name:'Save',exact:true}).click();await page.locator('dialog').waitFor({state:'hidden'});assert.equal((await s.listGrants(a,own1.id)).grants[0].permission,'busy');
+ });
+ pass('I27 Chrome display preferences and internal calendar sharing permission edit');
+ const vp=await s.getViewPreferences(a);await s.setViewPreferences(a,{zone:'Asia/Bangkok',defaultView:'week',expectedRevision:vp.revision},randomUUID());
+ const allDayMove=await s.createEvent(a,own2.id,{title:'Fixture all-day move',time:{allDay:true,zone:'Asia/Bangkok',startDate:'2026-12-04',endDateExclusive:'2026-12-05'}},randomUUID());
+ await withModuleBrowser({actor:a,route:x=>calendarRoute(s,x)},async(page,base)=>{
+  await page.goto(base);const source=page.getByRole('button',{name:/Fixture all-day move/});await source.waitFor();
+  assert.equal(await source.getAttribute('draggable'),'true');
+  await source.dragTo(page.locator('.dc-day[data-date="2026-12-06"] .dc-all-day'));
+  await page.getByRole('heading',{name:'Confirm event move',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Save',exact:true}).click();await page.locator('dialog').waitFor({state:'hidden'});
+  assert.equal((await s.getEvent(a,allDayMove.id)).time.startDate,'2026-12-06');
+  await page.getByRole('button',{name:/Fixture all-day move/}).click();await page.getByRole('button',{name:'Change duration',exact:true}).click();
+  await page.locator('dialog[open]').getByLabel('End (exclusive)',{exact:true}).fill('2026-12-08');await page.locator('dialog[open]').getByRole('button',{name:'Save',exact:true}).click();await page.locator('dialog').waitFor({state:'hidden'});
+  assert.equal((await s.getEvent(a,allDayMove.id)).time.endDateExclusive,'2026-12-08')
+ });
+ pass('I28 Chrome all-day drag, preserved duration and explicit duration editor');
  console.log('CALENDAR_FIXTURE_OK')
 }finally{if(rolePool)await rolePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}
