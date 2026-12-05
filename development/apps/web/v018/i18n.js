@@ -1,6 +1,26 @@
 // All visible interface labels (not user messages) use this local dictionary.
 // Language/theme preferences belong to this browser; no third-party translation.
 const translations={
+ "Task note for AI review":["\uc778\uacf5\uc9c0\ub2a5 \ubd84\uc11d\uc6a9 \uc5c5\ubb34 \uba54\ubaa8", "Ghi ch\u00fa c\u00f4ng vi\u1ec7c cho AI"],
+ "Analyze draft":["\uc5c5\ubb34 \ucd08\uc548 \ubd84\uc11d", "Ph\u00e2n t\u00edch b\u1ea3n nh\u00e1p"],
+ "Analyzing draft":["\ucd08\uc548 \ubd84\uc11d \uc911", "\u0110ang ph\u00e2n t\u00edch b\u1ea3n nh\u00e1p"],
+ "Review all proposed fields before creating":["\ub4f1\ub85d \uc804 \uc81c\uc548\ub41c \ubaa8\ub4e0 \ud56d\ubaa9\uc744 \ud655\uc778\ud558\uc138\uc694", "Ki\u1ec3m tra m\u1ecdi tr\u01b0\u1eddng tr\u01b0\u1edbc khi t\u1ea1o"],
+ "No new task proposal":["\uc0c8 \uc5c5\ubb34 \uc81c\uc548 \uc5c6\uc74c", "Kh\u00f4ng c\u00f3 \u0111\u1ec1 xu\u1ea5t m\u1edbi"],
+ "Existing task changes require manual review":["\uae30\uc874 \uc5c5\ubb34 \ubcc0\uacbd\uc740 \uc218\ub3d9 \ud655\uc778\uc774 \ud544\uc694\ud569\ub2c8\ub2e4", "Thay \u0111\u1ed5i c\u00f4ng vi\u1ec7c c\u0169 c\u1ea7n ki\u1ec3m tra th\u1ee7 c\u00f4ng"],
+ "Task draft analysis unavailable":["\uc5c5\ubb34 \ucd08\uc548 \ubd84\uc11d \uc0ac\uc6a9 \ubd88\uac00", "Kh\u00f4ng th\u1ec3 ph\u00e2n t\u00edch b\u1ea3n nh\u00e1p"],
+
+ "Source access unavailable":["\uc6d0\ubcf8 \uc811\uadfc \uad8c\ud55c \uc5c6\uc74c", "Kh\u00f4ng c\u00f3 quy\u1ec1n truy c\u1eadp ngu\u1ed3n"],
+ "View current message":["\ud604\uc7ac \uba54\uc2dc\uc9c0 \ubcf4\uae30", "Xem tin nh\u1eafn hi\u1ec7n t\u1ea1i"],
+ "Source message has changed":["\uc6d0\ubcf8 \uba54\uc2dc\uc9c0\uac00 \uc218\uc815\ub428", "Tin nh\u1eafn ngu\u1ed3n \u0111\u00e3 thay \u0111\u1ed5i"],
+ "Project summary only":["\ud504\ub85c\uc81d\ud2b8 \uc694\uc57d\ub9cc \ud45c\uc2dc", "Ch\u1ec9 hi\u1ec3n th\u1ecb t\u00f3m t\u1eaft d\u1ef1 \u00e1n"],
+ "Filters apply to this page":["\ud604\uc7ac \ud398\uc774\uc9c0\uc5d0 \ud544\ud130 \uc801\uc6a9", "B\u1ed9 l\u1ecdc \u00e1p d\u1ee5ng cho trang n\u00e0y"],
+ "Task event edit_task":["\uc5c5\ubb34 \uc218\uc815", "S\u1eeda c\u00f4ng vi\u1ec7c"],
+ "Task event done":["\uc5c5\ubb34 \uc644\ub8cc", "Ho\u00e0n th\u00e0nh"],
+ "Task event reopen":["\uc5c5\ubb34 \uc7ac\uac1c", "M\u1edf l\u1ea1i"],
+ "Task event priority_set":["\uc6b0\uc120\uc21c\uc704 \ubcc0\uacbd", "\u0110\u1ed5i \u01b0u ti\u00ean"],
+ "Task event plan_set":["\uacc4\ud68d\uc77c \ubcc0\uacbd", "\u0110\u1ed5i ng\u00e0y k\u1ebf ho\u1ea1ch"],
+ "Task event extend":["\uae30\ud55c \ubcc0\uacbd", "\u0110\u1ed5i h\u1ea1n"],
+
  "Stop recurrence":["\ubc18\ubcf5 \uaddc\uce59 \uc885\ub8cc", "D\u1eebng quy t\u1eafc l\u1eb7p"],
  "Recurrence mode":["\ubc18\ubcf5 \ubc29\uc2dd", "Ch\u1ebf \u0111\u1ed9 l\u1eb7p"],
  "Recurring rule":["\ubc18\ubcf5 \uaddc\uce59", "Quy t\u1eafc l\u1eb7p"],

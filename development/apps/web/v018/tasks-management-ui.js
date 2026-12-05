@@ -1,10 +1,10 @@
 // Native management actions preserve the existing Task engine's permissions,
 // revisions, reasons, and two-stage deletion; no direct mutation in the UI.
-let taskArchivePage=1,taskDeletedPage=1,taskManagementSubmit=null;
+let taskArchivePage=1,taskDeletedPage=1,taskActivePage=1,taskManagementSubmit=null;
 let taskKindFilter='all',taskSort='due',taskCompact=false;
 const taskReasonValues=['\uc5c5\ubb34\ub7c9 \ucd08\uacfc','\uae34\uae09 \uc5c5\ubb34 \uc6b0\uc120','\uc790\ub8cc\u00b7\ud68c\uc2e0 \ub300\uae30','\uc0c1\uae09\uc790 \uac80\ud1a0 \ub300\uae30','\uc5c5\ubb34 \ubcc0\uacbd','\uae30\ud0c0'];
 const taskReasonLabels=['Workload exceeded','Urgent work first','Awaiting materials or reply','Awaiting review','Scope changed','Other reason'];
-function taskViewQuery(){return new URLSearchParams({archive:'1',deleted:'1',period:'all',page:String(taskArchivePage),deleted_page:String(taskDeletedPage)}).toString()}
+function taskViewQuery(){return new URLSearchParams({archive:'1',deleted:'1',period:'all',page:String(taskArchivePage),deleted_page:String(taskDeletedPage),active_page:String(taskActivePage)}).toString()}
 function taskField(label,{name,type='text',value='',required=false,maxLength,options,disabled=false,min,max}={}){
  const wrap=document.createElement('label');wrap.className='form-field';wrap.append(textNode('span','',t(label)));
  const el=document.createElement(options?'select':type==='textarea'?'textarea':'input');if(!options&&type!=='textarea')el.type=type;
@@ -12,7 +12,7 @@ function taskField(label,{name,type='text',value='',required=false,maxLength,opt
  el.name=name;el.required=required;el.disabled=disabled;if(maxLength)el.maxLength=maxLength;if(min!==undefined)el.min=min;if(max!==undefined)el.max=max;
  if(type==='checkbox')el.checked=!!value;else el.value=value??'';wrap.append(el);return wrap;
 }
-function taskLocal(value){return typeof value==='string'?value.slice(0,16):''}
+function taskLocal(value){if(typeof value!=='string')return '';if(taskView?.native&&/(Z|[+-]\d\d:\d\d)$/.test(value))return new Date(+new Date(value)+7*3600000).toISOString().slice(0,16);return value.slice(0,16)}
 function taskEditData(row){return {id:row.id,expected_revision:row.revision}}
 function taskDialog(title,fields,submit,{label='Save',note}={}){
  const dialog=$('task-manage-dialog');if(dialog.open||taskBusy)return;
@@ -56,7 +56,7 @@ function openTaskHistory(row){
  // A fresh, authorized detail read rather than the list's filtered event slice.
  void api('/api/tasks/detail?id='+encodeURIComponent(row.id)).then(data=>{
   if(!$('task-manage-dialog').open||$('task-manage-title').textContent!==t('Task history'))return;
-  const list=$('task-manage-fields');list.replaceChildren();for(const event of data.events||[]){const line=document.createElement('div');line.className='task-history-line';line.append(textNode('strong','',t('Task event '+event.kind)),textNode('span','note',taskDate(event.at||event.created||event.time)),textNode('span','note',[event.title,event.reason,event.old&&event.new?taskDate(event.old)+' -> '+taskDate(event.new):''].filter(Boolean).join(' / ')));list.append(line)}
+  const list=$('task-manage-fields');list.replaceChildren();for(const event of data.events||[]){const line=document.createElement('div');line.className='task-history-line';line.append(textNode('strong','',t('Task event '+event.kind)),textNode('span','note',taskDate(event.at||event.created||event.time)),textNode('span','note',[event.title,event.reason||event.details?.reason,event.old&&event.new?taskDate(event.old)+' -> '+taskDate(event.new):''].filter(Boolean).join(' / ')));list.append(line)}
   if(!list.childNodes.length)list.append(textNode('p','note',t('No history')));
  }).catch(taskDialogError);
 }
@@ -72,8 +72,8 @@ function renderTaskManagement(row,detail){
   if(row.task_type==='followup')actions.append(taskButton('Recheck task',()=>openTaskLifecycle(row,'recheck')));
   else if(!linked)actions.append(taskButton('Change deadline',()=>openTaskLifecycle(row,'extend')));
   if(!linked)actions.append(taskButton('Change type',()=>openTaskClassify(row)));
-  if(!linked&&!row.assigned_by)actions.append(taskButton('Create recurring tasks',()=>openTaskRecurrence(row)));
-  actions.append(taskButton('Save template',()=>taskDialog('Save template',[taskField('Template name',{name:'name',required:true,maxLength:60})],async ({name})=>{await taskMutate('template_save',{task_id:row.id,name})})));
+  if(!linked&&!row.assigned_by&&(!taskView.native||!row.source_linked))actions.append(taskButton('Create recurring tasks',()=>openTaskRecurrence(row)));
+  if(!taskView.native||(!linked&&!row.source_linked))actions.append(taskButton('Save template',()=>taskDialog('Save template',[taskField('Template name',{name:'name',required:true,maxLength:60})],async ({name})=>{await taskMutate('template_save',{task_id:row.id,name})})));
   const fields=document.createElement('div');fields.className='task-inline-fields';
   const priority=taskField('Priority',{name:'priority',value:row.task_priority||'normal',options:[['high','High'],['normal','Normal'],['low','Low']]});priority.querySelector('select').onchange=e=>taskChange('priority_set',{...taskEditData(row),priority:e.target.value});
   const plan=taskField('Planned date',{name:'planned_on',type:'date',value:row.planned_on||''});plan.querySelector('input').onchange=e=>taskChange('plan_set',{...taskEditData(row),planned_on:e.target.value||null});
@@ -85,9 +85,9 @@ function renderTaskManagement(row,detail){
 function renderTaskPaging(){
  let pager=$('tasks-pager');if(!pager){pager=document.createElement('div');pager.id='tasks-pager';$('tasks-list-pane').append(pager)}
  pager.replaceChildren();
- const data=taskFilter==='completed'?taskView.archive:taskFilter==='deleted'?taskView.deleted_history:null;if(!data||data.pages<=1)return;
- const move=delta=>{if(taskBusy)return;if(taskFilter==='completed')taskArchivePage=Math.max(1,data.page+delta);else taskDeletedPage=Math.max(1,data.page+delta);taskSelected=null;void loadTaskView()};
- const prev=taskButton('Previous page',()=>move(-1)),next=taskButton('Next page',()=>move(1));prev.disabled=data.page<=1;next.disabled=data.page>=data.pages;pager.append(prev,textNode('span','note',data.page+' / '+data.pages),next)
+ const data=taskFilter==='completed'?taskView.archive:taskFilter==='deleted'?taskView.deleted_history:taskView.native?taskView.active_page:null;if(!data||data.pages<=1)return;
+ const move=delta=>{if(taskBusy)return;if(taskFilter==='completed')taskArchivePage=Math.max(1,data.page+delta);else if(taskFilter==='deleted')taskDeletedPage=Math.max(1,data.page+delta);else taskActivePage=Math.max(1,data.page+delta);taskSelected=null;void loadTaskView()};
+ const prev=taskButton('Previous page',()=>move(-1)),next=taskButton('Next page',()=>move(1));prev.disabled=data.page<=1;next.disabled=data.page>=data.pages;pager.append(prev,textNode('span','note',data.page+' / '+data.pages),next);if(taskView.native)pager.append(textNode('span','note',t('Filters apply to this page')))
 }
 function renderTaskProjects(projects){
  const favorites=new Set(taskView.favorite_projects||[]);
@@ -156,7 +156,7 @@ function renderTaskCalendar(rows){
  calendar.append(header,grid);if(taskCalendarDate)calendar.append(taskButton('Clear date',()=>{taskCalendarDate='';renderTaskView()}));
 }
 function openTaskRecurrence(row){
- const fields=[taskField('Recurrence mode',{name:'mode',value:'batch',options:[['batch','Create recurring tasks'],['rule','Recurring rule']]}),taskField('First deadline',{name:'first_due',type:'datetime-local',required:true}),taskField('Frequency',{name:'frequency',value:'weekly',options:[['daily','Daily'],['weekly','Weekly'],['monthly','Monthly']]}),taskField('Occurrences',{name:'count',type:'number',value:'3',min:2,max:12,required:true}),taskField('Last deadline',{name:'last_due',type:'datetime-local'})];
+ const fields=[taskField('Recurrence mode',{name:'mode',value:'batch',options:taskView.native?[['batch','Create recurring tasks']]:[['batch','Create recurring tasks'],['rule','Recurring rule']]}),taskField('First deadline',{name:'first_due',type:'datetime-local',required:true}),taskField('Frequency',{name:'frequency',value:'weekly',options:[['daily','Daily'],['weekly','Weekly'],['monthly','Monthly']]}),taskField('Occurrences',{name:'count',type:'number',value:'3',min:2,max:12,required:true}),taskField('Last deadline',{name:'last_due',type:'datetime-local'})];
  const preview=document.createElement('div');preview.id='task-recurrence-preview';preview.setAttribute('aria-live','polite');
  let confirmed=null,request=crypto.randomUUID();
  const previewData=values=>({source_id:row.id,expected_revision:row.revision,first_due:values.first_due,frequency:values.frequency,...(values.mode==='rule'?{last_due:values.last_due}:{count:Number(values.count)}),mode:values.mode});

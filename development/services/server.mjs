@@ -212,7 +212,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
         if(coreRoutes){let ready=false;try{ready=await postgresCore.health()}catch{}json(res,ready?200:503,{service:'dice',mode:postgresPasswordIdentity?'loopback-postgres-password-pilot':'loopback-postgres-core-fixture',version:release,database:ready});return;}
         json(res,200,{service:'dice',mode:'loopback-'+mode,version:release,database:db.prepare('SELECT 1 AS ok').get().ok===1});return;
       }
-      if(method==='GET'&&url.pathname==='/api/info'){json(res,200,{mode,version:release,chat_list_sync:syncChatList,profile_directory:extendedProfiles,password_login:mode==='pilot'||fixturePasswords&&!!hasPasswordUsers.get(),...(meetingService?{meetings:true}:{}),...(taskPreview?{tasks_preview:true}:{}),...(nativeTasks?{tasks_native_api:true}:{}),...(oidcPreview?{oidc_preview:true}:{}),backend:coreRoutes?(postgresPasswordIdentity?'postgres-password-pilot':'postgres-core-fixture'):postgresWorkspace?'hybrid-workspace-fixture':'sqlite'});return;}
+      if(method==='GET'&&url.pathname==='/api/info'){json(res,200,{mode,version:release,chat_list_sync:syncChatList,profile_directory:extendedProfiles,password_login:mode==='pilot'||fixturePasswords&&!!hasPasswordUsers.get(),...(meetingService?{meetings:true}:{}),...(taskPreview?{tasks_preview:true}:{}),...(nativeTasks?{tasks_native_api:true,tasks_native_drafts:nativeTasks.draftEnabled===true}:{}),...(oidcPreview?{oidc_preview:true}:{}),backend:coreRoutes?(postgresPasswordIdentity?'postgres-password-pilot':'postgres-core-fixture'):postgresWorkspace?'hybrid-workspace-fixture':'sqlite'});return;}
       if(method==='POST'&&url.pathname==='/api/dev/login'){
         json(res,200,identity.fixtureLogin(await body(req)));return;
       }
@@ -239,6 +239,11 @@ export function createDice({database, port=0, mode='fixture',translationProvider
         json(res,200,identity.logout(req,url.pathname.endsWith('logout-all')));return;
       }
       const id=identity.user(req);req.diceUser=id;await enforcePilotSession(req);
+      if(nativeTasks&&method==='GET'&&url.pathname==='/api/me'){
+        await postgresCore.authorize(id);const me=await postgresCore.domainAdmin.me(id,true);
+        if(me.role==='super_admin')me.capabilities=[...me.capabilities,'tasks_admin'];
+        json(res,200,me);return;
+      }
       if(nativeTasks&&(url.pathname.startsWith('/api/tasks/')||url.pathname.startsWith('/api/admin/tasks/'))){
         await postgresCore.authorize(id);
         const result=await nativeTasksRoute(nativeTasks,{actor:id,method,url,body:()=>body(req,32768)});

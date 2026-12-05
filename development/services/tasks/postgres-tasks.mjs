@@ -3,6 +3,10 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {withPgTransaction} from '../postgres-workspace.mjs';
 import {authorizeTaskSource} from '../postgres-messages.mjs';
+import {nativeView,taskSources,maskTask} from './native-view.mjs';
+import {preferenceOperations,mutatePreference,prepareDelete,consumeDelete} from './task-preferences.mjs';
+import {recurrenceDates} from './recurrence-dates.mjs';
+import {createTaskDraftAnalyzer} from './task-drafts.mjs';
 
 const fail=(status,message)=>Object.assign(Error(message),{status});
 const bad=()=>fail(400,'Invalid task request');
@@ -58,6 +62,7 @@ async function item(c,id,actor,{write=false,allowDeleted=false,participant=true}
  const {rows:[a]}=await c.query('SELECT * FROM dice_tasks.assignments WHERE item_id=$1'+(write?' FOR UPDATE':''),[r.id]);
  // Only owner/requester may read full records. Project colleagues get summary-only list.
  if(r.owner_id!==actor&&(!participant||a?.requester_id!==actor))throw missing();
+ if(write&&(await taskSources(c,r.id,actor)).restricted)throw denied();
  return {...r,assignment:a||null}
 }
 async function deadlineEvent(c,id,actor,kind,due,assignmentId=null,reason=null){
@@ -102,12 +107,10 @@ async function fullItem(c,row,actor,now){
  const {rows:comments}=await c.query('SELECT c.id,c.author_id,u.name AS author_name,c.body AS text,c.created_at FROM dice_tasks.comments c JOIN public.users u ON u.id=c.author_id WHERE c.item_id=$1 ORDER BY c.created_at,c.id LIMIT 200',[row.id]);
  const {rows:events}=await c.query('SELECT kind,revision,actor_id,details,recorded_at AS at FROM dice_tasks.events WHERE item_id=$1 ORDER BY revision DESC LIMIT 200',[row.id]);
  const {rows:deadlines}=await c.query('SELECT id,kind,due_at,actor_id,reason,created_at FROM dice_tasks.deadline_events WHERE item_id=$1 ORDER BY id',[row.id]);
- const {rows:links}=await c.query('SELECT room_id,message_id,edit_revision FROM dice_tasks.message_links WHERE item_id=$1 ORDER BY linked_at,message_id',[row.id]);const sources=[];
- for(const l of links){
-  try{await authorizeTaskSource(c,l.room_id,actor,l.message_id);sources.push({roomId:l.room_id,messageId:l.message_id,revision:num(l.edit_revision??0)})}
-  catch(e){if(![403,404,409].includes(e.status))throw e}
- }
- return {task:out,assignment:assignmentDto(row.assignment,row),subtasks,comments,events,deadlines,sources}
+ const source=await taskSources(c,row.id,actor);
+ const assignment=assignmentDto(row.assignment,row);
+ if(source.restricted)return {task:maskTask(out),assignment:assignment?{...assignment,proposal_note:null}:null,subtasks:[],comments:[],events:[],deadlines:deadlines.map(({reason,...d})=>d),sources:[]};
+ return {task:{...out,delete_reason:row.delete_reason,source_linked:source.linked},assignment,subtasks,comments,events,deadlines,sources:source.sources}
 }
 function sources(raw){
  if(raw===undefined)return [];
@@ -116,11 +119,14 @@ function sources(raw){
  if(new Set(links.map(x=>x.messageId)).size!==links.length||new Set(links.map(x=>x.roomId)).size>1)throw bad();return links
 }
 const admin=actor=>{if(actor.role!=='super_admin')throw denied()};
-export function createPostgresTasks(pool,{clock=()=>new Date()}={}){
+export function createPostgresTasks(pool,{clock=()=>new Date(),draftProvider=null}={}){
  if(!pool||typeof pool.connect!=='function')throw Error('PostgreSQL pool required');
  const transaction=fn=>withPgTransaction(pool,fn,{isolation:'SERIALIZABLE'});
- return Object.freeze({
-  async ready(){const {rows:[r]}=await pool.query("SELECT to_regclass('dice_tasks.schema_version') IS NOT NULL AS exists");if(!r?.exists)return false;return (await pool.query('SELECT version FROM dice_tasks.schema_version')).rows[0]?.version===1},
+ let service;const analyzer=createTaskDraftAnalyzer({provider:draftProvider,catalog:actor=>service.catalog(actor),clock});
+ service=Object.freeze({
+  draftEnabled:!!analyzer,
+  async analyzeDraft(actor,data){if(!analyzer)throw fail(404,'Not found');return analyzer(actor,data)},
+  async ready(){const {rows:[r]}=await pool.query("SELECT to_regclass('dice_tasks.schema_version') IS NOT NULL AS exists");if(!r?.exists)return false;return (await pool.query('SELECT version FROM dice_tasks.schema_version ORDER BY version')).rows.map(x=>x.version).join(',')==='1,2'},
   async catalog(actor){return transaction(async c=>{
    const me=await account(c,actor);
    const {rows:categories}=await c.query('SELECT cat.id,cat.name,cat.project_id FROM dice_tasks.categories cat LEFT JOIN dice_tasks.projects p ON p.id=cat.project_id WHERE cat.enabled AND (cat.project_id IS NULL OR (p.archived_at IS NULL AND EXISTS(SELECT 1 FROM dice_tasks.project_members m WHERE m.project_id=p.id AND m.user_id=$1))) ORDER BY cat.name,cat.id',[actor]);
@@ -129,9 +135,27 @@ export function createPostgresTasks(pool,{clock=()=>new Date()}={}){
   async list(actor){return transaction(async c=>{
    await account(c,actor);const now=clock();
    const {rows}=await c.query("SELECT i.*,i.planned_on::text AS planned_on,cat.name AS category_name,cat.project_id,u.name AS owner_name,a.requester_id FROM dice_tasks.items i JOIN dice_tasks.categories cat ON cat.id=i.category_id JOIN public.users u ON u.id=i.owner_id LEFT JOIN dice_tasks.assignments a ON a.item_id=i.id WHERE i.deleted_at IS NULL AND (cat.project_id IS NULL OR EXISTS(SELECT 1 FROM dice_tasks.project_members m WHERE m.project_id=cat.project_id AND m.user_id=$1)) AND (i.owner_id=$1 OR a.requester_id=$1 OR i.visibility='project') ORDER BY i.due_at,i.id LIMIT 501",[actor]);
-   return {rows:rows.slice(0,500).map(r=>r.owner_id===actor||r.requester_id===actor?dto(r,now):{id:r.id,project_id:r.project_id,category:r.category_id,category_name:r.category_name,user:r.owner_id,user_name:r.owner_name,title:r.title,status:r.status,due:iso(r.due_at),summary_only:true}),more:rows.length>500}
+   const out=[];for(const r of rows.slice(0,500)){
+    if(r.owner_id===actor||r.requester_id===actor){const source=await taskSources(c,r.id,actor);out.push(source.restricted?maskTask(dto(r,now)):dto(r,now))}
+    else out.push({id:r.id,project_id:r.project_id,category:r.category_id,category_name:r.category_name,user:r.owner_id,user_name:r.owner_name,title:r.title,status:r.status,due:iso(r.due_at),summary_only:true})
+   }return {rows:out,more:rows.length>500}
   })},
-  async detail(actor,id){return transaction(async c=>{await account(c,actor);return fullItem(c,await item(c,id,actor),actor,clock())})},
+  async view(actor,query){return transaction(async c=>nativeView(c,actor,await account(c,actor),clock(),query,dto))},
+  async previewRecurrence(actor,data){object(data);return transaction(async c=>{
+   await account(c,actor);const row=await item(c,data.source_id,actor);
+   if(row.owner_id!==actor||row.assignment||row.status==='done'||(await taskSources(c,row.id,actor)).linked)throw denied();
+   if(num(row.revision)!==rev(data.expected_revision))throw conflict();
+   await category(c,row.category_id,actor,{write:true});
+   if(data.mode!=='batch')throw bad();
+   return {preview_dates:recurrenceDates(data,clock())}
+  })},
+  async detail(actor,id){return transaction(async c=>{await account(c,actor);return fullItem(c,await item(c,id,actor,{allowDeleted:true}),actor,clock())})},
+  async adminProjects(actor){return transaction(async c=>{admin(await account(c,actor));
+   const {rows:projects}=await c.query('SELECT id,code,name,archived_at,revision FROM dice_tasks.projects ORDER BY name,id');
+   const {rows:accounts}=await c.query('SELECT u.id,u.name,e.enabled FROM public.users u JOIN public.employee_profiles e ON e.user_id=u.id ORDER BY u.name,u.id');
+   const {rows:members}=await c.query('SELECT m.project_id,m.user_id,m.role,u.name FROM dice_tasks.project_members m JOIN public.users u ON u.id=m.user_id ORDER BY u.name,u.id');
+   return {projects:projects.map(p=>({...p,revision:num(p.revision),members:members.filter(m=>m.project_id===p.id)})),accounts:accounts.map(a=>({...a,enabled:Number(a.enabled)===1}))}
+  })},
   async createProject(actor,data){object(data);const code=str(data.code,80),name=str(data.name,200);
    if(!Array.isArray(data.members)||data.members.length>200)throw bad();
    const members=[...new Set(data.members.map(x=>str(x,100)))];
@@ -184,6 +208,35 @@ export function createPostgresTasks(pool,{clock=()=>new Date()}={}){
     })
    }
    if(rawSources!==undefined)throw bad();
+   if(operation==='recurrence_create'){
+    const key=uuid(data.series_request_id),sourceId=uuid(data.source_id),expected=rev(data.expected_revision);
+    const fp=digest({sourceId,expected,first_due:data.first_due,frequency:data.frequency,count:data.count,preview_dates:data.preview_dates});
+    return transaction(async c=>{
+     await account(c,actor);await c.query('SELECT id FROM public.users WHERE id=$1 FOR NO KEY UPDATE',[actor]);
+     const old=await receipt(c,actor,'recurrence_create',key,fp);if(old){await item(c,old,actor);return {created_task_id:old,replayed:true}}
+     const row=await item(c,sourceId,actor,{write:true});
+     if(row.owner_id!==actor||row.assignment||row.status==='done'||(await taskSources(c,row.id,actor)).linked)throw denied();
+     if(num(row.revision)!==expected)throw conflict();
+     await category(c,row.category_id,actor,{write:true});
+     const dates=recurrenceDates(data,clock());if(JSON.stringify(dates)!==JSON.stringify(data.preview_dates))throw fail(409,'Review dates before creating');
+     const created=[];
+     for(const [i,slot] of dates.entries()){
+      const due=instant(slot),{rows:[r]}=await c.query('INSERT INTO dice_tasks.items(category_id,owner_id,created_by,title,kind,visibility,counterparty,priority,due_at) VALUES($1,$2,$2,$3,$4,$5,$6,$7,$8) RETURNING *',[row.category_id,actor,row.title,row.kind,row.visibility,row.counterparty,row.priority,due]);
+      await deadlineEvent(c,r.id,actor,row.kind==='followup'?'check':'execution',due);
+      await event(c,r,actor,'recurrence_created',{source_id:row.id,series_request_id:key,occurrence:i+1,frequency:data.frequency});created.push(r.id)
+     }
+     await saveReceipt(c,actor,'recurrence_create',key,fp,created[0]);await bump(c,await audience(c,row));
+     return {created_task_id:created[0],created_ids:created,replayed:false}
+    })
+   }
+   if(preferenceOperations.has(operation))return transaction(async c=>{await account(c,actor);return mutatePreference(c,actor,operation,data,{item,category,bump})});
+   if(['delete_prepare','delete_task'].includes(operation))return transaction(async c=>{
+    await account(c,actor);const row=await item(c,data.id,actor,{write:true});if(row.owner_id!==actor)throw denied();if(num(row.revision)!==rev(data.expected_revision))throw conflict();
+    if(operation==='delete_prepare')return prepareDelete(c,row,actor);
+    const note=await consumeDelete(c,row,actor,data);
+    const {rows:[next]}=await c.query('UPDATE dice_tasks.items SET deleted_at=clock_timestamp(),delete_reason=$2,revision=revision+1,updated_at=clock_timestamp() WHERE id=$1 RETURNING *',[row.id,note]);
+    await event(c,next,actor,'deleted',{reason:note});await bump(c,await audience(c,row));return {id:row.id,revision:num(next.revision)}
+   });
    if(['assignment_accept','assignment_propose','assignment_decide'].includes(operation))return transaction(async c=>{
     await account(c,actor);const aid=uuid(data.assignment_id),expected=rev(data.assignment_revision);
     const {rows:[lookup]}=await c.query('SELECT item_id FROM dice_tasks.assignments WHERE id=$1',[aid]);if(!lookup)throw missing();
@@ -210,7 +263,7 @@ export function createPostgresTasks(pool,{clock=()=>new Date()}={}){
     }
     const result=await touch(c,row,actor,operation,{assignment_id:aid,state:nextState},patch);return {id:row.id,revision:num(result.revision),assignment_revision:expected+1}
    });
-   const supported=['edit_task','priority_set','plan_set','extend','hold','resume','done','reopen','subtask_add','subtask_check','subtask_delete','reply_add'];
+   const supported=['recheck','classify','edit_task','priority_set','plan_set','extend','hold','resume','done','reopen','subtask_add','subtask_check','subtask_delete','reply_add'];
    if(!supported.includes(operation))throw fail(400,'Task operation not implemented in PostgreSQL v1');
    return transaction(async c=>{
     await account(c,actor);
@@ -225,12 +278,30 @@ export function createPostgresTasks(pool,{clock=()=>new Date()}={}){
     if(operation==='edit_task'){
      if(row.assignment&&data.category!==undefined&&data.category!==row.category_id)throw bad();
      patch.title=str(data.title,300);
+     if(row.kind==='followup'&&!row.assignment){
+      if(data.actor!==undefined)patch.counterparty=str(data.actor,100,0);
+      // New values append history, never silently erase old commitments.
+      for(const [field,k] of [['requested_due','requested'],['promise_due','committed']])if(data[field]){
+       const due=instant(data[field]);
+       const {rows:[old]}=await c.query('SELECT due_at FROM dice_tasks.deadline_events WHERE item_id=$1 AND kind=$2 ORDER BY id DESC LIMIT 1',[row.id,k]);
+       if(iso(old?.due_at)!==iso(due)){await deadlineEvent(c,row.id,actor,k,future(data[field],now))}
+      }
+     }
      if(data.category!==undefined){const cat=await category(c,data.category,actor,{write:true});if(cat.project_id!==row.project_id)throw fail(400,'Cross-project move not implemented');patch.category_id=cat.id}
+    }else if(operation==='classify'){
+     if(row.assignment)throw conflict();patch.kind=choice(data.task_type,['action','followup']);if(patch.kind===row.kind)throw conflict();
+     patch.counterparty=patch.kind==='followup'?str(data.actor??'',100,0):'';
+     if(patch.kind==='followup'){if(data.requested_due)await deadlineEvent(c,row.id,actor,'requested',future(data.requested_due,now));if(data.promise_due)await deadlineEvent(c,row.id,actor,'committed',future(data.promise_due,now))}
+     await deadlineEvent(c,row.id,actor,patch.kind==='followup'?'check':'execution',row.due_at)
+    }else if(operation==='recheck'){
+     if(row.kind!=='followup'||row.assignment)throw conflict();
+     details.outcome=choice(data.outcome,['waiting','delayed']);details.reason=str(data.note??'',500,0);
+     patch.due_at=deadline(data,now);await deadlineEvent(c,row.id,actor,'check',patch.due_at,null,details.reason);
     }else if(operation==='priority_set')patch.priority=choice(data.priority,['low','normal','high']);
     else if(operation==='plan_set')patch.planned_on=data.planned_on===null?null:localDate(data.planned_on);
     else if(operation==='extend'){
      if(row.assignment)throw fail(409,'Use assignment deadline negotiation');
-     patch.due_at=deadline(data,now);const note=str(data.note??data.reason,500);await deadlineEvent(c,row.id,actor,row.kind==='followup'?'check':'execution',patch.due_at,null,note);details.reason=note
+     patch.due_at=deadline(data,now);const note=str(data.note||data.reason,500);await deadlineEvent(c,row.id,actor,row.kind==='followup'?'check':'execution',patch.due_at,null,note);details.reason=note
     }else if(operation==='hold'){
      if(row.status!=='active')throw conflict();patch.status='hold';details.reason=str(data.note||data.reason,500)
     }else if(operation==='resume'){if(row.status!=='hold')throw conflict();patch.status='active'}
@@ -252,5 +323,5 @@ export function createPostgresTasks(pool,{clock=()=>new Date()}={}){
     const next=await touch(c,row,actor,operation,details,patch);return {id:next.id,revision:num(next.revision)}
    })
   }
- })
+ });return service
 }

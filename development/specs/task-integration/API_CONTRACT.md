@@ -25,3 +25,6 @@ See db-design/CURRENT_SCOPE.md. Domain Bridge, model adapters and inference are 
 
 ## Native PostgreSQL v1 API
 The implementation is development/services/tasks/{postgres-tasks,native-routes}.mjs. Existing DICE identity/session and direct user IDs are authoritative. Native API feature flag is test-only until UI and security gates pass. GET /api/tasks/access, /catalog, /items, /detail; POST /api/tasks/action, /api/admin/tasks/projects, /api/admin/tasks/membership. No sample user mapping and no Domain Bridge. See db-design/NATIVE_POSTGRES_V1.md for coverage and limits.
+
+## Native Tasks UI contract v2
+Native view and replies, recurrence-preview, and GET admin/tasks/projects added; native schema readiness requires migrations 1 and 2. Existing task action endpoint handles owner-scoped preferences, confirmed deletion, batch recurrence, followup classification/recheck. Analyze endpoint requires explicitly injected provider, otherwise 404; /api/info advertises capability separately, result contains review-only drafts and operation count, never executable existing-task commands. See db-design/NATIVE_POSTGRES_PARALLEL_01.md.

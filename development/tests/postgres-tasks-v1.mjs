@@ -21,12 +21,15 @@ try{
  pool=new Pool({host:'127.0.0.1',port:Number(address.split(':')[1]),user:'postgres',password,database:'dice_tasks_fixture',max:8,connectionTimeoutMillis:2000});pool.on('error',()=>{});
  for(let i=0;;i++){try{await pool.query('SELECT 1');break}catch(e){if(i>=60)throw e;await new Promise(r=>setTimeout(r,200))}}
  for(const f of ['compatibility-schema-v15.sql','core-schema-v16.sql','workspace-schema-v17.sql','stream-notify-v18.sql'])await pool.query(await readFile(new URL('../infra/postgres/'+f,import.meta.url),'utf8'));
- const service=createPostgresTasks(pool,{clock:()=>now});
+ const service=createPostgresTasks(pool,{clock:()=>now,draftProvider:async input=>{
+  assert.deepEqual(input.own,[]);return {drafts:[{title:'Synthetic AI proposal',task_type:'action',category:general,due:'2026-12-07T15:00'}],operations:[]}
+ }});
  assert.equal(await service.ready(),false);
  for(const [id,name,role] of [[a,'Fixture admin','super_admin'],[b,'Fixture worker','member'],[c,'Fixture colleague','member'],[d,'Fixture outsider','member']]){
   await pool.query('INSERT INTO public.users(id,name) VALUES($1,$2)',[id,name]);await pool.query('INSERT INTO public.employee_profiles(user_id,role) VALUES($1,$2)',[id,role])
  }
  await pool.query(await readFile(new URL('../infra/postgres/tasks-schema-v1.sql',import.meta.url),'utf8'));
+ await pool.query(await readFile(new URL('../infra/postgres/tasks-schema-v2.sql',import.meta.url),'utf8'));
  assert.equal(await service.ready(),true);
  const {rows:[count]}=await pool.query('SELECT count(*)::int n FROM dice_tasks.items');assert.equal(count.n,0);
  assert.equal((await service.catalog(b)).me.id,b);await rejects(service.catalog('unknown'),403);pass('additive schema, empty task data, native DICE account authority');
@@ -83,7 +86,7 @@ try{
  await service.command(a,'assignment_decide',{assignment_id:before.assignment.id,assignment_revision:3,approve:true});
  const committed=await service.detail(b,aid);assert.equal(committed.assignment.state,'accepted');assert.equal(committed.assignment.requested_due,later(3));assert.equal(committed.assignment.committed_due,later(6));assert.equal(committed.task.due,later(6));
  await service.command(b,'done',{id:aid,expected_revision:committed.task.revision});assert.equal((await service.detail(a,aid)).task.status,'done');pass('assignment acceptance, negotiation, authority checks, completion');
- await pool.query("DELETE FROM public.members WHERE room_id='fixture-room' AND user_id=$1",[b]);assert.deepEqual((await service.detail(b,aid)).sources,[]);
+ await pool.query("DELETE FROM public.members WHERE room_id='fixture-room' AND user_id=$1",[b]);const restricted=await service.detail(b,aid);assert.deepEqual(restricted.sources,[]);assert.equal(restricted.task.source_restricted,true);assert.deepEqual(restricted.comments,[]);assert.deepEqual(restricted.events,[]);
  assert.equal((await service.detail(a,aid)).sources.length,1);pass('source access rechecked after membership removal');
  await service.setProjectMembership(a,{project_id:p.project_id,user_id:b,enabled:false,expected_revision:1});
  await rejects(service.detail(b,id),403);assert.ok(!(await service.list(b)).rows.some(x=>x.id===id));
@@ -117,6 +120,57 @@ try{
  assert.ok((await request('/api/tasks/catalog',tokenB)).categories.some(x=>x.id===newProject.category_id));
  await request('/api/tasks/action',tokenB,200,{action:'done',data:{id:posted.created_task_id,expected_revision:1}});
  assert.equal((await request('/api/tasks/detail?id='+posted.created_task_id,tokenB)).task.status,'done');
+ const v=await request('/api/tasks/view',tokenB);
+ assert.equal(v.native,true);assert.equal(v.me.id,b);
+ assert.ok(v.archive.rows.some(x=>x.id===posted.created_task_id));
+ assert.ok(!(await request('/api/tasks/view',tokenA)).archive.rows.some(x=>x.id===posted.created_task_id));
+ const saved=await service.command(b,'create',mk({title:'Native preferences'})),sid=saved.created_task_id;
+ await service.command(b,'template_save',{task_id:sid,name:'Fixture template'});
+ await service.command(b,'filter_save',{name:'Fixture filter',mode:'today',kind:'all',sort:'due',compact:true,query:''});
+ await service.command(b,'favorite_project',{id:newProject.category_id,favorite:true});
+ const preferences=await service.view(b,new URLSearchParams());
+ assert.ok(preferences.task_templates.some(x=>x.name==='Fixture template'));
+ assert.ok(preferences.saved_filters.some(x=>x.name==='Fixture filter'));
+ assert.ok(preferences.favorite_projects.includes(newProject.category_id));
+ assert.equal((await service.view(a,new URLSearchParams())).task_templates.length,0);
+ await rejects(service.command(a,'template_remove',{id:preferences.task_templates[0].id}),404);
+ pass('native view and owner-scoped preferences');
+ const recurrence={source_id:sid,expected_revision:1,first_due:'2027-01-31T15:30',frequency:'monthly',count:3,mode:'batch'};
+ const preview=await service.previewRecurrence(b,recurrence);assert.deepEqual(preview.preview_dates,['2027-01-31T15:30','2027-02-28T15:30','2027-03-31T15:30']);
+ const series={...recurrence,series_request_id:randomUUID(),preview_dates:preview.preview_dates};
+ await rejects(service.command(b,'recurrence_create',{...series,preview_dates:['2027-01-31T15:30']}),409);
+ const madeSeries=await service.command(b,'recurrence_create',series);assert.equal(madeSeries.created_ids.length,3);
+ assert.equal((await service.command(b,'recurrence_create',series)).created_task_id,madeSeries.created_task_id);
+ const afterSeries=await service.view(b,new URLSearchParams());assert.equal(afterSeries.tasks.filter(x=>x.title==='Native preferences').length,4);
+ await rejects(service.previewRecurrence(a,recurrence),404);
+ pass('atomic recurrence batch, month-end, preview and replay');
+
+ const prepared=await service.command(b,'delete_prepare',{id:sid,expected_revision:1});
+ await service.command(b,'delete_task',{id:sid,expected_revision:1,confirmation:prepared.delete_confirmation,note:'Fixture deletion'});
+ const deleted=await service.view(b,new URLSearchParams());
+ assert.ok(deleted.deleted_history.rows.some(x=>x.id===sid&&x.delete_reason==='Fixture deletion'));
+ assert.ok(!deleted.tasks.some(x=>x.id===sid));
+ assert.equal((await service.detail(b,sid)).task.deleted_at!==null,true);
+ pass('confirmed deletion and history');
+ const adminView=await request('/api/admin/tasks/projects',tokenA);
+ assert.ok(adminView.projects.some(x=>x.id===newProject.project_id&&x.members.some(m=>m.user_id===b)));
+ assert.ok(!JSON.stringify(adminView).includes('HTTP task'));
+ await request('/api/admin/tasks/projects',tokenB,403);
+ assert.ok((await request('/api/me',tokenA)).capabilities.includes('tasks_admin'));
+ assert.ok(!(await request('/api/me',tokenB)).capabilities.includes('tasks_admin'));
+ pass('admin project inventory and private content separation');
+ const beforeAnalysis=(await service.view(b,new URLSearchParams())).active_page.total;
+ const analyzed=await request('/api/tasks/analyze',tokenB,200,{text:'Synthetic manual note',language:'en'});
+ assert.equal(analyzed.drafts[0].requires_confirmation,true);
+ assert.equal((await service.view(b,new URLSearchParams())).active_page.total,beforeAnalysis);
+ const disabledDrafts=createPostgresTasks(pool,{clock:()=>now});assert.equal(disabledDrafts.draftEnabled,false);
+ await rejects(disabledDrafts.analyzeDraft(b,{text:'Synthetic note',language:'en'}),404);
+ pass('authenticated draft proposal does not register work; provider disabled by default');
+
+ if(process.env.DICE_CHROME_PATH){
+  const {checkNativeTaskBrowser}=await import('./browser-native-tasks-check.mjs');
+  await checkNativeTaskBrowser({base,actor:b,credential:pw,adminActor:a,adminCredential:pw});
+ }
  await request('/api/auth/logout',tokenB,200,{});
  await request('/api/tasks/items',tokenB,401);
  pass('authenticated DICE HTTP API, actor spoofing denied, admin boundary, logout revocation');

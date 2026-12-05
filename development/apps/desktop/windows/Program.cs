@@ -32,6 +32,8 @@ internal static class Program
 internal sealed class DiceWindow : Form
 {
     private const int SearchHotkeyId = 1;
+    private const int TaskHotkeyId = 2;
+    private const uint ControlNoRepeat = 0x4002;
     private const int GlobalHotkeyMessage = 0x0312;
     private const uint ControlAltNoRepeat = 0x4003;
     private const string StartupKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -49,6 +51,7 @@ internal sealed class DiceWindow : Form
     private NotifyIcon? tray;
     private CoreWebView2Environment? environment;
     private bool hotkeyRegistered;
+    private bool taskHotkeyRegistered;
 
     internal DiceWindow(Uri origin, bool main = true, bool search = false)
     {
@@ -82,6 +85,7 @@ internal sealed class DiceWindow : Form
             var choices = new ContextMenuStrip();
             choices.Items.Add("Show DICE", null, (_, _) => ShowMain());
             choices.Items.Add("Search (Ctrl+Alt+K)", null, async (_, _) => await SearchAsync());
+            choices.Items.Add("Quick Add Task (Ctrl+Space)", null, async (_, _) => await QuickAddTaskAsync());
             choices.Items.Add("Exit", null, (_, _) => Close());
             tray = new NotifyIcon { Text = "DICE", Icon = Icon, ContextMenuStrip = choices, Visible = true };
             tray.DoubleClick += (_, _) => ShowMain();
@@ -212,6 +216,18 @@ internal sealed class DiceWindow : Form
         catch (InvalidOperationException) { ShowFeedback("Search is unavailable while the server is reconnecting."); }
     }
 
+    private async Task QuickAddTaskAsync()
+    {
+        ShowMain();
+        if (browser.CoreWebView2 is null || browser.Source is null || !SameOrigin(browser.Source.AbsoluteUri)) return;
+        try
+        {
+            var opened = await browser.CoreWebView2.ExecuteScriptAsync("window.diceQuickAddTask?.() === true");
+            if (opened != "true") ShowFeedback("Quick Add requires a signed-in Tasks session.");
+        }
+        catch (InvalidOperationException) { ShowFeedback("Tasks is unavailable while the server is reconnecting."); }
+    }
+
     private void ShowFeedback(string message) { feedback.Text = message; feedback.Visible = true; }
 
     private static bool StartupEnabled()
@@ -239,12 +255,17 @@ internal sealed class DiceWindow : Form
     protected override void OnHandleCreated(EventArgs args)
     {
         base.OnHandleCreated(args);
-        if (main) hotkeyRegistered = RegisterHotKey(Handle, SearchHotkeyId, ControlAltNoRepeat, (uint)Keys.K);
+        if (main)
+        {
+            hotkeyRegistered = RegisterHotKey(Handle, SearchHotkeyId, ControlAltNoRepeat, (uint)Keys.K);
+            taskHotkeyRegistered = RegisterHotKey(Handle, TaskHotkeyId, ControlNoRepeat, (uint)Keys.Space);
+        }
     }
 
     protected override void OnHandleDestroyed(EventArgs args)
     {
         if (hotkeyRegistered) { UnregisterHotKey(Handle, SearchHotkeyId); hotkeyRegistered = false; }
+        if (taskHotkeyRegistered) { UnregisterHotKey(Handle, TaskHotkeyId); taskHotkeyRegistered = false; }
         base.OnHandleDestroyed(args);
     }
 
@@ -253,6 +274,11 @@ internal sealed class DiceWindow : Form
         if (message.Msg == GlobalHotkeyMessage && message.WParam.ToInt64() == SearchHotkeyId)
         {
             BeginInvoke((Action)(() => _ = SearchAsync()));
+            return;
+        }
+        if (message.Msg == GlobalHotkeyMessage && message.WParam.ToInt64() == TaskHotkeyId)
+        {
+            BeginInvoke((Action)(() => _ = QuickAddTaskAsync()));
             return;
         }
         base.WndProc(ref message);

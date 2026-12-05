@@ -54,11 +54,18 @@ final class RemoteApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavi
         let windowMenu = NSMenu(title: "Window")
         let reload = windowMenu.addItem(withTitle: "Reload", action: #selector(reloadWindow(_:)), keyEquivalent: "r")
         reload.target = self
+        let quickTask = windowMenu.addItem(withTitle: "Quick Add Task", action: #selector(quickAddTask(_:)), keyEquivalent: " ")
+        quickTask.keyEquivalentModifierMask = [.control]
+        quickTask.target = self
         windowMenu.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         windowMenu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
         windowItem.submenu = windowMenu
         NSApp.windowsMenu = windowMenu
         NSApp.mainMenu = bar
+    }
+    @objc private func quickAddTask(_ sender: Any?) {
+        guard let view = NSApp.keyWindow?.contentView as? WKWebView, local(view.url) else { return }
+        view.evaluateJavaScript("window.diceQuickAddTask?.() === true") { _, _ in }
     }
     @objc private func reloadWindow(_ sender: Any?) {
         guard let view = NSApp.keyWindow?.contentView as? WKWebView else { return }

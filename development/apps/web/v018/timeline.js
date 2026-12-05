@@ -173,7 +173,7 @@ function showMessageMenu(id,x,y,anchor=null){
  actions.push(['flag',isFlagged(id)?'Unflag message':'Flag message',()=>toggleFlag(id,!isFlagged(id))]);
  if(translationEnabled&&!item.surface.classList.contains('attachment-only')&&item.m.text.length<=2000&&item.m.forwarded?.kind!=='combined')actions.push(['messages','Translate',()=>translateMessage(id)]);
  if(!sharingRestricted())actions.push(['copy','Copy text',async()=>{try{if(sharingRestricted())return;await navigator.clipboard.writeText(rendered.get(id).m.text);notify('Copied')}catch(e){notify('Could not copy text')}}],['copy','Copy message link',()=>copyMessageLink(id)]);
- if(typeof tasksPreviewEnabled!=='undefined'&&tasksPreviewEnabled&&!sharingRestricted()&&item.m.forwarded?.kind!=='combined')actions.push(['select','Create task from message',()=>openTaskCreate({roomId:room,messageId:id,title:item.m.text})]);
+ if(typeof tasksPreviewEnabled!=='undefined'&&tasksPreviewEnabled&&!sharingRestricted()&&item.m.forwarded?.kind!=='combined')actions.push(['select','Create task from message',()=>openTaskCreate({roomId:room,messageId:id,title:item.m.text,revision:item.m.revision??0})]);
  actions.push(['trash','Delete for me',()=>confirmMessageAction(id,'hide')]);
  if(item.m.sender_id===person.id)actions.push(['recall','Recall message',()=>confirmMessageAction(id,'recall')]);
  for(const [ico,label,fn] of actions){const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');iconButton(b,ico,label,true);b.onclick=()=>{hideMessageMenu(true);fn()};menu.append(b)}

@@ -5,9 +5,14 @@ export async function nativeTasksRoute(tasks,{actor,method,url,body}){
  if(method==='GET'&&path==='/api/tasks/access'){
   await tasks.catalog(actor);return {available:true,native:true}
  }
+ if(method==='GET'&&path==='/api/tasks/view')return tasks.view(actor,url.searchParams);
+ if(method==='GET'&&path==='/api/tasks/replies'){const d=await tasks.detail(actor,url.searchParams.get('id'));return {rows:d.comments}}
+ if(method==='GET'&&path==='/api/admin/tasks/projects')return tasks.adminProjects(actor);
  if(method==='GET'&&path==='/api/tasks/catalog')return tasks.catalog(actor);
  if(method==='GET'&&path==='/api/tasks/items')return tasks.list(actor);
  if(method==='GET'&&path==='/api/tasks/detail')return tasks.detail(actor,url.searchParams.get('id'));
+ if(method==='POST'&&path==='/api/tasks/recurrence-preview')return tasks.previewRecurrence(actor,await body());
+ if(method==='POST'&&path==='/api/tasks/analyze')return tasks.analyzeDraft(actor,await body());
  if(method==='POST'&&path==='/api/tasks/action'){
   const d=await body();
   if(!d||typeof d.action!=='string'||!d.data||typeof d.data!=='object'||Array.isArray(d.data))throw Object.assign(Error('Invalid task request'),{status:400});

@@ -34,3 +34,6 @@ One DICE application session for native Tasks; separate IdP authentication sessi
 
 ## Native PostgreSQL implementation ledger
 See [NATIVE_POSTGRES_V1.md](db-design/NATIVE_POSTGRES_V1.md) for the active 13-table schema, core repository/API and test evidence. The native service is not deployed; no semantic-model runtime dependency.
+
+## Parallel increment 01
+See [NATIVE_POSTGRES_PARALLEL_01.md](db-design/NATIVE_POSTGRES_PARALLEL_01.md). Native PostgreSQL UI, preferences/deletion/batch recurrence, administrator project access, signed authentication assurance, draft review (synthetic provider), and desktop Quick Add source are integrated in the isolated development candidate. Production rollout, full parity and live authentication/AI activation remain gated. Domain-model application is deferred.

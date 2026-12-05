@@ -546,6 +546,7 @@ async function activateSession(accessToken,authenticatedUser=null){
   const profile=authenticatedUser??(await api('/api/me/profile')).profile;
   if(!profile?.id)throw Error('Message unavailable');
   person={id:profile.id,name:profile.name};
+  if(typeof initializeNativeTasks==='function')await initializeNativeTasks();
   $('admin-open').classList.toggle('hidden',!me.capabilities.length);
   loadWorkflowPreferences();await synchronizeWorkflowPreferences();loadDrafts();
   translationEnabled=(await api('/api/translation/status')).enabled;loadTranslationPrefs();
