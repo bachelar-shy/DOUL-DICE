@@ -19,7 +19,8 @@ test ! -e "$archive"
 scratch=$(mktemp -d "$out/.mac-build.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 staged="$scratch/DICE.app"
-mkdir -p "$staged/Contents/MacOS"
+mkdir -p "$staged/Contents/MacOS" "$staged/Contents/Resources"
+cp "$root/../../assets/Dice.icns" "$staged/Contents/Resources/Dice.icns"
 plist="$staged/Contents/Info.plist"
 cp "$root/Info.plist" "$plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" "$plist"

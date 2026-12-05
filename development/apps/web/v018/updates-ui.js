@@ -11,7 +11,7 @@ function startUpdates(){
     const response=await fetch('/api/updates'+q,{headers:{Authorization:'Bearer '+token},signal:control.signal,cache:'no-store'});
     if(response.status===401){token='';location.reload();break}
     if(!response.ok)throw Error('Update connection failed');
-    const next=await response.json();updateRevision=next;requestSync();if(recovering){recovering=false;void resumeDurableQueues().catch(()=>{})}
+    const next=await response.json();const changed=!updateRevision||next.epoch!==updateRevision.epoch||next.revision!==updateRevision.revision;updateRevision=next;if(changed)document.dispatchEvent(new Event('dice-updates-revision'));requestSync();if(recovering){recovering=false;void resumeDurableQueues().catch(()=>{})}
    }catch(e){if(control.signal.aborted)break;recovering=true;requestSync();await new Promise(resolve=>setTimeout(resolve,1500))}
   }
  }

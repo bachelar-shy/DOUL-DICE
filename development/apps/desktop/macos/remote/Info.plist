@@ -10,6 +10,8 @@
 	<string>com.doul.dice.remote</string>
 	<key>CFBundleName</key>
 	<string>DICE</string>
+	<key>CFBundleIconFile</key>
+	<string>Dice.icns</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

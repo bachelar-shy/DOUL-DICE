@@ -131,8 +131,8 @@ try{
  if(process.env.DICE_PLAYWRIGHT_PATH){
   const {chromium}=createRequire(import.meta.url)(process.env.DICE_PLAYWRIGHT_PATH);
   browser=await chromium.launch({headless:true,executablePath:process.env.DICE_CHROME_PATH});
-  const page=await browser.newPage();page.setDefaultTimeout(12000);
-  const victim=await browser.newPage();
+  const page=await browser.newPage({locale:'en-US'});page.setDefaultTimeout(12000);
+  const victim=await browser.newPage({locale:'en-US'});
   await victim.goto(y);
   await victim.locator('#login-user').fill('member-test');
   await victim.locator('#login-password').fill(pw);

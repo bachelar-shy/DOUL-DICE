@@ -79,6 +79,6 @@ manifest.write_text('\n'.join(lines) + '\n')
 print(f'Validated x64 app and WebView2 loader; uninstall list covers {len(files)} shipped files.')
 PY
 makensis -NOCD -DINSTALLER_PATH="$scratch/installer.exe" -DDICE_VERSION="$version" \
-    -DPUBLISH_DIR="$publish" -DUNINSTALL_LIST="$scratch/uninstall.nsh" "$root/installer.nsi"
+    -DPUBLISH_DIR="$publish" -DUNINSTALL_LIST="$scratch/uninstall.nsh" -DDICE_ICON_PATH="$root/../assets/Dice.ico" "$root/installer.nsi"
 mv "$scratch/installer.exe" "$archive"
 shasum -a 256 "$archive"

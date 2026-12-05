@@ -14,6 +14,8 @@ import {createPostgresDirectory} from './postgres-directory.mjs';
 import {createPostgresScheduleActivity} from './postgres-schedule-activity.mjs';
 import {createPostgresNotifier} from './postgres-notify.mjs';
 import {createPostgresAdmin} from './postgres-admin.mjs';
+import {assertMessagePolicy} from './postgres-org-messenger-policy.mjs';
+import {assertRoomMessageRule,assertAttachmentRead} from './postgres-admin-governance.mjs';
 import {createTranslation} from './translation.mjs';
 const fail=(status,message)=>Object.assign(Error(message),{status});
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -254,6 +256,7 @@ export function createPostgresMessages(pool,{translationProvider=null}={}){
     const current=await get(c,actor,id),{rows:[old]}=await c.query('SELECT revision,text FROM message_edits WHERE message_id=$1 AND edit_id=$2',[id,data.edit_id]);
     if(old){if(old.text!==data.text||integer(old.revision)!==data.expected_revision+1)throw fail(409,'Edit idempotency conflict');return {message:current,replayed:true}}
     if(current.revision!==data.expected_revision)throw fail(409,'Message has changed; reload before editing');
+    await assertMessagePolicy(c,'edit',m.created_at);await assertRoomMessageRule(c,room,'edit',m.created_at);
     const now=new Date().toISOString(),next=current.revision+1;
     await c.query('INSERT INTO message_edits VALUES($1,$2,$3,$4,$5)',[id,next,data.edit_id,data.text,now]);
     await c.query("INSERT INTO room_events(room_id,message_id,event_type,created_at,revision) VALUES($1,$2,'message.edited',$3,$4)",[room,id,now,next]);await bump(c,room);
@@ -263,7 +266,7 @@ export function createPostgresMessages(pool,{translationProvider=null}={}){
   async attachment(room,actor,id,raw,preview){
    if(raw!==null&&!/^[0-4]$/.test(raw))throw fail(400,'Invalid attachment part');
    return tx(async c=>{
-    await access(c,room,actor);await active(c,room,actor,id);
+    await access(c,room,actor);await active(c,room,actor,id);await assertAttachmentRead(c);
     if(!preview&&(await c.query('SELECT 1 FROM group_policies WHERE room_id=$1 AND restrict_sharing=1',[room])).rowCount)throw fail(403,'Sharing is restricted');
     const row=await readFilePart(c,id,Number(raw??0));
     const mime=preview?imageInfo(row.content)?.mime:'application/octet-stream';if(!mime)throw fail(415,'Image preview unavailable');

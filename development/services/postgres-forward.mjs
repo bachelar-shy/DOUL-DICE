@@ -1,6 +1,7 @@
 // Multi-room forwarding: acquire all room locks in a canonical order before
 // allocating sequences, copy verified immutable bytes, and wake recipients once.
 import {randomUUID,createHash} from 'node:crypto';
+import {assertAttachmentRead} from './postgres-admin-governance.mjs';
 const fail=(status,message)=>Object.assign(Error(message),{status});
 export function createPostgresForward({tx,access,active,get,filesFor,integer,metadata,uuid,bumpUser}){
  return {
@@ -23,7 +24,7 @@ export function createPostgresForward({tx,access,active,get,filesFor,integer,met
      await active(c,room,actor,id);const m=await get(c,actor,id);
      if(m.revision!==data.revisions[i])throw fail(409,'Message changed; review the preview again');
      if(m.forwarded?.kind==='combined')throw fail(400,'Forwarding combined cards again is not supported');
-     const a=await filesFor(c,id,true);
+     const a=await filesFor(c,id,true);if(a.length)await assertAttachmentRead(c);
      const item=m.forwarded?.items[0]?{...m.forwarded.items[0],text:m.text}:{sender_name:m.sender_name,text:m.text,created_at:m.created_at};
      sources.push({m,a,item});
     }

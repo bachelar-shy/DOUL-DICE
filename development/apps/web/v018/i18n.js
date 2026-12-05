@@ -1,6 +1,9 @@
 // All visible interface labels (not user messages) use this local dictionary.
 // Language/theme preferences belong to this browser; no third-party translation.
 const translations={
+ "Sign in to dice":["dice에 로그인","Đăng nhập vào dice"],
+ "Use your DOUL work account.":["DOUL 업무 계정으로 로그인하세요.","Sử dụng tài khoản công việc DOUL của bạn."],
+
  "Outbox":["발송 대기함","Hộp thư chờ gửi"],
  "Blocked outbox items":["발송 차단 항목","Mục bị chặn gửi"],
  "Outbox is empty":["발송 대기 항목이 없습니다.","Không có mục chờ gửi."],
@@ -176,6 +179,7 @@ const translations={
  'Download file':['파일 다운로드','Tải tệp xuống'],'Attachment exceeds 5 MB':['첨부파일은 최대 5MB입니다','Tệp đính kèm tối đa 5 MB'],
  'Could not read file':['파일을 읽을 수 없습니다','Không thể đọc tệp'],'Attachment unavailable':['첨부파일을 사용할 수 없습니다','Tệp không khả dụng'],
  'Delete for me':['내 기록에서 삭제','Xóa với tôi'],'Recall message':['전송 취소','Thu hồi tin nhắn'],
+ 'Recall as moderator':['관리자 권한으로 회수','Thu hồi với quyền quản trị'],
  'Message recalled':['전송 취소된 메시지','Tin nhắn đã thu hồi'],
  'Only your chat history will hide this message. Other participants can still see it.':['내 대화 기록에서만 삭제됩니다. 다른 참여자는 계속 볼 수 있습니다.','Chỉ ẩn trong lịch sử của bạn. Những người khác vẫn có thể xem.'],
  'Remove the content from everyone’s chat history and leave a recall notice.':['모든 참여자의 대화 기록에서 내용을 제거하고 전송 취소 안내를 표시합니다.','Xóa nội dung khỏi lịch sử của mọi người và hiển thị thông báo thu hồi.'],
@@ -226,6 +230,7 @@ const translations={
  'This is the beginning of your conversation.':['대화의 시작입니다.','Đây là phần bắt đầu cuộc trò chuyện.'],
  'No chats match this filter':['조건에 맞는 채팅이 없습니다','Không có cuộc trò chuyện phù hợp'],
  'Today':['오늘','Hôm nay'],'Yesterday':['어제','Hôm qua'],'You':['나','Bạn'],
+ 'Audio call':['음성통화','Gọi thoại'],'Video call':['영상통화','Gọi video'],
  'Chat with {name}':['{name}에게 메시지 보내기','Trò chuyện với {name}'],'Chat':['채팅','Trò chuyện'],
  'Test account':['시험 계정','Tài khoản thử nghiệm'],'Development preview':['개발용 미리보기','Bản xem trước phát triển'],
  'Independent messenger':['독립 업무 메신저','Ứng dụng nhắn tin độc lập'],

@@ -1,11 +1,13 @@
 import {randomUUID} from 'node:crypto';
 import {imageInfo} from './image-preview.mjs';
+import {withSecondaryDepartments,lockOrgCapacity} from './postgres-org-data.mjs';
+import {readGovernance,projectDirectoryProfile,assertAttachmentRead} from './postgres-admin-governance.mjs';
 const fail=(status,message)=>Object.assign(Error(message),{status});
 const clean=value=>typeof value==='string'?value.normalize('NFC').trim():null;
 const profileSQL=`SELECT u.id,u.name,COALESCE(p.bio,'') AS bio,e.department_id,COALESCE(e.job_title,'') AS job_title,CASE WHEN p.avatar IS NOT NULL THEN p.avatar_updated_at END AS avatar_updated_at FROM users u LEFT JOIN employee_profiles e ON e.user_id=u.id LEFT JOIN personal_profiles p ON p.user_id=u.id WHERE COALESCE(e.enabled,1)=1`;
 export function createPostgresDirectory({tx,access,bumpUser,integer,get,active,readFilePart,listRooms}){
  const row=r=>r?{...r,avatar_updated_at:r.avatar_updated_at===null?null:integer(r.avatar_updated_at)}:null;
- async function profile(c,id){return row((await c.query(profileSQL+' AND u.id=$1',[id])).rows[0])}
+ async function profile(c,id){const p=row((await c.query(profileSQL+' AND u.id=$1',[id])).rows[0]);return p?(await withSecondaryDepartments(c,[p]))[0]:null}
  async function stars(c,id){return (await c.query('SELECT s.contact_id FROM personal_starred_contacts s LEFT JOIN employee_profiles p ON p.user_id=s.contact_id WHERE s.owner_id=$1 AND COALESCE(p.enabled,1)=1 ORDER BY s.contact_id COLLATE "C"',[id])).rows.map(x=>x.contact_id)}
  async function labels(c,id){const rows=(await c.query('SELECT id,name FROM personal_labels WHERE user_id=$1 ORDER BY name COLLATE "C",id',[id])).rows;
   for(const r of rows)r.rooms=(await c.query('SELECT p.room_id FROM personal_label_rooms p JOIN members m ON m.room_id=p.room_id AND m.user_id=$1 WHERE p.label_id=$2 ORDER BY p.room_id',[id,r.id])).rows.map(x=>x.room_id);
@@ -15,10 +17,11 @@ export function createPostgresDirectory({tx,access,bumpUser,integer,get,active,r
   async me(actor){return tx(async c=>{if(!await profile(c,actor))throw fail(403,'Account unavailable');return {role:'member',capabilities:[],mode:'fixture'}})},
   async profile(actor){return tx(async c=>{const p=await profile(c,actor);if(!p)throw fail(404,'Profile unavailable');return p})},
   async directory(actor){return tx(async c=>{
+   await lockOrgCapacity(c);
    const self=await profile(c,actor);if(!self)throw fail(403,'Account unavailable');
    const departments=(await c.query('SELECT id,name,parent_id FROM departments ORDER BY name COLLATE "C",id')).rows;
-   const people=(await c.query(profileSQL+' AND u.id<>$1 ORDER BY u.name COLLATE "C",u.id',[actor])).rows.map(row);
-   return {self,departments,people,starred_contact_ids:await stars(c,actor)}
+   const people=await withSecondaryDepartments(c,(await c.query(profileSQL+' AND u.id<>$1 ORDER BY u.name COLLATE "C",u.id',[actor])).rows.map(row));
+   const {policy}=await readGovernance(c,{lock:true});return {self,departments,people:people.map(p=>projectDirectoryProfile(p,policy)),starred_contact_ids:await stars(c,actor)}
   })},
   async saveProfile(actor,data){
    if(Object.keys(data).some(k=>!['name','bio','avatar'].includes(k)))throw fail(400,'Invalid profile fields');
@@ -34,6 +37,7 @@ export function createPostgresDirectory({tx,access,bumpUser,integer,get,active,r
    return tx(async c=>{
     await c.query('SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE',[actor]);const old=await profile(c,actor);
     if(!old)throw fail(404,'Profile unavailable');
+    const {policy}=await readGovernance(c,{lock:true});if(!policy.edit_name&&old.name!==name||!policy.edit_bio&&old.bio!==bio||!policy.edit_avatar&&changePhoto)throw fail(403,'Organization profile editing policy denies this action');
     if(old.name===name&&old.bio===bio&&!photo&&(!changePhoto||old.avatar_updated_at===null))return old;
     await c.query('UPDATE users SET name=$1 WHERE id=$2',[name,actor]);
     await c.query('INSERT INTO personal_profiles(user_id,bio) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET bio=excluded.bio',[actor,bio]);
@@ -46,6 +50,7 @@ export function createPostgresDirectory({tx,access,bumpUser,integer,get,active,r
   },
   async avatar(actor,id){return tx(async c=>{
    if(!await profile(c,actor)||!await profile(c,id))throw fail(404,'Profile photo unavailable');
+   if(actor!==id&&!(await readGovernance(c,{lock:true})).policy.show_avatar)throw fail(404,'Profile photo unavailable');
    const {rows:[r]}=await c.query('SELECT avatar,avatar_type FROM personal_profiles WHERE user_id=$1',[id]);
    if(!r?.avatar||imageInfo(r.avatar)?.mime!==r.avatar_type)throw fail(404,'Profile photo unavailable');
    return {content:r.avatar,mime:r.avatar_type};
@@ -85,7 +90,7 @@ export function createPostgresDirectory({tx,access,bumpUser,integer,get,active,r
    return {entries,chats:rooms.filter(r=>r.flagged_at)}
   })},
   async textPreview(room,actor,id,raw){if(raw!==null&&!/^[0-4]$/.test(raw))throw fail(400,'Invalid attachment part');return tx(async c=>{
-   await access(c,room,actor);await active(c,room,actor,id);
+   await access(c,room,actor);await active(c,room,actor,id);await assertAttachmentRead(c);
    const a=await readFilePart(c,id,Number(raw??0));if(!/\.(txt|csv|tsv|log|md|json)$/i.test(a.filename)||a.size>512*1024)throw fail(415,'Text preview unavailable');
    let text;try{text=new TextDecoder('utf-8',{fatal:true}).decode(a.content)}catch{throw fail(415,'Text preview unavailable')}
    if(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/u.test(text))throw fail(415,'Text preview unavailable');

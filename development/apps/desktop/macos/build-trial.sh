@@ -9,6 +9,7 @@ app="$out/DICE Trial.app"
 if [ -e "$app" ] || [ -e "$out/DICE-v0.0.23-trial-macos-arm64.zip" ]; then echo "Release target already exists" >&2; exit 1; fi
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/runtime" "$app/Contents/Resources/product/apps"
 cp "$root/apps/desktop/macos/Info.plist" "$app/Contents/Info.plist"
+cp "$root/apps/desktop/assets/Dice.icns" "$app/Contents/Resources/Dice.icns"
 swiftc -swift-version 5 -O -target arm64-apple-macosx13.0 -framework Cocoa -framework WebKit "$root/apps/desktop/macos/main.swift" -o "$app/Contents/MacOS/DiceTrial"
 cp "$node" "$app/Contents/Resources/runtime/node"
 cp "$(dirname "$node")/../LICENSE" "$app/Contents/Resources/runtime/NODE-LICENSE"

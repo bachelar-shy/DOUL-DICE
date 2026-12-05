@@ -1,6 +1,6 @@
 {
   "name": "dice",
-  "version": "0.0.24",
+  "version": "0.0.26",
   "private": true,
   "type": "module",
   "engines": {
@@ -50,5 +50,9 @@
   "devDependencies": {
     "pg": "8.23.1",
     "playwright": "1.63.0"
+  },
+  "dependencies": {
+    "livekit-client": "2.26.2",
+    "livekit-server-sdk": "2.20.1"
   }
 }

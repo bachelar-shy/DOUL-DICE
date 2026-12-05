@@ -535,7 +535,7 @@ function choose(r){
   if(room===r.id&&!$('app').classList.contains('rooms-open')&&!$('message-list-panel').classList.contains('hidden'))return;
   saveDrafts();closeReactionProfile();closeFileInformation();closeComposerMenus();closeTextPreview();resetScheduled();clearActivity();releaseMedia();resetTranslations();saveRoomAnchor();clearSelection();hideMessageMenu();closeSidePanel();clearSocial();
   if(room&&!queued[room])drafts.set(room,{text:$('text').value,reply});
-  room=r.id;generation++;cursor=0;eventCursor=0;lastRead=r.last_read||0;prepareRoomEntry(r);readers=[];reply=drafts.get(room)?.reply||null;rendered.clear();
+  room=r.id;document.dispatchEvent(new Event('dice-room-changed'));generation++;cursor=0;eventCursor=0;lastRead=r.last_read||0;prepareRoomEntry(r);readers=[];reply=drafts.get(room)?.reply||null;rendered.clear();
   $('roomname').textContent=r.name;if(dedicatedChatId)document.title=r.name+' · DICE';$('timeline').replaceChildren();updateEmptyTimeline();$('text').value=drafts.get(room)?.text||'';$('text').placeholder=t('Message {room}',{room:r.name});$('search-results').replaceChildren();$('search-query').value='';$('search-from').value='';$('search-to').value='';$('search-sender').value='';
   $('app').classList.remove('rooms-open');showNavigation('messages');renderRooms();renderGroupBanner();updateComposer();if(r.marked_unread)api('/api/rooms/'+r.id+'/marked-unread','POST',{active:false}).then(refreshRooms).catch(()=>{});enterSyncedWorkspace();sync();void resumeDurableQueues().catch(()=>{})
 }
@@ -571,7 +571,7 @@ async function login(id,password){
 }
 document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>login(b.dataset.user));
 $('pilot-login').onsubmit=e=>{e.preventDefault();login($('login-user').value,$('login-password').value)};
-const appInfo=api('/api/info').then(info=>{autoRetryEnabled=['0.0.23','0.0.24'].includes(info.version);loginMode=info.mode;workflowSyncEnabled=!!info.chat_list_sync;extendedProfiles=!!info.profile_directory;$('my-profile-open').classList.toggle('hidden',!extendedProfiles);$('fixture-note').classList.toggle('hidden',loginMode!=='fixture');$('fixture-login').classList.toggle('hidden',loginMode!=='fixture');$('pilot-login').classList.toggle('hidden',!info.password_login)}).catch(e=>{$('loginerr').textContent=t(e.message)});
+const appInfo=api('/api/info').then(info=>{autoRetryEnabled=['0.0.23','0.0.24','0.0.25'].includes(info.version);loginMode=info.mode;workflowSyncEnabled=!!info.chat_list_sync;extendedProfiles=!!info.profile_directory;$('my-profile-open').classList.toggle('hidden',!extendedProfiles);$('fixture-note').classList.toggle('hidden',loginMode!=='fixture');$('fixture-login').classList.toggle('hidden',loginMode!=='fixture');$('pilot-login').classList.toggle('hidden',!info.password_login);return info}).catch(e=>{$('loginerr').textContent=t(e.message)});
 $('logout').onclick=$('mobile-exit').onclick=async()=>{try{await api('/api/auth/logout','POST',{})}catch{}location.reload()};
 $('back').onclick=()=>{saveRoomAnchor();clearSelection();closeSidePanel();hideMessageMenu();$('app').classList.add('rooms-open')};
 $('room-filter').oninput=renderRooms;$('room-mode').onchange=renderRooms;
@@ -589,6 +589,7 @@ function showNavigation(view){
   $('contacts-panel').classList.toggle('hidden',!isContacts);
   if(isContacts){$('nav-messages').removeAttribute('aria-current');$('nav-contacts').setAttribute('aria-current','page')}
   else{$('nav-messages').setAttribute('aria-current','page');$('nav-contacts').removeAttribute('aria-current')}
+  document.dispatchEvent(new Event('dice-navigation-change'));
 }
 function renderDirectory(){renderDirectoryUI()}
 $('nav-messages').onclick=$('contacts-back').onclick=()=>{showNavigation('messages');selectRoomFilter('all')};

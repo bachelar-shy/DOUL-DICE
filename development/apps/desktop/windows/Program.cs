@@ -55,6 +55,7 @@ internal sealed class DiceWindow : Form
         this.origin = origin;
         this.main = main;
         Text = main ? "DICE" : search ? "DICE Search" : "DICE Chat";
+        Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
         ClientSize = main ? new Size(1180, 760) : search ? new Size(920, 600) : new Size(1000, 680);
         MinimumSize = new Size(420, 480);
         StartPosition = FormStartPosition.CenterScreen;
@@ -82,7 +83,7 @@ internal sealed class DiceWindow : Form
             choices.Items.Add("Show DICE", null, (_, _) => ShowMain());
             choices.Items.Add("Search (Ctrl+Alt+K)", null, async (_, _) => await SearchAsync());
             choices.Items.Add("Exit", null, (_, _) => Close());
-            tray = new NotifyIcon { Text = "DICE", Icon = SystemIcons.Application, ContextMenuStrip = choices, Visible = true };
+            tray = new NotifyIcon { Text = "DICE", Icon = Icon, ContextMenuStrip = choices, Visible = true };
             tray.DoubleClick += (_, _) => ShowMain();
             Shown += async (_, _) => await StartMainAsync();
         }

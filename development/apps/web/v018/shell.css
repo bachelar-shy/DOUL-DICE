@@ -34,12 +34,39 @@ button:hover:not(:disabled){background:var(--hover)}
 .primary:hover:not(:disabled){background:#245ee4}
 .subtle-button{border:1px solid var(--line);background:var(--surface);padding:6px 12px;border-radius:6px}
 h1,h2,h3,p{margin:0}
-#login{width:min(420px,calc(100vw - 32px));margin:0;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:32px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
-#login .brand{font-size:40px;font-weight:760;letter-spacing:-2px;color:var(--ink);margin-bottom:6px}
-#login h2{font-size:20px;margin:20px 0 6px}#login .note{margin-top:12px}
-.identity,#pilot-login{display:grid;gap:9px;margin-top:20px}.identity button{border:1px solid var(--line);background:var(--list);text-align:left;padding:12px 14px;border-radius:8px}.identity button:hover{background:var(--selected)}
-#pilot-login input{padding:10px 12px}#pilot-login button{padding:10px}#loginerr{color:var(--danger);margin-top:12px;font-size:12px}
-.login-prefs{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.login-prefs select{font-size:12px;padding:5px 8px}
+/* Sign-in: a standalone page, not a floating application dialog. */
+#login{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;overflow-x:hidden;overflow-y:auto;background:var(--surface);color:var(--ink);padding:0 24px;min-width:0}
+.dice-login-header{flex:none;display:flex;justify-content:center;width:100%;padding-top:clamp(32px,7.2vh,72px)}
+#login .dice-brand-login{justify-content:center;padding:0;min-height:0}
+#login .dice-brand-login img{width:142px;height:auto;max-width:100%}
+.dice-login-main{flex:none;display:flex;flex-direction:column;width:min(100%,400px);margin-top:40px;padding:0 0 36px;text-align:center}
+#login-title{font-size:clamp(27px,4vw,38px);font-weight:750;letter-spacing:-.035em;line-height:1.23;overflow-wrap:break-word;margin:0}
+.dice-login-intro{font-size:16px;color:var(--muted);line-height:1.55;margin:14px 0 0}
+#pilot-login{display:grid;gap:17px;margin:34px 0 0;text-align:left;min-width:0}
+.dice-login-field{display:flex;flex-direction:column;gap:8px;min-width:0}
+.dice-login-field label{font-size:14px;font-weight:600;line-height:1.3}
+#pilot-login input{display:block;width:100%;min-width:0;height:48px;background:var(--surface);border:1px solid #aeb4bd;border-radius:7px;padding:11px 14px;font-size:16px;line-height:24px}
+#pilot-login input:focus{border-color:#3370ff;outline:0;box-shadow:0 0 0 3px #3370ff26}
+#pilot-login .dice-login-submit{display:block;min-height:48px;width:100%;margin-top:5px;background:#031f47;color:#fff;border:1px solid transparent;border-radius:7px;font-size:16px;font-weight:650;padding:11px 16px;line-height:24px}
+#pilot-login .dice-login-submit:hover:not(:disabled){background:#14365f}
+#pilot-login .dice-login-submit:focus-visible{outline:2px solid #3370ff;outline-offset:3px}
+#loginerr{font-size:14px;color:var(--danger);text-align:left;line-height:1.5;margin-top:16px;overflow-wrap:anywhere}
+#loginerr:empty{display:none}
+#fixture-note{margin-top:16px;text-align:center;font-size:12px}
+#login .identity{display:grid;gap:10px;margin-top:34px}
+#login .identity button{border:1px solid var(--line);background:var(--surface);text-align:center;padding:13px 16px;border-radius:7px;font-weight:600;font-size:15px}
+#login .identity button:hover{background:var(--hover)}
+.dice-login-footer{flex:none;width:100%;max-width:400px;margin-top:auto;padding:24px 0 30px;text-align:center}
+.dice-login-company{font-size:11px;line-height:1.5;font-weight:600;letter-spacing:.11em;color:var(--muted)}
+#login .login-prefs{display:flex;align-items:center;justify-content:center;gap:20px;flex-wrap:wrap;margin-top:12px}
+.dice-login-pref{display:flex;align-items:center;gap:7px;min-width:0;color:var(--muted);font-size:12px}
+#login .login-prefs select{height:32px;background:var(--surface);border:0;color:var(--ink);font-size:12px;padding:4px 18px 4px 3px;max-width:150px;border-radius:5px}
+#login .login-prefs select:hover{background:var(--hover)}
+:root[data-theme=dark] #pilot-login input{border-color:#646b76}
+:root[data-theme=dark] #pilot-login .dice-login-submit{background:#d2e3ff;color:#031f47}
+:root[data-theme=dark] #pilot-login .dice-login-submit:hover:not(:disabled){background:#e4eeff}
+@media(max-width:480px){#login{padding:0 24px}.dice-login-header{padding-top:36px}.dice-login-main{margin-top:32px}.dice-login-intro{font-size:15px}#pilot-login{margin-top:26px}.dice-login-footer{padding-bottom:22px}}
+@media(max-height:620px){.dice-login-header{padding-top:24px}.dice-login-main{margin-top:24px;padding-bottom:20px}#pilot-login{margin-top:23px;gap:13px}.dice-login-footer{padding:16px 0 18px}}
 .shell{display:grid;height:100dvh;min-height:0;overflow:hidden;background:var(--canvas);grid-template-columns:clamp(116px,var(--dice-nav-preference,var(--dice-navigation-width)),calc(100vw - var(--dice-list-min-width) - var(--dice-chat-min-width) - 12px)) 6px clamp(var(--dice-list-min-width),var(--dice-list-preference,var(--dice-list-preferred-width)),calc(100vw - var(--dice-actual-nav,var(--dice-navigation-width)) - 12px - var(--dice-chat-min-width))) 6px minmax(0,1fr);
   --dice-navigation-width:180px;--dice-list-preferred-width:340px;--dice-list-min-width:210px;--dice-chat-min-width:280px;--dice-pane-gap:6px}
 .rail,.sidebar,.pane-divider,.chat{grid-row:1;min-width:0;min-height:0}
@@ -120,3 +147,11 @@ h1,h2,h3,p{margin:0}
 .rail{container-type:inline-size}
 .rail-search kbd{flex:none;font-family:inherit;font-size:10px}
 @container (max-width:150px){.rail-search kbd{display:none}}
+
+/* Approved dice lockup (2026-12-05), independent of system font and theme. */
+.dice-brand-login img{display:block}
+.dice-rail-brand{display:flex;align-items:center;flex:none;padding:5px 8px 7px;min-height:34px}
+.dice-rail-brand img{display:block;width:108px;max-width:100%;height:auto}
+.dice-brand-login .dice-logo-dark,.dice-rail-brand .dice-logo-dark{display:none}
+:root[data-theme=dark] .dice-logo-light{display:none}
+:root[data-theme=dark] .dice-brand-login .dice-logo-dark,:root[data-theme=dark] .dice-rail-brand .dice-logo-dark{display:block}

@@ -24,6 +24,25 @@ export function createCoreRoutes(core,{adminEnabled=false,sessionAdmin=false}={}
   const auth=async()=>{if(identity.user(req)!==actor)throw fail(401,'Login required');await core.authorize(actor)};
   if(adminEnabled&&url.pathname.startsWith('/api/admin/')){
    const action=url.pathname.slice('/api/admin/'.length);
+   if(action==='invitations'&&!sessionAdmin)throw fail(501,'Invitation registration unavailable');
+   if(sessionAdmin&&action==='employees'){
+    const inventory=()=>identity.lifecycleInventory(req,actor);
+    if(method==='GET'){json(res,200,await core.domainAdmin.employeeInventory(actor,inventory));return}
+    if(method==='POST'){
+     const data=await body(req);
+     if(['create','create-batch','enabled','password'].includes(data?.action)){
+      const result=await core.domainAdmin.lifecycle(actor,data,{
+       check:()=>{if(identity.user(req)!==actor)throw fail(401,'Login required')},
+       stage:(entries,op)=>identity.stageRegistration(req,actor,entries,op),
+       activate:(ids,op)=>identity.activateRegistration(req,actor,ids,op),
+       reset:(target,password)=>identity.resetEmployeePassword(req,actor,target,password),
+       access:(id,enabled)=>identity.setEmployeeAccess(req,actor,id,enabled)
+      });
+      json(res,200,result);return
+     }
+     json(res,200,await core.domainAdmin.modify(actor,action,data,()=>{if(identity.user(req)!==actor)throw fail(401,'Login required')}));return
+    }
+   }
    if(sessionAdmin&&action==='sessions'){
     if(method==='GET'){
      json(res,200,await core.domainAdmin.sessions(actor,url.searchParams.get('user_id'),target=>identity.sessionInventory(req,actor,target)));return
@@ -33,12 +52,13 @@ export function createCoreRoutes(core,{adminEnabled=false,sessionAdmin=false}={}
     }
    }
    if(method==='GET'){
-    const result=await core.domainAdmin.get(actor,action);
+    const result=await core.domainAdmin.get(actor,action,url.searchParams);
+    if(sessionAdmin&&action==='system')result.active_sessions=await core.domainAdmin.activeSessionCount(actor,()=>identity.lifecycleInventory(req,actor));
     if(sessionAdmin&&action==='audit')result.logs=[...result.logs,...identity.sessionAudit(req,actor)]
       .sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.seq-a.seq).slice(0,200);
     json(res,200,result);return
    }
-   if(method==='POST'){json(res,200,await core.domainAdmin.modify(actor,action,await body(req)));return}
+   if(method==='POST'){json(res,200,await core.domainAdmin.modify(actor,action,await body(req),()=>{if(identity.user(req)!==actor)throw fail(401,'Login required')}));return}
   }
   if(url.pathname==='/api/me'&&method==='GET'){json(res,200,adminEnabled?await core.domainAdmin.me(actor,sessionAdmin):await core.me(actor));return}
   if(url.pathname==='/api/directory'&&method==='GET'){json(res,200,await core.directory(actor));return}
@@ -87,7 +107,7 @@ export function createCoreRoutes(core,{adminEnabled=false,sessionAdmin=false}={}
    if(method==='POST'){const names={'chat-flag':'chatFlag','marked-unread':'markedUnread','translation-preferences':'translationPreferences'};json(res,200,await core[names[k]||k](r,actor,await body(req)));return}
   }
 
-  if(url.pathname==='/api/updates'&&method==='GET'){const r=await wait(actor,url.searchParams,res);if(res.destroyed)return;identity.user(req);json(res,200,r);return}
+  if(url.pathname==='/api/updates'&&method==='GET'){const r=await wait(actor,url.searchParams,res);if(res.destroyed)return;identity.user(req);if(sessionAdmin){const s=identity.sessionInfo(req),seconds=await core.domainAdmin.sessionSeconds();if(Date.now()>=s.expires_at-86400000+seconds*1000){identity.logout(req);throw fail(401,'Session expired by organization policy')}}json(res,200,r);return}
   if(url.pathname==='/api/me/chat-list'){
    if(method==='GET'){json(res,200,await core.chatList(actor));return}
    if(method==='POST'){const r=await core.saveChatList(actor,await body(req));json(res,200,r);return}
@@ -101,9 +121,10 @@ export function createCoreRoutes(core,{adminEnabled=false,sessionAdmin=false}={}
    if(action==='bulk-hide'&&method==='POST'){json(res,200,await core.bulkHide(r,actor,await body(req,32768)));return}
    if(action==='forward'&&method==='POST'){const result=await core.forward(r,actor,await body(req,32768));json(res,result.replayed?200:201,result);return}
   }
-  const msg=url.pathname.match(/^\/api\/rooms\/([a-z0-9-]+)\/messages\/([a-f0-9-]+)\/(reaction|hide|recall|pin|flag|thread|thread-read|link-check|text-preview)$/);
+  const msg=url.pathname.match(/^\/api\/rooms\/([a-z0-9-]+)\/messages\/([a-f0-9-]+)\/(reaction|hide|recall|pin|flag|thread|thread-read|link-check|text-preview|recall-permission)$/);
   if(msg){
    const [,r,id,action]=msg;
+   if(method==='GET'&&action==='recall-permission'){json(res,200,await core.recallPermission(r,actor,id));return}
    if(method==='GET'&&action==='thread'){json(res,200,await core.thread(r,actor,id));return}
    if(method==='GET'&&action==='text-preview'){json(res,200,await core.textPreview(r,actor,id,url.searchParams.get('part')));return}
    if(method==='GET'&&action==='link-check'){json(res,200,await core.linkCheck(r,actor,id,url.searchParams.get('thread')));return}

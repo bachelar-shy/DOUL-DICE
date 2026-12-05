@@ -178,6 +178,17 @@ function showMessageMenu(id,x,y,anchor=null){
  for(const [ico,label,fn] of actions){const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');iconButton(b,ico,label,true);b.onclick=()=>{hideMessageMenu(true);fn()};menu.append(b)}
  item.block.classList.add('menu-open');item.block.refreshHoverPosition?.();menu.classList.remove('hidden');
  const rect=menu.getBoundingClientRect();menu.style.left=Math.max(4,Math.min(x,innerWidth-rect.width-4))+'px';menu.style.top=Math.max(4,Math.min(y,innerHeight-rect.height-4))+'px';menu.querySelector('button')?.focus();
+ // Ask the server for a current moderator grant rather than trusting a
+ // cached role. Recheck the active room/menu before rendering the action.
+ if(item.m.sender_id!==person.id){
+  const r=room,marker=Symbol();menu.recallMarker=marker;
+  void (async()=>{try{
+   const p=await api('/api/rooms/'+encodeURIComponent(r)+'/messages/'+encodeURIComponent(id)+'/recall-permission');
+   if(!p.allowed||!p.moderator||room!==r||menuTarget!==id||menu.recallMarker!==marker||menu.classList.contains('hidden'))return;
+   const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');iconButton(b,'recall','Recall as moderator',true);b.onclick=()=>{hideMessageMenu(true);confirmMessageAction(id,'recall')};menu.append(b);
+   const rect=menu.getBoundingClientRect();menu.style.top=Math.max(4,Math.min(y,innerHeight-rect.height-4))+'px';
+  }catch{}})()
+ }
 }
 function renderReadDetails(id){
  const item=availableItem(id),dialog=$('read-dialog');

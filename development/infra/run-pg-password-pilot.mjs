@@ -1,11 +1,14 @@
 // Existing accounts use their established password verifier. No synthetic login,
 // no public bind and no implicit database creation.
 import {readFile,stat} from 'node:fs/promises';
-import {resolve} from 'node:path';
+import {resolve,dirname,join} from 'node:path';
 import {createRequire} from 'node:module';
 import {createDice} from '../services/server.mjs';
 import {createPostgresMessages} from '../services/postgres-messages.mjs';
 import {localTranslationProvider} from '../services/translation.mjs';
+import {createPostgresMeetings} from '../services/postgres-meetings.mjs';
+import {createLiveKitMedia} from '../services/meeting-media.mjs';
+import {createRecordingReader} from '../services/recording-reader.mjs';
 const file=resolve(process.argv[2]||'');
 if(process.argv.length!==3||!(await stat(file)).isFile()||((await stat(file)).mode&0o077))throw Error('Private runtime configuration required');
 const cfg=JSON.parse(await readFile(file,'utf8'));
@@ -21,7 +24,13 @@ async function stop(){
 }
 try{
  if((await pool.query("SELECT value FROM dice_meta WHERE key='legacy_migration'")).rows[0]?.value!=='verified-schema15')throw Error('Verified migration target required');
- svc=createDice({database:cfg.identity,mode:'pilot',port:cfg.port,uiVersion:'v024',postgresCore:createPostgresMessages(pool,{translationProvider:cfg.localTranslation===true?localTranslationProvider():null}),postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:cfg.domainAdmin===true});
+ const core=createPostgresMessages(pool,{translationProvider:cfg.localTranslation===true?localTranslationProvider():null});
+ let meetings=null;const mc=join(dirname(cfg.identity),'meetings-private.json');
+ try{const ms=await stat(mc);if(!ms.isFile()||(ms.mode&0o077))throw Error('Private meetings configuration required');const opts=JSON.parse(await readFile(mc,'utf8'));if(opts.egress!==false||opts.maxParticipants!==12)throw Error('Meeting pilot must disable recording and cap media participants');let recordingReader=null;
+ if(typeof cfg.recordingArchive==='string'&&typeof cfg.recordingMount==='string')try{recordingReader=await createRecordingReader({nasRoot:cfg.recordingArchive,mountRoot:cfg.recordingMount})}catch{console.warn('Recording archive reader unavailable; messaging remains active')}
+ meetings=createPostgresMeetings(pool,{media:createLiveKitMedia(opts),recordingReader,createGroupInTransaction:core.createMeetingGroupInTransaction});}catch(e){if(e.code!=='ENOENT')throw e;}
+ const ready=(await pool.query("SELECT to_regclass('dice_governance') IS NOT NULL AS ready")).rows[0].ready;
+ svc=createDice({releaseVersion:ready?'0.0.26':null,meetingService:meetings,database:cfg.identity,mode:'pilot',port:cfg.port,uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:cfg.domainAdmin===true});
  const base=await svc.start();
  console.log(JSON.stringify({status:'ready',base,mode:'existing-password-pilot',backend:'postgres',identity:'local-password-verifier'}));
  for(const s of ['SIGINT','SIGTERM'])process.once(s,async()=>{await stop();process.exit(0)});

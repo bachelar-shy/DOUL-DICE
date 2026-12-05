@@ -1,5 +1,7 @@
 // PostgreSQL room projection, group management, and private workspace controls.
 import {randomUUID} from 'node:crypto';
+import {readMessengerPolicy} from './postgres-org-messenger-policy.mjs';
+import {effectiveOrgCapacity,lockOrgCapacity} from './postgres-org-data.mjs';
 const fail=(status,message)=>Object.assign(Error(message),{status});
 const validId=x=>typeof x==='string'&&/^[a-z][a-z0-9_-]{2,39}$/.test(x);
 const integerFields=['last_read','marked_unread','unread','mentions','last_seq','archived','has_draft','pinned','muted','restrict_sharing','last_message_recalled','member_count'];
@@ -47,24 +49,26 @@ export function createPostgresRooms({tx,access,bump,bumpUser,integer}){
   return rows.map(r=>{for(const key of integerFields)r[key]=integer(r[key]);r.mentions=counts.get(r.id)||0;return r})
  }
  const view=async(c,actor,r)=>(await list(c,actor)).find(x=>x.id===r);
- async function create(actor,data,self=false){
+ async function create(actor,data,self=false,client=null){
   if(!self&&(!['direct','group'].includes(data.kind)||!Array.isArray(data.members)||data.members.length>99||data.members.some(x=>!validId(x))))throw fail(400,'Invalid chat request');
   const kind=self?'self':data.kind,chosen=self?[]:[...new Set(data.members.filter(x=>x!==actor))].sort(order);
   if(!self&&(kind==='direct'&&chosen.length!==1||kind==='group'&&!chosen.length))throw fail(400,'Select valid members');
   const name=self?'Saved messages':kind==='direct'?'Direct chat':typeof data.name==='string'?data.name.trim():'';
   if(!name||name.length>100)throw fail(400,'Chat name required');
   const pair=kind==='direct'?[actor,...chosen].sort(order).join(':'):null;
-  return tx(async c=>{
+  const execute=async c=>{
+   if(kind==='group')await lockOrgCapacity(c);
    if(pair||self)await lockKey(c,self?'self:'+actor:'direct:'+pair);
    const old=self?(await c.query('SELECT room_id FROM self_chats WHERE user_id=$1',[actor])).rows[0]:pair?(await c.query('SELECT room_id FROM direct_rooms WHERE pair_key=$1',[pair])).rows[0]:null;
    if(old){await access(c,old.room_id,actor);return {room:await view(c,actor,old.room_id),replayed:true}}
    const allowed=new Set((await people(c,actor)).map(x=>x.id));
    if(chosen.some(id=>!allowed.has(id)))throw fail(400,'Unknown or disabled member');
+   if(kind==='group'&&chosen.length+1>await effectiveOrgCapacity(c,actor,null,(await readMessengerPolicy(c,{lock:true})).policy.group_limit))throw fail(409,'Organization group size limit reached');
    const id=randomUUID();await c.query('INSERT INTO rooms(id,name,kind,created_by) VALUES($1,$2,$3,$4)',[id,name,kind,actor]);
    for(const u of [actor,...chosen].sort(order))await c.query('INSERT INTO members VALUES($1,$2)',[id,u]);
    if(self)await c.query('INSERT INTO self_chats VALUES($1,$2)',[actor,id]);if(pair)await c.query('INSERT INTO direct_rooms VALUES($1,$2)',[pair,id]);
    return {room:await view(c,actor,id),replayed:false};
-  });
+  };return client?execute(client):tx(execute);
  }
  async function privateRoom(room,actor,fn){return tx(async c=>{await access(c,room,actor,true);const result=await fn(c);await bumpUser(c,actor);return result})}
  return {
@@ -73,6 +77,7 @@ export function createPostgresRooms({tx,access,bump,bumpUser,integer}){
   people:actor=>tx(c=>people(c,actor)),
   allPeople:actor=>tx(c=>people(c,actor,null)),
   createRoom:(actor,data)=>create(actor,data),
+  createMeetingGroupInTransaction:(client,actor,data)=>create(actor,{kind:'group',name:data.name,members:data.members},false,client),
   selfChat:actor=>create(actor,{},true),
   async management(room,actor,params){return tx(async c=>{
    await access(c,room,actor);
@@ -85,6 +90,7 @@ export function createPostgresRooms({tx,access,bump,bumpUser,integer}){
    return {events,next_before:rows.length>50?events.at(-1).seq:null};
   })},
   async modifyGroup(room,actor,data){return tx(async c=>{
+   if(data.action==='add')await lockOrgCapacity(c);
    await access(c,room,actor,true);
    const g=await group(c,room),own=await role(c,g,actor),target=data.user_id,p=await policy(c,room);
    if(!own)throw fail(403,'Group membership required');
@@ -99,6 +105,7 @@ export function createPostgresRooms({tx,access,bump,bumpUser,integer}){
      if(!Array.isArray(data.members)||!data.members.length||data.members.length>50||new Set(data.members).size!==data.members.length)throw fail(400,'Invalid member list');
      const allowed=new Set((await people(c,actor)).map(x=>x.id)),existing=(await c.query('SELECT user_id FROM members WHERE room_id=$1',[room])).rows.map(x=>x.user_id);
      if(data.members.some(x=>!allowed.has(x)||existing.includes(x))||existing.length+data.members.length>100)throw fail(400,'Invalid group member');
+     if(existing.length+data.members.length>await effectiveOrgCapacity(c,g.created_by,room,(await readMessengerPolicy(c,{lock:true})).policy.group_limit))throw fail(409,'Organization group size limit reached');
      for(const id of [...data.members].sort(order))await c.query('INSERT INTO members VALUES($1,$2)',[room,id]);membershipChange=true;break}
     case 'remove':case 'leave':{
      const id=data.action==='leave'?actor:target,rr=await role(c,g,id);

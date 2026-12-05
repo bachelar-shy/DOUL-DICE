@@ -1,92 +1,1814 @@
+// Admin UI localization; same preference key as the messenger. User data stays literal.
+const adminTranslations=Object.freeze({
+ "Administrator roles":["관리자 역할", "Vai trò quản trị"],
+ "Scoped employees":["관리 범위 내 직원", "Nhân viên trong phạm vi"],
+ "Security policies":["보안 정책", "Chính sách bảo mật"],
+ "Room message rules":["채팅방 메시지 규칙", "Quy tắc tin nhắn phòng"],
+ "Meeting management":["회의 관리", "Quản lý cuộc họp"],
+ "Resources and reports":["자원 및 보고서", "Tài nguyên và báo cáo"],
+ "New role":["역할 추가", "Thêm vai trò"],
+ "Edit role":["역할 수정", "Sửa vai trò"],
+ "Role name":["역할 이름", "Tên vai trò"],
+ "Parent role":["상위 역할", "Vai trò cha"],
+ "Permission actions":["허용 작업", "Quyền thao tác"],
+ "Department scope":["부서 관리 범위", "Phạm vi phòng ban"],
+ "Role members":["역할 소속 직원", "Thành viên vai trò"],
+ "Role valid":["유효", "Hợp lệ"],
+ "Role invalid":["범위 또는 권한 불일치", "Phạm vi hoặc quyền không hợp lệ"],
+ "Root role":["독립 역할", "Vai trò độc lập"],
+ "directory.read":["직원 조회", "Xem nhân viên"],
+ "employee.job.write":["직책 수정", "Sửa chức danh"],
+ "delegate":["하위 역할 위임", "Ủy quyền vai trò con"],
+ "Custom roles grant only explicitly scoped administrative actions. Built-in roles are protected.":["사용자 정의 역할은 지정한 범위의 관리 작업만 허용합니다. 기본 관리자 역할은 보호됩니다.", "Vai trò tùy chỉnh chỉ cấp thao tác quản trị trong phạm vi chỉ định. Vai trò hệ thống được bảo vệ."],
+ "Review permissions":["유효 권한 확인", "Kiểm tra quyền hiệu lực"],
+ "Edit job title":["직책 수정", "Sửa chức danh"],
+ "Delete empty role":["빈 역할 삭제", "Xóa vai trò trống"],
+ "Governance migration required":["관리 정책 데이터베이스 이전이 필요합니다.", "Cần nâng cấp cơ sở dữ liệu quản trị."],
+ "Governance policy unavailable":["관리 정책을 불러올 수 없습니다.", "Không thể tải chính sách quản trị."],
+ "Invalid governance fields":["관리 정책 입력값이 잘못되었습니다.", "Thông tin chính sách quản trị không hợp lệ."],
+ "Governance record changed. Refresh and try again.":["관리 정보가 변경되었습니다. 새로고침 후 다시 시도하세요.", "Hồ sơ quản trị đã thay đổi. Hãy làm mới và thử lại."],
+ "Role exceeds parent permission or scope":["상위 역할의 권한 또는 범위를 초과합니다.", "Vai trò vượt quá quyền hoặc phạm vi cha."],
+ "Role member must be an active employee within scope":["역할 소속자는 범위 내 활성 직원이어야 합니다.", "Thành viên vai trò phải là nhân viên đang hoạt động trong phạm vi."],
+ "Remove role assignments and child roles first":["역할 배정 및 하위 역할을 먼저 제거하세요.", "Xóa phân công và vai trò con trước."],
+ "Existing child role exceeds proposed scope":["기존 하위 역할이 변경하려는 범위를 초과합니다.", "Vai trò con hiện có vượt quá phạm vi đề xuất."],
+ "Role name already exists":["이미 등록된 역할 이름입니다.", "Tên vai trò đã tồn tại."],
+ "Role limit reached":["역할 등록 한도에 도달했습니다.", "Đã đạt giới hạn vai trò."],
+ "Employee not found in scope":["관리 범위 내 직원을 찾을 수 없습니다.", "Không tìm thấy nhân viên trong phạm vi."],
+ "Allowed":["허용", "Cho phép"],
+ "Denied":["제한", "Từ chối"],
+ "Self-service profile editing":["직원 본인 정보 수정", "Tự sửa hồ sơ"],
+ "Allow display name changes":["표시 이름 수정 허용", "Cho phép đổi tên hiển thị"],
+ "Allow bio changes":["소개 수정 허용", "Cho phép sửa giới thiệu"],
+ "Allow avatar changes":["프로필 사진 수정 허용", "Cho phép đổi ảnh đại diện"],
+ "Directory presentation":["연락처 정보 표시", "Hiển thị danh bạ"],
+ "Show bio to other employees":["다른 직원에게 소개 표시", "Hiển thị giới thiệu cho nhân viên khác"],
+ "Show job title to other employees":["다른 직원에게 직책 표시", "Hiển thị chức danh cho nhân viên khác"],
+ "Show avatar to other employees":["다른 직원에게 사진 표시", "Hiển thị ảnh đại diện cho nhân viên khác"],
+ "Message and meeting policy":["메시지 및 회의 정책", "Chính sách tin nhắn và cuộc họp"],
+ "Allow room moderator recall":["채팅방 관리자 회수 허용", "Cho phép quản trị phòng thu hồi"],
+ "Allow new meeting recordings":["새 회의 녹화 허용", "Cho phép ghi hình cuộc họp mới"],
+ "All admitted participants must still consent. Existing recordings retain their original access rules.":["참여자 전원 동의는 유지되며 기존 녹화의 접근권한은 보존됩니다.", "Vẫn cần tất cả người tham dự đồng ý. Giữ nguyên quyền truy cập bản ghi hiện có."],
+ "Attachment security":["첨부파일 보안", "Bảo mật tệp đính kèm"],
+ "Allow new attachments":["새 첨부파일 허용", "Cho phép tệp đính kèm mới"],
+ "Allow attachment access":["첨부파일 접근 허용", "Cho phép truy cập tệp"],
+ "Maximum attachment bytes":["첨부파일 최대 바이트", "Số byte tệp tối đa"],
+ "Attachment storage limit (bytes)":["첨부파일 저장 한도(바이트)", "Giới hạn lưu tệp (byte)"],
+ "Blocked extensions (comma-separated)":["차단 확장자(쉼표 구분)", "Đuôi tệp bị chặn (dấu phẩy)"],
+ "Retention preview days":["보존 검토 기간(일)", "Số ngày xem trước lưu giữ"],
+ "No content is deleted automatically.":["데이터가 자동으로 삭제되지 않습니다.", "Không tự động xóa nội dung."],
+ "Maximum session age (seconds)":["최대 세션 사용 기간(초)", "Thời hạn phiên tối đa (giây)"],
+ "Save governance policy":["관리 정책 저장", "Lưu chính sách quản trị"],
+ "Review and save this policy?":["관리 정책을 검토하고 저장하시겠습니까?", "Xem lại và lưu chính sách này?"],
+ "Organization profile editing policy denies this action":["조직 프로필 수정 정책에 의해 제한됩니다.", "Chính sách hồ sơ tổ chức không cho phép thao tác."],
+ "Organization recording policy denies this action":["조직 회의 녹화 정책에 의해 제한됩니다.", "Chính sách ghi hình tổ chức không cho phép thao tác."],
+ "Organization attachment policy denies this file":["조직 첨부파일 정책에서 허용하지 않는 파일입니다.", "Chính sách tệp tổ chức không cho phép tệp này."],
+ "Organization attachment access denied":["조직 첨부파일 접근 정책에 의해 제한됩니다.", "Chính sách truy cập tệp tổ chức từ chối."],
+ "Organization storage limit reached":["조직 저장 한도에 도달했습니다.", "Đã đạt giới hạn lưu trữ tổ chức."],
+ "Session expired by organization policy":["조직 정책에 따라 로그인 세션이 만료되었습니다.", "Phiên đăng nhập đã hết hạn theo chính sách tổ chức."],
+ "Room message policy denies this action":["채팅방 메시지 정책에 의해 제한됩니다.", "Chính sách tin nhắn phòng không cho phép thao tác."],
+ "Room rules may restrict but never override an organization-wide deny. Moderator recall must be enabled at both levels.":["채팅방 규칙은 조직 전체 금지 정책을 완화할 수 없습니다. 관리자 회수는 두 수준 모두 허용되어야 합니다.", "Quy tắc phòng chỉ được hạn chế thêm. Thu hồi của quản trị viên cần bật ở cả hai cấp."],
+ "New room rule":["채팅방 규칙 추가", "Thêm quy tắc phòng"],
+ "Edit room rule":["채팅방 규칙 수정", "Sửa quy tắc phòng"],
+ "Meeting ID":["회의 ID", "ID cuộc họp"],
+ "Meeting type":["회의 유형", "Loại cuộc họp"],
+ "Participants":["참여 인원", "Người tham dự"],
+ "Recording status":["녹화 상태", "Trạng thái ghi hình"],
+ "Recording ID":["녹화 ID", "ID bản ghi"],
+ "Recording inventory":["녹화 현황", "Danh sách bản ghi"],
+ "Meeting metadata only. Conversation content, participants and recording downloads remain separately protected.":["회의 운영 정보만 표시합니다. 대화 본문·참여자 신원·녹화 다운로드는 별도 권한으로 보호됩니다.", "Chỉ hiển thị siêu dữ liệu vận hành. Nội dung, danh tính và tải bản ghi có quyền riêng."],
+ "Scheduled":["예약", "Đã lên lịch"],
+ "Ringing":["호출 중", "Đang gọi"],
+ "Ended":["종료", "Đã kết thúc"],
+ "Cancelled":["취소", "Đã hủy"],
+ "Declined":["거절", "Đã từ chối"],
+ "Missed":["부재중", "Bỏ lỡ"],
+ "Recording":["녹화 중", "Đang ghi"],
+ "Consent":["동의 대기", "Chờ đồng ý"],
+ "Starting":["시작 중", "Đang bắt đầu"],
+ "Stopping":["종료 중", "Đang dừng"],
+ "Processing":["처리 중", "Đang xử lý"],
+ "Failed":["실패", "Thất bại"],
+ "Off":["꺼짐", "Tắt"],
+ "Attachment count":["첨부파일 수", "Số tệp đính kèm"],
+ "Attachment bytes":["첨부파일 저장량", "Dung lượng tệp"],
+ "Recording bytes":["녹화 저장량", "Dung lượng bản ghi"],
+ "Audit events":["관리 이력 건수", "Số sự kiện kiểm toán"],
+ "Accounting consistency":["저장량 집계 정합성", "Tính nhất quán lưu trữ"],
+ "Verified":["일치", "Khớp"],
+ "Mismatch":["불일치", "Không khớp"],
+ "Retention preview":["보존 정책 미리보기", "Xem trước lưu giữ"],
+ "Retention not configured":["보존 기간 미설정", "Chưa đặt thời hạn lưu giữ"],
+ "Older messages":["기한 초과 메시지", "Tin nhắn cũ hơn"],
+ "Cutoff":["기준일", "Ngày giới hạn"],
+ "Daily activity (30 days)":["일별 사용량(30일)", "Hoạt động mỗi ngày (30 ngày)"],
+ "Day":["일자", "Ngày"],
+ "Active senders":["메시지 작성 직원 수", "Số người gửi"],
+ "Local message attachment storage only. Meeting recording storage is counted separately.":["메시지 첨부파일 저장량 기준입니다. 회의 녹화 저장량은 별도 집계합니다.", "Chỉ tính lưu trữ tệp tin nhắn. Dung lượng bản ghi được tính riêng."],
+ "custom-role.create":["관리자 역할 추가", "Thêm vai trò quản trị"],
+ "custom-role.update":["관리자 역할 수정", "Sửa vai trò quản trị"],
+ "custom-role.delete":["관리자 역할 삭제", "Xóa vai trò quản trị"],
+ "employee.scoped-job":["범위 내 직책 수정", "Sửa chức danh trong phạm vi"],
+ "governance.update":["관리 정책 변경", "Đổi chính sách quản trị"],
+ "room-message-rules.update":["채팅방 규칙 변경", "Đổi quy tắc phòng"],
+
+ "Sender-only edit and recall rules remain in force. Group size exceptions are managed separately.":["메시지 편집·회수는 작성자만 할 수 있습니다. 그룹 인원 예외는 별도 관리합니다.","Chỉ người gửi được sửa và thu hồi tin nhắn. Ngoại lệ số thành viên được quản lý riêng."],
+ "Invitations":["직원 초대", "Lời mời nhân viên"],
+ "New invitation":["초대 요청", "Yêu cầu lời mời"],
+ "Approval pending":["승인 대기", "Chờ phê duyệt"],
+ "Approved":["승인됨", "Đã phê duyệt"],
+ "Rejected":["반려", "Đã từ chối"],
+ "Revoked":["취소됨", "Đã thu hồi"],
+ "Consumed":["등록 완료", "Đã đăng ký"],
+ "Expired":["만료", "Hết hạn"],
+ "Approve and issue link":["승인 및 링크 발급", "Phê duyệt và tạo liên kết"],
+ "Rotate link":["링크 재발급", "Tạo lại liên kết"],
+ "Reject":["반려", "Từ chối"],
+ "Revoke invitation":["초대 취소", "Thu hồi lời mời"],
+ "Requested by":["요청자", "Người yêu cầu"],
+ "Registration status":["등록 상태", "Trạng thái đăng ký"],
+ "Review required":["확인 필요", "Cần kiểm tra"],
+ "Ready":["등록 준비 완료", "Sẵn sàng"],
+ "Share this one-time link securely. It expires in 24 hours and will not be shown again after refresh.":["이 일회용 링크를 안전하게 전달하세요. 24시간 후 만료되며 새로고침하면 다시 표시되지 않습니다.", "Chia sẻ liên kết một lần này một cách an toàn. Hết hạn sau 24 giờ và không hiện lại khi làm mới."],
+ "Copy link":["링크 복사", "Sao chép liên kết"],
+ "Link copied":["링크 복사됨", "Đã sao chép liên kết"],
+ "Invitation link":["초대 링크", "Liên kết lời mời"],
+ "Invitations are approved before a link is issued. Employees choose their own passwords. Links are delivered manually.":["승인 후 초대 링크가 발급되며 직원이 직접 비밀번호를 설정합니다. 링크 전달은 수동입니다.", "Lời mời phải được phê duyệt trước khi tạo liên kết. Nhân viên tự đặt mật khẩu. Gửi liên kết thủ công."],
+ "Confirm invitation action?":["초대 상태를 변경하시겠습니까?", "Xác nhận thay đổi lời mời?"],
+ "Invitation migration required":["초대 기능 데이터베이스 이전이 필요합니다.", "Cần nâng cấp cơ sở dữ liệu lời mời."],
+ "Invitation registration unavailable":["초대 등록 기능을 사용할 수 없습니다.", "Không thể đăng ký qua lời mời."],
+ "Invalid invitation fields":["잘못된 초대 정보입니다.", "Thông tin lời mời không hợp lệ."],
+ "An active invitation already exists":["진행 중인 초대가 이미 있습니다.", "Đã có lời mời đang hoạt động."],
+ "Invitation limit reached":["초대 등록 한도에 도달했습니다.", "Đã đạt giới hạn lời mời."],
+ "Invalid invitation action":["잘못된 초대 작업입니다.", "Thao tác lời mời không hợp lệ."],
+ "Invitation changed. Refresh and try again.":["초대 정보가 변경되었습니다. 새로고침 후 다시 시도하세요.", "Lời mời đã thay đổi. Hãy làm mới và thử lại."],
+ "Invitation action unavailable":["현재 상태에서는 해당 작업을 할 수 없습니다.", "Không thể thao tác ở trạng thái hiện tại."],
+ "invitation.request":["초대 요청", "Yêu cầu lời mời"],
+ "invitation.approve":["초대 승인", "Phê duyệt lời mời"],
+ "invitation.rotate":["초대 링크 재발급", "Tạo lại liên kết lời mời"],
+ "invitation.reject":["초대 반려", "Từ chối lời mời"],
+ "invitation.revoke":["초대 취소", "Thu hồi lời mời"],
+ "invitation.redeem":["초대 등록 완료", "Hoàn thành đăng ký qua lời mời"],
+
+ "User groups":["사용자 그룹", "Nhóm người dùng"],
+ "Units":["조직 단위", "Đơn vị"],
+ "Field settings":["필드 설정", "Cài đặt trường"],
+ "Group capacity exceptions":["그룹 인원 예외", "Ngoại lệ số thành viên"],
+ "Import employees":["직원 파일 등록", "Nhập nhân viên"],
+ "CSV import accepts 1–10 rows. Passwords must be entered separately.":["CSV 파일은 1~10개 행을 지원합니다. 비밀번호는 별도로 입력합니다.", "CSV hỗ trợ 1–10 dòng. Nhập mật khẩu riêng."],
+ "Download CSV template":["CSV 양식 다운로드", "Tải mẫu CSV"],
+ "Choose CSV file":["CSV 파일 선택", "Chọn tệp CSV"],
+ "Invalid CSV template or row":["CSV 양식 또는 행이 잘못되었습니다.", "Mẫu CSV hoặc dòng không hợp lệ."],
+ "Duplicate or existing account in CSV":["CSV에 중복 또는 기존 계정이 있습니다.", "CSV có tài khoản trùng hoặc đã tồn tại."],
+ "Unknown department ID in CSV":["CSV에 존재하지 않는 부서 ID가 있습니다.", "CSV có ID phòng ban không tồn tại."],
+ "Employee record":["직원 관리 정보", "Hồ sơ nhân viên"],
+ "Edit employee record":["직원 관리 정보 수정", "Sửa hồ sơ nhân viên"],
+ "Primary department":["주 소속 부서", "Phòng ban chính"],
+ "Secondary departments":["추가 소속 부서", "Phòng ban bổ sung"],
+ "Alias":["별칭", "Bí danh"],
+ "Work email":["업무 이메일", "Email công việc"],
+ "Employee number":["사번", "Mã nhân viên"],
+ "Start date":["입사일", "Ngày bắt đầu"],
+ "Direct manager":["직속 관리자", "Quản lý trực tiếp"],
+ "Dotted-line manager":["보조 관리자", "Quản lý gián tiếp"],
+ "Workforce type":["고용 유형", "Loại nhân sự"],
+ "Not assigned":["미지정", "Chưa chỉ định"],
+ "Private administration fields. Not shown in the messenger directory.":["관리자 전용 정보입니다. 메신저 연락처에 표시되지 않습니다.", "Thông tin riêng của quản trị. Không hiển thị trong danh bạ."],
+ "Loading organization record…":["관리 정보를 불러오는 중…", "Đang tải hồ sơ tổ chức…"],
+ "No custom fields configured.":["정의된 사용자 필드가 없습니다.", "Chưa cấu hình trường tùy chỉnh."],
+ "Edit value":["값 수정", "Sửa giá trị"],
+ "Clear value":["값 지우기", "Xóa giá trị"],
+ "Value":["값", "Giá trị"],
+ "Inactive field":["비활성 필드", "Trường không hoạt động"],
+ "New field":["필드 추가", "Thêm trường"],
+ "Edit field":["필드 수정", "Sửa trường"],
+ "Field name":["필드 이름", "Tên trường"],
+ "Field target":["적용 대상", "Đối tượng trường"],
+ "Field type":["필드 유형", "Loại trường"],
+ "Text":["텍스트", "Văn bản"],
+ "Number":["숫자", "Số"],
+ "Date":["날짜", "Ngày"],
+ "Choice":["선택값", "Lựa chọn"],
+ "Options separated by |":["선택값 구분 기호: |", "Phân cách lựa chọn bằng |"],
+ "Existing type, target and options are preserved.":["기존 유형·대상·선택값은 보존됩니다.", "Giữ nguyên loại, đối tượng và lựa chọn hiện có."],
+ "Enabled":["사용", "Bật"],
+ "New user group":["사용자 그룹 추가", "Thêm nhóm người dùng"],
+ "Edit user group":["사용자 그룹 수정", "Sửa nhóm người dùng"],
+ "Group name":["그룹 이름", "Tên nhóm"],
+ "Direct employees":["직접 지정 직원", "Nhân viên trực tiếp"],
+ "Department subtrees":["부서 및 하위 부서", "Phòng ban và cấp dưới"],
+ "Effective members":["실제 적용 인원", "Thành viên áp dụng"],
+ "Capacity rule":["인원 제한 규칙", "Quy tắc số thành viên"],
+ "Default policy":["기본 정책", "Chính sách mặc định"],
+ "New unit":["조직 단위 추가", "Thêm đơn vị"],
+ "Edit unit":["조직 단위 수정", "Sửa đơn vị"],
+ "Unit name":["조직 단위 이름", "Tên đơn vị"],
+ "Unit type":["조직 단위 유형", "Loại đơn vị"],
+ "Region":["지역", "Khu vực"],
+ "Entity":["법인", "Pháp nhân"],
+ "Other":["기타", "Khác"],
+ "Delete empty group":["빈 그룹 삭제", "Xóa nhóm trống"],
+ "Delete empty unit":["빈 단위 삭제", "Xóa đơn vị trống"],
+ "Policy groups are not chat groups. Membership follows direct assignments and department subtrees.":["정책 그룹과 채팅 그룹은 별개입니다. 직접 지정과 부서 계층을 기준으로 소속을 계산합니다.", "Nhóm chính sách khác nhóm chat. Thành viên theo chỉ định trực tiếp và cây phòng ban."],
+ "Only the super administrator can change capacity rules.":["최고 관리자만 인원 규칙을 변경할 수 있습니다.", "Chỉ quản trị cấp cao được sửa quy tắc số thành viên."],
+ "Group room ID":["채팅 그룹 ID", "ID phòng chat nhóm"],
+ "Add exception":["예외 추가", "Thêm ngoại lệ"],
+ "Edit exception":["예외 수정", "Sửa ngoại lệ"],
+ "Remove exception":["예외 제거", "Xóa ngoại lệ"],
+ "Room override takes priority. Otherwise the largest matching owner-group limit wins; if none matches, use the organization default.":["채팅방 예외가 우선이며, 없으면 소유자 소속 정책 그룹 중 최대 한도를 적용합니다. 해당 규칙이 없으면 조직 기본값을 적용합니다.", "Ngoại lệ phòng chat ưu tiên. Nếu không có, dùng giới hạn lớn nhất của nhóm chính sách của chủ phòng, rồi mặc định tổ chức."],
+ "Invalid organization fields":["잘못된 조직 정보입니다.", "Thông tin tổ chức không hợp lệ."],
+ "Invalid organization selection":["잘못된 조직 대상 선택입니다.", "Lựa chọn tổ chức không hợp lệ."],
+ "Invalid group capacity":["잘못된 그룹 인원 제한입니다.", "Giới hạn số thành viên không hợp lệ."],
+ "Invalid organization date":["잘못된 날짜입니다.", "Ngày không hợp lệ."],
+ "Organization extension migration required":["조직 관리 데이터베이스 이전이 필요합니다.", "Cần nâng cấp cơ sở dữ liệu tổ chức."],
+ "Organization extension unavailable":["조직 관리 기능을 확인할 수 없습니다.", "Không thể tải chức năng tổ chức."],
+ "Remove secondary departments before clearing the primary department":["주 소속을 해제하려면 먼저 추가 소속을 제거하세요.", "Xóa phòng ban bổ sung trước khi bỏ phòng ban chính."],
+ "Unknown organization target":["존재하지 않는 조직 대상입니다.", "Đối tượng tổ chức không tồn tại."],
+ "Organization record changed. Refresh and try again.":["조직 정보가 변경되었습니다. 새로고침 후 다시 시도하세요.", "Hồ sơ tổ chức đã thay đổi. Hãy làm mới và thử lại."],
+ "Invalid department memberships":["잘못된 부서 소속입니다.", "Thành viên phòng ban không hợp lệ."],
+ "Invalid work email":["잘못된 업무 이메일입니다.", "Email công việc không hợp lệ."],
+ "Invalid manager":["잘못된 관리자 지정입니다.", "Người quản lý không hợp lệ."],
+ "Manager hierarchy would contain a cycle":["관리자 계층에 순환 관계가 발생합니다.", "Cây quản lý có vòng lặp."],
+ "Work email already exists":["이미 등록된 업무 이메일입니다.", "Email công việc đã tồn tại."],
+ "Employee number already exists":["이미 등록된 사번입니다.", "Mã nhân viên đã tồn tại."],
+ "Invalid custom field definition":["잘못된 필드 정의입니다.", "Định nghĩa trường không hợp lệ."],
+ "Duplicate custom field option":["중복 선택값이 있습니다.", "Lựa chọn trường bị trùng."],
+ "Field type, target and existing options cannot be removed or changed":["기존 필드 유형·대상·선택값은 변경하거나 제거할 수 없습니다.", "Không thể đổi hoặc xóa loại, đối tượng và lựa chọn hiện có."],
+ "Custom field name already exists":["이미 등록된 필드 이름입니다.", "Tên trường đã tồn tại."],
+ "Organization record limit reached":["조직 정보 등록 한도에 도달했습니다.", "Đã đạt giới hạn hồ sơ tổ chức."],
+ "Invalid custom field value":["잘못된 사용자 정의 필드 값입니다.", "Giá trị trường tùy chỉnh không hợp lệ."],
+ "Remove organization references before deleting":["삭제하기 전에 참조 관계를 제거하세요.", "Xóa các tham chiếu trước khi xóa."],
+ "Organization name already exists":["이미 등록된 조직 이름입니다.", "Tên tổ chức đã tồn tại."],
+ "Unit type cannot be changed":["조직 단위 유형은 변경할 수 없습니다.", "Không thể đổi loại đơn vị."],
+ "Department already belongs to another unit":["다른 조직 단위에 이미 속한 부서입니다.", "Phòng ban đã thuộc đơn vị khác."],
+ "Group room not found":["채팅 그룹을 찾을 수 없습니다.", "Không tìm thấy phòng chat nhóm."],
+ "staff.record":["직원 관리 정보 변경", "Đổi hồ sơ nhân viên"],
+ "field.create":["사용자 정의 필드 추가", "Thêm trường tùy chỉnh"],
+ "field.update":["사용자 정의 필드 수정", "Sửa trường tùy chỉnh"],
+ "field.value":["사용자 정의 필드 값 수정", "Đổi giá trị trường"],
+ "org-group.create":["사용자 그룹 추가", "Thêm nhóm người dùng"],
+ "org-group.update":["사용자 그룹 수정", "Sửa nhóm người dùng"],
+ "org-group.delete":["사용자 그룹 삭제", "Xóa nhóm người dùng"],
+ "org-unit.create":["조직 단위 추가", "Thêm đơn vị"],
+ "org-unit.update":["조직 단위 수정", "Sửa đơn vị"],
+ "org-unit.delete":["조직 단위 삭제", "Xóa đơn vị"],
+ "room.capacity":["채팅 그룹 인원 예외 변경", "Đổi ngoại lệ số thành viên"],
+
+ "More options":["추가 옵션","Tùy chọn khác"],
+ "Select destination department":["이동할 부서 선택","Chọn phòng ban đích"],
+ "Organization management":["조직 관리", "Quản lý tổ chức"],
+ "Product settings":["제품 설정", "Cài đặt sản phẩm"],
+ "Organization":["조직", "Tổ chức"],
+ "Security and operations":["보안 및 운영", "Bảo mật và vận hành"],
+ "Messenger":["메신저", "Nhắn tin"],
+ "Messenger policies":["메신저 정책", "Chính sách nhắn tin"],
+ "Find a setting":["설정 검색", "Tìm cài đặt"],
+ "No matching settings":["일치하는 설정 없음", "Không có cài đặt phù hợp"],
+ "Previous":["이전", "Trước"],
+ "Next":["다음", "Tiếp theo"],
+ "Basic info":["기본 정보", "Thông tin cơ bản"],
+ "Job details":["직무 정보", "Thông tin công việc"],
+ "Custom info":["사용자 정의 정보", "Thông tin tùy chỉnh"],
+ "Access":["접근 권한", "Quyền truy cập"],
+ "Custom fields are not configured in this version.":["이 버전에는 사용자 정의 필드 관리가 아직 없습니다.", "Phiên bản này chưa có quản lý trường tùy chỉnh."],
+ "Department details":["부서 상세 정보", "Chi tiết phòng ban"],
+ "Department ID":["부서 ID", "ID phòng ban"],
+ "Direct members":["직접 소속 직원", "Thành viên trực tiếp"],
+ "Members in subtree":["하위 부서 포함 인원", "Thành viên gồm phòng ban con"],
+ "Subdepartments":["하위 부서", "Phòng ban con"],
+ "Select {name}":["{name} 선택", "Chọn {name}"],
+ "Select visible employees":["표시된 직원 선택", "Chọn nhân viên đang hiển thị"],
+ "Selected {n} employees":["직원 {n}명 선택", "Đã chọn {n} nhân viên"],
+ "Change department":["부서 변경", "Đổi phòng ban"],
+ "Select up to 100 employees.":["최대 100명까지 선택할 수 있습니다.", "Chọn tối đa 100 nhân viên."],
+ "Change department for {n} employees":["직원 {n}명의 부서 변경", "Đổi phòng ban cho {n} nhân viên"],
+ "Invalid employee selection":["잘못된 직원 선택입니다.", "Lựa chọn nhân viên không hợp lệ."],
+ "Employee department changed. Refresh and try again.":["직원의 부서가 변경되었습니다. 새로고침 후 다시 시도하세요.", "Phòng ban đã thay đổi. Hãy làm mới và thử lại."],
+ "employee.department":["직원 부서 변경", "Đổi phòng ban nhân viên"],
+ "messenger.policy":["메신저 정책 변경", "Thay đổi chính sách nhắn tin"],
+ "Organization-wide defaults":["조직 기본 정책", "Chính sách mặc định toàn tổ chức"],
+ "Maximum group size":["그룹 최대 인원", "Số thành viên nhóm tối đa"],
+ "Group size includes the owner. Existing groups are preserved when a limit is reduced.":["그룹 소유자를 포함합니다. 한도를 줄여도 기존 그룹 구성은 유지됩니다.", "Bao gồm chủ nhóm. Khi giảm giới hạn, nhóm hiện có được giữ nguyên."],
+ "Allow message editing":["메시지 편집 허용", "Cho phép sửa tin nhắn"],
+ "Allow message recall":["메시지 회수 허용", "Cho phép thu hồi tin nhắn"],
+ "Edit time limit (seconds)":["편집 허용 시간(초)", "Thời hạn sửa (giây)"],
+ "Recall time limit (seconds)":["회수 허용 시간(초)", "Thời hạn thu hồi (giây)"],
+ "Blank means no time limit.":["비워 두면 시간 제한 없음.", "Để trống nếu không giới hạn thời gian."],
+ "Policy revision":["정책 버전", "Phiên bản chính sách"],
+ "Save policy":["정책 저장", "Lưu chính sách"],
+ "Current policy requires the v19 database migration before editing.":["정책을 편집하려면 v19 데이터베이스 이전이 필요합니다.", "Cần áp dụng nâng cấp cơ sở dữ liệu v19 trước khi chỉnh sửa."],
+ "Sender-only rules remain in force. Group-specific exceptions are not available yet.":["작성자 본인 권한은 유지됩니다. 그룹별 예외 규칙은 아직 지원하지 않습니다.", "Chỉ người gửi có quyền. Chưa hỗ trợ ngoại lệ theo nhóm."],
+ "Invalid messenger policy":["잘못된 메신저 정책입니다.", "Chính sách nhắn tin không hợp lệ."],
+ "Messenger policy changed. Refresh and try again.":["메신저 정책이 변경되었습니다. 새로고침 후 다시 시도하세요.", "Chính sách đã thay đổi. Hãy làm mới và thử lại."],
+ "Messenger policy migration required":["메신저 정책 데이터베이스 이전이 필요합니다.", "Cần nâng cấp cơ sở dữ liệu chính sách."],
+ "Messenger policy unavailable":["메신저 정책을 확인할 수 없습니다.", "Không thể tải chính sách nhắn tin."],
+ "Organization group size limit reached":["조직의 그룹 최대 인원에 도달했습니다.", "Đã đạt giới hạn thành viên nhóm."],
+ "Organization message editing policy denies this action":["조직의 메시지 편집 정책에 의해 허용되지 않습니다.", "Chính sách tổ chức không cho phép sửa tin nhắn."],
+ "Organization message recall policy denies this action":["조직의 메시지 회수 정책에 의해 허용되지 않습니다.", "Chính sách tổ chức không cho phép thu hồi tin nhắn."],
+ "Policy applies to group creation and new member additions.":["새 그룹 생성 및 기존 그룹의 신규 인원 추가에 적용합니다.", "Áp dụng khi tạo nhóm và thêm thành viên mới."],
+ "Policy applies to new edit and recall requests.":["새로운 편집 및 회수 요청에 적용합니다.", "Áp dụng cho yêu cầu sửa và thu hồi mới."],
+ "Confirm messenger policy change?":["메신저 정책을 변경하시겠습니까?", "Xác nhận thay đổi chính sách nhắn tin?"],
+
+ "Admin Console": [
+  "관리자 콘솔",
+  "Bảng điều khiển quản trị"
+ ],
+ "Administrator sign in": [
+  "관리자 로그인",
+  "Đăng nhập quản trị"
+ ],
+ "Account": [
+  "계정",
+  "Tài khoản"
+ ],
+ "Password": [
+  "비밀번호",
+  "Mật khẩu"
+ ],
+ "Sign in": [
+  "로그인",
+  "Đăng nhập"
+ ],
+ "Sign out": [
+  "로그아웃",
+  "Đăng xuất"
+ ],
+ "Back to messenger": [
+  "메신저로 돌아가기",
+  "Quay lại trình nhắn tin"
+ ],
+ "Administration": [
+  "관리",
+  "Quản trị"
+ ],
+ "Administration sections": [
+  "관리 메뉴",
+  "Mục quản trị"
+ ],
+ "Overview": [
+  "개요",
+  "Tổng quan"
+ ],
+ "Employees & roles": [
+  "직원 및 권한",
+  "Nhân viên và vai trò"
+ ],
+ "Departments": [
+  "부서",
+  "Phòng ban"
+ ],
+ "Sessions": [
+  "로그인 세션",
+  "Phiên đăng nhập"
+ ],
+ "Audit log": [
+  "관리 이력",
+  "Nhật ký quản trị"
+ ],
+ "No conversation content access.": [
+  "대화 내용에 접근할 수 없습니다.",
+  "Không có quyền truy cập nội dung hội thoại."
+ ],
+ "Refresh": [
+  "새로고침",
+  "Làm mới"
+ ],
+ "Cancel": [
+  "취소",
+  "Hủy"
+ ],
+ "Save": [
+  "저장",
+  "Lưu"
+ ],
+ "Close": [
+  "닫기",
+  "Đóng"
+ ],
+ "Language": [
+  "언어",
+  "Ngôn ngữ"
+ ],
+ "System": [
+  "시스템 설정",
+  "Theo hệ thống"
+ ],
+ "Continue as Minh": [
+  "Minh 계정으로 계속",
+  "Tiếp tục với Minh"
+ ],
+ "Continue as Jiwon": [
+  "Jiwon 계정으로 계속",
+  "Tiếp tục với Jiwon"
+ ],
+ "Private fixture preview — synthetic test accounts only.": [
+  "격리 시험 환경 — 테스트 계정 전용",
+  "Môi trường kiểm thử riêng — chỉ dùng tài khoản thử nghiệm."
+ ],
+ "Isolated pilot account.": [
+  "업무용 관리자 계정으로 로그인하세요.",
+  "Đăng nhập bằng tài khoản quản trị công việc."
+ ],
+ "Administrator permission required": [
+  "관리자 권한이 필요합니다.",
+  "Yêu cầu quyền quản trị."
+ ],
+ "Organization structure": [
+  "조직도",
+  "Cơ cấu tổ chức"
+ ],
+ "No departments yet.": [
+  "등록된 부서가 없습니다.",
+  "Chưa có phòng ban."
+ ],
+ "Unassigned": [
+  "미지정",
+  "Chưa phân công"
+ ],
+ "Root": [
+  "최상위",
+  "Gốc"
+ ],
+ "Active sessions · {name}": [
+  "활성 로그인 세션 · {name}",
+  "Phiên đăng nhập còn hiệu lực · {name}"
+ ],
+ "Current session": [
+  "현재 세션",
+  "Phiên hiện tại"
+ ],
+ "Revoke session": [
+  "세션 종료",
+  "Thu hồi phiên"
+ ],
+ "Revoke sessions": [
+  "세션 종료",
+  "Thu hồi các phiên"
+ ],
+ "Revoke all sessions": [
+  "모든 세션 종료",
+  "Thu hồi tất cả phiên"
+ ],
+ "Revoke this sign-in for {name}?": [
+  "{name}의 이 로그인 세션을 종료하시겠습니까?",
+  "Thu hồi phiên đăng nhập này của {name}?"
+ ],
+ "Sign out all sessions for {name}?": [
+  "{name}의 모든 로그인 세션을 종료하시겠습니까?",
+  "Đăng xuất tất cả phiên của {name}?"
+ ],
+ "Session ID": [
+  "세션 ID",
+  "ID phiên"
+ ],
+ "Expires": [
+  "만료 시각",
+  "Thời điểm hết hạn"
+ ],
+ "Actions": [
+  "작업",
+  "Thao tác"
+ ],
+ "No active sessions.": [
+  "활성 로그인 세션이 없습니다.",
+  "Không có phiên đăng nhập còn hiệu lực."
+ ],
+ "View sessions": [
+  "세션 보기",
+  "Xem phiên"
+ ],
+ "Session IDs identify sign-ins. Device names are unavailable.": [
+  "세션 ID로 로그인을 구분합니다. 기기 이름은 확인할 수 없습니다.",
+  "ID phiên dùng để nhận diện lần đăng nhập. Chưa có tên thiết bị."
+ ],
+ "Account ID": [
+  "사용자 ID",
+  "ID tài khoản"
+ ],
+ "Display name": [
+  "표시 이름",
+  "Tên hiển thị"
+ ],
+ "Department": [
+  "부서",
+  "Phòng ban"
+ ],
+ "Job title": [
+  "직책",
+  "Chức danh"
+ ],
+ "Initial password": [
+  "초기 비밀번호",
+  "Mật khẩu ban đầu"
+ ],
+ "3–40 lowercase letters, digits, underscores or hyphens; starts with a letter.": [
+  "영문 소문자로 시작하는 3~40자: 소문자, 숫자, 밑줄, 하이픈 사용 가능.",
+  "3–40 ký tự: chữ thường, chữ số, dấu gạch dưới hoặc gạch nối; bắt đầu bằng chữ cái."
+ ],
+ "At least 12 characters. Share securely with the employee.": [
+  "12자 이상으로 설정하고 직원에게 안전하게 전달하세요.",
+  "Tối thiểu 12 ký tự. Chia sẻ an toàn với nhân viên."
+ ],
+ "Add employee": [
+  "직원 추가",
+  "Thêm nhân viên"
+ ],
+ "+ Add employee": [
+  "+ 직원 추가",
+  "+ Thêm nhân viên"
+ ],
+ "Add employees": [
+  "직원 일괄 추가",
+  "Thêm nhiều nhân viên"
+ ],
+ "Add up to 10 employees together. Each account needs its own initial password (minimum 12 characters).": [
+  "최대 10명을 한 번에 추가합니다. 각 계정에 초기 비밀번호(12자 이상)를 설정하세요.",
+  "Thêm tối đa 10 nhân viên cùng lúc. Mỗi tài khoản cần mật khẩu ban đầu riêng (ít nhất 12 ký tự)."
+ ],
+ "+ Add another employee": [
+  "+ 직원 한 명 더 추가",
+  "+ Thêm một nhân viên"
+ ],
+ "Remove": [
+  "제거",
+  "Xóa dòng"
+ ],
+ "Employee": [
+  "직원",
+  "Nhân viên"
+ ],
+ "Employee {n}": [
+  "직원 {n}",
+  "Nhân viên {n}"
+ ],
+ "Duplicate account IDs in this batch.": [
+  "일괄 등록 목록에 중복된 사용자 ID가 있습니다.",
+  "Có ID tài khoản trùng trong danh sách này."
+ ],
+ "{n} employees added.": [
+  "직원 {n}명을 추가했습니다.",
+  "Đã thêm {n} nhân viên."
+ ],
+ "Registration completed; review password status.": [
+  "등록을 완료했습니다. 비밀번호 상태를 확인하세요.",
+  "Đã đăng ký; hãy kiểm tra trạng thái mật khẩu."
+ ],
+ "Employee registration completed.": [
+  "직원 등록을 완료했습니다.",
+  "Đã hoàn tất đăng ký nhân viên."
+ ],
+ "Account created. Review password status before sign-in.": [
+  "계정을 생성했습니다. 로그인하기 전에 비밀번호 상태를 확인하세요.",
+  "Đã tạo tài khoản. Kiểm tra trạng thái mật khẩu trước khi đăng nhập."
+ ],
+ "Password reset. Previous sign-ins have been revoked.": [
+  "비밀번호를 재설정했습니다. 기존 로그인 세션이 종료되었습니다.",
+  "Đã đặt lại mật khẩu. Các phiên đăng nhập trước đã bị thu hồi."
+ ],
+ "Changes saved.": [
+  "변경 사항을 저장했습니다.",
+  "Đã lưu thay đổi."
+ ],
+ "Account enabled.": [
+  "계정을 활성화했습니다.",
+  "Đã kích hoạt tài khoản."
+ ],
+ "Account suspended. Existing sign-ins revoked.": [
+  "계정을 정지하고 기존 로그인 세션을 종료했습니다.",
+  "Đã tạm ngưng tài khoản và thu hồi các phiên đăng nhập."
+ ],
+ "Active": [
+  "활성",
+  "Đang hoạt động"
+ ],
+ "Suspended": [
+  "정지",
+  "Tạm ngưng"
+ ],
+ "Password pending": [
+  "비밀번호 설정 필요",
+  "Chờ thiết lập mật khẩu"
+ ],
+ "All employees": [
+  "전체 직원",
+  "Tất cả nhân viên"
+ ],
+ "Search name or account ID": [
+  "이름 또는 사용자 ID 검색",
+  "Tìm theo tên hoặc ID tài khoản"
+ ],
+ "Search employees": [
+  "직원 검색",
+  "Tìm nhân viên"
+ ],
+ "Account status": [
+  "계정 상태",
+  "Trạng thái tài khoản"
+ ],
+ "All statuses": [
+  "전체 상태",
+  "Tất cả trạng thái"
+ ],
+ "All departments": [
+  "전체 부서",
+  "Tất cả phòng ban"
+ ],
+ "Activity": [
+  "접속 활동",
+  "Hoạt động truy cập"
+ ],
+ "All activity": [
+  "전체 접속 상태",
+  "Tất cả trạng thái truy cập"
+ ],
+ "Recently active": [
+  "최근 활동",
+  "Hoạt động gần đây"
+ ],
+ "Signed in": [
+  "로그인 중",
+  "Đã đăng nhập"
+ ],
+ "No active session": [
+  "활성 세션 없음",
+  "Không có phiên hiệu lực"
+ ],
+ "Role": [
+  "권한",
+  "Vai trò"
+ ],
+ "All roles": [
+  "전체 권한",
+  "Tất cả vai trò"
+ ],
+ "Clear filters": [
+  "필터 초기화",
+  "Xóa bộ lọc"
+ ],
+ "Members and departments": [
+  "직원 및 부서",
+  "Nhân viên và phòng ban"
+ ],
+ "Manage employee accounts, access, department and current sign-in status.": [
+  "직원 계정, 접근 권한, 소속 부서 및 로그인 상태를 관리합니다.",
+  "Quản lý tài khoản, quyền truy cập, phòng ban và trạng thái đăng nhập của nhân viên."
+ ],
+ "Synthetic accounts only. Account registration is available in authenticated password mode.": [
+  "시험 계정 전용입니다. 비밀번호 인증 모드에서 계정 등록을 사용할 수 있습니다.",
+  "Chỉ dùng tài khoản thử nghiệm. Có thể đăng ký tài khoản trong chế độ xác thực bằng mật khẩu."
+ ],
+ "Incomplete registrations": [
+  "미완료 등록",
+  "Đăng ký chưa hoàn tất"
+ ],
+ "These registrations were interrupted before the domain account was committed. Retry the listed account ID; staged passwords cannot be used.": [
+  "계정 등록이 완료되기 전에 중단되었습니다. 해당 사용자 ID로 등록을 재시도하세요. 임시 저장된 비밀번호로는 로그인할 수 없습니다.",
+  "Các đăng ký bị gián đoạn trước khi tài khoản được xác lập. Đăng ký lại ID được liệt kê; mật khẩu tạm lưu chưa thể dùng để đăng nhập."
+ ],
+ "Resume registration": [
+  "등록 재개",
+  "Tiếp tục đăng ký"
+ ],
+ "{n} of {total} employees": [
+  "전체 {total}명 중 {n}명",
+  "{n} trên {total} nhân viên"
+ ],
+ " · Updated {time} · Refresh for current sign-in and activity.": [
+  " · 업데이트 {time} · 최신 접속 상태는 새로고침으로 확인하세요.",
+  " · Cập nhật {time} · Làm mới để xem trạng thái đăng nhập và hoạt động hiện tại."
+ ],
+ "No matching employees": [
+  "검색 조건에 맞는 직원이 없습니다.",
+  "Không có nhân viên phù hợp"
+ ],
+ "Try a different search or clear the filters.": [
+  "다른 검색어를 입력하거나 필터를 초기화하세요.",
+  "Thử từ khóa khác hoặc xóa bộ lọc."
+ ],
+ "Sign-in status": [
+  "로그인 상태",
+  "Trạng thái đăng nhập"
+ ],
+ "Edit profile": [
+  "정보 수정",
+  "Sửa thông tin"
+ ],
+ "Edit employee": [
+  "직원 정보 수정",
+  "Sửa thông tin nhân viên"
+ ],
+ "Change role": [
+  "권한 변경",
+  "Thay đổi vai trò"
+ ],
+ "Suspend": [
+  "정지",
+  "Tạm ngưng"
+ ],
+ "Enable": [
+  "활성화",
+  "Kích hoạt"
+ ],
+ "Suspend {name}? This revokes existing sign-ins without deleting messages.": [
+  "{name} 계정을 정지하시겠습니까? 메시지는 보존되며 기존 로그인 세션은 종료됩니다.",
+  "Tạm ngưng tài khoản {name}? Các phiên đăng nhập sẽ bị thu hồi, tin nhắn vẫn được giữ lại."
+ ],
+ "Enable {name}? A registered password is required.": [
+  "{name} 계정을 활성화하시겠습니까? 등록된 비밀번호가 필요합니다.",
+  "Kích hoạt tài khoản {name}? Cần có mật khẩu đã đăng ký."
+ ],
+ "Set password": [
+  "비밀번호 설정",
+  "Thiết lập mật khẩu"
+ ],
+ "Reset password": [
+  "비밀번호 재설정",
+  "Đặt lại mật khẩu"
+ ],
+ "New password": [
+  "새 비밀번호",
+  "Mật khẩu mới"
+ ],
+ "At least 12 characters. All existing sign-ins will be revoked.": [
+  "12자 이상으로 설정하세요. 기존 로그인 세션은 모두 종료됩니다.",
+  "Tối thiểu 12 ký tự. Tất cả phiên đăng nhập hiện tại sẽ bị thu hồi."
+ ],
+ "Set password · {name}": [
+  "비밀번호 설정 · {name}",
+  "Thiết lập mật khẩu · {name}"
+ ],
+ "{n} session": [
+  "세션 {n}개",
+  "{n} phiên"
+ ],
+ "{n} sessions": [
+  "세션 {n}개",
+  "{n} phiên"
+ ],
+ "member": [
+  "일반 직원",
+  "Nhân viên"
+ ],
+ "org_admin": [
+  "조직 관리자",
+  "Quản trị tổ chức"
+ ],
+ "it_admin": [
+  "IT 관리자",
+  "Quản trị CNTT"
+ ],
+ "auditor": [
+  "감사 담당자",
+  "Kiểm toán viên"
+ ],
+ "super_admin": [
+  "최고 관리자",
+  "Quản trị cấp cao"
+ ],
+ "Accounts": [
+  "계정 수",
+  "Số tài khoản"
+ ],
+ "Active sessions": [
+  "활성 세션",
+  "Phiên hiệu lực"
+ ],
+ "Chats": [
+  "채팅방",
+  "Phòng trò chuyện"
+ ],
+ "Messages": [
+  "메시지",
+  "Tin nhắn"
+ ],
+ "Schema": [
+  "스키마",
+  "Lược đồ"
+ ],
+ "Organization administration · {mode} environment.": [
+  "조직 관리 · {mode} 환경",
+  "Quản trị tổ chức · Môi trường {mode}"
+ ],
+ "fixture": [
+  "시험",
+  "Kiểm thử"
+ ],
+ "pilot": [
+  "파일럿",
+  "Thí điểm"
+ ],
+ "Translation service": [
+  "번역 서비스",
+  "Dịch vụ dịch thuật"
+ ],
+ "Local model — no external API": [
+  "로컬 모델 — 외부 API 미사용",
+  "Mô hình cục bộ — không dùng API ngoài"
+ ],
+ "Disabled": [
+  "비활성화",
+  "Đã tắt"
+ ],
+ "Requests": [
+  "요청",
+  "Lượt yêu cầu"
+ ],
+ "Cache hits": [
+  "캐시 적중",
+  "Lượt trúng bộ nhớ đệm"
+ ],
+ "Failures": [
+  "실패",
+  "Lượt thất bại"
+ ],
+ "Source characters": [
+  "원문 문자 수",
+  "Số ký tự nguồn"
+ ],
+ "Create hierarchical departments and assign employee profiles.": [
+  "부서 계층을 구성하고 직원의 소속을 지정합니다.",
+  "Tạo hệ thống phòng ban phân cấp và phân công nhân viên."
+ ],
+ "Create department": [
+  "부서 추가",
+  "Tạo phòng ban"
+ ],
+ "Department name": [
+  "부서 이름",
+  "Tên phòng ban"
+ ],
+ "Parent department": [
+  "상위 부서",
+  "Phòng ban cấp trên"
+ ],
+ "Parent": [
+  "상위 부서",
+  "Cấp trên"
+ ],
+ "Rename": [
+  "이름 변경",
+  "Đổi tên"
+ ],
+ "Name": [
+  "이름",
+  "Tên"
+ ],
+ "Rename department": [
+  "부서 이름 변경",
+  "Đổi tên phòng ban"
+ ],
+ "Move": [
+  "이동",
+  "Di chuyển"
+ ],
+ "New parent": [
+  "새 상위 부서",
+  "Phòng ban cấp trên mới"
+ ],
+ "Move department": [
+  "부서 이동",
+  "Di chuyển phòng ban"
+ ],
+ "Delete empty department": [
+  "빈 부서 삭제",
+  "Xóa phòng ban trống"
+ ],
+ "Delete {name}?": [
+  "{name} 부서를 삭제하시겠습니까?",
+  "Xóa phòng ban {name}?"
+ ],
+ "Latest expiry": [
+  "최근 만료 시각",
+  "Thời điểm hết hạn muộn nhất"
+ ],
+ "Time": [
+  "일시",
+  "Thời gian"
+ ],
+ "Actor": [
+  "작업자",
+  "Người thực hiện"
+ ],
+ "Action": [
+  "작업",
+  "Thao tác"
+ ],
+ "Target": [
+  "대상",
+  "Đối tượng"
+ ],
+ "Details": [
+  "상세 내용",
+  "Chi tiết"
+ ],
+ "employee.create": [
+  "직원 등록",
+  "Đăng ký nhân viên"
+ ],
+ "employee.profile": [
+  "직원 정보 수정",
+  "Sửa thông tin nhân viên"
+ ],
+ "employee.role": [
+  "권한 변경",
+  "Thay đổi vai trò"
+ ],
+ "employee.enabled": [
+  "계정 상태 변경",
+  "Thay đổi trạng thái tài khoản"
+ ],
+ "employee.registration.staged": [
+  "등록 준비",
+  "Chuẩn bị đăng ký"
+ ],
+ "employee.registration.activated": [
+  "등록 활성화",
+  "Kích hoạt đăng ký"
+ ],
+ "employee.password.request": [
+  "비밀번호 변경 요청",
+  "Yêu cầu đổi mật khẩu"
+ ],
+ "employee.password.reset": [
+  "비밀번호 재설정",
+  "Đặt lại mật khẩu"
+ ],
+ "employee.access.changed": [
+  "접근 상태 변경",
+  "Thay đổi quyền truy cập"
+ ],
+ "employee.sessions.revoke": [
+  "로그인 세션 종료",
+  "Thu hồi phiên đăng nhập"
+ ],
+ "department.create": [
+  "부서 추가",
+  "Tạo phòng ban"
+ ],
+ "department.rename": [
+  "부서 이름 변경",
+  "Đổi tên phòng ban"
+ ],
+ "department.move": [
+  "부서 이동",
+  "Di chuyển phòng ban"
+ ],
+ "department.delete": [
+  "부서 삭제",
+  "Xóa phòng ban"
+ ],
+ "bootstrap": [
+  "관리자 초기화",
+  "Khởi tạo quản trị viên"
+ ],
+ "Request failed": [
+  "요청을 처리하지 못했습니다.",
+  "Không thể xử lý yêu cầu."
+ ],
+ "Unexpected error. Try again.": [
+  "오류가 발생했습니다. 다시 시도하세요.",
+  "Đã xảy ra lỗi. Vui lòng thử lại."
+ ],
+ "Account already exists": [
+  "이미 존재하는 계정입니다.",
+  "Tài khoản đã tồn tại."
+ ],
+ "Account creation is limited to a separate pilot database": [
+  "계정 등록은 별도의 파일럿 데이터베이스에서만 가능합니다.",
+  "Chỉ có thể tạo tài khoản trong cơ sở dữ liệu thí điểm riêng."
+ ],
+ "Account lifecycle is not yet migrated": [
+  "이 환경에서는 계정 관리 기능을 사용할 수 없습니다.",
+  "Chưa hỗ trợ quản lý vòng đời tài khoản trong môi trường này."
+ ],
+ "Account not found": [
+  "계정을 찾을 수 없습니다.",
+  "Không tìm thấy tài khoản."
+ ],
+ "Account unavailable": [
+  "사용할 수 없는 계정입니다.",
+  "Tài khoản không khả dụng."
+ ],
+ "Add 1 to 10 employees at a time": [
+  "한 번에 1~10명을 등록할 수 있습니다.",
+  "Chỉ được thêm từ 1 đến 10 nhân viên mỗi lần."
+ ],
+ "Administrator already initialized": [
+  "관리자가 이미 초기화되었습니다.",
+  "Quản trị viên đã được khởi tạo."
+ ],
+ "Administrator permission required; use self-service for your own account": [
+  "관리자 권한이 필요합니다. 본인 계정은 개인 설정에서 관리하세요.",
+  "Yêu cầu quyền quản trị; hãy quản lý tài khoản của bạn trong phần tự phục vụ."
+ ],
+ "Department already exists": [
+  "이미 존재하는 부서입니다.",
+  "Phòng ban đã tồn tại."
+ ],
+ "Department hierarchy would contain a cycle": [
+  "부서 계층에 순환 구조가 생길 수 없습니다.",
+  "Cơ cấu phòng ban không được tạo vòng lặp."
+ ],
+ "Department is not empty": [
+  "직원 또는 하위 부서가 있는 부서는 삭제할 수 없습니다.",
+  "Không thể xóa phòng ban còn nhân viên hoặc phòng ban con."
+ ],
+ "Department limit reached": [
+  "부서 등록 한도에 도달했습니다.",
+  "Đã đạt giới hạn phòng ban."
+ ],
+ "Department not found": [
+  "부서를 찾을 수 없습니다.",
+  "Không tìm thấy phòng ban."
+ ],
+ "Employee not found": [
+  "직원을 찾을 수 없습니다.",
+  "Không tìm thấy nhân viên."
+ ],
+ "End the employee’s active call or meeting first": [
+  "직원의 진행 중인 통화 또는 회의를 먼저 종료하세요.",
+  "Hãy kết thúc cuộc gọi hoặc cuộc họp đang diễn ra của nhân viên trước."
+ ],
+ "Identity administration is not yet migrated": [
+  "이 환경에서는 인증 관리 기능을 사용할 수 없습니다.",
+  "Chưa hỗ trợ quản trị xác thực trong môi trường này."
+ ],
+ "Invalid JSON": [
+  "요청 형식이 올바르지 않습니다.",
+  "Định dạng yêu cầu không hợp lệ."
+ ],
+ "Invalid account": [
+  "계정 정보가 올바르지 않습니다.",
+  "Thông tin tài khoản không hợp lệ."
+ ],
+ "Invalid account action": [
+  "계정 작업이 올바르지 않습니다.",
+  "Thao tác tài khoản không hợp lệ."
+ ],
+ "Invalid account batch": [
+  "일괄 등록 목록이 올바르지 않습니다.",
+  "Danh sách tài khoản không hợp lệ."
+ ],
+ "Invalid account fields": [
+  "계정 입력 정보가 올바르지 않습니다.",
+  "Các trường tài khoản không hợp lệ."
+ ],
+ "Invalid account state": [
+  "계정 상태가 올바르지 않습니다.",
+  "Trạng thái tài khoản không hợp lệ."
+ ],
+ "Invalid credentials": [
+  "사용자 ID 또는 비밀번호가 올바르지 않습니다.",
+  "ID tài khoản hoặc mật khẩu không đúng."
+ ],
+ "Invalid department": [
+  "부서가 올바르지 않습니다.",
+  "Phòng ban không hợp lệ."
+ ],
+ "Invalid department action": [
+  "부서 작업이 올바르지 않습니다.",
+  "Thao tác phòng ban không hợp lệ."
+ ],
+ "Invalid department name": [
+  "부서 이름이 올바르지 않습니다.",
+  "Tên phòng ban không hợp lệ."
+ ],
+ "Invalid display name": [
+  "표시 이름이 올바르지 않습니다.",
+  "Tên hiển thị không hợp lệ."
+ ],
+ "Invalid employee action": [
+  "직원 관리 작업이 올바르지 않습니다.",
+  "Thao tác quản lý nhân viên không hợp lệ."
+ ],
+ "Invalid employee profile": [
+  "직원 정보가 올바르지 않습니다.",
+  "Thông tin nhân viên không hợp lệ."
+ ],
+ "Invalid or duplicate account fields": [
+  "계정 입력값이 올바르지 않거나 중복되었습니다.",
+  "Thông tin tài khoản không hợp lệ hoặc bị trùng."
+ ],
+ "Invalid parent department": [
+  "상위 부서가 올바르지 않습니다.",
+  "Phòng ban cấp trên không hợp lệ."
+ ],
+ "Invalid role change": [
+  "권한 변경이 올바르지 않습니다.",
+  "Thay đổi vai trò không hợp lệ."
+ ],
+ "Invalid session action": [
+  "세션 작업이 올바르지 않습니다.",
+  "Thao tác phiên không hợp lệ."
+ ],
+ "Last administrator cannot be disabled": [
+  "마지막 최고 관리자를 비활성화할 수 없습니다.",
+  "Không thể vô hiệu hóa quản trị viên cấp cao cuối cùng."
+ ],
+ "Login required": [
+  "로그인이 필요합니다.",
+  "Cần đăng nhập."
+ ],
+ "Not found": [
+  "요청한 항목을 찾을 수 없습니다.",
+  "Không tìm thấy mục yêu cầu."
+ ],
+ "Password must be at least 12 characters": [
+  "비밀번호는 12자 이상이어야 합니다.",
+  "Mật khẩu phải có ít nhất 12 ký tự."
+ ],
+ "Registration requires review": [
+  "등록 상태를 확인해야 합니다.",
+  "Cần kiểm tra lại trạng thái đăng ký."
+ ],
+ "Session not found": [
+  "세션을 찾을 수 없습니다.",
+  "Không tìm thấy phiên."
+ ],
+ "Set the employee password before enabling": [
+  "계정을 활성화하기 전에 비밀번호를 설정하세요.",
+  "Thiết lập mật khẩu cho nhân viên trước khi kích hoạt."
+ ],
+ "Too many sessions; sign out or revoke sessions": [
+  "로그인 세션이 너무 많습니다. 일부 세션을 종료하세요.",
+  "Quá nhiều phiên đăng nhập; hãy đăng xuất hoặc thu hồi phiên."
+ ],
+ "Try again later": [
+  "잠시 후 다시 시도하세요.",
+  "Vui lòng thử lại sau."
+ ],
+ "Use logout all for own sessions": [
+  "본인의 세션은 전체 로그아웃으로 종료하세요.",
+  "Dùng đăng xuất tất cả để kết thúc các phiên của bạn."
+ ],
+ "Use sign out for the current session": [
+  "현재 세션은 로그아웃으로 종료하세요.",
+  "Dùng chức năng đăng xuất cho phiên hiện tại."
+ ],
+ "Use sign out for your own sessions": [
+  "본인의 세션은 로그아웃으로 종료하세요.",
+  "Dùng chức năng đăng xuất cho các phiên của bạn."
+ ],
+ "Failed to fetch": [
+  "서버에 연결하지 못했습니다.",
+  "Không thể kết nối máy chủ."
+ ],
+ "Internal error": [
+  "서버 오류가 발생했습니다.",
+  "Đã xảy ra lỗi máy chủ."
+ ],
+ "Unknown synthetic user": [
+  "알 수 없는 시험 계정입니다.",
+  "Tài khoản thử nghiệm không xác định."
+ ],
+ "Department filter": [
+  "부서별 탐색",
+  "Duyệt theo phòng ban"
+ ],
+ "Employee details": [
+  "직원 상세 정보",
+  "Chi tiết nhân viên"
+ ],
+ "Credential status": [
+  "비밀번호 상태",
+  "Trạng thái mật khẩu"
+ ],
+ "Password configured": [
+  "비밀번호 등록 완료",
+  "Đã thiết lập mật khẩu"
+ ],
+ "Password not configured": [
+  "비밀번호 미등록",
+  "Chưa thiết lập mật khẩu"
+ ],
+ "Password activation pending": [
+  "비밀번호 활성화 대기",
+  "Chờ kích hoạt mật khẩu"
+ ],
+ "Password disabled": [
+  "비밀번호 사용 정지",
+  "Mật khẩu bị vô hiệu hóa"
+ ],
+ "Snapshot at {time}": [
+  "확인 시각: {time}",
+  "Thời điểm kiểm tra: {time}"
+ ],
+ "Browse departments": [
+  "부서 탐색",
+  "Duyệt phòng ban"
+ ]
+});
+const languageKey='dice.ui.language',languageChoices=['system','en','ko','vi'];
+function readAdminLanguage(){try{const v=localStorage.getItem(languageKey);return languageChoices.includes(v)?v:'system'}catch{return 'system'}}
+let adminLanguage=readAdminLanguage(),pendingLanguage=null;
+function uiLanguage(){const value=adminLanguage==='system'?String(navigator.language||'en').split('-')[0]:adminLanguage;return ['ko','vi'].includes(value)?value:'en'}
+function adminLocale(){return {en:'en-US',ko:'ko-KR',vi:'vi-VN'}[uiLanguage()]}
+function tr(key,vars={}){
+ const lang=uiLanguage(),row=Object.hasOwn(adminTranslations,key)?adminTranslations[key]:null;
+ const template=lang==='ko'&&row?row[0]:lang==='vi'&&row?row[1]:key;
+ return String(template??'').replace(/\{([a-z]+)\}/g,(m,k)=>Object.hasOwn(vars,k)?String(vars[k]):m)
+}
+function roleName(role){return tr(role)}
+function localizedError(message){const key=String(message||'Request failed');return Object.hasOwn(adminTranslations,key)||uiLanguage()==='en'?tr(key):tr('Unexpected error. Try again.')}
+function showError(id,error){const e=$(id),key=typeof error==='string'?error:error?.message||'Request failed';e.dataset.errorKey=key;e.textContent=key?localizedError(key):''}
+function applyAdminLabels(){
+ document.documentElement.lang=uiLanguage();document.title='dice · '+tr('Admin Console');
+ for(const e of document.querySelectorAll('[data-i18n]'))e.textContent=tr(e.dataset.i18n);
+ for(const e of document.querySelectorAll('[data-i18n-aria]'))e.setAttribute('aria-label',tr(e.dataset.i18nAria));
+ for(const e of document.querySelectorAll('[data-error-key]'))e.textContent=e.dataset.errorKey?localizedError(e.dataset.errorKey):'';
+ $('admin-language').value=adminLanguage;
+ $('feature-search').placeholder=tr('Find a setting');
+ $('mode-note').textContent=tr(mode==='fixture'?'Private fixture preview — synthetic test accounts only.':'Isolated pilot account.');
+ if(identity&&auth)$('account').textContent=identity.name+' · '+roleName(auth.role)
+}
+function changeLanguage(value,save=false){
+ if(!languageChoices.includes(value))value='system';
+ if(save){try{localStorage.setItem(languageKey,value)}catch{}}
+ if(busy||document.querySelector('dialog[open]')){pendingLanguage=value;return}
+ pendingLanguage=null;adminLanguage=value;applyAdminLabels();
+ if(page&&auth)void openPage(page)
+}
+function flushLanguage(){if(pendingLanguage!==null&&!busy&&!document.querySelector('dialog[open]'))changeLanguage(pendingLanguage)}
 const $=id=>document.getElementById(id);
-let token='',identity=null,auth=null,mode='fixture',page='',departments=[],busy=false;
-const titles={system:'Overview',employees:'Employees & roles',departments:'Departments',sessions:'Sessions',audit:'Audit log'};
-const required={system:'system',employees:'directory',departments:'org',sessions:'sessions',audit:'audit'};
+let token='',identity=null,auth=null,mode='fixture',page='',departments=[],busy=false,pageEpoch=0,employeeFilters={query:'',status:'all',department:'all',activity:'all',role:'all'},notice='';
+const titles={system:'Overview',employees:'Employees & roles',departments:'Departments',sessions:'Sessions',audit:'Audit log',messenger:'Messenger policies',orggroups:'User groups',orgunits:'Units',orgfields:'Field settings',capacity:'Group capacity exceptions',invitations:'Invitations',roles:'Administrator roles',scoped:'Scoped employees',governance:'Security policies',roomrules:'Room message rules',meetings:'Meeting management',resources:'Resources and reports'};
+const required={system:'system',employees:'directory',departments:'org',sessions:'sessions',audit:'audit',messenger:'messenger_policy',orggroups:'org_extension',orgunits:'org_extension',orgfields:'org_extension',capacity:'org_group_policy',invitations:'invitations',roles:'role_admin',scoped:'scoped_directory',governance:'governance',roomrules:'governance',meetings:'meeting_admin',resources:'resource_admin'};
 const has=cap=>auth?.capabilities.includes(cap);
 const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
-const btn=(label,fn)=>{const b=make('button',label);b.type='button';b.onclick=fn;return b};
+const btn=(label,fn,cls)=>{const b=make('button',tr(label),cls);b.type='button';b.onclick=fn;return b};
 async function api(path,data){
  const r=await fetch(path,{method:data?'POST':'GET',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(data?{'Content-Type':'application/json'}:{})},...(data?{body:JSON.stringify(data)}:{})});const j=await r.json();if(!r.ok)throw Error(j.error||'Request failed');return j
 }
 async function login(user,password){
- if(busy)return;busy=true;$('login-error').textContent='';
+ if(busy)return;busy=true;showError('login-error','');
  try{const login=await api(mode==='fixture'?'/api/dev/login':'/api/auth/login',mode==='fixture'?{user}:{user,password});token=login.token;identity=login.user;auth=await api('/api/me');
   if(!auth.capabilities.length){await api('/api/auth/logout',{});token='';throw Error('Administrator permission required')}
-  $('account').textContent=identity.name+' · '+auth.role;$('signout').hidden=false;$('login').hidden=true;$('console').hidden=false;
-  for(const b of $('nav').querySelectorAll('[data-page]'))b.hidden=!has(required[b.dataset.page]);
+  $('account').textContent=identity.name+' · '+roleName(auth.role);$('signout').hidden=false;$('login').hidden=true;$('console').hidden=false;
+  $('admin-modes').hidden=false;$('product-mode').hidden=!has('messenger_policy');
+  for(const b of $('nav').querySelectorAll('[data-page],[data-product-page],[data-org-page]'))b.hidden=!has(required[b.dataset.page||b.dataset.productPage||b.dataset.orgPage]);
   await openPage(Object.keys(required).find(k=>has(required[k])))
- }catch(e){$('login-error').textContent=e.message}finally{busy=false;$('password').value=''}
+ }catch(e){showError('login-error',e)}finally{busy=false;$('password').value='';flushLanguage()}
 }
 function cell(row,value){const c=make('td',typeof value==='string'||typeof value==='number'?String(value):null);if(value instanceof Node)c.append(value);row.append(c);return c}
-function table(headers,rows){const outer=make('div',null,'table-scroll'),t=make('table'),head=make('thead'),tr=make('tr');for(const h of headers)tr.append(make('th',h));head.append(tr);t.append(head);const body=make('tbody');for(const values of rows){const row=make('tr');for(const v of values)cell(row,v);body.append(row)}t.append(body);outer.append(t);return outer}
-function actions(...buttons){const d=make('div');d.append(...buttons.filter(Boolean));return d}
+function table(headers,rows){const outer=make('div',null,'table-scroll'),t=make('table'),head=make('thead'),headerRow=make('tr');for(const h of headers)headerRow.append(make('th',tr(h)));head.append(headerRow);t.append(head);const body=make('tbody');for(const values of rows){const row=make('tr');for(const v of values)cell(row,v);body.append(row)}t.append(body);outer.append(t);return outer}
+function auditAction(code){if(uiLanguage()==='en'||!Object.hasOwn(adminTranslations,code))return code;const d=make('div',null,'audit-action');d.append(make('span',tr(code)),make('small',code));return d}
+function actions(...buttons){const d=make('div',null,'row-actions');d.append(...buttons.filter(Boolean));return d}
 function fields(list,submit,title){
- $('edit-title').textContent=title;$('edit-error').textContent='';const el=$('edit-fields');el.replaceChildren();
- for(const f of list){const l=make('label',f.label);let i;
-  if(f.options){i=make('select');for(const [v,n] of f.options)i.append(new Option(n,v))}
-  else{i=make('input');i.type=f.type||'text';i.required=f.required??true;i.maxLength=f.max||100;if(i.type==='password')i.minLength=12}
-  i.name=f.name;i.value=f.value??'';l.append(i);el.append(l)
+ $('edit-title').textContent=tr(title);showError('edit-error','');const el=$('edit-fields');el.replaceChildren();
+ for(const f of list){const l=make('label',f.literalLabel?f.label:tr(f.label));let i;
+  if(f.options){i=make('select');i.multiple=!!f.multiple;if(i.multiple)i.size=Math.min(7,Math.max(3,f.options.length));if(f.required===true)i.required=true;for(const [v,n] of f.options)i.append(new Option(n,v))}
+  else{i=make('input');i.type=f.type||'text';i.required=f.required??true;i.maxLength=f.max||100;if(i.type==='password'){i.minLength=12;i.autocomplete='new-password'}}
+  i.name=f.name;if(f.multiple){for(const o of i.options)o.selected=(f.value||[]).includes(o.value)}else i.value=f.value??'';if(f.min!==undefined)i.min=f.min;if(f.maxValue!==undefined)i.max=f.maxValue;if(i.type==='number')i.step='any';i.setAttribute('aria-label',f.literalLabel?f.label:tr(f.label));if(f.pattern)i.pattern=f.pattern;if(f.hint){l.append(i,make('span',tr(f.hint),'field-hint'))}else l.append(i);el.append(l)
  }
- $('edit-form').onsubmit=async e=>{e.preventDefault();const b=$('edit-form').querySelector('button[type=submit]');if(b.disabled)return;b.disabled=true;try{await submit(Object.fromEntries(new FormData($('edit-form'))));$('edit').close();await openPage(page)}catch(e){$('edit-error').textContent=e.message}finally{b.disabled=false}};
+ $('edit-form').onsubmit=async e=>{e.preventDefault();const b=$('edit-form').querySelector('button[type=submit]');if(b.disabled)return;b.disabled=true;try{const formData=new FormData($('edit-form')),values=Object.fromEntries(formData);for(const f of list)if(f.multiple)values[f.name]=formData.getAll(f.name);const result=await submit(values);if(result?.registration_status)notice=result.registration_status==='ready'?tr('Employee registration completed.'):tr('Account created. Review password status before sign-in.');else if(result?.password_set)notice=tr('Password reset. Previous sign-ins have been revoked.');else notice=tr('Changes saved.');$('edit').close();await openPage(page)}catch(e){showError('edit-error',e)}finally{b.disabled=false}};
  $('edit').showModal()
 }
-async function change(path,data,question){if(question&&!confirm(question))return;try{await api(path,data);await openPage(page)}catch(e){$('error').textContent=e.message}}
+async function change(path,data,question){if(question&&!confirm(question))return;try{await api(path,data);notice=typeof data.enabled==='boolean'?(data.enabled?tr('Account enabled.'):tr('Account suspended. Existing sign-ins revoked.')):tr('Changes saved.');await openPage(page)}catch(e){showError('error',e)}}
 function departmentTree(){
  const root=make('div',null,'org-tree'),seen=new Set();
  function branch(parent,depth){const ul=make('ul');if(depth>32)return ul;for(const d of departments.filter(d=>d.parent_id===parent)){if(seen.has(d.id))continue;seen.add(d.id);const li=make('li');li.append(make('span',d.name));const children=branch(d.id,depth+1);if(children.childElementCount)li.append(children);ul.append(li)}return ul}
- root.append(make('h2','Organization structure'),branch(null,0));if(!departments.length)root.append(make('p','No departments yet.','note'));return root
+ root.append(make('h2',tr('Organization structure')),branch(null,0));if(!departments.length)root.append(make('p',tr('No departments yet.'),'note'));return root
 }
-function depOptions(){return [['','Unassigned'],...departments.map(d=>{const parts=[d.name],seen=new Set([d.id]);let p=d.parent_id;while(p&&!seen.has(p)){seen.add(p);const a=departments.find(x=>x.id===p);if(!a)break;parts.unshift(a.name);p=a.parent_id}return [d.id,parts.join(' / ')]})]}
+function depOptions(){return [['',tr('Unassigned')],...departments.map(d=>{const parts=[d.name],seen=new Set([d.id]);let p=d.parent_id;while(p&&!seen.has(p)){seen.add(p);const a=departments.find(x=>x.id===p);if(!a)break;parts.unshift(a.name);p=a.parent_id}return [d.id,parts.join(' / ')]})]}
 async function openSessionEntries(account,refreshOnly=false){
  const dialog=$('session-detail');
  const result=await api('/api/admin/sessions?user_id='+encodeURIComponent(account.id));
  if(page!=='sessions'||refreshOnly&&(!dialog.open||dialog.dataset.account!==account.id))return;
  dialog.dataset.account=account.id;
- $('session-detail-title').textContent='Active sessions · '+account.name;
- $('session-error').textContent='';
- const rows=result.entries.map(s=>[s.session_id.slice(0,12),new Date(s.expires_at).toLocaleString(),s.current?'Current session':btn('Revoke session',async()=>{
-  if(!confirm('Revoke this sign-in for '+account.name+'?'))return;
+ $('session-detail-title').textContent=tr('Active sessions · {name}',{name:account.name});
+ showError('session-error','');
+ const rows=result.entries.map(s=>[s.session_id.slice(0,12),new Date(s.expires_at).toLocaleString(adminLocale()),s.current?tr('Current session'):btn('Revoke session',async()=>{
+  if(!confirm(tr('Revoke this sign-in for {name}?',{name:account.name})))return;
   try{
    await api('/api/admin/sessions',{action:'revoke',id:account.id,session_id:s.session_id});
    await openSessionEntries(account,true);
-  }catch(e){$('session-error').textContent=e.message}
+  }catch(e){showError('session-error',e)}
  })]);
- $('session-list').replaceChildren(rows.length?table(['Session ID','Expires','Actions'],rows):make('p','No active sessions.','note'));
+ $('session-list').replaceChildren(rows.length?table(['Session ID','Expires','Actions'],rows):make('p',tr('No active sessions.'),'note'));
  if(!dialog.open)dialog.showModal();
 }
 function sessionActions(account){
  const other=account.id!==identity.id;
- if(typeof account.manageable!=='boolean')return actions(other?btn('Revoke sessions',()=>change('/api/admin/employees',{action:'revoke',id:account.id},'Sign out all sessions for '+account.name+'?')):null);
+ if(typeof account.manageable!=='boolean')return actions(other?btn('Revoke sessions',()=>change('/api/admin/employees',{action:'revoke',id:account.id},tr('Sign out all sessions for {name}?',{name:account.name}))):null);
  if(!account.manageable||!account.active_sessions)return actions();
  const view=btn('View sessions',async()=>{
-  try{await openSessionEntries(account)}catch(e){$('error').textContent=e.message}
+  try{await openSessionEntries(account)}catch(e){showError('error',e)}
  });
  view.dataset.account=account.id;
- return actions(view,other?btn('Revoke all sessions',()=>change('/api/admin/sessions',{action:'revoke-all',id:account.id},'Sign out all sessions for '+account.name+'?')):null);
+ return actions(view,other?btn('Revoke all sessions',()=>change('/api/admin/sessions',{action:'revoke-all',id:account.id},tr('Sign out all sessions for {name}?',{name:account.name}))):null);
 }
-async function openPage(next){
- if(!next||!has(required[next]))return;page=next;$('page-title').textContent=titles[page];$('error').textContent='';const content=$('content');content.replaceChildren();
- for(const b of $('nav').querySelectorAll('[data-page]'))b.classList.toggle('active',b.dataset.page===page);
+const accountPattern='[a-z](?:[a-z0-9_]|-){2,39}';
+const registrationFields=(id='',name='')=>[
+ {name:'id',label:'Account ID',max:40,value:id,pattern:accountPattern,hint:'3–40 lowercase letters, digits, underscores or hyphens; starts with a letter.'},
+ {name:'name',label:'Display name',max:80,value:name},
+ {name:'department_id',label:'Department',options:depOptions(),value:''},
+ {name:'job_title',label:'Job title',required:false,max:100},
+ {name:'password',label:'Initial password',type:'password',max:128,hint:'At least 12 characters. Share securely with the employee.'}
+];
+function addEmployee(id='',name=''){
+ fields(registrationFields(id,name),v=>api('/api/admin/employees',{action:'create',...v,department_id:v.department_id||null}),'Add employee')
+}
+function batchRow(){
+ const wrap=make('fieldset',null,'batch-row');wrap.append(make('legend',tr('Employee')));
+ for(const f of registrationFields().filter(x=>['id','name','password'].includes(x.name))){
+  const l=make('label',tr(f.label)),i=make('input');i.name=f.name;i.required=true;i.maxLength=f.max;i.type=f.type||'text';i.setAttribute('aria-label',tr(f.label));
+  if(f.pattern)i.pattern=f.pattern;if(i.type==='password'){i.minLength=12;i.autocomplete='new-password'}
+  l.append(i);wrap.append(l)
+ }
+ wrap.append(btn('Remove',()=>{if($('batch-rows').children.length>1)wrap.remove();updateBatchRows()}));$('batch-rows').append(wrap);updateBatchRows()
+}
+function updateBatchRows(){
+ const rows=[...$('batch-rows').children];rows.forEach((r,i)=>{r.querySelector('legend').textContent=tr('Employee {n}',{n:i+1});r.querySelector('button').disabled=rows.length===1});
+ $('batch-more').disabled=rows.length>=10
+}
+function openBatch(){
+ showError('batch-error','');$('batch-rows').replaceChildren();$('batch-department').replaceChildren(...depOptions().map(([id,name])=>new Option(name,id)));
+ batchRow();batchRow();$('batch-add').showModal()
+}
+$('batch-more').onclick=batchRow;$('batch-cancel').onclick=()=>$('batch-add').close();
+$('batch-add').onclose=()=>{$('batch-rows').replaceChildren();showError('batch-error','')};
+$('batch-form').onsubmit=async e=>{
+ e.preventDefault();const submit=$('batch-form').querySelector('button[type=submit]');if(submit.disabled)return;submit.disabled=true;showError('batch-error','');
  try{
-  if(next==='system'){const stats=await api('/api/admin/system');if(page!==next)return;const grid=make('div',null,'metrics');for(const [k,l] of [['accounts','Accounts'],['active_sessions','Active sessions'],['rooms','Chats'],['messages','Messages'],['schema','Schema']]){const m=make('div',null,'metric');m.append(make('span',l),make('strong',stats[k]??'—'));grid.append(m)}content.append(grid,make('p','Private '+mode+' environment. No production employee data.','note'));const tr=stats.translation||{};const box=make('section',null,'admin-section');box.append(make('h2','Translation service'),make('p',tr.enabled?'Local model — no external API':'Disabled', 'note'));const metrics=make('div',null,'metrics');for(const [key,label] of [['requests','Requests'],['cache_hits','Cache hits'],['failures','Failures'],['source_characters','Source characters']]){const m=make('div',null,'metric');m.append(make('span',label),make('strong',tr[key]||0));metrics.append(m)}box.append(metrics);content.append(box);return}
+  const accounts=[...$('batch-rows').children].map(row=>Object.fromEntries([...row.querySelectorAll('input')].map(input=>[input.name,input.value])));
+  for(const row of accounts)row.department_id=$('batch-department').value||null;
+  if(new Set(accounts.map(a=>a.id)).size!==accounts.length)throw Error('Duplicate account IDs in this batch.');
+  const r=await api('/api/admin/employees',{action:'create-batch',accounts});
+  notice=r.registration_status==='ready'?tr('{n} employees added.',{n:r.created.length}):tr('Registration completed; review password status.');
+  $('batch-add').close();await openPage('employees')
+ }catch(e){showError('batch-error',e)}finally{submit.disabled=false}
+};
+$('edit').onclose=()=>{$('edit-fields').replaceChildren();showError('edit-error','')};
+const statusText={active:'Active',suspended:'Suspended',password_pending:'Password pending'};
+const employeeState=p=>p.status|| (p.enabled?'active':'suspended');
+const statusBadge=(value,label)=>make('span',tr(label),'status-tag status-'+value);
+function employeeActionButtons(p){
+ const other=p.id!==identity.id,manageable=p.role==='member'||auth.role==='super_admin';
+   const edit=(has('accounts')||has('profiles'))&&manageable?btn('Edit profile',()=>fields([{name:'name',label:'Display name',value:p.name,max:80},{name:'department_id',label:'Department',options:depOptions(),value:p.department_id||''},{name:'job_title',label:'Job title',value:p.job_title,required:false}],v=>api('/api/admin/employees',{action:'profile',id:p.id,name:v.name,department_id:v.department_id||null,job_title:v.job_title}),'Edit employee')):null;
+   const role=has('roles')&&other&&p.enabled?btn('Role',()=>fields([{name:'role',label:'Role',options:['member','org_admin','it_admin','auditor','super_admin'].map(r=>[r,roleName(r)]),value:p.role}],v=>api('/api/admin/employees',{action:'role',id:p.id,role:v.role}),'Change role')):null;
+   const enabled=(p.can_manage_account??(has('accounts')&&other&&manageable))?btn(p.enabled?'Suspend':'Enable',()=>change('/api/admin/employees',{action:'enabled',id:p.id,enabled:!p.enabled},p.enabled?tr('Suspend {name}? This revokes existing sign-ins without deleting messages.',{name:p.name}):tr('Enable {name}? A registered password is required.',{name:p.name})),p.enabled?'danger-text':null):null;
+   const reset=p.can_reset_password?btn(p.credential_state==='missing'||p.credential_state==='pending'?'Set password':'Reset password',()=>fields([{name:'password',label:'New password',type:'password',max:128,hint:'At least 12 characters. All existing sign-ins will be revoked.'}],v=>api('/api/admin/employees',{action:'password',id:p.id,password:v.password}),tr('Set password · {name}',{name:p.name}))):null;
+ return [edit,role,reset,enabled].filter(Boolean)
+}
+
+const memberships=p=>[p.department_id,...(p.secondary_department_ids||[])].filter(Boolean);
+const deptName=id=>departments.find(x=>x.id===id)?.name||tr('Unassigned');
+let orgPeople=[];
+const personOptions=(except=null)=>[['',tr('Not assigned')],...orgPeople.filter(x=>x.id!==except).map(x=>[x.id,x.name+' · '+x.id])];
+const enumOptions=xs=>xs.map(x=>[x[0],tr(x[1])]);
+const currentFieldValue=(r,f)=>r.values.find(x=>x.field_id===f.id)?.value??null;
+function editCustomValue(record,f,target){
+ const old=currentFieldValue(record,f);
+ const control={name:'value',label:f.name,literalLabel:true,required:false,max:500,value:old??''};
+ if(f.kind==='choice')control.options=[['',tr('Not assigned')],...f.options.map(x=>[x,x])];
+ else if(f.kind==='number')control.type='number';else if(f.kind==='date')control.type='date';
+ fields([control],v=>api('/api/admin/org-field',{action:'value',id:f.id,target,subject_id:record.id,revision:f.revision,expected_value:old,value:v.value===''?null:f.kind==='number'?Number(v.value):v.value}),'Edit value')
+}
+function appendCustomFields(el,record,target){
+ el.replaceChildren();
+ for(const f of record.fields){
+  const row=make('div',null,'custom-field-row'),text=make('div');text.append(make('strong',f.name),make('small',String(currentFieldValue(record,f)??'—')));
+  if(!f.enabled)text.append(make('small',tr('Inactive field')));
+  row.append(text);if(f.enabled)row.append(btn('Edit value',()=>editCustomValue(record,f,target)));el.append(row)
+ }
+ if(!record.fields.length)el.append(make('p',tr('No custom fields configured.'),'note'))
+}
+function editStaffRecord(r){
+ const p=r.record,options=depOptions(),managers=personOptions(r.id);
+ fields([
+ {name:'alias',label:'Alias',value:p.alias,required:false,max:80},
+ {name:'work_email',label:'Work email',value:p.work_email,type:'email',required:false,max:160},
+ {name:'employee_number',label:'Employee number',value:p.employee_number,required:false,max:80},
+ {name:'start_date',label:'Start date',value:p.start_date||'',type:'date',required:false},
+ {name:'manager_id',label:'Direct manager',options:managers,value:p.manager_id||''},
+ {name:'dotted_manager_id',label:'Dotted-line manager',options:managers,value:p.dotted_manager_id||''},
+ {name:'workforce_type',label:'Workforce type',value:p.workforce_type,required:false,max:80},
+ {name:'primary_department_id',label:'Primary department',options,value:r.primary_department_id||''},
+ {name:'secondary_department_ids',label:'Secondary departments',options:options.slice(1),multiple:true,value:r.secondary_department_ids}
+ ],v=>api('/api/admin/staff-record',{...v,id:r.id,revision:p.revision,expected_primary:r.primary_department_id,expected_secondary:r.secondary_department_ids,primary_department_id:v.primary_department_id||null,manager_id:v.manager_id||null,dotted_manager_id:v.dotted_manager_id||null,start_date:v.start_date||null}),'Edit employee record')
+}
+async function loadEmployeeRecord(){
+ const s=detailState;if(!s||!has('org_extension'))return;
+ const id=s.id,request=Symbol();s.recordRequest=request;s.record=null;s.recordError='';s.recordLoading=true;paintEmployeeDetail();
+ try{const r=await api('/api/admin/staff-record?user_id='+encodeURIComponent(id));if(detailState!==s||s.id!==id||s.recordRequest!==request||!$('employee-detail').open)return;s.record=r.available?r:null}
+ catch(e){if(detailState!==s||s.id!==id||s.recordRequest!==request||!$('employee-detail').open)return;s.recordError=localizedError(e.message)}
+ if(detailState===s&&s.id===id&&s.recordRequest===request&&$('employee-detail').open){s.recordLoading=false;paintEmployeeDetail()}
+}
+function editOrgGroup(g=null){
+ const old=g||{id:null,revision:0,name:'',user_ids:[],department_ids:[],group_limit:null};
+ fields([{name:'name',label:'Group name',value:old.name,max:80},
+ {name:'user_ids',label:'Direct employees',options:personOptions().slice(1),value:old.user_ids,multiple:true},
+ {name:'department_ids',label:'Department subtrees',options:depOptions().slice(1),value:old.department_ids,multiple:true},
+ {name:'group_limit',label:'Capacity rule',type:'number',min:2,maxValue:100,required:false,value:old.group_limit??''}],
+ v=>api('/api/admin/org-group',{action:g?'update':'create',id:old.id,revision:old.revision,name:v.name,user_ids:v.user_ids,department_ids:v.department_ids,group_limit:v.group_limit===''?null:Number(v.group_limit)}),g?'Edit user group':'New user group')
+}
+function editOrgUnit(u=null){
+ const old=u||{id:null,revision:0,name:'',kind:'entity',department_ids:[]};
+ fields([{name:'name',label:'Unit name',value:old.name,max:80},...(!u?[{name:'kind',label:'Unit type',options:enumOptions([['entity','Entity'],['region','Region'],['other','Other']]),value:old.kind}]:[]),
+ {name:'department_ids',label:'Departments',options:depOptions().slice(1),value:old.department_ids,multiple:true}],
+ v=>api('/api/admin/org-unit',{action:u?'update':'create',id:old.id,revision:old.revision,name:v.name,kind:u?old.kind:v.kind,department_ids:v.department_ids}),u?'Edit unit':'New unit')
+}
+function editOrgField(f=null){
+ const old=f||{id:null,revision:0,name:'',target:'employee',kind:'text',options:[],enabled:true};
+ const list=[{name:'name',label:'Field name',max:80,value:old.name},
+ ...(!f?[{name:'target',label:'Field target',options:enumOptions([['employee','Employee'],['department','Department']]),value:old.target},{name:'kind',label:'Field type',options:enumOptions([['text','Text'],['number','Number'],['date','Date'],['choice','Choice']]),value:old.kind}]:[]),
+ ...(!f||f.kind==='choice'?[{name:'options',label:'Options separated by |',required:false,max:4096,value:old.options.join(' | ')}]:[]),
+ {name:'enabled',label:'Account status',options:enumOptions([['true','Enabled'],['false','Disabled']]),value:String(old.enabled)}];
+ fields(list,v=>{const kind=f?old.kind:v.kind;const options=(v.options||'').split('|').map(x=>x.trim()).filter(Boolean);return api('/api/admin/org-field',{action:f?'update':'create',id:old.id,revision:old.revision,name:v.name,target:f?old.target:v.target,kind,options,enabled:v.enabled==='true'})},f?'Edit field':'New field')
+}
+function orgCatalogPage(content,r,next){
+ if(!r.available){content.append(make('p',tr('Organization extension migration required'),'note'));return}
+ if(next==='orggroups'){
+  content.append(make('p',tr('Policy groups are not chat groups. Membership follows direct assignments and department subtrees.'),'note'));
+  const write=has('org_group_policy');if(write)content.append(btn('New user group',()=>editOrgGroup(),'primary'));else content.append(make('p',tr('Only the super administrator can change capacity rules.'),'note'));
+  content.append(table(['Group name','Direct employees','Department subtrees','Effective members','Capacity rule','Actions'],r.groups.map(g=>[g.name,g.user_ids.length,g.department_ids.map(deptName).join(', ')||'—',g.effective_user_ids.length,g.group_limit??tr('Default policy'),actions(write?btn('Edit',()=>editOrgGroup(g)):null,write&&!g.user_ids.length&&!g.department_ids.length&&g.group_limit===null?btn('Delete empty group',()=>change('/api/admin/org-group',{action:'delete',id:g.id,revision:g.revision},tr('Delete {name}?',{name:g.name}))):null)])));return
+ }
+ if(next==='orgunits'){
+  content.append(btn('New unit',()=>editOrgUnit(),'primary'),table(['Unit name','Unit type','Departments','Actions'],r.units.map(u=>[u.name,tr({region:'Region',entity:'Entity',other:'Other'}[u.kind]),u.department_ids.map(deptName).join(', ')||'—',actions(btn('Edit',()=>editOrgUnit(u)),!u.department_ids.length?btn('Delete empty unit',()=>change('/api/admin/org-unit',{action:'delete',id:u.id,revision:u.revision},tr('Delete {name}?',{name:u.name}))):null)])));return
+ }
+ content.append(make('p',tr('Private administration fields. Not shown in the messenger directory.'),'note'),btn('New field',()=>editOrgField(),'primary'),table(['Field name','Field target','Field type','Account status','Actions'],r.fields.map(f=>[f.name,tr(f.target==='employee'?'Employee':'Department'),tr({text:'Text',number:'Number',date:'Date',choice:'Choice'}[f.kind]),tr(f.enabled?'Enabled':'Disabled'),btn('Edit',()=>editOrgField(f))])))
+}
+function editRoomCapacity(o=null){
+ fields([...(o?[]:[{name:'room_id',label:'Group room ID',max:80}]),{name:'group_limit',label:'Maximum group size',type:'number',min:2,maxValue:100,value:o?.group_limit??100}],v=>api('/api/admin/room-capacity',{room_id:o?.room_id||v.room_id,expected_limit:o?.group_limit??null,group_limit:Number(v.group_limit)}),o?'Edit exception':'Add exception')
+}
+function renderRoomCapacity(content,r){
+ content.append(make('p',tr('Room override takes priority. Otherwise the largest matching owner-group limit wins; if none matches, use the organization default.'),'note'));
+ if(!r.available){content.append(make('p',tr('Organization extension migration required'),'note'));return}
+ content.append(btn('Add exception',()=>editRoomCapacity(),'primary'),table(['Group room ID','Maximum group size','Actions'],r.overrides.map(o=>[o.room_id,o.group_limit,actions(btn('Edit exception',()=>editRoomCapacity(o)),btn('Remove exception',()=>change('/api/admin/room-capacity',{room_id:o.room_id,expected_limit:o.group_limit,group_limit:null},tr('Remove exception')+'?')))])))
+}
+// Strict, bounded UTF-8 CSV. No formulas interpreted, no passwords accepted
+// in files. Preview is local, while create-batch revalidates on the server.
+function parseEmployeeCsv(text,people,ds){
+ if(typeof text!=='string'||text.length>65536||text.includes('\u0000'))throw Error('Invalid CSV template or row');
+ text=text.replace(/^\uFEFF/,'');const lines=[];let row=[],field='',quoted=false,closed=false;
+ const add=()=>{row.push(field);field='';closed=false};
+ const end=()=>{add();if(row.some(x=>x!==''))lines.push(row);row=[]};
+ for(let i=0;i<text.length;i++){
+  const ch=text[i];
+  if(quoted){if(ch==='"'){if(text[i+1]==='"'){field+='"';i++}else{quoted=false;closed=true}}else field+=ch;continue}
+  if(closed&&!['\r','\n',','].includes(ch))throw Error('Invalid CSV template or row');
+  if(ch==='"'){if(field.length||closed)throw Error('Invalid CSV template or row');quoted=true}
+  else if(ch===',')add();
+  else if(ch==='\r'||ch==='\n'){if(ch==='\r'&&text[i+1]==='\n')i++;end()}
+  else field+=ch
+ }
+ if(quoted)throw Error('Invalid CSV template or row');if(field||row.length)end();
+ const header=lines.shift();if(JSON.stringify(header)!==JSON.stringify(['id','name','department_id','job_title'])||lines.length<1||lines.length>10)throw Error('Invalid CSV template or row');
+ const known=new Set(people.map(x=>x.id)),depIds=new Set(ds.map(x=>x.id)),used=new Set();
+ return lines.map(r=>{
+  if(r.length!==4)throw Error('Invalid CSV template or row');const [id,name,dep,title]=r.map(x=>x.trim());
+  if(!/^[a-z][a-z0-9_-]{2,39}$/.test(id)||!name||name.length>80||title.length>100||/[\u0000-\u001f\u007f]/.test(name+title))throw Error('Invalid CSV template or row');
+  if(known.has(id)||used.has(id))throw Error('Duplicate or existing account in CSV');used.add(id);
+  if(dep&&!depIds.has(dep))throw Error('Unknown department ID in CSV');
+  return {id,name,department_id:dep||null,job_title:title}
+ })
+}
+
+let oneTimeInvitation=null;
+function requestInvitation(){
+ fields([{name:'account_id',label:'Account ID',max:40,pattern:accountPattern},{name:'name',label:'Display name',max:80},{name:'department_id',label:'Department',options:depOptions(),value:''},{name:'job_title',label:'Job title',required:false,max:100}],
+ v=>api('/api/admin/invitations',{action:'request',account_id:v.account_id,name:v.name,department_id:v.department_id||null,job_title:v.job_title}),'New invitation')
+}
+async function changeInvitation(inv,action,control){
+ if(!confirm(tr('Confirm invitation action?')))return;
+ control.disabled=true;showError('error','');
+ try{
+  const r=await api('/api/admin/invitations',{action,id:inv.id,revision:inv.revision});
+  if(page!=='invitations')return;
+  oneTimeInvitation=r.issued?{link:location.origin+'/join#'+r.issued.token}:null;
+  notice=tr('Changes saved.');await openPage('invitations')
+ }catch(e){showError('error',e)}finally{control.disabled=false}
+}
+function renderInvitations(content,r){
+ if(!r.available){content.append(make('p',tr('Invitation migration required'),'note'));return}
+ content.append(make('p',tr('Invitations are approved before a link is issued. Employees choose their own passwords. Links are delivered manually.'),'note'),btn('New invitation',requestInvitation,'primary'));
+ const secret=oneTimeInvitation;oneTimeInvitation=null;
+ if(secret){
+  const panel=make('section',null,'invitation-link'),value=make('input');
+  value.type='text';value.readOnly=true;value.value=secret.link;value.setAttribute('aria-label',tr('Invitation link'));
+  const copy=btn('Copy link',async()=>{try{await navigator.clipboard.writeText(value.value);copy.textContent=tr('Link copied')}catch{value.focus();value.select()}});
+  panel.append(make('p',tr('Share this one-time link securely. It expires in 24 hours and will not be shown again after refresh.')),value,copy);content.append(panel)
+ }
+ const states={pending:'Approval pending',approved:'Approved',rejected:'Rejected',revoked:'Revoked',consumed:'Consumed',expired:'Expired'};
+ const button=(inv,action,label)=>{const b=btn(label,()=>changeInvitation(inv,action,b));return b};
+ content.append(table(['Account ID','Display name','Department','Account status','Expires','Registration status','Actions'],r.invitations.map(inv=>[
+ inv.account_id,inv.name,deptName(inv.department_id),tr(states[inv.state]||inv.state),inv.expires_at?new Date(inv.expires_at).toLocaleString(adminLocale()):'—',inv.registration_status?tr(inv.registration_status==='ready'?'Ready':'Review required'):'—',
+ actions(inv.state==='pending'?button(inv,'approve','Approve and issue link'):null,inv.state==='pending'?button(inv,'reject','Reject'):null,['approved','expired'].includes(inv.state)?button(inv,'rotate','Rotate link'):null,['pending','approved','expired'].includes(inv.state)?button(inv,'revoke','Revoke invitation'):null)
+ ])))
+}
+
+let importRows=[],importPeople=[],importEpoch=0;
+function openCsvImport(e){importPeople=[...e.employees,...(e.pending_registrations||[])];importRows=[];importEpoch++;$('csv-file').value='';$('csv-preview').replaceChildren();showError('csv-error','');$('csv-submit').disabled=true;$('csv-import').showModal()}
+$('csv-template').onclick=()=>{
+ const a=make('a'),url=URL.createObjectURL(new Blob(['id,name,department_id,job_title\r\n'],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='dice-employee-import.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+};
+$('csv-file').onchange=async()=>{
+ const epoch=++importEpoch,file=$('csv-file').files[0];importRows=[];$('csv-preview').replaceChildren();$('csv-submit').disabled=true;showError('csv-error','');
+ if(!file)return;
+ try{
+  if(file.size>65536)throw Error('Invalid CSV template or row');const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+  if(epoch!==importEpoch||!$('csv-import').open)return;
+  importRows=parseEmployeeCsv(text,importPeople,departments);
+  const tableRows=importRows.map(r=>{
+   const pw=make('input');pw.type='password';pw.required=true;pw.minLength=12;pw.maxLength=128;pw.autocomplete='new-password';pw.dataset.importId=r.id;pw.setAttribute('aria-label',tr('Initial password')+' · '+r.id);
+   return [r.id,r.name,deptName(r.department_id),r.job_title,pw]
+  });
+  $('csv-preview').append(table(['Account ID','Display name','Department','Job title','Initial password'],tableRows));$('csv-submit').disabled=false
+ }catch(e){if(epoch===importEpoch)showError('csv-error',e)}
+};
+$('csv-import-form').onsubmit=async e=>{
+ e.preventDefault();const save=$('csv-submit');if(save.disabled||!importRows.length)return;save.disabled=true;$('csv-file').disabled=true;$('csv-cancel').disabled=true;
+ try{const passwords=new Map([...$('csv-preview').querySelectorAll('input[data-import-id]')].map(x=>[x.dataset.importId,x.value]));
+ const result=await api('/api/admin/employees',{action:'create-batch',accounts:importRows.map(r=>({...r,password:passwords.get(r.id)}))});
+ notice=result.registration_status==='ready'?tr('{n} employees added.',{n:result.created.length}):tr('Registration completed; review password status.');$('csv-import').close();await openPage('employees')
+ }catch(e){showError('csv-error',e);save.disabled=false}finally{$('csv-file').disabled=false;$('csv-cancel').disabled=false}
+};
+$('csv-cancel').onclick=()=>$('csv-import').close();
+$('csv-import').addEventListener('cancel',e=>{if($('csv-file').disabled)e.preventDefault()});
+$('csv-import').addEventListener('close',()=>{importEpoch++;importRows=[];importPeople=[];$('csv-file').value='';$('csv-preview').replaceChildren();$('csv-submit').disabled=true;showError('csv-error','')});
+
+let detailState=null,detailTrigger=null;
+function closeDetails(){for(const id of ['employee-detail','department-detail'])if($(id).open)$(id).close()}
+function setDetailRows(el,values){el.replaceChildren();for(const [key,val] of values){const item=make('div',null,'detail-field');item.append(make('dt',tr(key)),make('dd',String(val??'—')));el.append(item)}}
+function openEmployeeDetails(p,updatedAt,list=[p],trigger=null){
+ detailState={list,id:p.id,updatedAt,tab:'basic'};detailTrigger=trigger||document.activeElement;
+ paintEmployeeDetail();const dialog=$('employee-detail');if(!dialog.open)dialog.show();$('employee-detail-close').focus();void loadEmployeeRecord()
+}
+function paintEmployeeDetail(){
+ if(!detailState)return;const {list,id,updatedAt,tab}=detailState,index=list.findIndex(x=>x.id===id),p=list[index];if(!p){$('employee-detail').close();return}
+ const dialog=$('employee-detail'),data=$('employee-detail-fields');
+ const state=employeeState(p),credential={ready:'Password configured',missing:'Password not configured',pending:'Password activation pending',disabled:'Password disabled'}[p.credential_state];
+ const values=[
+  ['Account ID',p.id],['Display name',p.name],
+  ['Department',departments.find(d=>d.id===p.department_id)?.name||tr('Unassigned')],
+  ['Job title',p.job_title||'—'],['Role',roleName(p.role)],
+  ['Account status',tr(statusText[state])],
+  ['Credential status',credential?tr(credential):'—'],
+  ['Sign-in status',Object.hasOwn(p,'active_sessions')?tr(p.recently_active?'Recently active':p.active_sessions?'Signed in':'No active session'):'—'],
+  ['Active sessions',p.active_sessions??'—'],
+  ['Latest expiry',p.latest_expiry?new Date(p.latest_expiry).toLocaleString(adminLocale()):'—']
+ ];
+ const summary=$('employee-detail-summary'),avatar=make('span',Array.from(p.name||p.id)[0]?.toUpperCase(),'employee-avatar'),text=make('div');
+ text.append(make('strong',p.name),make('small',p.id),statusBadge(state,statusText[state]));summary.replaceChildren(avatar,text);
+ const menu=$('employee-more-actions'),more=$('employee-more'),buttons=employeeActionButtons(p);
+ if(detailState.record)buttons.push(btn('Edit employee record',()=>editStaffRecord(detailState.record)));menu.replaceChildren(...buttons);menu.hidden=true;more.hidden=!buttons.length;more.setAttribute('aria-expanded','false');
+ for(const b of buttons){const invoke=b.onclick;b.onclick=()=>{menu.hidden=true;more.setAttribute('aria-expanded','false');invoke()}}
+
+ const tabRows=tab==='job'?values.slice(2,4):tab==='access'?values.slice(4):tab==='custom'?[]:values.slice(0,6);
+ const r=detailState.record,extra=$('employee-detail-actions'),empty=$('employee-detail-empty');extra.replaceChildren();empty.hidden=true;
+ if(r&&tab==='basic')tabRows.push(['Alias',r.record.alias||'—'],['Work email',r.record.work_email||'—'],['Employee number',r.record.employee_number||'—']);
+ if(r&&tab==='job')tabRows.push(['Secondary departments',r.secondary_department_ids.map(deptName).join(', ')||'—'],['Start date',r.record.start_date||'—'],['Direct manager',orgPeople.find(x=>x.id===r.record.manager_id)?.name||'—'],['Dotted-line manager',orgPeople.find(x=>x.id===r.record.dotted_manager_id)?.name||'—'],['Workforce type',r.record.workforce_type||'—']);
+ setDetailRows(data,tabRows);
+ if(tab==='custom'&&r)appendCustomFields(extra,r,'employee');
+ else if(tab==='custom'||(tab==='job'||tab==='basic')&&detailState.recordLoading){empty.hidden=false;empty.textContent=detailState.recordLoading?tr('Loading organization record…'):detailState.recordError||tr('Custom fields are not configured in this version.')}
+ if(r&&(tab==='basic'||tab==='job'))extra.append(btn('Edit employee record',()=>editStaffRecord(r)));
+ $('employee-detail-time').textContent=tr('Snapshot at {time}',{time:updatedAt.toLocaleString(adminLocale())});
+ $('employee-prev').disabled=index<=0;$('employee-next').disabled=index>=list.length-1;
+ for(const b of $('employee-detail-tabs').querySelectorAll('button')){b.setAttribute('aria-selected',String(b.dataset.detailTab===tab));b.classList.toggle('active',b.dataset.detailTab===tab);b.tabIndex=b.dataset.detailTab===tab?0:-1}
+ $('employee-detail-panel').setAttribute('aria-labelledby','employee-tab-'+tab)
+}
+function stepDetail(n){if(!detailState)return;const i=detailState.list.findIndex(x=>x.id===detailState.id)+n;if(i>=0&&i<detailState.list.length){detailState.id=detailState.list[i].id;detailState.record=null;paintEmployeeDetail();void loadEmployeeRecord()}}
+$('employee-prev').onclick=()=>stepDetail(-1);$('employee-next').onclick=()=>stepDetail(1);
+for(const b of $('employee-detail-tabs').querySelectorAll('button'))b.onclick=()=>{if(detailState){detailState.tab=b.dataset.detailTab;paintEmployeeDetail()}};
+$('employee-more').onclick=()=>{const menu=$('employee-more-actions');menu.hidden=!menu.hidden;$('employee-more').setAttribute('aria-expanded',String(!menu.hidden));if(!menu.hidden)menu.querySelector('button')?.focus()};
+$('employee-detail-tabs').onkeydown=e=>{
+ const tabs=[...$('employee-detail-tabs').querySelectorAll('button')],index=tabs.indexOf(document.activeElement);if(index<0)return;
+ const next=e.key==='ArrowRight'?(index+1)%tabs.length:e.key==='ArrowLeft'?(index+tabs.length-1)%tabs.length:e.key==='Home'?0:e.key==='End'?tabs.length-1:-1;
+ if(next>=0){e.preventDefault();tabs[next].click();tabs[next].focus()}
+};
+
+$('employee-detail-close').onclick=()=>$('employee-detail').close();
+$('employee-detail').addEventListener('close',()=>{if($('employee-detail').open)return;detailState=null;$('employee-detail-fields').replaceChildren();$('employee-detail-actions').replaceChildren();$('employee-more-actions').replaceChildren();$('employee-more-actions').hidden=true;if(detailTrigger?.isConnected)detailTrigger.focus();detailTrigger=null});
+$('department-detail-close').onclick=()=>$('department-detail').close();
+for(const id of ['employee-detail','department-detail'])$(id).addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();$(id).close()}});
+function openDepartmentDetail(d,people,ds){
+ const children=new Set([d.id]);for(let i=0;i<ds.length;i++){let grew=false;for(const x of ds)if(children.has(x.parent_id)&&!children.has(x.id)){children.add(x.id);grew=true}if(!grew)break}
+ setDetailRows($('department-detail-fields'),[['Department name',d.name],['Department ID',d.id],['Parent department',ds.find(p=>p.id===d.parent_id)?.name||tr('Root')],['Direct members',people.filter(p=>memberships(p).includes(d.id)).length],['Members in subtree',people.filter(p=>memberships(p).some(id=>children.has(id))).length],['Subdepartments',ds.filter(x=>x.parent_id===d.id).length]]);
+ const close=()=>$('department-detail').close();
+ $('department-detail-actions').replaceChildren(btn('Rename',()=>{close();fields([{name:'name',label:'Name',value:d.name,max:80}],v=>api('/api/admin/departments',{action:'rename',id:d.id,name:v.name}),'Rename department')}),btn('Move',()=>{close();fields([{name:'parent_id',label:'New parent',options:[['',tr('Root')],...depOptions().slice(1).filter(([id])=>!children.has(id))],value:d.parent_id||''}],v=>api('/api/admin/departments',{action:'move',id:d.id,parent_id:v.parent_id||null}),'Move department')}));
+ const dialog=$('department-detail');dialog.dataset.department=d.id;if(!dialog.open)dialog.show();$('department-detail-close').focus();
+ if(has('org_extension'))void (async()=>{try{const r=await api('/api/admin/department-record?department_id='+encodeURIComponent(d.id));if(dialog.open&&dialog.dataset.department===d.id&&r.available){const section=make('div',null,'department-custom');appendCustomFields(section,r,'department');$('department-detail-actions').append(section)}}catch(e){if(dialog.open&&dialog.dataset.department===d.id)$('department-detail-actions').append(make('p',localizedError(e.message),'note'))}})()
+}
+function employeeManager(content,e){
+ const rows=e.employees;orgPeople=rows;const updatedAt=new Date(),selected=new Set(),canBatch=has('bulk_department');
+ const overview=make('div',null,'employee-overview');
+ const metrics=[['all','All employees',rows.length],['active','Active',rows.filter(p=>employeeState(p)==='active').length],['password_pending','Password pending',rows.filter(p=>employeeState(p)==='password_pending').length],['suspended','Suspended',rows.filter(p=>employeeState(p)==='suspended').length]];
+ for(const [value,label,n] of metrics){
+  const card=btn('',()=>{employeeFilters.status=value;filterStatus.value=value;render()},'employee-metric');card.dataset.status=value;card.append(make('span',tr(label)),make('strong',String(n)));overview.append(card)
+ }
+ const tool=make('div',null,'toolbar employee-tools'),search=make('input');
+ search.type='search';search.placeholder=tr('Search name or account ID');search.setAttribute('aria-label',tr('Search employees'));search.value=employeeFilters.query;search.oninput=()=>{employeeFilters.query=search.value;render()};
+ const select=(label,key,options)=>{
+  const el=make('select');el.setAttribute('aria-label',tr(label));
+  for(const [v,n] of options)el.append(new Option(key==='department'&&v!=='all'&&v!=='unassigned'||key==='role'&&v!=='all'?n:tr(n),v));el.value=employeeFilters[key];if(!el.value)el.value='all';employeeFilters[key]=el.value;
+  el.onchange=()=>{employeeFilters[key]=el.value;render()};return el
+ };
+ const filterStatus=select('Account status','status',[['all','All statuses'],['active','Active'],['password_pending','Password pending'],['suspended','Suspended']]);
+ const filterDepartment=select('Department','department',[['all','All departments'],['unassigned','Unassigned'],...depOptions().slice(1)]);
+ const filterActivity=select('Activity','activity',[['all','All activity'],['recent','Recently active'],['signed_in','Signed in'],['no_session','No active session']]);
+ const filterRole=select('Role','role',[['all','All roles'],...['member','org_admin','it_admin','auditor','super_admin'].map(r=>[r,roleName(r)])]);
+ tool.append(search,filterStatus,filterDepartment,filterRole);
+ if(rows.some(p=>Object.hasOwn(p,'active_sessions')))tool.append(filterActivity);
+ const clear=btn('Clear filters',()=>{employeeFilters={query:'',status:'all',department:'all',activity:'all',role:'all'};search.value='';for(const el of [filterStatus,filterDepartment,filterActivity,filterRole])el.value='all';render()});tool.append(clear);
+ const top=make('div',null,'employee-header'),heading=make('div');heading.append(make('h2',tr('Members and departments')),make('p',tr('Manage employee accounts, access, department and current sign-in status.'),'note'));top.append(heading);
+ if(has('accounts')&&mode==='pilot'){const controls=make('div',null,'employee-commands');controls.append(btn('Import employees',()=>openCsvImport(e)),btn('Add employees',openBatch),btn('+ Add employee',()=>addEmployee(),'primary'));top.append(controls)}
+ const result=make('div',null,'employee-results'),counter=make('p',null,'note employee-count');
+ const selection=make('div',null,'batch-selection'),selectionCount=make('span'),batchMove=btn('Change department',()=>{
+  const chosen=rows.filter(p=>selected.has(p.id)).map(p=>({id:p.id,expected_department_id:p.department_id??null}));
+  if(!chosen.length)return;
+  fields([{name:'department_id',label:'Department',options:[['',tr('Select destination department')],['__unassigned__',tr('Unassigned')],...depOptions().slice(1)],value:'',required:true}],v=>api('/api/admin/employees',{action:'batch-department',members:chosen,department_id:v.department_id==='__unassigned__'?null:v.department_id}),tr('Change department for {n} employees',{n:chosen.length}))
+ });selection.append(selectionCount,batchMove);selection.hidden=!canBatch;
+ const eligible=p=>canBatch&&(p.id===identity.id||p.role==='member'||auth.role==='super_admin');
+ let rowChecks=[],headerCheck=null,visibleEligible=[];
+ function syncSelection(){
+  selectionCount.textContent=tr('Selected {n} employees',{n:selected.size});batchMove.disabled=selected.size===0;
+  for(const [p,c] of rowChecks){c.checked=selected.has(p.id);c.disabled=!c.checked&&selected.size>=100}
+  if(headerCheck){const n=visibleEligible.filter(p=>selected.has(p.id)).length;headerCheck.checked=n>0&&n===visibleEligible.length;headerCheck.indeterminate=n>0&&n<visibleEligible.length;headerCheck.disabled=!visibleEligible.length||visibleEligible.length>100}
+ }
+ const workspace=make('div',null,'employee-workspace'),tree=make('section',null,'employee-departments'),treeHeading=make('h3',tr('Browse departments')),treeBody=make('div',null,'employee-department-list');
+ tree.append(treeHeading,treeBody);workspace.append(tree,result);
+ const treeButtons=[];
+ const childSet=id=>{
+  const ids=new Set([id]);for(let i=0;i<departments.length;i++){let grew=false;for(const d of departments)if(ids.has(d.parent_id)&&!ids.has(d.id)){ids.add(d.id);grew=true}if(!grew)break}return ids
+ };
+ const addTreeButton=(id,label,depth,n)=>{
+  const b=btn('',()=>{employeeFilters.department=id;filterDepartment.value=id;render()},'employee-department-button');
+  b.dataset.department=id;b.style.paddingInlineStart=(10+Math.min(depth,8)*12)+'px';
+  b.append(make('span',label),make('small',String(n)));treeBody.append(b);treeButtons.push(b)
+ };
+ addTreeButton('all',tr('All departments'),0,rows.length);
+ const treeSeen=new Set();
+ function addDepartmentBranch(parent,depth){
+  if(depth>32)return;
+  for(const d of departments.filter(d=>d.parent_id===parent)){
+   if(treeSeen.has(d.id))continue;treeSeen.add(d.id);const ids=childSet(d.id);
+   addTreeButton(d.id,d.name,depth,rows.filter(p=>memberships(p).some(id=>ids.has(id))).length);addDepartmentBranch(d.id,depth+1)
+  }
+ }
+ addDepartmentBranch(null,1);
+ addTreeButton('unassigned',tr('Unassigned'),0,rows.filter(p=>!memberships(p).length).length);
+ tree.setAttribute('aria-label',tr('Department filter'));
+ content.append(top,overview,tool,counter,selection);
+ if(mode==='fixture')content.append(make('p',tr('Synthetic accounts only. Account registration is available in authenticated password mode.'),'note'));
+ if(e.pending_registrations?.length){
+  const pending=make('section',null,'pending-registration');pending.append(make('h3',tr('Incomplete registrations')),make('p',tr('These registrations were interrupted before the domain account was committed. Retry the listed account ID; staged passwords cannot be used.'),'note'));
+  for(const p of e.pending_registrations){const row=make('div',null,'pending-row');row.append(make('span',p.name+' · '+p.id),btn('Resume registration',()=>addEmployee(p.id,p.name)));pending.append(row)}
+  content.append(pending)
+ }
+ content.append(workspace);
+ function render(){
+  const q=employeeFilters.query.trim().toLowerCase(),dep=employeeFilters.department;
+  const descendants=new Set(dep==='all'||dep==='unassigned'?[]:[dep]);
+  for(let i=0;i<departments.length;i++){let grew=false;for(const d of departments)if(descendants.has(d.parent_id)&&!descendants.has(d.id)){descendants.add(d.id);grew=true}if(!grew)break}
+  const visible=rows.filter(p=>(!q||[p.name,p.id,p.job_title].some(x=>String(x||'').toLowerCase().includes(q)))&&(employeeFilters.status==='all'||employeeState(p)===employeeFilters.status)&&(dep==='all'||dep==='unassigned'&&!memberships(p).length||memberships(p).some(id=>descendants.has(id)))&&(employeeFilters.role==='all'||p.role===employeeFilters.role)&&(employeeFilters.activity==='all'||employeeFilters.activity==='recent'&&p.recently_active||employeeFilters.activity==='signed_in'&&p.active_sessions>0||employeeFilters.activity==='no_session'&&!(p.active_sessions>0)));
+  counter.replaceChildren(make('span',tr('{n} of {total} employees',{n:visible.length,total:rows.length})));counter.append(make('span',tr(' · Updated {time} · Refresh for current sign-in and activity.',{time:updatedAt.toLocaleTimeString(adminLocale())}),'employee-updated'));
+  for(const c of overview.children){const selected=c.dataset.status===employeeFilters.status;c.classList.toggle('selected',selected);c.setAttribute('aria-pressed',String(selected))}
+  for(const b of treeButtons){const selected=b.dataset.department===employeeFilters.department;b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',String(selected))}
+  const visibleIds=new Set(visible.map(p=>p.id));for(const id of selected)if(!visibleIds.has(id))selected.delete(id);
+  if(detailState&&$('employee-detail').open){if(!visibleIds.has(detailState.id))$('employee-detail').close();else{detailState.list=visible;paintEmployeeDetail()}}
+  visibleEligible=visible.filter(eligible);rowChecks=[];headerCheck=null;
+  if(!visible.length){syncSelection();const empty=make('div',null,'employee-empty');empty.append(make('h3',tr('No matching employees')),make('p',tr('Try a different search or clear the filters.'),'note'));result.replaceChildren(empty);return}
+  const employeeTable=table(['Employee','Department','Job title','Role','Account status','Sign-in status','Actions'],visible.map(p=>{
+
+   const user=make('div',null,'employee-identity'),avatar=make('span',Array.from(p.name||p.id)[0]?.toUpperCase(),'employee-avatar'),name=make('div');const detailBtn=btn('Details',()=>openEmployeeDetails(p,updatedAt,visible,detailBtn),'employee-detail-link');name.append(make('strong',p.name),make('small',p.id),detailBtn);
+   if(canBatch){const c=make('input');c.type='checkbox';c.className='member-check';c.setAttribute('aria-label',tr('Select {name}',{name:p.name}));c.disabled=!eligible(p);c.onchange=()=>{if(c.checked&&selected.size<100)selected.add(p.id);else selected.delete(p.id);syncSelection()};if(eligible(p))rowChecks.push([p,c]);user.append(c)}
+   user.append(avatar,name);
+   const state=employeeState(p),activity=Object.hasOwn(p,'active_sessions')?make('div',null,'employee-activity'):make('span','—');
+   if(Object.hasOwn(p,'active_sessions')){activity.append(statusBadge(p.recently_active?'recent':p.active_sessions?'signed':'idle',p.recently_active?'Recently active':p.active_sessions?'Signed in':'No active session'));if(p.active_sessions>0)activity.append(make('small',tr(p.active_sessions===1?'{n} session':'{n} sessions',{n:p.active_sessions})))}
+   return [user,memberships(p).map(deptName).join(', ')||tr('Unassigned'),p.job_title||'—',roleName(p.role),statusBadge(state,tr(statusText[state])),activity,actions(...employeeActionButtons(p))]
+  }));employeeTable.classList.add('employee-table');result.replaceChildren(employeeTable);
+  if(canBatch){headerCheck=make('input');headerCheck.type='checkbox';headerCheck.className='member-check';headerCheck.setAttribute('aria-label',tr('Select visible employees'));headerCheck.onchange=()=>{if(headerCheck.checked){for(const p of visibleEligible)selected.add(p.id)}else selected.clear();syncSelection()};const h=employeeTable.querySelector('th');h.prepend(headerCheck)}
+  syncSelection()
+ }
+ render()
+}
+function activateMode(next){
+ const product=['messenger','capacity','roomrules','meetings'].includes(next);$('org-nav').hidden=product;$('product-nav').hidden=!product;
+ $('org-mode').setAttribute('aria-pressed',String(!product));$('product-mode').setAttribute('aria-pressed',String(product));
+}
+function renderFeatureSearch(){
+ const q=$('feature-search').value.trim().toLowerCase(),box=$('feature-results');box.replaceChildren();box.hidden=!q;$('feature-search').setAttribute('aria-expanded',String(!!q));if(!q)return;
+ for(const [id,label] of Object.entries(titles))if(has(required[id])&&(label.toLowerCase().includes(q)||tr(label).toLowerCase().includes(q))){const b=btn(label,()=>{$('feature-search').value='';renderFeatureSearch();openPage(id)});box.append(b)}
+ if(!box.children.length)box.append(make('p',tr('No matching settings'),'note'))
+}
+$('feature-search').oninput=renderFeatureSearch;$('feature-search').onkeydown=e=>{if(e.key==='Escape'){$('feature-search').value='';renderFeatureSearch()}else if(e.key==='Enter'){$('feature-results').querySelector('button')?.click()}};
+document.addEventListener('pointerdown',e=>{if(!$('feature-search-wrap').contains(e.target)){$('feature-search').value='';renderFeatureSearch()}});
+$('org-mode').onclick=()=>openPage(['employees','departments','system','sessions','audit','roles','scoped','governance','resources'].find(k=>has(required[k])));
+$('product-mode').onclick=()=>openPage('messenger');
+function renderMessengerPolicy(content,result){
+ const p=result.policy;const form=make('form',null,'policy-form'),box=make('section',null,'policy-section');
+ box.append(make('h2',tr('Organization-wide defaults')),make('p',tr(has('org_group_policy')?'Sender-only edit and recall rules remain in force. Group size exceptions are managed separately.':'Sender-only rules remain in force. Group-specific exceptions are not available yet.'),'note'));
+ const group=make('section',null,'policy-block');group.append(make('h3',tr('Maximum group size')),make('p',tr('Group size includes the owner. Existing groups are preserved when a limit is reduced.'),'note'));
+ const field=(parent,name,label,type,value,min,max)=>{const l=make('label',tr(label)),i=make('input');i.name=name;i.type=type;i.value=value??'';i.setAttribute('aria-label',tr(label));if(min!==undefined)i.min=min;if(max!==undefined)i.max=max;i.disabled=!result.available;l.append(i);parent.append(l);return i};
+ const limit=field(group,'group_limit','Maximum group size','number',p.group_limit,2,100);limit.required=true;group.append(make('p',tr('Policy applies to group creation and new member additions.'),'note'));box.append(group);
+ const message=make('section',null,'policy-block');
+ for(const [action,label,timeLabel] of [['edit','Allow message editing','Edit time limit (seconds)'],['recall','Allow message recall','Recall time limit (seconds)']]){
+  const l=make('label',null,'policy-checkbox'),c=make('input');c.type='checkbox';c.name=action+'_allowed';c.checked=p[action+'_allowed'];c.disabled=!result.available;l.append(c,make('span',tr(label)));message.append(l);field(message,action+'_seconds',timeLabel,'number',p[action+'_seconds'],1,31536000)
+ }
+ message.append(make('p',tr('Blank means no time limit.'),'note'),make('p',tr('Policy applies to new edit and recall requests.'),'note'));box.append(message);
+ const footer=make('div',null,'policy-footer'),save=make('button',tr('Save policy'),'primary');save.type='submit';save.disabled=!result.available;footer.append(make('span',tr('Policy revision')+': '+p.revision),save);box.append(footer);if(!result.available)box.append(make('p',tr('Current policy requires the v19 database migration before editing.'),'note'));form.append(box);content.append(form);
+ form.onsubmit=async e=>{e.preventDefault();if(save.disabled||!confirm(tr('Confirm messenger policy change?')))return;save.disabled=true;showError('error','');const f=form.elements;const secs=k=>f[k].value===''?null:Number(f[k].value);try{await api('/api/admin/messenger-policy',{revision:p.revision,group_limit:Number(f.group_limit.value),edit_allowed:f.edit_allowed.checked,edit_seconds:secs('edit_seconds'),recall_allowed:f.recall_allowed.checked,recall_seconds:secs('recall_seconds')});notice=tr('Changes saved.');await openPage('messenger')}catch(err){showError('error',err)}finally{save.disabled=!result.available}}
+}
+
+function roleEditor(c,r=null){
+ const v=r||{id:null,revision:0,name:'',parent_id:null,permissions:['directory.read'],scope_roots:[],member_ids:[]};
+ const parents=c.roles.filter(p=>c.parents.includes(p.id)&&p.valid&&p.permissions.includes('delegate')).map(p=>[p.id,p.name]);
+ fields([{name:'name',label:'Role name',value:v.name,max:80},
+ ...(!r?[{name:'parent_id',label:'Parent role',options:[...(c.super_admin?[['',tr('Root role')]]:[]),...parents],value:v.parent_id||parents[0]?.[0]||''}]:[]),
+ {name:'permissions',label:'Permission actions',options:c.permissions.map(p=>[p,tr(p)]),multiple:true,value:v.permissions,required:true},
+ {name:'scope_roots',label:'Department scope',options:c.departments.map(d=>[d.id,d.name]),multiple:true,value:v.scope_roots,required:true},
+ {name:'member_ids',label:'Role members',options:c.people.map(p=>[p.id,p.name+' · '+p.id]),multiple:true,value:v.member_ids}],
+ async f=>{if(!confirm(tr('Review and save this policy?')))throw Error(tr('Cancel'));return api('/api/admin/custom-roles',{action:r?'update':'create',id:v.id,revision:v.revision,name:f.name,parent_id:r?v.parent_id:f.parent_id||null,permissions:f.permissions,scope_roots:f.scope_roots,member_ids:f.member_ids})},r?'Edit role':'New role')
+}
+function renderRoles(content,c){
+ content.append(make('p',tr('Custom roles grant only explicitly scoped administrative actions. Built-in roles are protected.'),'note'),btn('New role',()=>roleEditor(c),'primary'));
+ const search=make('input');search.type='search';search.placeholder=tr('Search name or account ID');const result=make('div');content.append(search,result);
+ const dep=id=>c.departments.find(x=>x.id===id)?.name||id;
+ const person=id=>c.people.find(x=>x.id===id)?.name||id;
+ const render=()=>{result.replaceChildren(table(['Role name','Parent role','Permission actions','Department scope','Role members','Account status','Actions'],c.roles.filter(r=>r.name.toLowerCase().includes(search.value.trim().toLowerCase())).map(r=>[
+ r.name,c.roles.find(p=>p.id===r.parent_id)?.name||tr('Root role'),r.permissions.map(tr).join(' / '),r.scope_roots.map(dep).join(', '),r.member_ids.map(person).join(', ')||'—',tr(r.valid?'Role valid':'Role invalid'),actions(r.manageable?btn('Edit role',()=>roleEditor(c,r)):null,r.manageable&&!r.member_ids.length&&!c.roles.some(x=>x.parent_id===r.id)?btn('Delete empty role',()=>change('/api/admin/custom-roles',{action:'delete',id:r.id,revision:r.revision},tr('Delete {name}?',{name:r.name}))):null)
+ ])))};search.oninput=render;render()
+}
+function renderScopedDirectory(content,c){
+ const panel=make('section',null,'admin-section');content.append(panel,table(['Employee','Account ID','Department','Job title','Actions'],c.people.map(p=>[p.name,p.id,c.departments.find(d=>d.id===p.department_id)?.name||tr('Unassigned'),p.job_title||'—',actions(btn('Review permissions',async()=>{try{const r=await api('/api/admin/permission-check?user_id='+encodeURIComponent(p.id));panel.replaceChildren(make('h2',p.name+' · '+tr('Review permissions')),table(['Permission actions','Account status'],r.permissions.map(x=>[tr(x.permission),tr(x.allowed?'Allowed':'Denied')]))) }catch(e){showError('error',e)}}),p.can_edit?btn('Edit job title',()=>fields([{name:'job_title',label:'Job title',value:p.job_title,max:100,required:false}],v=>api('/api/admin/scoped-job',{id:p.id,expected_job_title:p.job_title,job_title:v.job_title}),'Edit job title')):null)])))
+}
+function renderGovernance(content,r){
+ if(!r.available){content.append(make('p',tr('Governance migration required'),'note'));return}
+ const p=r.policy,form=make('form',null,'policy-form'),box=make('section',null,'policy-section');
+ const groups=[
+ ['Self-service profile editing',[['edit_name','Allow display name changes'],['edit_bio','Allow bio changes'],['edit_avatar','Allow avatar changes']]],
+ ['Directory presentation',[['show_bio','Show bio to other employees'],['show_job_title','Show job title to other employees'],['show_avatar','Show avatar to other employees']]],
+ ['Message and meeting policy',[['moderator_recall','Allow room moderator recall'],['meeting_recording','Allow new meeting recordings']]],
+ ['Attachment security',[['attachments_allowed','Allow new attachments'],['attachment_download','Allow attachment access']]]
+ ];
+ for(const [heading,items] of groups){
+  const section=make('section',null,'policy-block');section.append(make('h3',tr(heading)));
+  for(const [key,label] of items){const l=make('label',null,'policy-checkbox'),i=make('input');i.type='checkbox';i.name=key;i.checked=p[key];l.append(i,make('span',tr(label)));section.append(l)}
+  if(heading==='Message and meeting policy')section.append(make('p',tr('All admitted participants must still consent. Existing recordings retain their original access rules.'),'note'));
+  box.append(section)
+ }
+ const limits=make('section',null,'policy-block');
+ for(const [key,label,min,max] of [['max_attachment_bytes','Maximum attachment bytes',1,5242880],['storage_limit_bytes','Attachment storage limit (bytes)',1,10995116277760],['retention_days','Retention preview days',1,3650],['session_seconds','Maximum session age (seconds)',300,86400]]){
+  const l=make('label',tr(label)),i=make('input');i.type='number';i.name=key;i.min=min;i.max=max;i.value=p[key]??'';i.required=['max_attachment_bytes','session_seconds'].includes(key);l.append(i);limits.append(l)
+ }
+ const l=make('label',tr('Blocked extensions (comma-separated)')),i=make('input');i.name='blocked_extensions';i.value=p.blocked_extensions.join(', ');l.append(i);limits.append(l,make('p',tr('No content is deleted automatically.'),'note'));box.append(limits);
+ const save=make('button',tr('Save governance policy'),'primary');save.type='submit';box.append(save);form.append(box);content.append(form);
+ form.onsubmit=async e=>{e.preventDefault();if(save.disabled||!confirm(tr('Review and save this policy?')))return;save.disabled=true;
+  const data={revision:p.revision};for(const k of Object.keys(p)){if(k==='revision')continue;const control=form.elements[k];data[k]=typeof p[k]==='boolean'?control.checked:k==='blocked_extensions'?control.value.split(',').map(x=>x.trim()).filter(Boolean):control.value===''?null:Number(control.value)}
+  try{await api('/api/admin/governance',data);notice=tr('Changes saved.');await openPage('governance')}catch(e){showError('error',e)}finally{save.disabled=false}
+ }
+}
+function editRoomRule(r=null){
+ const v=r||{revision:0,room_id:'',edit_allowed:true,recall_allowed:true,moderator_recall:false,edit_seconds:null,recall_seconds:null};
+ fields([...(!r?[{name:'room_id',label:'Group room ID',max:80}]:[]),...['edit_allowed','recall_allowed','moderator_recall'].map((k,n)=>({name:k,label:['Allow message editing','Allow message recall','Allow room moderator recall'][n],options:enumOptions([['true','Allowed'],['false','Denied']]),value:String(v[k])})),...['edit_seconds','recall_seconds'].map((k,n)=>({name:k,label:['Edit time limit (seconds)','Recall time limit (seconds)'][n],type:'number',min:1,maxValue:31536000,required:false,value:v[k]??''}))],
+ f=>api('/api/admin/room-message-rules',{room_id:r?v.room_id:f.room_id,revision:v.revision,edit_allowed:f.edit_allowed==='true',recall_allowed:f.recall_allowed==='true',moderator_recall:f.moderator_recall==='true',edit_seconds:f.edit_seconds===''?null:Number(f.edit_seconds),recall_seconds:f.recall_seconds===''?null:Number(f.recall_seconds)}),r?'Edit room rule':'New room rule')
+}
+function renderRoomRules(content,r){
+ content.append(make('p',tr('Room rules may restrict but never override an organization-wide deny. Moderator recall must be enabled at both levels.'),'note'));
+ if(!r.available){content.append(make('p',tr('Governance migration required'),'note'));return}
+ content.append(btn('New room rule',()=>editRoomRule(),'primary'),table(['Group room ID','Allow message editing','Allow message recall','Allow room moderator recall','Actions'],r.rules.map(r=>[r.room_id,tr(r.edit_allowed?'Allowed':'Denied')+(r.edit_seconds?' · '+r.edit_seconds+' s':''),tr(r.recall_allowed?'Allowed':'Denied')+(r.recall_seconds?' · '+r.recall_seconds+' s':''),tr(r.moderator_recall?'Allowed':'Denied'),btn('Edit room rule',()=>editRoomRule(r))])))
+}
+const meetingState=s=>tr(({scheduled:'Scheduled',ringing:'Ringing',active:'Active',ended:'Ended',cancelled:'Cancelled',declined:'Declined',missed:'Missed',off:'Off',consent:'Consent',starting:'Starting',recording:'Recording',stopping:'Stopping',processing:'Processing',ready:'Ready',failed:'Failed'})[s]||s);
+function renderMeetingAdmin(content,r){
+ content.append(make('p',tr('Meeting metadata only. Conversation content, participants and recording downloads remain separately protected.'),'note'));
+ if(!r.available){content.append(make('p',tr('Governance migration required'),'note'));return}
+ const date=v=>v?new Date(v).toLocaleString(adminLocale()):'—';
+ content.append(table(['Meeting ID','Meeting type','Account status','Time','Participants','Recording status'],r.meetings.map(m=>[m.id,m.kind+' · '+m.mode,meetingState(m.state),date(m.starts_at||m.created_at),m.participants,meetingState(m.recording_state)])),make('h2',tr('Recording inventory')),table(['Recording ID','Meeting ID','Recording status','Recording bytes','Time'],r.recordings.map(x=>[x.id,x.meeting_id,meetingState(x.state),x.bytes??'—',date(x.created_at)])))
+}
+function renderResources(content,r,retention){
+ const grid=make('div',null,'metrics');
+ for(const [key,label] of [['accounts','Accounts'],['rooms','Chats'],['messages','Messages'],['attachment_count','Attachment count'],['attachment_bytes','Attachment bytes'],['recording_bytes','Recording bytes'],['audit_events','Audit events']]){const m=make('div',null,'metric');m.append(make('span',tr(label)),make('strong',Number(r[key]||0).toLocaleString(adminLocale())));grid.append(m)}
+ content.append(grid,make('p',tr('Local message attachment storage only. Meeting recording storage is counted separately.'),'note'),make('p',tr('Accounting consistency')+': '+(r.accounting_consistent===null?'—':tr(r.accounting_consistent?'Verified':'Mismatch'))),make('h2',tr('Retention preview')),make('p',tr('No content is deleted automatically.'),'note'));
+ if(retention.days===null)content.append(make('p',tr('Retention not configured')));else content.append(table(['Retention preview days','Cutoff','Older messages','Attachment bytes'],[[retention.days,retention.cutoff,retention.messages,retention.attachment_bytes]]));
+ content.append(make('h2',tr('Daily activity (30 days)')),table(['Day','Messages','Active senders'],r.daily.map(x=>[x.day,x.messages,x.active_senders])))
+}
+
+async function openPage(next){
+ if(!next||!has(required[next]))return;if(next!=='invitations')oneTimeInvitation=null;closeDetails();activateMode(next);page=next;const epoch=++pageEpoch;$('page-title').textContent=tr(titles[page]);showError('error','');$('feedback').textContent=notice;$('feedback').hidden=!notice;notice='';const content=$('content');content.replaceChildren();
+ for(const b of $('nav').querySelectorAll('[data-page],[data-product-page],[data-org-page]'))b.classList.toggle('active',(b.dataset.page||b.dataset.productPage||b.dataset.orgPage)===page);
+ try{
+  if(next==='system'){const stats=await api('/api/admin/system');if(page!==next||epoch!==pageEpoch)return;const grid=make('div',null,'metrics');for(const [k,l] of [['accounts','Accounts'],['active_sessions','Active sessions'],['rooms','Chats'],['messages','Messages'],['schema','Schema']]){const m=make('div',null,'metric');m.append(make('span',tr(l)),make('strong',stats[k]??'—'));grid.append(m)}content.append(grid,make('p',tr('Organization administration · {mode} environment.',{mode:tr(mode)}),'note'));const trLabel=stats.translation||{};const box=make('section',null,'admin-section');box.append(make('h2',tr('Translation service')),make('p',trLabel.enabled?tr('Local model — no external API'):tr('Disabled'), 'note'));const metrics=make('div',null,'metrics');for(const [key,label] of [['requests','Requests'],['cache_hits','Cache hits'],['failures','Failures'],['source_characters','Source characters']]){const m=make('div',null,'metric');m.append(make('span',tr(label)),make('strong',trLabel[key]||0));metrics.append(m)}box.append(metrics);content.append(box);return}
+  if(['roles','scoped','governance','roomrules','meetings','resources'].includes(next)){
+   if(next==='resources'){const [r,p]=await Promise.all([api('/api/admin/resources'),api('/api/admin/retention-preview')]);if(page===next&&epoch===pageEpoch)renderResources(content,r,p);return}
+   const endpoints={roles:'custom-roles',scoped:'scoped-directory',governance:'governance',roomrules:'room-message-rules',meetings:'meeting-inventory'},renderers={roles:renderRoles,scoped:renderScopedDirectory,governance:renderGovernance,roomrules:renderRoomRules,meetings:renderMeetingAdmin};
+   const r=await api('/api/admin/'+endpoints[next]);if(page===next&&epoch===pageEpoch)renderers[next](content,r);return
+  }
+  if(next==='messenger'){const r=await api('/api/admin/messenger-policy');if(page!==next||epoch!==pageEpoch)return;renderMessengerPolicy(content,r);return}
+  if(next==='invitations'){const [r,d]=await Promise.all([api('/api/admin/invitations'),api('/api/admin/departments')]);if(page!==next||epoch!==pageEpoch)return;departments=d.departments;renderInvitations(content,r);return}
+  if(['orggroups','orgunits','orgfields'].includes(next)){
+   const [r,d,e]=await Promise.all([api('/api/admin/org-catalog'),api('/api/admin/departments'),api('/api/admin/employees')]);if(page!==next||epoch!==pageEpoch)return;departments=d.departments;orgPeople=e.employees;orgCatalogPage(content,r,next);return
+  }
+  if(next==='capacity'){const r=await api('/api/admin/room-capacity');if(page!==next||epoch!==pageEpoch)return;renderRoomCapacity(content,r);return}
   if(next==='employees'){
-   const [e,d]=await Promise.all([api('/api/admin/employees'),api('/api/admin/departments')]);if(page!==next)return;departments=d.departments;
-   const toolbar=make('div',null,'toolbar');if(has('accounts')&&mode==='pilot')toolbar.append(btn('Add employee',()=>fields([{name:'id',label:'Account ID',max:40},{name:'name',label:'Display name'},{name:'password',label:'Initial password',type:'password',max:128}],v=>api('/api/admin/employees',{action:'create',...v}),'Add employee')));
-   if(mode==='fixture')toolbar.append(make('span','Synthetic accounts only. New account registration is enabled in isolated pilot mode.','note'));
-   content.append(toolbar,table(['Employee','Account','Department','Job title','Role','Status','Actions'],e.employees.map(p=>{
-    const other=p.id!==identity.id,manageable=p.role==='member'||auth.role==='super_admin',edit=(has('accounts')||has('profiles'))&&manageable?btn('Edit profile',()=>fields([{name:'department_id',label:'Department',options:depOptions(),value:p.department_id||''},{name:'job_title',label:'Job title',value:p.job_title,required:false}],v=>api('/api/admin/employees',{action:'profile',id:p.id,department_id:v.department_id||null,job_title:v.job_title}),'Edit employee')):null;
-    const role=has('roles')&&other&&p.enabled?btn('Change role',()=>fields([{name:'role',label:'Role',options:['member','org_admin','it_admin','auditor','super_admin'].map(r=>[r,r]),value:p.role}],v=>api('/api/admin/employees',{action:'role',id:p.id,role:v.role}),'Change role')):null;
-    const enabled=has('accounts')&&other&&manageable?btn(p.enabled?'Disable':'Enable',()=>change('/api/admin/employees',{action:'enabled',id:p.id,enabled:!p.enabled},(p.enabled?'Disable ':'Enable ')+p.name+'?')):null;
-    return [p.name,p.id,departments.find(d=>d.id===p.department_id)?.name||'—',p.job_title||'—',p.role,p.enabled?'Active':'Disabled',actions(edit,role,enabled)]
-   })));return
+   const [e,d]=await Promise.all([api('/api/admin/employees'),api('/api/admin/departments')]);if(page!==next||epoch!==pageEpoch)return;departments=d.departments;
+   employeeManager(content,e);return
   }
   if(next==='departments'){
-   const d=await api('/api/admin/departments');if(page!==next)return;departments=d.departments;
-   content.append(departmentTree(),make('p','Create hierarchical departments and assign employee profiles.','note'),btn('Create department',()=>fields([{name:'name',label:'Department name',max:80},{name:'parent_id',label:'Parent department',options:[['','Root'],...depOptions().slice(1)]}],v=>api('/api/admin/departments',{action:'create',name:v.name,parent_id:v.parent_id||null}),'Create department')),table(['Department','Parent','Actions'],departments.map(d=>[d.name,departments.find(p=>p.id===d.parent_id)?.name||'Root',actions(btn('Rename',()=>fields([{name:'name',label:'Name',value:d.name,max:80}],v=>api('/api/admin/departments',{action:'rename',id:d.id,name:v.name}),'Rename department')),btn('Move',()=>fields([{name:'parent_id',label:'New parent',options:[['','Root'],...depOptions().slice(1).filter(([id])=>id!==d.id)],value:d.parent_id||''}],v=>api('/api/admin/departments',{action:'move',id:d.id,parent_id:v.parent_id||null}),'Move department')), btn('Delete empty department',()=>change('/api/admin/departments',{action:'delete',id:d.id},'Delete '+d.name+'?')))])));return
+   const [d,e]=await Promise.all([api('/api/admin/departments'),api('/api/admin/employees')]);if(page!==next||epoch!==pageEpoch)return;departments=d.departments;
+   content.append(departmentTree(),make('p',tr('Create hierarchical departments and assign employee profiles.'),'note'),btn('Create department',()=>fields([{name:'name',label:'Department name',max:80},{name:'parent_id',label:'Parent department',options:[['',tr('Root')],...depOptions().slice(1)]}],v=>api('/api/admin/departments',{action:'create',name:v.name,parent_id:v.parent_id||null}),'Create department')),table(['Department','Parent','Actions'],departments.map(d=>[d.name,departments.find(p=>p.id===d.parent_id)?.name||tr('Root'),actions(btn('Details',()=>openDepartmentDetail(d,e.employees,departments)),btn('Rename',()=>fields([{name:'name',label:'Name',value:d.name,max:80}],v=>api('/api/admin/departments',{action:'rename',id:d.id,name:v.name}),'Rename department')),btn('Move',()=>fields([{name:'parent_id',label:'New parent',options:[['',tr('Root')],...depOptions().slice(1).filter(([id])=>id!==d.id)],value:d.parent_id||''}],v=>api('/api/admin/departments',{action:'move',id:d.id,parent_id:v.parent_id||null}),'Move department')), btn('Delete empty department',()=>change('/api/admin/departments',{action:'delete',id:d.id},tr('Delete {name}?',{name:d.name}))))])));return
   }
-  if(next==='sessions'){const d=await api('/api/admin/sessions');if(page!==next)return;content.append(table(['Employee','Account','Active sessions','Latest expiry','Actions'],d.sessions.map(s=>[s.name,s.id,s.active_sessions,s.latest_expiry?new Date(s.latest_expiry).toLocaleString():'—',sessionActions(s)])));return}
-  if(next==='audit'){const d=await api('/api/admin/audit');if(page!==next)return;content.append(table(['Time','Actor','Action','Target','Details'],d.logs.map(l=>[new Date(l.created_at).toLocaleString(),l.actor_id,l.action,l.target_id,make('span',JSON.stringify(l.details))])));return}
- }catch(e){if(page===next)$('error').textContent=e.message}
+  if(next==='sessions'){const d=await api('/api/admin/sessions');if(page!==next||epoch!==pageEpoch)return;content.append(table(['Employee','Account','Active sessions','Latest expiry','Actions'],d.sessions.map(s=>[s.name,s.id,s.active_sessions,s.latest_expiry?new Date(s.latest_expiry).toLocaleString(adminLocale()):'—',sessionActions(s)])));return}
+  if(next==='audit'){const d=await api('/api/admin/audit');if(page!==next||epoch!==pageEpoch)return;content.append(table(['Time','Actor','Action','Target','Details'],d.logs.map(l=>[new Date(l.created_at).toLocaleString(adminLocale()),l.actor_id,auditAction(l.action),l.target_id,make('span',JSON.stringify(l.details))])));return}
+ }catch(e){if(page===next)showError('error',e)}
 }
 $('minh').onclick=()=>login('minh');$('jiwon').onclick=()=>login('jiwon');$('pilot').onsubmit=e=>{e.preventDefault();login($('username').value,$('password').value)};
 $('signout').onclick=async()=>{try{await api('/api/auth/logout',{})}catch{}location.reload()};$('refresh').onclick=()=>openPage(page);$('edit-cancel').onclick=()=>$('edit').close();
@@ -99,5 +1821,10 @@ $('session-detail').onclose=async()=>{
  const target=[...$('content').querySelectorAll('button[data-account]')].find(b=>b.dataset.account===account)||$('refresh');
  target.focus();
 };
-for(const b of $('nav').querySelectorAll('[data-page]'))b.onclick=()=>openPage(b.dataset.page);
-api('/api/info').then(info=>{mode=info.mode;$('fixture').hidden=mode!=='fixture';$('pilot').hidden=mode!=='pilot';$('mode-note').textContent=mode==='fixture'?'Private fixture preview — synthetic test accounts only.':'Isolated pilot account.'}).catch(e=>$('login-error').textContent=e.message)
+for(const b of $('nav').querySelectorAll('[data-page],[data-product-page],[data-org-page]'))b.onclick=()=>openPage(b.dataset.page||b.dataset.productPage||b.dataset.orgPage);
+$('admin-language').onchange=()=>changeLanguage($('admin-language').value,true);
+window.addEventListener('storage',e=>{if(e.key===languageKey||e.key===null)changeLanguage(readAdminLanguage())});
+window.addEventListener('languagechange',()=>{if(adminLanguage==='system')changeLanguage('system')});
+for(const d of document.querySelectorAll('dialog'))d.addEventListener('close',flushLanguage);
+applyAdminLabels();
+api('/api/info').then(info=>{mode=info.mode;$('fixture').hidden=mode!=='fixture';$('pilot').hidden=mode!=='pilot';applyAdminLabels()}).catch(e=>showError('login-error',e))

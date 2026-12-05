@@ -13,7 +13,7 @@ Date: 2026-12-02. Private loopback fixture. Implemented and candidate-tested, no
 - Verified local SQLite backup, integrity/FK checks, SHA256 manifest. Running 6-hour agent, cap 12 snapshots, 4 GiB free-space guard; no automatic deletion, offsite storage or boot persistence.
 
 ## Evidence
-- Full regression .data/parallel-check.B2fwHf exit 0: 21 API and 19 browser scenarios passed. New tests workspace-v016.test.mjs, browser-workspace-v016.mjs, browser-activity-v016.mjs.
+- Full regression [private evidence directory] exit 0: 21 API and 19 browser scenarios passed. New tests workspace-v016.test.mjs, browser-workspace-v016.mjs, browser-activity-v016.mjs.
 - Visual QA .data/v016-qa; prior file/hover behavior retained.
 - REA static selected evidence ev_6e14fedc7e0a68892430de72bceda18c3f803223e9a8847a7260cef1ae42083a, 12000 nodes, 7819 relations. Controlled candidate schedule replay ev_9368d53c9b6f214e06dec78b4a96db227843bbe59c0a4e6c8b68bb51adbc3aaf, 10 actions plus initial state, completed/imported. No new controlled original GUI equivalence.
 - Restore rehearsal .data/v016-qa/migration.json, schema10->11, 15 messages preserved, integrity ok, zero FK violations.

@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>dice · Messenger</title>
+<link rel="icon" type="image/svg+xml" href="/ui/v018/dice-icon.svg?v=1">
+<link rel="apple-touch-icon" href="/ui/v018/dice-touch-icon.png?v=1">
 <link rel="stylesheet" href="/ui/v018/shell.css">
 <link rel="stylesheet" href="/ui/v018/conversation.css">
 <link rel="stylesheet" href="/ui/v018/panels.css">
@@ -13,18 +15,36 @@
 <link rel="stylesheet" href="/ui/v018/workflow.css"><script defer src="/ui/v018/workflow.js"></script><link rel="stylesheet" href="/ui/v018/actions.css"><script defer src="/ui/v018/actions-ui.js"></script><link rel="stylesheet" href="/ui/v018/workspace.css"><script defer src="/ui/v018/workspace-ui.js"></script><script defer src="/ui/v018/format-ui.js"></script><script defer src="/ui/v018/updates-ui.js"></script><link rel="stylesheet" href="/ui/v018/management.css"><script defer src="/ui/v018/mention-ui.js"></script><script defer src="/ui/v018/group-ui.js"></script><link rel="stylesheet" href="/ui/v018/increment.css"><script defer src="/ui/v018/translation-ui.js"></script><script defer src="/ui/v018/media-ui.js"></script><script defer src="/ui/v018/draft-ui.js"></script><script defer src="/ui/v018/profile-ui.js"></script><script defer src="/ui/v018/core.js"></script>
 <link rel="stylesheet" href="/ui/v018/parity.css"><link rel="stylesheet" href="/ui/v018/file-card.css"><link rel="stylesheet" href="/ui/v018/v016.css"><link rel="stylesheet" href="/ui/v018/v017.css"><link rel="stylesheet" href="/ui/v018/navigation.css"><link rel="stylesheet" href="/ui/v018/profile.css"><link rel="stylesheet" href="/ui/v018/contacts.css">
 <script defer src="/ui/v018/schedule-ui.js"></script><script defer src="/ui/v018/sync-workspace-ui.js"></script><script defer src="/ui/v018/activity-ui.js"></script><script defer src="/ui/v018/room-translation-ui.js"></script><script defer src="/ui/v018/text-preview-ui.js"></script><script defer src="/ui/v018/composer-menu.js"></script><script defer src="/ui/v018/navigation-ui.js"></script><script defer src="/ui/v018/init.js"></script>
+<link rel="stylesheet" href="/ui/v018/meeting.css"><script defer src="/ui/v018/meeting-ui.js"></script>
 </head>
 <body>
-<section id="login">
- <div class="brand-head"><span class="brand-mark">d</span><span class="brand">dice</span></div>
- <h2 data-i18n="Independent messenger">Independent messenger</h2><p class="note" data-i18n="Development preview">Development preview</p>
- <div class="identity hidden" id="fixture-login"><button data-user="minh" data-test-login="Minh">Continue as Minh</button><button data-user="jiwon" data-test-login="Jiwon">Continue as Jiwon</button></div>
- <form id="pilot-login" class="hidden"><input id="login-user" data-i18n-placeholder="User ID" placeholder="User ID" autocomplete="username" required><input id="login-password" type="password" data-i18n-placeholder="Password" placeholder="Password" autocomplete="current-password" required><button class="primary" type="submit" data-i18n="Sign in">Sign in</button></form>
- <p id="loginerr" role="alert"></p><p class="note" id="fixture-note" data-i18n="Synthetic users only. Not production authentication.">Synthetic users only. Not production authentication.</p>
- <div class="login-prefs"><select id="login-language" data-i18n-aria="Language" aria-label="Language"><option value="system" data-i18n="System">System</option><option value="en" data-i18n="English">English</option><option value="ko" data-i18n="Korean">한국어</option><option value="vi" data-i18n="Vietnamese">Tiếng Việt</option></select><select id="login-theme" data-i18n-aria="Theme" aria-label="Theme"><option value="system" data-i18n="System">System</option><option value="light" data-i18n="Light">Light</option><option value="dark" data-i18n="Dark">Dark</option></select></div>
+<section id="login" aria-labelledby="login-title">
+ <header class="dice-login-header">
+  <div class="brand-head dice-brand-login"><img class="dice-logo-light" src="/ui/v018/dice-logo.svg" alt="dice" width="500" height="162"><img class="dice-logo-dark" src="/ui/v018/dice-logo-dark.svg" alt="dice" width="500" height="162"></div>
+ </header>
+ <div class="dice-login-main">
+  <h1 id="login-title" data-i18n="Sign in to dice">Sign in to dice</h1>
+  <p class="dice-login-intro" data-i18n="Use your DOUL work account.">Use your DOUL work account.</p>
+  <div class="identity hidden" id="fixture-login"><button data-user="minh" data-test-login="Minh">Continue as Minh</button><button data-user="jiwon" data-test-login="Jiwon">Continue as Jiwon</button></div>
+  <form id="pilot-login" class="hidden" aria-labelledby="login-title">
+   <div class="dice-login-field"><label for="login-user" data-i18n="User ID">User ID</label><input id="login-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+   <div class="dice-login-field"><label for="login-password" data-i18n="Password">Password</label><input id="login-password" name="password" type="password" autocomplete="current-password" required></div>
+   <button class="primary dice-login-submit" type="submit" data-i18n="Sign in">Sign in</button>
+  </form>
+  <p id="loginerr" role="alert" aria-live="polite"></p>
+  <p class="note" id="fixture-note" data-i18n="Synthetic users only. Not production authentication.">Synthetic users only. Not production authentication.</p>
+ </div>
+ <footer class="dice-login-footer">
+  <div class="dice-login-company">DOUL INTERNATIONAL</div>
+  <div class="login-prefs">
+   <label class="dice-login-pref"><span data-i18n="Language">Language</span><select id="login-language" data-i18n-aria="Language" aria-label="Language"><option value="system" data-i18n="System">System</option><option value="en" data-i18n="English">English</option><option value="ko" data-i18n="Korean">한국어</option><option value="vi" data-i18n="Vietnamese">Tiếng Việt</option></select></label>
+   <label class="dice-login-pref"><span data-i18n="Theme">Theme</span><select id="login-theme" data-i18n-aria="Theme" aria-label="Theme"><option value="system" data-i18n="System">System</option><option value="light" data-i18n="Light">Light</option><option value="dark" data-i18n="Dark">Dark</option></select></label>
+  </div>
+ </footer>
 </section>
 <div class="shell hidden" id="app">
  <nav class="rail" data-i18n-aria="Workspace navigation" aria-label="Workspace navigation">
+  <div class="dice-rail-brand"><img class="dice-logo-light" src="/ui/v018/dice-logo.svg" alt="dice"><img class="dice-logo-dark" src="/ui/v018/dice-logo-dark.svg" alt="dice"></div>
   <div class="rail-top"><button type="button" class="rail-profile" id="rail-profile" data-i18n-aria="Current account" aria-label="Current account" aria-expanded="false"></button><button type="button" id="nav-create" class="icon-button" data-ui-icon="plus-circle" data-ui-label="New" aria-expanded="false">New</button></div>
   <button class="rail-search" id="rail-search" type="button" data-ui-icon="search" data-ui-label="Search" data-ui-text="true">Search</button>
   <div class="rail-menu">

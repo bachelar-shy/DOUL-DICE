@@ -43,7 +43,7 @@ export function createIdentity(db,mode,{fixturePasswords=false}={}){
       LEFT JOIN credentials c ON c.user_id=s.user_id LEFT JOIN employee_profiles ep ON ep.user_id=s.user_id
       WHERE COALESCE(ep.enabled,1)=1 AND s.token_hash=? AND s.mode=? AND ((?='fixture' AND c.user_id IS NULL) OR c.enabled=1)`).get(hash,mode,mode);
     if(!session||session.expires_at<=Date.now())throw fail(401,'Login required');
-    return {id:session.user_id,hash};
+    return {id:session.user_id,hash,expires_at:session.expires_at};
   }
   function fixtureLogin(data){
     if(mode!=='fixture')throw fail(404,'Not found');
@@ -152,10 +152,104 @@ export function createIdentity(db,mode,{fixturePasswords=false}={}){
       return {revoked:count};
     }catch(e){db.exec('ROLLBACK');throw e}
   }
+  // The domain database authorizes account administration. These helpers
+  // are reachable only through the authenticated PG admin adapter. Staging
+  // keeps credentials disabled until the domain registration commits.
+  const stageAction='employee.registration.staged',activateAction='employee.registration.activated';
+  const lifecycleActions=[stageAction,activateAction,'employee.password.reset','employee.access.changed'];
+  function checkActor(req,actor){if(bearer(req).id!==actor)throw fail(401,'Login required')}
+  function lastLifecycle(id){return db.prepare("SELECT action,details FROM admin_audit WHERE target_id=? AND action IN (?,?,?,?) ORDER BY seq DESC LIMIT 1").get(id,...lifecycleActions)}
+  function localAudit(actor,action,id,details){db.prepare('INSERT INTO admin_audit(actor_id,action,target_id,details,created_at) VALUES(?,?,?,?,?)').run(actor,action,id,JSON.stringify(details),new Date().toISOString())}
+  function localTx(fn){db.exec('BEGIN IMMEDIATE');try{const result=fn();db.exec('COMMIT');return result}catch(e){db.exec('ROLLBACK');throw e}}
+  function clearSessions(id){return Number(db.prepare('DELETE FROM auth_sessions WHERE user_id=?').run(id).changes)}
+  function localAccount(id){return db.prepare('SELECT u.id,u.name,p.enabled AS profile_enabled,c.enabled AS credential_enabled FROM users u LEFT JOIN employee_profiles p ON p.user_id=u.id LEFT JOIN credentials c ON c.user_id=u.id WHERE u.id=?').get(id)}
+  function lifecycleInventory(req,actor){
+    checkActor(req,actor);
+    const now=Date.now(),active=new Map(db.prepare('SELECT user_id,COUNT(*) active_sessions,MAX(expires_at) latest_expiry FROM auth_sessions WHERE mode=? AND expires_at>? GROUP BY user_id').all(mode,now).map(r=>[r.user_id,r]));
+    return db.prepare('SELECT u.id,u.name,p.enabled AS profile_enabled,c.enabled AS credential_enabled FROM users u LEFT JOIN employee_profiles p ON p.user_id=u.id LEFT JOIN credentials c ON c.user_id=u.id ORDER BY u.id').all().map(r=>{
+      const pending=lastLifecycle(r.id)?.action===stageAction;
+      const ready=r.profile_enabled===1&&r.credential_enabled===1&&!pending;
+      return {id:r.id,name:r.name,credential_state:r.credential_enabled==null?'missing':pending?'pending':ready?'ready':'disabled',active_sessions:ready?Number(active.get(r.id)?.active_sessions??0):0,latest_expiry:ready?active.get(r.id)?.latest_expiry??null:null}
+    });
+  }
+  async function lifecycleHash(password){
+    if(!validPassword(password))throw fail(400,'Password must be at least 12 characters');
+    if(busy>=4)throw fail(429,'Try again later');busy++;
+    try{const salt=randomBytes(16);return {salt:salt.toString('hex'),hash:(await derive(password,salt,64,options)).toString('hex')}}finally{busy--}
+  }
+  async function stageRegistrationInternal(actor,accounts,operation,authorize,{invitation=false}={}){
+    if(invitation&&(mode!=='pilot'||db.prepare("SELECT value FROM dice_meta WHERE key='identity_only'").get()?.value!=='1'))throw fail(403,'Invitation registration unavailable');
+    if(mode!=='pilot'||!Array.isArray(accounts)||accounts.length<1||accounts.length>10)throw fail(400,'Invalid account batch');
+    authorize();
+    const prepared=[],ids=new Set();
+    for(const a of accounts){
+      if(!validId(a.id)||demo.some(x=>x.id===a.id)||ids.has(a.id)||typeof a.name!=='string'||!a.name.trim()||a.name.length>80)throw fail(400,'Invalid account fields');
+      ids.add(a.id);prepared.push({id:a.id,name:a.name,...await lifecycleHash(a.password)});
+    }
+    return localTx(()=>{
+      authorize();
+      // A prior failed domain commit may leave a disabled staged identity.
+      // Retry only explicit registration of that ID, never a pre-existing account.
+      for(const a of prepared){
+        const old=localAccount(a.id);
+        if(old&&(old.credential_enabled!==0||old.profile_enabled!==0||lastLifecycle(a.id)?.action!==stageAction||invitation&&JSON.parse(lastLifecycle(a.id)?.details||'{}').operation!==operation||db.prepare('SELECT 1 FROM auth_sessions WHERE user_id=? LIMIT 1').get(a.id)))throw fail(409,'Account already exists');
+        if(!old){db.prepare('INSERT INTO users(id,name) VALUES(?,?)').run(a.id,a.name);db.prepare('INSERT INTO employee_profiles(user_id,enabled) VALUES(?,0)').run(a.id)}
+        else db.prepare('UPDATE users SET name=? WHERE id=?').run(a.name,a.id);
+        db.prepare('INSERT INTO credentials(user_id,salt,password_hash,enabled) VALUES(?,?,?,0) ON CONFLICT(user_id) DO UPDATE SET salt=excluded.salt,password_hash=excluded.password_hash,enabled=0').run(a.id,a.salt,a.hash);
+        localAudit(actor,stageAction,a.id,{operation});
+      }
+      return {staged:prepared.length}
+    });
+  }
+  async function stageRegistration(req,actor,accounts,operation){return stageRegistrationInternal(actor,accounts,operation,()=>checkActor(req,actor))}
+  // These two helpers are internal to the trusted PG invitation adapter.
+  // They are never called with arbitrary unauthenticated account IDs.
+  async function stageInvitation(account,operation){return stageRegistrationInternal(account.id,[account],operation,()=>{},{invitation:true})}
+  function activateRegistrationInternal(actor,ids,operation,authorize){
+    return localTx(()=>{
+      authorize();
+      for(const id of ids){
+        const old=localAccount(id),event=lastLifecycle(id);
+        if(old?.profile_enabled!==0||old.credential_enabled!==0||event?.action!==stageAction||JSON.parse(event.details).operation!==operation)throw fail(409,'Registration requires review');
+        db.prepare('UPDATE employee_profiles SET enabled=1 WHERE user_id=?').run(id);
+        db.prepare('UPDATE credentials SET enabled=1 WHERE user_id=?').run(id);
+        localAudit(actor,activateAction,id,{operation});
+      }
+      return {activated:ids.length};
+    });
+  }
+  function activateRegistration(req,actor,ids,operation){return activateRegistrationInternal(actor,ids,operation,()=>checkActor(req,actor))}
+  function activateInvitation(id,operation){
+    if(mode!=='pilot'||db.prepare("SELECT value FROM dice_meta WHERE key='identity_only'").get()?.value!=='1')throw fail(403,'Invitation registration unavailable');
+    return activateRegistrationInternal(id,[id],operation,()=>{})
+  }
+  async function resetEmployeePassword(req,actor,target,password){
+    checkActor(req,actor);const prepared=await lifecycleHash(password);
+    return localTx(()=>{
+      checkActor(req,actor);
+      const old=localAccount(target.id);
+      if(!old){db.prepare('INSERT INTO users(id,name) VALUES(?,?)').run(target.id,target.name);db.prepare('INSERT INTO employee_profiles(user_id,enabled) VALUES(?,?)').run(target.id,Number(target.enabled))}
+      else db.prepare('UPDATE employee_profiles SET enabled=? WHERE user_id=?').run(Number(target.enabled),target.id);
+      db.prepare('INSERT INTO credentials(user_id,salt,password_hash,enabled) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET salt=excluded.salt,password_hash=excluded.password_hash,enabled=excluded.enabled').run(target.id,prepared.salt,prepared.hash,Number(target.enabled));
+      const revoked=clearSessions(target.id);localAudit(actor,'employee.password.reset',target.id,{revoked,enabled:!!target.enabled});
+      attempts.delete(target.id);return {revoked,password_set:true};
+    });
+  }
+  function setEmployeeAccess(req,actor,id,enabled){
+    return localTx(()=>{
+      checkActor(req,actor);
+      const old=localAccount(id);
+      if(enabled&&(!old||old.credential_enabled==null||lastLifecycle(id)?.action===stageAction))throw fail(409,'Set the employee password before enabling');
+      const revoked=clearSessions(id);
+      if(old){db.prepare('UPDATE employee_profiles SET enabled=? WHERE user_id=?').run(Number(enabled),id);db.prepare('UPDATE credentials SET enabled=? WHERE user_id=?').run(Number(enabled),id)}
+      localAudit(actor,'employee.access.changed',id,{enabled,revoked});
+      attempts.delete(id);return {revoked};
+    });
+  }
   function sessionAudit(req,actor){
     if(bearer(req).id!==actor)throw fail(401,'Login required');
-    return db.prepare('SELECT seq,actor_id,action,target_id,details,created_at FROM admin_audit WHERE action=? ORDER BY seq DESC LIMIT 200')
-      .all(adminSessionAction).map(r=>({...r,details:JSON.parse(r.details)}));
+    return db.prepare('SELECT seq,actor_id,action,target_id,details,created_at FROM admin_audit WHERE action IN (?,?,?,?,?) ORDER BY seq DESC LIMIT 200')
+      .all(adminSessionAction,...lifecycleActions).map(r=>({...r,details:JSON.parse(r.details)}));
   }
-  return {fixtureLogin,login,user:req=>bearer(req).id,logout,provision,provisionBatch,sessionInventory,revokeSessions,sessionAudit};
+  return {fixtureLogin,login,user:req=>bearer(req).id,sessionInfo:req=>{const s=bearer(req);return {id:s.id,expires_at:s.expires_at}},logout,provision,provisionBatch,sessionInventory,revokeSessions,sessionAudit,lifecycleInventory,stageRegistration,activateRegistration,stageInvitation,activateInvitation,resetEmployeePassword,setEmployeeAccess};
 }

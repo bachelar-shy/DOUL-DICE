@@ -14,6 +14,6 @@ Verification:
 - Isolated old-browser defect reproduced.
 - New deterministic browser test passed: same-language notice, unchanged output with unknown source, language selection, retry, error display, original toggle and draft.
 - Actual local-model browser test passed: Korean same-language notice and Korean-to-Vietnamese message result.
-- Existing 13 API tests and 14 browser scenarios logged successful individual results in .data/parallel-check.ERrayc. The running shell harness itself exited 2 after its file was edited during execution; the revised harness passes sh -n, and new browser translation scenario passed separately.
-- Backup .data/pre-v013-1796211378446.sqlite; schema10, seven existing messages retained, integrity ok and zero foreign-key violations. Private HTTPS preview deployed v0.0.13, sampled assets HTTP 200; live synthetic draft verified same-language notice and Vietnamese result. No live chat messages sent.
+- Existing 13 API tests and 14 browser scenarios logged successful individual results in [private evidence directory]. The running shell harness itself exited 2 after its file was edited during execution; the revised harness passes sh -n, and new browser translation scenario passed separately.
+- Backup [private evidence directory]; schema10, seven existing messages retained, integrity ok and zero foreign-key violations. Private HTTPS preview deployed v0.0.13, sampled assets HTTP 200; live synthetic draft verified same-language notice and Vietnamese result. No live chat messages sent.
 - Full translation quality, automatic translation coverage, mobile original parity and production readiness remain open. No commit/push.

@@ -11,7 +11,7 @@ Research basis: analysis/lark-behavior-coverage.md; analysis/lark-functional-con
 - Independent light/dark neutral palette, icon system and compact list typography. No fixed screenshot pane proportions. No proprietary assets. No Tasks/Docs/Calendar placeholders or unrelated product integration.
 
 ## Verification
-- Full parallel regression .data/parallel-check.ssy0wA exit 0: API 22/22 and browser 21/21.
+- Full parallel regression [private evidence directory] exit 0: API 22/22 and browser 21/21.
 - Synthetic candidate REA navigation replay ev_47711ba61e25440b70d6c3ae6a7b026ed3e6fab4a2894776242dc17b1cd74e64: 19 actions plus initial state, complete, evidence imported. Candidate replay does not establish original runtime equivalence.
 - Visual review of .data/v018-qa/navigation-dark.png and navigation-light.png, with synthetic 18 pinned chats. Asset checks 41/41.
 - Migration and restore rehearsal schema11->12 passed: 15 messages and all checked related table counts retained. .data/v018-qa/migration.json. Final stopped-service snapshot .data/verified-backups/v018/dice-2026-12-02T17-14-47-329Z-17430652-74b5-4032-9343-2d787f49f226.sqlite, SHA256 11f447cf0ad52cfbb0d9330778db2b431d0d5a8051a665e9f30ba1030e99bef4.

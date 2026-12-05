@@ -1,6 +1,8 @@
 // Transactional social and thread operations, sharing the core room lock order.
 import {randomUUID} from 'node:crypto';
 import {reactionChoices} from './social.mjs';
+import {assertMessagePolicy} from './postgres-org-messenger-policy.mjs';
+import {assertRoomMessageRule,mayModerateRecall} from './postgres-admin-governance.mjs';
 const fail=(status,message)=>Object.assign(Error(message),{status});
 const visible="NOT EXISTS(SELECT 1 FROM message_recalls x WHERE x.message_id=m.id) AND NOT EXISTS(SELECT 1 FROM message_visibility x WHERE x.message_id=m.id AND x.user_id=$2)";
 export function createPostgresSocial({tx,access,active,target,bump,bumpUser,integer,uuid,text}){
@@ -49,10 +51,26 @@ export function createPostgresSocial({tx,access,active,target,bump,bumpUser,inte
    if(changed)await bumpUser(c,actor);
    return {count:ids.length};
   })},
+  async recallPermission(room,actor,id){return tx(async c=>{
+   await access(c,room,actor);const m=await active(c,room,actor,id);
+   try{
+    const permitted=m.sender_id===actor||await mayModerateRecall(c,room,actor,m.sender_id);
+    if(!permitted)return {allowed:false};
+    await assertMessagePolicy(c,'recall',m.created_at);await assertRoomMessageRule(c,room,'recall',m.created_at);
+    return {allowed:true,moderator:m.sender_id!==actor}
+   }catch(e){if(e.status===403)return {allowed:false};throw e}
+  })},
   async recall(room,actor,id){return tx(async c=>{
    await access(c,room,actor,true);const m=await target(c,room,actor,id);
-   if(m.sender_id!==actor)throw fail(403,'Only the sender may recall this message');
-   if((await c.query('INSERT INTO message_recalls VALUES($1,$2) ON CONFLICT DO NOTHING',[id,new Date().toISOString()])).rowCount)await bump(c,room);
+   const moderator=m.sender_id!==actor;
+   if(moderator&&!await mayModerateRecall(c,room,actor,m.sender_id))throw fail(403,'Only the sender may recall this message');
+   // An already completed recall stays idempotent even after a policy change.
+   if((await c.query('SELECT 1 FROM message_recalls WHERE message_id=$1',[id])).rowCount)return {ok:true};
+   await assertMessagePolicy(c,'recall',m.created_at);await assertRoomMessageRule(c,room,'recall',m.created_at);
+   if((await c.query('INSERT INTO message_recalls VALUES($1,$2) ON CONFLICT DO NOTHING',[id,new Date().toISOString()])).rowCount){
+    if(moderator)await c.query('INSERT INTO group_audit(room_id,actor_id,action,target,created_at) VALUES($1,$2,$3,$4,$5)',[room,actor,'moderator.recall',id,new Date().toISOString()]);
+    await bump(c,room)
+   }
    return {ok:true};
   })},
   async pin(room,actor,id,data){

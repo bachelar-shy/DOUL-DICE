@@ -187,6 +187,7 @@ function openDirectoryProfile(contact,department,origin){
   };
   footer.append(star);
  }
+ if(document.documentElement.dataset.meetings==='true'&&contact.id!==person?.id){for(const [mode,label] of [['audio','Audio call'],['video','Video call']]){const b=directoryButton(t(label),'subtle-button');b.onclick=()=>{dialog.close();document.dispatchEvent(new CustomEvent('dice-contact-call',{detail:{user_id:contact.id,mode}}))};footer.append(b)}}
  footer.append(close,message);dialog.append(head,body,footer);
  dialog.addEventListener('close',()=>{
   dialog.remove();
@@ -238,7 +239,8 @@ function renderDirectoryUI(){
  const parentId=current?.id??null;
  const departments=flat?[]:d.departments.filter(p=>q?fold(p.name).includes(q):p.parent_id===parentId);
  const contacts=starred?d.people.filter(p=>d.starredContactIds.includes(p.id)):d.people;
- const members=contacts.filter(p=>q?[p.name,p.id,p.job_title,byId.get(p.department_id)?.name].some(value=>fold(value).includes(q)):flat||(p.department_id??null)===parentId);
+ const memberships=p=>[p.department_id,...(p.secondary_department_ids||[])].filter(Boolean);
+ const members=contacts.filter(p=>q?[p.name,p.id,p.job_title,...memberships(p).map(id=>byId.get(id)?.name)].some(value=>fold(value).includes(q)):flat||(parentId===null?!memberships(p).length:memberships(p).includes(parentId)));
  function group(title){
   const section=document.createElement('section');section.className='directory-section';
   section.append(textNode('h2','directory-section-label',t(title)));container.append(section);return section;

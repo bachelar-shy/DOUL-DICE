@@ -11,7 +11,7 @@
 - Independent responsive layout and theme; no fixed reference pane ratios. Admin UI remains v016. No database schema change or production employee activation.
 
 ## Verification
-- Full parallel regression .data/parallel-check.fw4cii exit 0: 21/21 API, 20/20 browser scenarios. New tests/browser-ui-v017.mjs covers stale translation, Insert/Replace, no automatic send, send-key setting, touch hold, supported reactions, name profile, text preview and explicit unsupported PDF status. Existing tests updated for intended menu paths and semantic selectors.
+- Full parallel regression [private evidence directory] exit 0: 21/21 API, 20/20 browser scenarios. New tests/browser-ui-v017.mjs covers stale translation, Insert/Replace, no automatic send, send-key setting, touch hold, supported reactions, name profile, text preview and explicit unsupported PDF status. Existing tests updated for intended menu paths and semantic selectors.
 - Visual review of synthetic candidate screenshots .data/v017-qa/{inline-translation,desktop-v017,mobile-long-press,file-own-right}.png. Candidate asset check all 39 UI assets HTTP 200.
 - Verified backup .data/verified-backups/v017/dice-2026-12-02T17-01-19-502Z-442f7988-3f0e-4032-beaf-fb3e0a20f677.sqlite; SHA256 1e7cfecdbc7b758ad1a1bfe7928d8a8de2f5333eeb976ee1beb3fce9c32bf543, schema11, 15 messages.
 - Deployed private HTTPS v0.0.17, listener healthy, all sampled assets/admin HTTP 200, database schema11, 15 messages, integrity ok, zero FK violations. Actual HTTPS browser smoke passed composer menus, inline translation panel, important sort, admin and logout, no live message sent. Real translation provider enabled as before; browser translation assertions use deterministic provider.

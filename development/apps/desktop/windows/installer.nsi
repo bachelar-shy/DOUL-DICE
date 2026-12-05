@@ -1,6 +1,8 @@
 Unicode true
 !include "x64.nsh"
 Name "DICE"
+Icon "${DICE_ICON_PATH}"
+UninstallIcon "${DICE_ICON_PATH}"
 OutFile "${INSTALLER_PATH}"
 InstallDir "$LOCALAPPDATA\Programs\DOUL\DICE"
 RequestExecutionLevel user
