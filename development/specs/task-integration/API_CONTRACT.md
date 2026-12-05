@@ -16,3 +16,9 @@ The optional fixture-only Tasks routes invoke the pinned Task Python domain engi
 
 ## Continuation
 Persistent identity approval/revision and linked fixture-session invalidation are implemented. A scoped RS256 service delegation candidate binds the exact operation, body, approved user link and short-lived unique nonce; Python verifier persists replay prevention. The live gateway, Keycloak client and provider refresh/logout are not enabled. Task mutations use scoped DICE invalidation notifications in the fixture, with a periodic reconciliation and deferred refresh when editing. The original Task engine also runs a bounded recurrence tick in the fixture.
+
+## PostgreSQL replacement decision (2026-12-06)
+The previous Task sample-pilot API adapter is a non-release compatibility fixture. Target authority is DICE PostgreSQL with actual DICE user IDs, work-item commands, relational task records, immutable source revisions and versioned semantic mappings. Do not enable sample-pilot configuration or copy legacy sample data. Exact API DTO mapping and PG command implementation are still pending. See db-design/DATABASE_ARCHITECTURE.md.
+
+## Accepted staged scope (2026-12-06)
+See db-design/CURRENT_SCOPE.md. Domain Bridge, model adapters and inference are deferred. The native PostgreSQL API uses direct DICE identity, typed local project/task/assignment/deadline/source references and revisioned history. There is no separate Task authentication session or remote Task service required. Historic sample-pilot and delegation contracts are retained as reference only.
