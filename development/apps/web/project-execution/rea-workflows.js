@@ -23,7 +23,7 @@ function grid(parent,headers,rows,cls=''){
  const body=el('tbody');for(const row of rows){const tr=el('tr');row.forEach((v,i)=>{const td=el(i?'td':'th');if(!i)td.scope='row';td.append(v instanceof Node?v:document.createTextNode(v??'—'));tr.append(td)});body.append(tr)}tb.append(body);wrap.append(tb);parent.append(wrap);return wrap
 }
 export const reaLabels=locale=>({... (labels[locale]??labels.en),...(monoLabels[locale]??monoLabels.en)});
-export function createReaWorkflows({api,actorId,locale,localDate,openProject,openDetail,getProjects,getProject,refresh,openDialog,closeDialog,isValid,state}){
+export function createReaWorkflows({api,actorId,locale,localDate,enableManagement=false,openProject,openDetail,getProjects,getProject,refresh,openDialog,closeDialog,isValid,state}){
  const t=reaLabels(locale);state.month??=monthPeriod(localDate).start;state.week??=monday(localDate);state.timeWeek??=monday(localDate);state.timelineStart??=addDays(monday(localDate),-14);state.timelineScale??='week';state.timelineSort??='az';state.timelineFilter??='active';state.timelineQuery??='';state.portfolioView??='gantt';state.timeAdded??={};state.staffExpanded??={};state.reviewState??='submitted';state.portfolioScope??='all';state.portfolioFilter??='all';state.reviewResult??='';
  const active=()=>getProjects().filter(p=>!p.archived_at);
  const authorized=()=>active().filter(p=>p.role==='manager');
@@ -150,7 +150,7 @@ export function createReaWorkflows({api,actorId,locale,localDate,openProject,ope
   if(state.portfolioView==='archive')filter.hidden=true;
   const ps=getProjects().filter(p=>state.portfolioView==='archive'?!!p.archived_at:!p.archived_at||state.timelineFilter==='all'),loading=el('p',t.loading),out=el('div',null,'mono-project-output');parent.append(loading,out);
   q.oninput=()=>{state.timelineQuery=q.value;if(!loading.isConnected)filterRows()};sort.onchange=()=>{state.timelineSort=sort.value;if(!loading.isConnected)filterRows()};filter.onchange=()=>{state.timelineFilter=filter.value;refresh()};
-  const result=await mapProjects(ps,async p=>{const [plan,dashboard,work]=await Promise.all([api('GET',path(p,'baselines/preview')),api('GET',path(p,'dashboard?asOf='+localDate)),state.portfolioView==='tasks'?api('GET','/api/projects/'+encodeURIComponent(p.id)+'/overview?limit=20'):Promise.resolve(null)]);return {plan:plan.snapshot,dashboard,work}});
+  const result=await mapProjects(ps,async p=>{const [plan,dashboard,work]=await Promise.all([api('GET',path(p,'baselines/preview')),api('GET',path(p,'dashboard?asOf='+localDate)),state.portfolioView==='tasks'?api('GET','/api/projects/'+encodeURIComponent(p.id)+'/overview?limit=20'):Promise.resolve(null)]);const financial=enableManagement?await api('GET',path(p,'management/summary')).catch(()=>null):null;return {plan:plan.snapshot,dashboard,work,financial}});
   if(!isValid())return;loading.remove();
   const needs=x=>{const d=x.value?.dashboard;return d&&!!(d.milestones.past_forecast||d.issues_past_due||d.deliverables.rework||d.deliverables.reject)};
   filterRows();
@@ -175,12 +175,12 @@ export function createReaWorkflows({api,actorId,locale,localDate,openProject,ope
     if(localDate>=boundaries[0]&&localDate<boundaries.at(-1)){const today=el('span',null,'mono-today-line');today.style.left=position(localDate)+'%';track.append(today)}
     if(!x.value){track.append(el('span',t.unavailable,'mono-empty-track'));continue}
     const phases=x.value.plan.phases.filter(p=>p.forecast_start&&p.forecast_finish).sort((a,b)=>a.forecast_start.localeCompare(b.forecast_start)),visible=phases.filter(p=>p.forecast_finish>=boundaries[0]&&p.forecast_start<boundaries.at(-1)),lanes=[];
-    for(const phase of visible){const end=addDays(phase.forecast_finish,1);let lane=lanes.findIndex(v=>v<=phase.forecast_start);if(lane<0)lane=lanes.length;lanes[lane]=end;const left=Math.max(0,position(phase.forecast_start)),right=Math.min(100,position(end)),b=btn(phase.name,()=>openProject(x.p.id,'plan'),'mono-phase-bar');b.style.left=left+'%';b.style.width=Math.max(.35,right-left)+'%';b.style.top=(9+lane*22)+'px';b.dataset.phaseState=phase.state;b.title=phase.name+' / '+phase.forecast_start+' - '+phase.forecast_finish;b.setAttribute('aria-label',x.p.code+' '+phase.name+' '+t.phaseView);track.append(b)}
+    for(const phase of visible){const end=addDays(phase.forecast_finish,1);let lane=lanes.findIndex(v=>v<=phase.forecast_start);if(lane<0)lane=lanes.length;lanes[lane]=end;const left=Math.max(0,position(phase.forecast_start)),right=Math.min(100,position(end)),b=btn(phase.name,()=>openProject(x.p.id,'plan'),'mono-phase-bar');b.style.left=left+'%';b.style.width=Math.max(.35,right-left)+'%';b.style.top=(9+lane*22)+'px';b.dataset.phaseState=phase.state;b.title=phase.name+' / '+phase.forecast_start+' - '+phase.forecast_finish;b.setAttribute('aria-label',x.p.code+' '+phase.name+' '+t.phaseView);track.append(b);const money=x.value.financial?.phases.find(r=>r.id===phase.id);if(money?.fee_used_percent!=null){const meter=el('span',null,'mono-gantt-money');meter.style.left=left+'%';meter.style.top=(25+lane*22)+'px';meter.style.width=Math.max(.35,right-left)+'%';meter.setAttribute('aria-label','Money Gantt '+money.fee_used_percent+'%');meter.title='Money Gantt '+money.fee_used_percent+'%';const fill=el('span',null,money.fee_used_percent>100?'mono-money-over':'mono-money-fill');fill.style.width=Math.min(100,Math.max(0,money.fee_used_percent))+'%';meter.append(fill);track.append(meter)}}
     row.style.minHeight=Math.max(49,lanes.length*22+23)+'px';
     for(const n of x.value.plan.nodes.filter(n=>n.kind==='milestone'&&n.forecast_finish&&n.forecast_finish>=boundaries[0]&&n.forecast_finish<boundaries.at(-1))){const m=btn('*',()=>openProject(x.p.id,'plan'),'mono-milestone');m.style.left=position(n.forecast_finish)+'%';m.title=n.name+' / '+n.forecast_finish;m.setAttribute('aria-label',n.name+' '+n.forecast_finish);track.append(m)}
     if(!phases.length)track.append(el('span',t.noSchedule,'mono-empty-track'));else if(!visible.length)track.append(el('span',t.noDated,'mono-empty-track'))
    }
-   out.append(el('p',t.financeUnavailable,'rea-help'));if(result.some(x=>!x.value))out.append(el('p',t.unknownCoverage,'rea-error'))
+   if(!enableManagement)out.append(el('p',t.financeUnavailable,'rea-help'));if(result.some(x=>!x.value))out.append(el('p',t.unknownCoverage,'rea-error'))
   }
  }
  return {labels:t,portfolio,timesheet,reservations,review}

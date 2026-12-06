@@ -1,4 +1,5 @@
 import {createReaWorkflows,reaLabels} from './rea-workflows.js';
+import {createManagementUI,managementLabels,drawUtilization} from './management-ui.js';
 // Host provides authenticated API, current actor ID and local business date.
 // No inline HTML injection, invented auth, or automatic source/financial actions.
 const dictionary={
@@ -53,13 +54,13 @@ const option=(id,label)=>{const o=el('option',label);o.value=id;return o};
 const input=(type,value='',max)=>{const x=el('input');x.type=type;x.value=value;if(max)x.maxLength=max;return x};
 const select=items=>{const x=el('select');for(const [id,label] of items)x.append(option(id,label));return x};
 const nextDate=(date,days)=>{const d=new Date(date+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10)};
-export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',enableFinanceDrafts=false,enableCorrespondence=false,enableFinanceReports=false,enableWorkforce=false,enableMeetingLinks=false,openNativeSource=null,onAddProject=null,addProjectLabel='Add project',guidedWorkspace=false,onCreateTask=null,onViewTasks=null,initialProject=null}={}){
+export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',enableFinanceDrafts=false,enableCorrespondence=false,enableFinanceReports=false,enableWorkforce=false,enableMeetingLinks=false,enableManagement=false,openNativeSource=null,onAddProject=null,addProjectLabel='Add project',guidedWorkspace=false,onCreateTask=null,onViewTasks=null,initialProject=null}={}){
  if(typeof api!=='function'||typeof actorId!=='string'||!actorId||typeof localDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(localDate))throw TypeError('Authenticated host and local date required');
  const t={...(dictionary[locale]||dictionary.en),...(extra[locale]||extra.en),...(planningLabels[locale]||planningLabels.en),...(extension[locale]||extension.en),...(packetLabels[locale]||packetLabels.en),...(v8Labels[locale]||v8Labels.en),...(meetingV8Labels[locale]||meetingV8Labels.en),...(guidedLabels[locale]||guidedLabels.en),...(wizardLabels[locale]||wizardLabels.en)};let disposed=false,generation=0,project=null,tab=guidedWorkspace?'portfolio':'plan',day=localDate,projects=[],dialog=null,selectedLedger=null,workforceScope='own',requestedProject=initialProject;
  const txt=v=>t[v]??v??'—',path=(p,s)=>'/api/projects/'+encodeURIComponent(p.id)+'/execution/'+s;
  root.classList.add('dice-execution');const top=el('header'),heading=el('h2',t.title),chooser=select([]),nav=el('nav'),notice=el('p'),panel=el('section');
  chooser.setAttribute('aria-label',t.project);notice.setAttribute('role','status');panel.setAttribute('aria-label',t.title);
- const reaText=reaLabels(locale),reaState={},reaButtons={},reaTabs=['portfolio','timesheet','reservations','review'];
+ const mText=managementLabels(locale),reaText=reaLabels(locale),reaState={},reaButtons={},reaTabs=['portfolio','timesheet','reservations','review'];
  const sidebar=el('aside'),list=el('div'),search=input('search','',150),scope=select([['active',t.activeOnly],['all',t.all],['archived',t.archiveOnly]]),main=el('div'),add=typeof onAddProject==='function'?button('+ '+addProjectLabel,onAddProject):null;
  if(add){add.className='execution-add-project';add.setAttribute('aria-label',addProjectLabel)}
  if(guidedWorkspace){
@@ -69,10 +70,10 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',
   sidebar.append(sideHead,operations,nav,search,scope,list);top.append(heading,chooser,button(t.refresh,()=>{void loadProjects()}));if(add)top.append(add);main.append(top,notice,panel);root.replaceChildren(sidebar,main);
   search.addEventListener('input',drawProjects);scope.addEventListener('change',drawProjects);
  }else{top.append(heading,chooser);if(add)top.append(add);top.append(button(t.refresh,()=>{void loadProjects()}));root.replaceChildren(top,nav,notice,panel)}
- const tabs=['dashboard',...(guidedWorkspace?['work']:[]),'plan','deliverables','issues','people','weekly','profile','reference','packets',...(enableWorkforce===true?['workforce']:[]),'sources',...(enableMeetingLinks===true?['meetingLinks']:[]),...(enableFinanceDrafts===true?['financeDrafts']:[])];
+ const tabs=['dashboard',...(guidedWorkspace?['work']:[]),'plan','deliverables','issues','people','weekly','profile',...(enableManagement?['management','parties']:[]),'reference','packets',...(enableWorkforce===true?['workforce']:[]),'sources',...(enableMeetingLinks===true?['meetingLinks']:[]),...(enableFinanceDrafts===true?['financeDrafts']:[])];
  const switchTab=k=>{if(tab!==k){selectedLedger=null;tab=k;void render()}};
  const navButtons={},secondary=el('details'),secondaryItems=el('div');secondary.className='execution-more-menu';secondary.append(el('summary',t.moreTools),secondaryItems);secondaryItems.className='execution-more-items';
- for(const k of tabs){const secondaryTab=guidedWorkspace&&['reference','packets','weekly','workforce','sources','meetingLinks','financeDrafts'].includes(k),b=button(k==='work'?reaText.milestonesTasks:k==='profile'&&guidedWorkspace?reaText.details:k==='dashboard'&&guidedWorkspace?t.overview:t[k],()=>{switchTab(k);if(secondaryTab)secondary.open=false});navButtons[k]=b;(secondaryTab?secondaryItems:nav).append(b)}if(guidedWorkspace)nav.append(secondary)
+ for(const k of tabs){const secondaryTab=guidedWorkspace&&['reference','packets','weekly','workforce','sources','meetingLinks','financeDrafts'].includes(k),b=button(k==='management'||k==='parties'?mText[k]:k==='work'?reaText.milestonesTasks:k==='profile'&&guidedWorkspace?reaText.details:k==='dashboard'&&guidedWorkspace?t.overview:t[k],()=>{switchTab(k);if(secondaryTab)secondary.open=false});navButtons[k]=b;(secondaryTab?secondaryItems:nav).append(b)}if(guidedWorkspace)nav.append(secondary)
 
  function chooseProject(id,destination='dashboard'){selectedLedger=null;workforceScope='own';project=projects.find(x=>x.id===id)??null;if(project)chooser.value=project.id;if(guidedWorkspace)tab=destination;drawProjects();void render()}
  function drawProjects(){
@@ -325,6 +326,7 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',
  async function workforce(){
   const p=project,g=generation,bar=el('div'),d=input('date',day),scope=select([['own',t.ownWorkforce],['granted',t.grantedWorkforce]]);bar.className='execution-actions';d.setAttribute('aria-label',t.workDate);scope.setAttribute('aria-label',t.workforce);scope.value=workforceScope;scope.addEventListener('change',()=>{workforceScope=scope.value;void render()});d.addEventListener('change',()=>{if(d.value){day=d.value;void render()}});
   bar.append(button(t.previousWeek,()=>{day=nextDate(day,-7);void render()}),d,button(t.nextWeek,()=>{day=nextDate(day,7);void render()}),scope);panel.append(bar,el('p',t.workforceNotice));const result=await api('GET',path(p,'workforce?startDate='+encodeURIComponent(day)+'&scope='+encodeURIComponent(workforceScope)));if(disposed||g!==generation)return;
+  if(enableManagement)drawUtilization(panel,result.items,locale,table);
   const rows=[];for(const person of result.items)for(const x of person.days){const detail=el('div');if(x.own_allocations)for(const a of x.own_allocations)detail.append(el('p',a.code+' / '+a.name+': '+a.minutes));rows.push([person.name,x.date,x.capacity_minutes,x.leave_minutes,x.available_minutes,x.planned_minutes,x.excess_minutes,detail,writable()&&person.person_id===actorId?button(t.edit,()=>workforceEditor(x)):null])}
   if(rows.length)table(panel,[t.person,t.workDate,t.capacityMinutes,t.leaveMinutes,t.availableMinutes,t.plannedMinutes,t.excessMinutes,t.ownAllocations,t.edit],rows);else panel.append(el('p',t.empty))
  }
@@ -438,11 +440,12 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',
   const g=++generation;closeDialog();panel.replaceChildren();for(const k of tabs)navButtons[k].setAttribute('aria-pressed',String(tab===k));
   if(guidedWorkspace){const global=reaTabs.includes(tab),canManage=projects.some(p=>p.role==='manager'&&!p.archived_at);for(const [k,b] of Object.entries(reaButtons)){b.setAttribute('aria-pressed',String(tab===k));b.hidden=['reservations','review'].includes(k)&&!canManage}nav.hidden=global;chooser.hidden=global;heading.textContent=global?reaText[tab]:project?.name??t.title;drawProjects();
    if(global){notice.textContent='';if(['reservations','review'].includes(tab)&&!canManage){panel.append(el('p',reaText.managerOnly));return}
-    const views=createReaWorkflows({api,actorId,locale,localDate,state:reaState,openProject:chooseProject,openDetail:switchTab,getProjects:()=>projects,getProject:()=>project,refresh:()=>void render(),openDialog:d=>{closeDialog();dialog=d;root.append(d);d.showModal()},closeDialog,isValid:()=>!disposed&&g===generation});
+    const views=createReaWorkflows({api,actorId,locale,localDate,enableManagement,state:reaState,openProject:chooseProject,openDetail:switchTab,getProjects:()=>projects,getProject:()=>project,refresh:()=>void render(),openDialog:d=>{closeDialog();dialog=d;root.append(d);d.showModal()},closeDialog,isValid:()=>!disposed&&g===generation});
     try{await views[tab](panel)}catch{if(!disposed&&g===generation)panel.replaceChildren(el('p',t.unavailable))}return}
   }
   notice.textContent=project?.archived_at?t.archived:'';if(!project){panel.append(el('p',guidedWorkspace?t.noProjects:t.noProject));return}
-  try{await ({dashboard,work,profile,plan,reference,deliverables,packets,issues,people,weekly,workforce,sources,meetingLinks,financeDrafts}[tab])()}catch(e){if(!disposed&&g===generation){panel.replaceChildren(el('p',t.unavailable));if(tab==='workforce'&&workforceScope!=='own')panel.append(button(t.ownWorkforce,()=>{workforceScope='own';void render()}));if(tab==='financeDrafts'&&selectedLedger)panel.append(button(t.backContracts,()=>{selectedLedger=null;void render()}))}}
+  const managementUI=enableManagement?createManagementUI({locale,api,path,project,formDialog,field,input,select,area,section,table,panel,isValid:()=>!disposed&&g===generation,refresh:()=>void render(),manager,root,openDialog:d=>{closeDialog();dialog=d;root.append(d);d.addEventListener('cancel',e=>{e.preventDefault();closeDialog()});d.showModal()},closeDialog}):null;
+  try{await ({dashboard,work,profile,plan,reference,deliverables,packets,issues,people,weekly,workforce,sources,meetingLinks,financeDrafts,management:managementUI?.financial,parties:managementUI?.parties}[tab])()}catch(e){if(!disposed&&g===generation){panel.replaceChildren(el('p',t.unavailable));if(tab==='workforce'&&workforceScope!=='own')panel.append(button(t.ownWorkforce,()=>{workforceScope='own';void render()}));if(tab==='financeDrafts'&&selectedLedger)panel.append(button(t.backContracts,()=>{selectedLedger=null;void render()}))}}
  }
  async function loadProjects(){
   const g=++generation;closeDialog();panel.replaceChildren(el('p',t.loading));

@@ -8,10 +8,10 @@ import {createExecutionRoutes} from '../services/project-execution/routes.mjs';
 import {createExecutionPeople} from '../services/project-execution/people.mjs';
 // Real K services and DB, disposable loopback-only server with server-fixed fixture actor.
 // This tests the module UI, not production login, server shell, or Web Beta rollout.
-async function withExecutionBrowser(pool,actor,locale,run,{width=1280,height=800,enableFinanceDrafts=false,enableCorrespondence=false,enableFinanceReports=false,enableWorkforce=false,meetingLinks=null,adapters={},mailEvidence=null}={}){
- const registry=createProjectService(pool,{messengerLinks:true,adapters}),route=createExecutionRoutes(pool,{enableFinanceDrafts,mailEvidence,enableWorkforce,meetingLinks}),errors=[];
- const [js,css,reaJs,hostCss]=await Promise.all([...['workspace.js','workspace.css','rea-workflows.js'].map(f=>readFile(new URL('../apps/web/project-execution/'+f,import.meta.url),'utf8')),readFile(new URL('../apps/web/v018/shell.css',import.meta.url),'utf8')]);
- const boot="import {mountExecutionWorkspace} from '/workspace.js'; const api=async(method,path,data,options)=>{const r=await fetch(path,{method,headers:method==='GET'?{}:{'Content-Type':'application/json','Idempotency-Key':options?.idempotencyKey||crypto.randomUUID()},body:method==='GET'?undefined:JSON.stringify(data)});if(!r.ok)throw Error('Rejected');return r.json()};window.execution=mountExecutionWorkspace(document.querySelector('main'),{api,..."+JSON.stringify({actorId:actor,locale,localDate:'2026-12-06',enableFinanceDrafts,enableCorrespondence,enableFinanceReports,enableWorkforce,enableMeetingLinks:!!meetingLinks})+"});";
+async function withExecutionBrowser(pool,actor,locale,run,{width=1280,height=800,enableFinanceDrafts=false,enableCorrespondence=false,enableFinanceReports=false,enableWorkforce=false,enableManagement=false,meetingLinks=null,adapters={},mailEvidence=null}={}){
+ const registry=createProjectService(pool,{messengerLinks:true,adapters}),route=createExecutionRoutes(pool,{enableFinanceDrafts,mailEvidence,enableWorkforce,enableManagement,meetingLinks}),errors=[];
+ const [js,css,reaJs,managementJs,hostCss]=await Promise.all([...['workspace.js','workspace.css','rea-workflows.js','management-ui.js'].map(f=>readFile(new URL('../apps/web/project-execution/'+f,import.meta.url),'utf8')),readFile(new URL('../apps/web/v018/shell.css',import.meta.url),'utf8')]);
+ const boot="import {mountExecutionWorkspace} from '/workspace.js'; const api=async(method,path,data,options)=>{const r=await fetch(path,{method,headers:method==='GET'?{}:{'Content-Type':'application/json','Idempotency-Key':options?.idempotencyKey||crypto.randomUUID()},body:method==='GET'?undefined:JSON.stringify(data)});if(!r.ok)throw Error('Rejected');return r.json()};window.execution=mountExecutionWorkspace(document.querySelector('main'),{api,..."+JSON.stringify({actorId:actor,locale,localDate:'2026-12-06',enableFinanceDrafts,enableCorrespondence,enableFinanceReports,enableWorkforce,enableManagement,enableMeetingLinks:!!meetingLinks})+"});";
  const server=createServer(async(req,res)=>{
   const send=(status,type,value)=>{res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'"});res.end(value)};
   try{
@@ -20,6 +20,7 @@ async function withExecutionBrowser(pool,actor,locale,run,{width=1280,height=800
    const url=new URL(req.url,'http://'+host);
    if(req.method==='GET'&&url.pathname==='/'){send(200,'text/html; charset=utf-8','<!doctype html><html lang="'+locale+'"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/shell.css"><link rel="stylesheet" href="/workspace.css"><main></main><script type="module" src="/boot.js"></script></html>');return}
    if(req.method==='GET'&&url.pathname==='/workspace.js'){send(200,'text/javascript',js);return}
+   if(req.method==='GET'&&url.pathname==='/management-ui.js'){send(200,'text/javascript',managementJs);return}
    if(req.method==='GET'&&url.pathname==='/rea-workflows.js'){send(200,'text/javascript',reaJs);return}
    if(req.method==='GET'&&url.pathname==='/shell.css'){send(200,'text/css',hostCss+'\nhtml,body{height:100%}');return}
    if(req.method==='GET'&&url.pathname==='/workspace.css'){send(200,'text/css',css);return}
@@ -28,7 +29,7 @@ async function withExecutionBrowser(pool,actor,locale,run,{width=1280,height=800
    const projectOverview=url.pathname.match(/^\/api\/projects\/([^/]+)\/overview$/);
    if(req.method==='GET'&&projectOverview){send(200,'application/json',JSON.stringify(await registry.overview(actor,projectOverview[1],url.searchParams)));return}
 
-   const body=async()=>{if(req.headers['content-type']!=='application/json')throw Object.assign(Error('Invalid'),{status:400});let size=0,parts=[];for await(const chunk of req){size+=chunk.length;if(size>20000)throw Object.assign(Error('Too large'),{status:413});parts.push(chunk)}try{return JSON.parse(Buffer.concat(parts).toString('utf8'))}catch{throw Object.assign(Error('Invalid JSON'),{status:400})}};
+   const body=async()=>{if(req.headers['content-type']!=='application/json')throw Object.assign(Error('Invalid'),{status:400});let size=0,parts=[];for await(const chunk of req){size+=chunk.length;if(size>3000000)throw Object.assign(Error('Too large'),{status:413});parts.push(chunk)}try{return JSON.parse(Buffer.concat(parts).toString('utf8'))}catch{throw Object.assign(Error('Invalid JSON'),{status:400})}};
    const result=await route({actor,method:req.method,url,body,operationId:req.headers['idempotency-key']});
    send(200,'application/json',JSON.stringify(result))
   }catch(e){send(e.status??500,'application/json','{}')}

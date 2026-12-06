@@ -4,6 +4,7 @@ import {withPgTransaction} from '../postgres-workspace.mjs';
 import {accessV8} from './v8-common.mjs';
 import {actorId,uuid,ver,date,exact,digest,bad,missing,conflict,denied,one,writeConflict,fail} from './v4-common.mjs';
 import {bumpProjectUsers} from '../projects/registry.mjs';
+import {weeklyUtilization} from './management-math.mjs';
 const cols='person_id,work_date::text AS work_date,revision,capacity_minutes,leave_minutes,recorded_at';
 const dto=r=>({...r,revision:Number(r.revision),recorded_at:new Date(r.recorded_at).toISOString()});
 const bounded=v=>v===null||Number.isInteger(v)&&v>=0&&v<=1440;
@@ -35,11 +36,12 @@ export function createExecutionWorkforce(pool){
    // All *active* project allocations for these explicitly authorized people.
    // Project names and work records are returned only for the requesting actor.
    const {rows}=await c.query("SELECT r.person_id,r.work_date::text AS work_date,r.project_id,p.code,p.name,sum(v.minutes)::int AS minutes FROM dice_project_execution.work_records r JOIN dice_tasks.projects p ON p.id=r.project_id AND p.archived_at IS NULL JOIN dice_tasks.project_members m ON m.project_id=r.project_id AND m.user_id=r.person_id JOIN LATERAL(SELECT minutes,state FROM dice_project_execution.work_versions v WHERE v.project_id=r.project_id AND v.record_id=r.id ORDER BY revision DESC LIMIT 1) v ON true WHERE r.person_id=ANY($1::text[]) AND r.work_date BETWEEN $2 AND $3 AND r.kind='allocation' AND v.state='planned' GROUP BY r.person_id,r.work_date,r.project_id,p.code,p.name",[ids,start,end]);
-   return {scope,start_date:start,basis:'self_declared_capacity_and_active_project_allocations',leave_status:'declared_not_hr_approved',items:roster.map(person=>({person_id:person.id,name:person.name,days:days.map(day=>{
+   const actual=(await c.query("SELECT r.person_id,r.work_date::text AS work_date,sum(v.minutes)::int AS minutes FROM dice_project_execution.work_records r JOIN dice_tasks.projects p ON p.id=r.project_id AND p.archived_at IS NULL JOIN dice_tasks.project_members m ON m.project_id=r.project_id AND m.user_id=r.person_id JOIN LATERAL(SELECT minutes,state FROM dice_project_execution.work_versions w WHERE w.project_id=r.project_id AND w.record_id=r.id ORDER BY revision DESC LIMIT 1) v ON true WHERE r.person_id=ANY($1::text[]) AND r.work_date BETWEEN $2 AND $3 AND r.kind='actual' AND v.state='approved' GROUP BY r.person_id,r.work_date",[ids,start,end])).rows;
+   return {scope,start_date:start,basis:'self_declared_capacity_and_active_project_allocations',leave_status:'declared_not_hr_approved',items:roster.map(person=>{const daily=days.map(day=>{
     const v=versions.find(r=>r.person_id===person.id&&r.work_date===day),allocations=rows.filter(r=>r.person_id===person.id&&r.work_date===day);
     const cap=v?.capacity_minutes??null,leave=v?.leave_minutes??null,available=cap===null||leave===null?null:cap-leave,planned=allocations.length?allocations.reduce((n,r)=>n+r.minutes,0):null;
-    return {date:day,revision:Number(v?.revision??0),capacity_minutes:cap,leave_minutes:leave,available_minutes:available,planned_minutes:planned,excess_minutes:available===null||planned===null?null:Math.max(0,planned-available),...(person.id===actor?{own_allocations:allocations.map(({project_id,code,name,minutes})=>({project_id,code,name,minutes}))}:{})}
-   })}))}
+    return {date:day,revision:Number(v?.revision??0),capacity_minutes:cap,leave_minutes:leave,available_minutes:available,planned_minutes:planned,approved_minutes:actual.find(r=>r.person_id===person.id&&r.work_date===day)?.minutes??0,excess_minutes:available===null||planned===null?null:Math.max(0,planned-available),...(person.id===actor?{own_allocations:allocations.map(({project_id,code,name,minutes})=>({project_id,code,name,minutes}))}:{})}
+   });return {person_id:person.id,name:person.name,days:daily,utilization:weeklyUtilization(daily)}})}
   })
  })
 }

@@ -18,9 +18,11 @@ import {createExecutionFinanceReports,executionFinanceReportRoute} from './finan
 import {createExecutionWorkforce,executionWorkforceRoute} from './workforce.mjs';
 import {executionMeetingLinkRoute} from './meeting-links.mjs';
 import {createExecutionSetup,executionSetupRoute} from './setup.mjs';
+import {createExecutionManagement,executionManagementRoute} from './management.mjs';
 import {actorId,missing,uuid,bad} from './v3-common.mjs';
-export function createExecutionRoutes(pool,{enableFinanceDrafts=false,mailEvidence=null,enableWorkforce=false,meetingLinks=null}={}){
+export function createExecutionRoutes(pool,{enableFinanceDrafts=false,mailEvidence=null,enableWorkforce=false,meetingLinks=null,enableManagement=false}={}){
  const routes=[
+  ...(enableManagement===true?[[/^management\//,executionManagementRoute,createExecutionManagement(pool)]]:[]),
   [/^setup$/,executionSetupRoute,createExecutionSetup(pool)],
   ...(enableFinanceDrafts===true?[[/^contract-drafts\/[^/]+\/reports$/,executionFinanceReportRoute,createExecutionFinanceReports(pool)]]:[]),
   ...(enableWorkforce===true?[[/^workforce$/,executionWorkforceRoute,createExecutionWorkforce(pool)]]:[]),

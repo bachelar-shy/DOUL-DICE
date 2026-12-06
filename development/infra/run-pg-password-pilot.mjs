@@ -64,7 +64,7 @@ try{
  }
  const nativeTasks=cfg.nativeTasks===true?createPostgresTasks(pool,{recurrenceScheduler:cfg.tasksRecurrence===true,draftProvider:ai?.provider??null,aiStatus:ai?.status??null,projectLinks:cfg.projectLinks===true,...(integrated?{projectAdapters:integrated.projectAdapters}:{})}):null;
  const phase2=integrated?integrated.mount(nativeTasks):null;
- let projectExecution=null;if(cfg.projectExecution===true){if(!phase2||!nativeTasks?.projects)throw Error('Project execution requires Phase 2 and native project registry');projectExecution=createProjectExecutionHost(pool,{financeMode:cfg.projectFinanceMode??'off',workforceMode:cfg.projectWorkforceMode??'off'});if(!await projectExecution.ready())throw Error('Project execution migration not ready')}
+ let projectExecution=null;if(cfg.projectExecution===true){if(!phase2||!nativeTasks?.projects)throw Error('Project execution requires Phase 2 and native project registry');projectExecution=createProjectExecutionHost(pool,{financeMode:cfg.projectFinanceMode??'off',workforceMode:cfg.projectWorkforceMode??'off',managementMode:cfg.projectManagementMode??'off'});if(!await projectExecution.ready())throw Error('Project execution migration not ready')}
  let documentService=null;
  // No auto-DDL, live activation or implied retention approval. Prototype
  // limits and private-only document scope require a separate release decision.
@@ -76,7 +76,7 @@ try{
 
  if(nativeTasks&&!await nativeTasks.ready())throw Error('Native Tasks migration not ready');
  const ready=(await pool.query("SELECT to_regclass('dice_governance') IS NOT NULL AS ready")).rows[0].ready;
- svc=createDice({releaseVersion:phase2?'0.2.3':ready?(nativeTasks?'0.0.29':'0.0.26'):null,phase2,projectExecution,nativeTasks,documentService,nativeOidc,desktopRelease,meetingService:meetings,database:cfg.identity,mode:'pilot',port:cfg.port,uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:cfg.domainAdmin===true});
+ svc=createDice({releaseVersion:phase2?'0.2.4':ready?(nativeTasks?'0.0.29':'0.0.26'):null,phase2,projectExecution,nativeTasks,documentService,nativeOidc,desktopRelease,meetingService:meetings,database:cfg.identity,mode:'pilot',port:cfg.port,uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:cfg.domainAdmin===true});
  const base=await svc.start();
  console.log(JSON.stringify({status:'ready',base,mode:'existing-password-pilot',backend:'postgres',identity:'local-password-verifier'}));
  for(const s of ['SIGINT','SIGTERM'])process.once(s,async()=>{await stop();process.exit(0)});

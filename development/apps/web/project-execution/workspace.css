@@ -193,3 +193,17 @@
 .mono-phase-allocation{border-radius:5px;background:color-mix(in srgb,var(--accent,#3268db) 16%,var(--surface));padding:9px;text-align:center}
 .mono-staff-person{padding-left:20px;font-size:12px}
 @media(max-width:650px){.execution-guided .execution-sidebar nav{flex-direction:row;flex-wrap:wrap}.mono-project-controls{flex-direction:column;align-items:stretch}.mono-project-controls input{max-width:none}}
+/* Monograph management increment. Explicit financial scenario, not payment execution. */
+.mono-management-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:9px;margin:12px 0}
+.mono-management-cards>div{padding:12px;border:1px solid var(--line);border-radius:6px;display:flex;flex-direction:column;gap:7px;overflow-wrap:anywhere}
+.mono-management-cards strong{font-size:17px}
+.mono-money-cell{min-width:85px;display:flex;gap:5px;align-items:center}
+.mono-money-track{height:7px;border-radius:5px;background:var(--soft);overflow:hidden;flex:1}
+.mono-money-track span,.mono-gantt-money>span{display:block;height:100%;border-radius:3px}
+.mono-money-fill{background:#22976a}.mono-money-over{background:#d34c4c}
+.mono-gantt-money{position:absolute;height:3px;background:var(--soft);border-radius:2px;z-index:3;overflow:hidden}
+.dice-execution .mono-contract-intake{width:min(760px,94vw);max-height:88vh;overflow:auto}
+.mono-contract-intake form{display:flex;flex-direction:column;gap:10px}.mono-contract-intake fieldset{min-width:0;border:1px solid var(--line);border-radius:5px;display:grid;gap:6px;margin:10px 0;padding:12px}
+.mono-contract-intake input:not([type=checkbox]),.mono-contract-intake textarea{width:100%;min-width:0}
+.mono-contract-intake label{display:flex;flex-direction:column;gap:4px}.mono-contract-intake label:has(input[type=checkbox]){flex-direction:row;align-items:center}
+.mono-contract-intake details{border:1px solid var(--line);padding:8px}.mono-contract-intake details label{margin:5px 0}
