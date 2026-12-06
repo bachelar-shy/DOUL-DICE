@@ -1,8 +1,8 @@
 /* Meeting workspace, session and call entry are separate surfaces. Based on
  * documented Lark UI placements, with original DICE controls and theme tokens. */
 .mtg-icon{width:18px;height:18px;display:block;flex:none}.mtg-glyph{display:inline-flex;align-items:center;justify-content:center;flex:none}
-.rail-menu #mtg-open{width:100%;display:flex;justify-content:flex-start;align-items:center;padding:5px 10px;gap:10px;margin:0;font-size:14px}
-.rail-menu #mtg-open .mtg-icon{width:19px;height:19px}
+.rail-menu #mtg-open{width:100%;display:flex;justify-content:flex-start;align-items:center;margin:0}
+.rail-menu #mtg-open .mtg-icon{width:18px;height:18px;stroke-width:1.65}
 .rail-menu #mtg-open[aria-current=page]{background:var(--nav-active,var(--selected));color:var(--ink)}
 #mtg-call-menu-toggle .mtg-icon{width:18px;height:18px}
 .mtg-popover{position:fixed;z-index:790;min-width:158px;max-width:calc(100vw - 12px);padding:5px;background:var(--surface);border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow)}

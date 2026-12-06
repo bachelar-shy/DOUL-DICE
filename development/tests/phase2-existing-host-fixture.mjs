@@ -20,12 +20,13 @@ export async function setupPhase2HostFixture({pool,runtimePool,owner,recipient})
  const q=(sql,params=[])=>pool.query(sql,params),one=async(sql,params)=>(await q(sql,params)).rows[0];
  assert.equal((await one('SELECT current_database() AS db')).db,'dice_tasks_fixture');
  const schema=async f=>q(await readFile(new URL('../infra/postgres/'+f+'.sql',import.meta.url),'utf8'));
- await q('CREATE ROLE dice_calendar_runtime NOLOGIN; CREATE ROLE dice_mail_runtime NOLOGIN');
+ await q('CREATE ROLE dice_calendar_runtime NOLOGIN; CREATE ROLE dice_mail_runtime NOLOGIN; GRANT dice_calendar_runtime,dice_mail_runtime TO dice_runtime');
  await schema('meetings-schema-v1');if(!(await one("SELECT to_regclass('dice_projects.messenger_links') IS NOT NULL AS ok")).ok)await schema('projects-links-schema-v1');
- for(const m of ['calendar','mail']){await schema(m+'-schema-v1');await schema(m+'-project-links-v1')}
+ for(const m of ['calendar','mail']){await schema(m+'-schema-v1');await schema(m+'-runtime-grants');await schema(m+'-project-links-v1')}
  await schema('calendar-recurrence-v1');await q('CREATE EXTENSION btree_gist');await schema('calendar-resources-reminders-v1');
  for(const f of ['calendar-recurrence-rule-updates-v1','calendar-resource-admin-v1','calendar-preferences-transfer-v1','calendar-approval-occurrence-v1','calendar-event-checkin-v1','mail-share-notes-v1','mail-draft-sources-v1','mail-attachments-v1','mail-attachment-encryption-v1','mail-personal-organization-v1','mail-notification-retry-v1','mail-attachment-scan-v1','mail-auto-share-v1','mail-folders-smart-v1','mail-native-card-v1','phase2-core-card-read-grants-v1','calendar-project-links-grants','mail-project-links-grants'])await schema(f);
  await schema('mail-calendar-handoffs-v1');await schema('mail-task-handoffs-v1');await schema('calendar-related-records-v1');
+ for(const f of ['calendar-view-options-v2','calendar-attendee-lifecycle-v2','calendar-event-references-v1','calendar-series-splits-v1','calendar-booking-offers-v1','calendar-checkin-challenges-v1','mail-auto-share-scope-v2','mail-draft-review-v2','mail-draft-format-uploads-v1'])await schema(f);
  const project=await createProjectRegistry(pool).createProject(owner,{code:'PHASE2-HOST-QA',name:'Fixture integrated project',members:[recipient]});
  const cal=createPostgresCalendar(pool),mail=createPostgresMail(pool,{publishCard:publishTypedMailCard});
  const ensured=await Promise.all(Array.from({length:4},()=>cal.ensurePersonal(owner)));assert.equal(new Set(ensured.map(x=>x.id)).size,1);assert.equal((await cal.listCalendars(owner)).calendars.length,1);assert.equal(ensured[0].ownerId,owner);await assert.rejects(cal.ensurePersonal('fixture-unknown-disabled'),{status:403});console.log('PASS H11 concurrent automatic personal calendar and authenticated owner isolation');
@@ -69,6 +70,8 @@ export async function setupPhase2HostFixture({pool,runtimePool,owner,recipient})
 }
 export async function checkPhase2Workspace(page,f){
  // Uses the already authenticated browser page owned by the existing test.
+ const {checkSharedRail}=await import('./lead-shared-rail-browser.mjs');await checkSharedRail(page,{phase2:true});
+ await page.locator('#nav-projects').click();const projectWorkspace=page.locator('#phase2-workspace.dice-execution');await projectWorkspace.getByRole('combobox',{name:'Project',exact:true}).selectOption(f.projectId);await projectWorkspace.getByText('Lead integrated phase', {exact:true}).waitFor();assert.equal(await projectWorkspace.getByRole('button',{name:'Add phase',exact:true}).count(),0);await projectWorkspace.getByRole('button',{name:'Dashboard',exact:true}).click();await projectWorkspace.getByRole('heading',{name:'Recorded states',exact:true}).waitFor();console.log('PASS LEAD_K authenticated Projects navigation, canonical member project and plan, dashboard, manager control hidden');
  await page.locator('#nav-calendar').click();
  await page.locator('#phase2-workspace').getByText('Fixture integrated Calendar',{exact:true}).waitFor();
  await page.locator('#nav-mail').click();

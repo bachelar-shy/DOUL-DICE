@@ -23,11 +23,12 @@
 .rail-search{height:32px;border-radius:7px;gap:7px;font-size:12px;padding:5px 9px;color:var(--muted);background:var(--soft);border-color:var(--line)}
 .rail-search .icon{width:17px;height:17px}
 .rail-menu{margin-top:5px;gap:3px}
-.rail-menu button{height:35px;font-size:14px;font-weight:400;border-radius:7px;padding:5px 10px;gap:10px;color:var(--muted)}
-.rail-menu button[aria-current=page]{background:var(--nav-active);color:var(--ink);font-weight:500}
-.rail-menu button .icon{width:19px;height:19px}
-#nav-messages[aria-current=page] .icon{color:#4e82f5}
-#nav-contacts[aria-current=page] .icon{color:var(--ink)}
+.rail-menu button{box-sizing:border-box;height:32px;min-height:32px;font-size:13px;line-height:18px;font-weight:400;border-radius:7px;padding:4px 8px;gap:9px;color:var(--muted);border:1px solid transparent;box-shadow:none}
+.rail-menu button[aria-current=page]{background:var(--nav-active);color:var(--ink);font-weight:500;border-color:transparent;box-shadow:none}
+.rail-menu button:is(:focus,:focus-visible){outline:none}
+.rail-menu button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.rail-menu button :is(.icon,.mtg-icon){width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.65;color:var(--muted)}
+.rail-menu button[aria-current=page] :is(.icon,.mtg-icon){color:var(--accent)}
 .rail-menu .nav-count{margin-left:auto;font-weight:500;flex:none;min-width:16px;max-width:32px}
 .navigation-popover{position:fixed;z-index:95;display:flex;flex-direction:column;min-width:174px;max-width:min(260px,calc(100vw - 16px));background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:5px;box-shadow:var(--shadow)}
 .navigation-popover button{width:100%;display:flex;align-items:center;text-align:left;gap:9px;min-height:33px;padding:6px 9px;font-size:13px;border-radius:4px}

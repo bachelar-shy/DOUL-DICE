@@ -631,7 +631,7 @@ $('new-chat').onclick=async()=>{
   try{people=(await api('/api/people')).people;renderPeople()}catch(e){$('chat-error').textContent=t(e.message)}
 };
 function showNavigation(view){
-  const isTasks=view==='tasks'&&typeof tasksPreviewEnabled!=='undefined'&&tasksPreviewEnabled,isContacts=view==='contacts',isPhase2=['calendar','mail'].includes(view)&&window.dicePhase2Capabilities?.[view]===true;
+  const isTasks=view==='tasks'&&typeof tasksPreviewEnabled!=='undefined'&&tasksPreviewEnabled,isContacts=view==='contacts',isPhase2=['calendar','mail','projects'].includes(view)&&window.dicePhase2Capabilities?.[view]===true;
   $('app').dataset.nav=isPhase2?view:isTasks?'tasks':isContacts?'contacts':'messages';applyWorkflowPreferences();
   $('message-list-panel').classList.toggle('hidden',isContacts||isTasks||isPhase2);
   $('contacts-panel').classList.toggle('hidden',!isContacts);
@@ -639,7 +639,7 @@ function showNavigation(view){
   if($('tasks-main'))$('tasks-main').classList.toggle('hidden',!isTasks);
   if($('phase2-main'))$('phase2-main').classList.toggle('hidden',!isPhase2);
   const active='nav-'+$('app').dataset.nav;
-  for(const id of ['nav-messages','nav-contacts','nav-tasks','nav-calendar','nav-mail']){const el=$(id);if(!el)continue;if(id===active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')}
+  for(const id of ['nav-messages','nav-contacts','nav-tasks','nav-calendar','nav-mail','nav-projects']){const el=$(id);if(!el)continue;if(id===active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')}
   document.dispatchEvent(new Event('dice-navigation-change'));
 }
 function renderDirectory(){renderDirectoryUI()}

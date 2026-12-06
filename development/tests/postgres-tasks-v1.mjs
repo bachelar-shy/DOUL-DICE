@@ -202,8 +202,9 @@ try{
   service=createPostgresTasks(runtimePool,{clock:()=>now,draftProvider:provider,projectLinks:true,projectAdapters:phase2Fixture.projectAdapters});
  }
 
+ let projectExecution=null;if(phase2Fixture){for(let v=1;v<=8;v++)await pool.query(await readFile(new URL('../infra/postgres/project-execution-schema-v'+v+'.sql',import.meta.url),'utf8'));const {createProjectExecutionHost}=await import('../services/project-execution/host.mjs');projectExecution=createProjectExecutionHost(runtimePool);assert.equal(await projectExecution.ready(),true);await assert.rejects(runtimePool.query('UPDATE dice_project_execution.schema_version SET version=8'),{code:'42501'});}
  const documents=createDocumentRepository(runtimePool);
- svc=createDice({database,mode:'pilot',uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:true,nativeTasks:service,documentService:documents,...(phase2Fixture?{phase2:phase2Fixture.phase2}:{})});
+ svc=createDice({database,mode:'pilot',uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:true,nativeTasks:service,documentService:documents,projectExecution,...(phase2Fixture?{phase2:phase2Fixture.phase2}:{})});
  const base=await svc.start();
  const request=async(path,token,status=200,data)=>{
   const response=await fetch(base+path,{method:data===undefined?'GET':'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(data===undefined?{}:{'Content-Type':'application/json'})},body:data===undefined?undefined:JSON.stringify(data),signal:AbortSignal.timeout(10000)});
@@ -219,6 +220,7 @@ try{
 
  if(phase2Fixture){
   assert.equal((await request('/api/info')).phase2.mail,true);
+  assert.equal((await request('/api/info')).project_execution,true);const kp='/api/projects/'+phase2Fixture.projectId+'/execution/';await request(kp+'phases',null,401);await request(kp+'phases',tokenD,403);const kcreate=await fetch(base+kp+'phases',{method:'POST',headers:{Authorization:'Bearer '+tokenA,'Content-Type':'application/json','Idempotency-Key':randomUUID()},body:JSON.stringify({name:'Lead integrated phase'})});assert.equal(kcreate.status,200,await kcreate.text());assert.ok((await request(kp+'phases',tokenB)).items.some(x=>x.name==='Lead integrated phase'));const kdenied=await fetch(base+kp+'phases',{method:'POST',headers:{Authorization:'Bearer '+tokenB,'Content-Type':'application/json','Idempotency-Key':randomUUID()},body:JSON.stringify({name:'Denied member change'})});assert.equal(kdenied.status,403);await request(kp+'contract-drafts',tokenA,404);await request(kp+'workforce?startDate=2026-12-07',tokenA,404);pass('LEAD_K canonical project membership, restricted runtime create/read and gated finance/workforce');
   await request('/api/phase2/v1/mail/accounts',null,401);
   assert.ok((await request('/api/phase2/v1/calendars',tokenB)).calendars.some(x=>x.id===phase2Fixture.calendarId));
   await request('/api/phase2/v1/mail/messages/'+phase2Fixture.sourceId,tokenB,404);

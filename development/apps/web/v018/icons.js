@@ -47,6 +47,7 @@ const iconPaths={
   close:'<path d="m6 6 12 12M18 6 6 18"/>',
   smile:'<circle cx="12" cy="12" r="9"/><path d="M8 14a4 4 0 0 0 8 0M9 9h.01M15 9h.01"/>',
   logout:'<path d="M10 3H5v18h5M10 12h11m-4-4 4 4-4 4"/>',
+  projects:'<rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 9h18M8 13h3M8 16h8"/>',
   calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M7 14h2M12 14h2M7 17h2"/>',
   mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6l4 2"/>',
