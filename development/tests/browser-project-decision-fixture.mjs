@@ -4,9 +4,9 @@ import {readFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 import {projectDecisionRoute} from '../services/decision-engine/project-decision-routes.mjs';
 // Isolated fixture; actor is synthetic and fixed server-side.
-export async function withDecisionBrowser({actor,service,decisionId,advisoryId,projectNames,projectChoices=[],nativeTasks=null,taskCategories=[],enableConfirmedTask=false},check){
+export async function withDecisionBrowser({actor,service,decisionId,advisoryId,projectNames,projectChoices=[],nativeTasks=null,taskCategories=[],enableConfirmedTask=false,locale='en'},check){
  const module=await readFile(new URL('../apps/web/project-decision/review-ui.js',import.meta.url),'utf8');
- const boot="import {mountProjectDecisionReview} from '/review.js';const api=async(method,path,data,options)=>{const r=await fetch('/api/phase2/v1'+path,{method,headers:method==='GET'?{}:{'Content-Type':'application/json','Idempotency-Key':options?.idempotencyKey||crypto.randomUUID()},body:method==='GET'?undefined:JSON.stringify(data)});if(!r.ok)throw Error('Rejected');return r.json()};mountProjectDecisionReview(document.querySelector('main'),{api,..."+JSON.stringify({decisionId,advisoryId,projectNames,projectChoices,taskCategories,enableConfirmedTask})+",onOpenTaskDraft:v=>window.__draftHandoff=v,onTaskCreated:id=>window.__createdTask=id});";
+ const boot="import {mountProjectDecisionReview} from '/review.js';const api=async(method,path,data,options)=>{const r=await fetch('/api/phase2/v1'+path,{method,headers:method==='GET'?{}:{'Content-Type':'application/json','Idempotency-Key':options?.idempotencyKey||crypto.randomUUID()},body:method==='GET'?undefined:JSON.stringify(data)});if(!r.ok)throw Error('Rejected');return r.json()};window.__decisionModule=mountProjectDecisionReview(document.querySelector('main'),{api,..."+JSON.stringify({decisionId,advisoryId,projectNames,projectChoices,taskCategories,enableConfirmedTask,locale})+",onOpenTaskDraft:v=>window.__draftHandoff=v,onTaskCreated:id=>window.__createdTask=id});";
  const server=createServer(async(req,res)=>{
   const send=(status,type,value)=>{res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'"});res.end(value)};
   try{
