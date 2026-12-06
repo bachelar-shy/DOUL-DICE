@@ -1,3 +1,5 @@
+import {createBookingOffers} from './booking-offers.mjs';
+import {splitRecurrencePlan} from './recurrence-rules.mjs';
 import {calendarSelectionPredicate} from './project-scope.mjs';
 import {validateViewOptions} from './view-options.mjs';
 import {calendarProjectFilter,calendarProjectPredicate} from './project-scope.mjs';
@@ -111,6 +113,7 @@ export function createPostgresCalendar(pool,{authorizeResourceAdmin=null}={}){
   },async ref=>{const value=await eventDetail(c,ref.id,actor);if(guard){const {r,p}=await calendar(c,value.calendarId,actor,true);await guard.before(c,{calendar:r,permission:p});await guard.after(c,{event:value,replayed:true})}return value}));
  return {
   recurrence,
+  bookingOffers:createBookingOffers(pool,{account,calendar,command,record,bump,eventsInRange,createReviewedEvent:createEvent,loadEvent}),
   occurrence:createOccurrenceOperations(pool,{account,loadEvent,command,record,bump}),
   approvals:createResourceApproval(pool,{account,loadEvent,command,record,bump,authorizeAdmin:authorizeResourceAdmin}),
   resources:createResourceReminderService(pool,{account,loadEvent,command,record,bump}),
@@ -274,6 +277,44 @@ export function createPostgresCalendar(pool,{authorizeResourceAdmin=null}={}){
    // The creator may revoke without retaining original event visibility.
    return {ref:{id},value:{id,revoked:true}}
   },async ref=>{const r=await referenceRow(c,ref.id);if(r.created_by!==actor||!r.revoked_at)throw missing();return {id:r.id,revoked:true}})),
+  splitSeries:(actor,id,data,op)=>tx(c=>command(c,actor,op,'recurrence.split',[id,data],async key=>{
+   const x=await loadEvent(c,id,actor,true);
+   if(!x.edit||x.cal.owner_id!==actor||x.r.organizer_id!==actor)throw denied();
+   if(x.r.state!=='confirmed'||!await hasSeries(c,id))throw missing();
+   if(!(await one(c,"SELECT to_regclass('dice_calendar.series_splits') IS NOT NULL AS ok")).ok)throw fail(503,'Series split unavailable');
+   if(data.confirm!==true||data.confirmNewInvitations!==true)throw bad('Confirm split and new guest invitations');
+   const s=await one(c,'SELECT * FROM dice_calendar.recurrence_series WHERE event_id=$1',[id]);
+   if(rev(data.expectedEventRevision)!==Number(x.r.revision)||rev(data.expectedSeriesRevision)!==Number(s.revision)||await one(c,'SELECT 1 FROM dice_calendar.series_splits WHERE original_event_id=$1',[id]))throw conflict();
+   const plan=splitRecurrencePlan(s.anchor_time,s.rule,data.occurrenceKey);
+   // History is never moved or rewritten. Refuse a split that would orphan
+   // previously recorded future exceptions, attendance, alerts or bookings.
+   for(const [table,predicate] of [['recurrence_exceptions','occurrence_key >= $2::date'],['occurrence_attendance','occurrence_key >= $2::date'],['occurrence_reminders','occurrence_key >= $2::date'],['event_checkins',"occurrence_key<>'' AND occurrence_key >= $2::text"]]){
+    if((await one(c,"SELECT to_regclass($1) IS NOT NULL AS ok",['dice_calendar.'+table])).ok&&await one(c,'SELECT 1 FROM dice_calendar.'+table+' WHERE event_id=$1 AND '+predicate+' LIMIT 1',[id,plan.splitKey]))throw fail(422,'Future occurrence history needs separate migration')
+   }
+   for(const table of ['resource_bookings','resource_requests','organizer_transfers','event_project_links','event_message_links','event_meeting_links']){
+    if((await one(c,"SELECT to_regclass($1) IS NOT NULL AS ok",['dice_calendar.'+table])).ok){
+     const privilege=await one(c,"SELECT has_table_privilege(current_user,$1,'SELECT') AS ok",['dice_calendar.'+table]);
+     if(!privilege.ok||await one(c,'SELECT 1 FROM dice_calendar.'+table+' WHERE event_id=$1 LIMIT 1',[id]))throw fail(422,'Linked record or reservation needs separate split review')
+    }
+   }
+   // Preserve inherent project UUID and calendar ACL. No copies of unrelated
+   // project, document, chat, mail, room, or task relationships.
+   const guests=(await c.query("SELECT user_id,role FROM dice_calendar.attendees a WHERE event_id=$1 AND to_jsonb(a)->>'removed_at' IS NULL ORDER BY user_id",[id])).rows;
+   for(const g of guests){await account(c,g.user_id);if(x.cal.project_id)await project(c,x.cal.project_id,g.user_id,true)}
+   const next=eventInput({...eventDto(x.r),time:plan.nextAnchor});
+   const e=await one(c,'INSERT INTO dice_calendar.events(calendar_id,organizer_id,created_by,title,description,location,visibility,availability,all_day,zone,starts_at,ends_at,start_date,end_date) VALUES($1,$2,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *,start_date::text AS start_date,end_date::text AS end_date',[x.cal.id,actor,...values(next)]);
+   for(const g of guests)await c.query('INSERT INTO dice_calendar.attendees(event_id,user_id,role) VALUES($1,$2,$3)',[e.id,g.user_id,g.role]);
+   // One immutable native event version precedes the new recurrence FK.
+   await record(c,actor,key,x.cal,e,'event.created',{after:eventDto(e),splitFrom:{eventId:id,seriesRevision:Number(s.revision),occurrenceKey:plan.splitKey}});
+   await c.query('INSERT INTO dice_calendar.recurrence_series(event_id,source_revision,rule,anchor_time,created_by) VALUES($1,1,$2,$3,$4)',[e.id,JSON.stringify(plan.nextRule),JSON.stringify(plan.nextAnchor),actor]);
+   await c.query('UPDATE dice_calendar.recurrence_series SET rule=$2,revision=revision+1 WHERE event_id=$1',[id,JSON.stringify(plan.priorRule)]);
+   await c.query('INSERT INTO dice_calendar.series_splits(original_event_id,next_event_id,split_key,source_event_revision,source_series_revision,actor_id,operation_id,before_rule,prior_rule,next_rule) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',[id,e.id,plan.splitKey,x.r.revision,s.revision,actor,key,JSON.stringify(s.rule),JSON.stringify(plan.priorRule),JSON.stringify(plan.nextRule)]);
+   return {ref:{id,nextId:e.id},value:{originalEventId:id,nextEventId:e.id,splitKey:plan.splitKey,priorCount:plan.priorCount,nextCount:plan.nextCount}}
+  },async ref=>{
+   const a=await loadEvent(c,ref.id,actor),b=await loadEvent(c,ref.nextId,actor);if(!a.detail||!b.detail)throw missing();
+   const split=await one(c,'SELECT split_key::text AS k,prior_rule,next_rule FROM dice_calendar.series_splits WHERE original_event_id=$1 AND next_event_id=$2',[ref.id,ref.nextId]);if(!split)throw missing();
+   return {originalEventId:ref.id,nextEventId:ref.nextId,splitKey:split.k,priorCount:split.prior_rule.count,nextCount:split.next_rule.count}
+  })),
   updateEvent:(actor,id,data,op)=>tx(c=>command(c,actor,op,'event.update',[id,data],async key=>{
    const x=await loadEvent(c,id,actor,true);if(!x.edit)throw denied();if(x.r.state!=='confirmed'||rev(data.expectedRevision)!==Number(x.r.revision))throw conflict();
    if(data.scope&&!['single','series'].includes(data.scope))throw fail(422,'Occurrence edit requires explicit scope');

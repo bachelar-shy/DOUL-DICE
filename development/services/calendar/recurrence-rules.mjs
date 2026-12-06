@@ -63,3 +63,15 @@ export function intersects(t,start,end,zone){
  if(a===null||b===null)throw fail(422,'Range crosses unsupported midnight transition');
  return Date.parse(t.startsAt)<b&&Date.parse(t.endsAt)>a
 }
+
+// Split only at a nominal occurrence, preserving all dates and elapsed times.
+// The new anchor may alter interval phase; prove exact equivalence before use.
+export function splitRecurrencePlan(anchor,rule,key){
+ const k=date(key),original=expandRecurrence(anchor,rule,addDays(anchorDay(anchor),3660)),index=original.findIndex(o=>o.occurrenceKey===k);
+ if(index<=0)throw fail(422,'Choose an occurrence after the first');
+ const prior=ruleFor({...rule,count:index,until:null},anchor),nextAnchor=original[index].time;
+ const next=ruleFor({...rule,count:original.length-index,until:null},nextAnchor);
+ const compare=(a,b)=>a.length===b.length&&a.every((o,i)=>o.occurrenceKey===b[i].occurrenceKey&&o.time.allDay===b[i].time.allDay&&(o.time.allDay?o.time.startDate===b[i].time.startDate&&o.time.endDateExclusive===b[i].time.endDateExclusive:Date.parse(o.time.startsAt)===Date.parse(b[i].time.startsAt)&&Date.parse(o.time.endsAt)===Date.parse(b[i].time.endsAt)));
+ if(!compare(expandRecurrence(anchor,prior,addDays(anchorDay(anchor),3660)),original.slice(0,index))||!compare(expandRecurrence(nextAnchor,next,addDays(k,3660)),original.slice(index)))throw fail(422,'Split would alter recurrence dates');
+ return {splitKey:k,priorRule:prior,nextRule:next,nextAnchor,priorCount:index,nextCount:original.length-index}
+}

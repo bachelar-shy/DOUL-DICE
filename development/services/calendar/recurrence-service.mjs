@@ -62,6 +62,10 @@ export function createCalendarRecurrence(pool,{loadEvent,eventDto,account,bump,a
    const rule=ruleFor(d.rule,s.anchor_time),all=expandRecurrence(s.anchor_time,rule,addDays(anchorDay(s.anchor_time),3660));
    if(rule.count!==null&&all.length!==rule.count)throw fail(422,'Repeat count exceeds supported horizon');
    const keys=new Set(all.map(o=>o.occurrenceKey));
+   if((await one(c,"SELECT to_regclass('dice_calendar.series_splits') IS NOT NULL AS ok")).ok){
+    const boundary=await one(c,'SELECT split_key::text AS k FROM dice_calendar.series_splits WHERE original_event_id=$1',[id]);
+    if(boundary&&all.some(o=>o.occurrenceKey>=boundary.k))throw fail(422,'Rule crosses an immutable split boundary')
+   }
    const exceptions=(await c.query('SELECT occurrence_key::text AS key FROM dice_calendar.recurrence_exceptions WHERE event_id=$1',[id])).rows;
    if(exceptions.some(e=>!keys.has(e.key)))throw fail(422,'Rule would orphan existing occurrence history');
    if((await one(c,"SELECT to_regclass('dice_calendar.occurrence_attendance') IS NOT NULL AS ok")).ok){

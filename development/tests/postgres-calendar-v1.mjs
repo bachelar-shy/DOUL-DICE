@@ -633,6 +633,100 @@ try{
   await page.evaluate(()=>window.__calendarModule.revalidate());await page.locator('.dc-event-detail[open]').waitFor({state:'hidden'})
  });
  pass('I-W2-10 Chrome reference link creation, authenticated same-origin open and explicit revalidation after revoke');
+ await schema('calendar-series-splits-v1');
+ const splitCal=await s.createCalendar(a,{name:'Split fixture calendar',zone:'Asia/Bangkok'},randomUUID());
+ const splitEvent=await s.createEvent(a,splitCal.id,{title:'Future split fixture',visibility:'private',time:{...timed,startsAt:'2026-12-06T07:00:00+07:00',endsAt:'2026-12-06T08:00:00+07:00'},attendees:[{userId:b,role:'required'}]},randomUUID());
+ await s.recurrence.create(a,splitEvent.id,{expectedRevision:1,rule:{frequency:'daily',count:5}},randomUUID());
+ await s.rsvp(b,splitEvent.id,{expectedRevision:1,response:'yes'},randomUUID());
+ const splitInput={confirm:true,confirmNewInvitations:true,occurrenceKey:'2026-12-08',expectedEventRevision:1,expectedSeriesRevision:1};
+ const qSplit={...range,endDateExclusive:'2026-12-12',calendarIds:[splitCal.id]};
+ const original=(await s.listEvents(a,qSplit)).events.map(x=>x.occurrenceKey);
+ await rejects(s.splitSeries(b,splitEvent.id,splitInput,randomUUID()),403);
+ await rejects(s.splitSeries(a,splitEvent.id,{...splitInput,confirmNewInvitations:false},randomUUID()),400);
+ await rejects(s.splitSeries(a,splitEvent.id,{...splitInput,occurrenceKey:'2026-12-06'},randomUUID()),422);
+ const splitOp=randomUUID(),split=await s.splitSeries(a,splitEvent.id,splitInput,splitOp);
+ assert.equal(split.priorCount,2);assert.equal(split.nextCount,3);assert.equal((await s.splitSeries(a,splitEvent.id,splitInput,splitOp)).nextEventId,split.nextEventId);
+ const parts=(await s.listEvents(a,qSplit)).events.sort((x,y)=>x.occurrenceKey.localeCompare(y.occurrenceKey));
+ assert.deepEqual(parts.map(x=>x.occurrenceKey),original);
+ assert.deepEqual(parts.map(x=>x.id),[splitEvent.id,splitEvent.id,split.nextEventId,split.nextEventId,split.nextEventId]);
+ assert.equal((await s.getEvent(b,split.nextEventId)).attendees[0].response,'pending');
+ assert.equal((await s.getEvent(b,splitEvent.id)).attendees[0].response,'yes');
+ await rejects(s.occurrence.get(b,splitEvent.id,'2026-12-08'),404);
+ await rejects(s.recurrence.update(a,splitEvent.id,{expectedEventRevision:1,expectedSeriesRevision:2,rule:{frequency:'daily',count:5}},randomUUID()),422);
+ await assert.rejects(rolePool.query('DELETE FROM dice_calendar.series_splits'),{code:'42501'});
+ // A future exception is never silently moved, copied or orphaned.
+ const guarded=await s.createEvent(a,splitCal.id,{title:'Guarded split fixture',time:timed},randomUUID());
+ await s.recurrence.create(a,guarded.id,{expectedRevision:1,rule:{frequency:'daily',count:4}},randomUUID());
+ await s.recurrence.exception(a,guarded.id,'2026-12-09',{state:'cancelled',expectedEventRevision:1,expectedSeriesRevision:1,expectedRevision:0},randomUUID());
+ await rejects(s.splitSeries(a,guarded.id,splitInput,randomUUID()),422);
+ pass('I-W2-11 atomic series split, stable past occurrences, new consent and immutable boundary, future history guard');
+ // Exercise the actual host-mode action without changing the shared shell.
+ await withModuleBrowser({actor:a,route:routeGuest},async(page,base)=>{
+  const uiSeries=await s.createEvent(a,splitCal.id,{title:'Browser split fixture',time:{...timed,startsAt:'2026-12-05T22:00:00+07:00',endsAt:'2026-12-05T23:00:00+07:00'}},randomUUID());
+  await s.recurrence.create(a,uiSeries.id,{expectedRevision:1,rule:{frequency:'daily',count:3}},randomUUID());
+  await page.goto(base+'?reference&actor='+a);
+  await page.locator('.dc-day[data-date="2026-12-06"]').getByRole('button',{name:/Browser split fixture/}).click();
+  await page.locator('dialog[open]').getByRole('button',{name:'Split this and following events',exact:true}).click();
+  const dlg=page.locator('dialog[open]');await dlg.getByLabel('I confirm the split and new invitations',{exact:true}).check();
+  await dlg.getByRole('button',{name:'Confirm split',exact:true}).click();await dlg.waitFor({state:'hidden'});
+  assert.equal((await s.recurrence.get(a,uiSeries.id)).rule.count,1);
+ });
+ pass('I-W2-12 Chrome reviewed following-series split');
+ await schema('calendar-booking-offers-v1');
+ const offerCal=await s.createCalendar(a,{name:'Booking offer fixture',zone:'Asia/Bangkok'},randomUUID()),tomorrow=new Date(Date.now()+2*86400000).toISOString().slice(0,10);
+ const weekdays=Array.from({length:7},(_,i)=>({weekday:i+1,start:540,end:1020}));
+ const offerInput={calendarId:offerCal.id,recipientId:f,windows:weekdays,duration:30,validUntil:new Date(Date.now()+10*86400000).toISOString().slice(0,10),active:true,expectedRevision:0,confirm:true};
+ const offerOp=randomUUID(),off=await s.bookingOffers.set(a,offerInput,offerOp);assert.equal((await s.bookingOffers.set(a,offerInput,offerOp)).id,off.id);
+ assert.ok(!(await s.listCalendars(f)).calendars.some(x=>x.id===offerCal.id));
+ assert.equal((await s.bookingOffers.list(f)).offers[0].id,off.id);assert.ok(!(await s.bookingOffers.list(b)).offers.some(x=>x.id===off.id));
+ const propose={startsAt:tomorrow+'T10:00:00+07:00',endsAt:tomorrow+'T10:30:00+07:00',expectedOfferRevision:1,confirm:true};
+ await rejects(s.bookingOffers.request(b,off.id,propose,randomUUID()),404);
+ await rejects(s.bookingOffers.request(f,off.id,{...propose,endsAt:tomorrow+'T11:00:00+07:00'},randomUUID()),400);
+ const pending=await s.bookingOffers.request(f,off.id,propose,randomUUID());assert.equal(pending.state,'pending');
+ await rejects(s.bookingOffers.accept(f,pending.id,{expectedRevision:1,title:'Bad',confirm:true,acknowledgePartialAvailability:true},randomUUID()),403);
+ const overlap=await s.createEvent(a,offerCal.id,{title:'Private occupied',time:{allDay:false,zone:'Asia/Bangkok',startsAt:propose.startsAt,endsAt:propose.endsAt}},randomUUID());
+ const accept={expectedRevision:1,title:'Reviewed one-to-one',confirm:true,acknowledgePartialAvailability:true};
+ await rejects(s.bookingOffers.accept(a,pending.id,accept,randomUUID()),409);
+ await s.cancelEvent(a,overlap.id,{expectedRevision:1},randomUUID());
+ const acceptOp=randomUUID(),meeting=await s.bookingOffers.accept(a,pending.id,accept,acceptOp);
+ assert.equal((await s.bookingOffers.accept(a,pending.id,accept,acceptOp)).id,meeting.id);
+ await rejects(s.bookingOffers.accept(a,pending.id,accept,randomUUID()),409);
+ assert.equal((await s.getEvent(f,meeting.id)).title,accept.title);
+ assert.equal((await s.bookingOffers.list(f)).proposals.find(x=>x.id===pending.id).eventId,meeting.id);
+ await s.updateEvent(a,meeting.id,{expectedRevision:1,patch:{attendees:[]}},randomUUID());
+ assert.equal((await s.bookingOffers.list(f)).proposals.find(x=>x.id===pending.id).eventId,undefined);
+ const stale=await s.bookingOffers.request(f,off.id,{...propose,startsAt:tomorrow+'T11:00:00+07:00',endsAt:tomorrow+'T11:30:00+07:00'},randomUUID());
+ await s.bookingOffers.set(a,{...offerInput,expectedRevision:1,active:false},randomUUID());await rejects(s.bookingOffers.accept(a,stale.id,accept,randomUUID()),409);
+ pass('I-W2-13 internal named booking offer and owner-approved native event, no public calendar grant, conflict and stale offer protection');
+ // Real browser using directory, owner and recipient fixture actors.
+ await withModuleBrowser({actor:a,route:routeGuest},async(page,base)=>{
+  await page.goto(base+'?reference&directory&actor='+a);await page.getByRole('button',{name:'Scheduler',exact:true}).click();
+  await page.getByRole('button',{name:'Booking offers',exact:true}).click();const dlg=page.locator('dialog[open]');
+  await dlg.getByLabel('Recipient',{exact:true}).selectOption(f);
+  await dlg.locator('.dc-booking-offer-form select').first().selectOption(offerCal.id);
+  await dlg.getByLabel('Active offer',{exact:true}).check();
+  await dlg.getByRole('button',{name:'Save',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('dialog .dc-booking-offer-form input[type=checkbox]:last-of-type')!==null);
+  for(let i=0;i<20;i++){if((await s.bookingOffers.list(f)).offers.find(x=>x.id===off.id).active)break;await new Promise(r=>setTimeout(r,100))}
+  await dlg.getByRole('button',{name:'Close',exact:true}).click()
+ });
+ assert.equal((await s.bookingOffers.list(f)).offers.find(x=>x.id===off.id).active,true);
+ pass('I-W2-14 Chrome named booking availability settings persisted');
+ await schema('calendar-checkin-challenges-v1');
+ const codeRoom=await catalogAdmin.set(d,null,{name:'Code check-in fixture room',kind:'room',capacity:8,active:true,approvalRequired:false,expectedRevision:0},randomUUID());await catalogAdmin.setGrant(d,codeRoom.id,a,{enabled:true,expectedResourceRevision:1},randomUUID());
+ const stampNow=Date.now(),codeEvent=await s.createEvent(a,own2.id,{title:'Code check-in fixture',time:{allDay:false,zone:'Asia/Bangkok',startsAt:new Date(stampNow-30000).toISOString(),endsAt:new Date(stampNow+1800000).toISOString()}},randomUUID());
+ const codeBooking=await s.resources.reserve(a,codeEvent.id,{resourceId:codeRoom.id,expectedEventRevision:1},randomUUID()),codeOp=randomUUID(),codeInput={expectedRevision:1,confirm:true};
+ await rejects(s.resources.issueCheckInChallenge(f,codeBooking.id,codeInput,randomUUID()),404);
+ const code=await s.resources.issueCheckInChallenge(a,codeBooking.id,codeInput,codeOp);assert.deepEqual(await s.resources.issueCheckInChallenge(a,codeBooking.id,codeInput,codeOp),code);
+ assert.equal((await pool.query("SELECT expires_at<=issued_at+interval '5 minutes' AS valid FROM dice_calendar.resource_checkin_challenges WHERE id=$1",[code.challengeId])).rows[0].valid,true);await rejects(s.resources.checkIn(a,codeBooking.id,{expectedRevision:1,challengeId:randomUUID()},randomUUID()),409);
+ const redeemOp=randomUUID(),redeemed=await s.resources.checkIn(a,codeBooking.id,{expectedRevision:1,challengeId:code.challengeId},redeemOp);
+ assert.deepEqual(await s.resources.checkIn(a,codeBooking.id,{expectedRevision:1,challengeId:code.challengeId},redeemOp),redeemed);await rejects(s.resources.checkIn(a,codeBooking.id,{expectedRevision:1,challengeId:code.challengeId},randomUUID()),409);
+ assert.ok((await pool.query('SELECT consumed_at FROM dice_calendar.resource_checkin_challenges WHERE id=$1',[code.challengeId])).rows[0].consumed_at);
+ await assert.rejects(rolePool.query('DELETE FROM dice_calendar.resource_checkin_challenges'),{code:'42501'});
+ pass('I-W2-15 expiring actor-bound booking check-in code, current ACL, single use, transactional replay');
+
+
+
 
 
 
