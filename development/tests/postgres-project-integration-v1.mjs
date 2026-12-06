@@ -7,6 +7,9 @@ import {readFile} from 'node:fs/promises';
 import {promisify} from 'node:util';
 import {createPostgresTasks} from '../services/tasks/postgres-tasks.mjs';
 import {createApprovedWorkAssessor} from '../services/decision-engine/approved-assessor.mjs';
+import {createCommonProjectAssessment} from '../services/decision-engine/common-ai-bridge.mjs';
+import {createAiBudget} from '../services/ai/budget.mjs';
+import {createDoulDraftProvider} from '../services/decision-engine/draft-provider.mjs';
 import {projectDecisionRoute} from '../services/decision-engine/project-decision-routes.mjs';
 import {withDecisionBrowser} from './browser-project-decision-fixture.mjs';
 import {createProjectWorkProvider} from '../services/decision-engine/project-work-provider.mjs';
@@ -14,7 +17,7 @@ import {createProjectDecisionService} from '../services/decision-engine/project-
 import {createProjectSourceLoader} from '../services/decision-engine/project-source-adapters.mjs';
 import {assertProjectAccess,createProjectRegistry} from '../services/projects/registry.mjs';
 import {createProjectService} from '../services/projects/overview.mjs';
-import {createPostgresCalendar} from '../services/calendar/postgres-calendar.mjs';
+import {createPostgresCalendar,loadEvent} from '../services/calendar/postgres-calendar.mjs';
 import {createCalendarProjectLinks,calendarProjectRoute} from '../services/calendar/project-links.mjs';
 import {createTaskMilestoneProjection,taskMilestoneRoute} from '../services/calendar/task-milestones.mjs';
 import {calendarRoute} from '../services/calendar/routes.mjs';
@@ -22,6 +25,7 @@ import {withModuleBrowser as withCalendarBrowser} from './browser-calendar-fixtu
 import {createPostgresMail} from '../services/mail/postgres-mail.mjs';
 import {createAttachmentCipher} from '../services/mail/attachment-crypto.mjs';
 import {createMailProjectLinks,mailProjectRoute} from '../services/mail/project-links.mjs';
+import {createMailCalendarHandoffs,mailCalendarHandoffRoute} from '../services/mail/calendar-handoffs.mjs';
 const {Pool}=createRequire(import.meta.url)('pg'),run=promisify(execFile);
 const name='dice-project-qa-'+randomBytes(6).toString('hex'),password=randomBytes(24).toString('hex');
 const a='fixture-owner',b='fixture-member',outsider='fixture-outsider',admin='fixture-admin',c='fixture-colleague';
@@ -47,10 +51,12 @@ try{
  await schema('project-decision-schema-v1');await schema('project-decision-runtime-grants');await schema('project-work-advisories-v1');await schema('project-reviewed-task-handoff-v1');
  await schema('tasks-runtime-grants');
  await schema('calendar-event-checkin-v1');await schema('phase2-core-card-read-grants-v1');
+ await schema('ai-schema-v1');
  // Existing shared runtime capabilities needed for FOR SHARE and stream invalidation.
  // Fixture-only grants; not a change to production role privileges.
  await q('GRANT USAGE ON SCHEMA public TO dice_runtime;GRANT SELECT ON ALL TABLES IN SCHEMA public TO dice_runtime;GRANT UPDATE(enabled) ON public.employee_profiles TO dice_runtime;GRANT UPDATE(id) ON public.rooms,public.users TO dice_runtime;GRANT UPDATE(user_id) ON public.members TO dice_runtime;GRANT UPDATE(epoch) ON public.member_epochs TO dice_runtime;GRANT INSERT,UPDATE ON public.dice_core_stream TO dice_runtime');
  for(const m of ['calendar','mail'])await external(m,m+'-project-links-grants');
+ await schema('mail-calendar-handoffs-v1');
  runtimePool=new Pool({host:'127.0.0.1',port:Number(port.split(':')[1]),database:'dice_project_fixture',user:'dice_runtime',password:runtimePassword,max:5,connectionTimeoutMillis:2000});runtimePool.on('error',()=>{});
  assert.equal((await runtimePool.query('SELECT current_user AS u')).rows[0].u,'dice_runtime');
  for(const [id,role] of [[a,'member'],[b,'member'],[c,'member'],[outsider,'member'],[admin,'super_admin']]){await q('INSERT INTO public.users(id,name) VALUES($1,$1)',[id]);await q('INSERT INTO public.employee_profiles(user_id,role) VALUES($1,$2)',[id,role])}
@@ -341,9 +347,20 @@ try{
  const handoffRun=await roleEngine.propose(a,{module:'mail',object_id:attached.id,revision:1},op());
  await roleEngine.review(a,handoffRun.id,{expected_revision:1,outcome:'selected',selected_projects:[{project_id:P,project_revision:pRev}]},op());
  const mockClient={responses:{create:async body=>({status:'completed',model:'fixture-approved-responses',output_text:JSON.stringify({answers:assessment.answers})})}};
- const governedProvider=createProjectWorkProvider({service:roleEngine,authorize:async()=>true,assess:createApprovedWorkAssessor({client:mockClient,model:'fixture-approved-responses',reserve:async()=>true})});
+ const budget=createAiBudget(runtimePool,{dailyCalls:2,monthlyCalls:2,clock:()=>new Date('2026-12-06T02:00:00Z')});
+ assert.equal(await budget.ready(),true);
+ const draftProvider=createDoulDraftProvider({client:{responses:{create:async body=>{assert.equal(body.store,false);return {status:'completed',output_text:'{"drafts":[],"operations":[]}',usage:{input_tokens:4,output_tokens:2}}}}},model:'fixture-draft',reserve:budget.reserve,record:budget.record});
+ await draftProvider({text:'Synthetic manual note',language:'en',now:'2026-12-06T09:00:00+07:00',categories:[]});
+ const governedProvider=createCommonProjectAssessment({service:roleEngine,client:mockClient,budget,model:'fixture-approved-responses',approveSourceTransfer:async({actor,source})=>actor===a&&source.module==='mail'});
+
  const hAdvisory=await projectDecisionRoute(roleEngine,{actor:a,method:'POST',url:new URL('http://localhost/api/phase2/v1/project-decisions/'+handoffRun.id+'/assess'),body:async()=>({decisionRevision:2,projectId:P,language:'en',confirmProvider:true}),idempotencyKey:op()},{provider:governedProvider});
  assert.equal(hAdvisory.assessment_model,'fixture-approved-responses');
+ assert.equal((await budget.status()).reserved.daily,2);
+ assert.equal((await budget.status()).usage.find(x=>x.kind==='responses').received,2);
+ assert.equal(await budget.reserve({kind:'decisions'}),false);
+ await rejects(governedProvider.propose({actor:a,decisionId:handoffRun.id,decisionRevision:2,projectId:P,language:'en',now:new Date().toISOString(),operationId:op()}),429);
+ pass('DP12 common A-H budget shared by manual draft and project assessment; quota blocks further calls');
+
  const nativeTasks=createPostgresTasks(runtimePool),due=new Date(Date.now()+86400000).toISOString();
  const handoffPayload={title:'Manually confirmed work',category:p1.category_id,task_type:'action',due,decisionRevision:2,confirm:true,acknowledgeExisting:true};
  await rejects(roleEngine.createConfirmedTask(a,hAdvisory.id,{...handoffPayload,confirm:false},op(),nativeTasks),400);
@@ -389,28 +406,55 @@ try{
  assert.equal((await dispatch(a,'/calendar/events/'+e.id+'/projects')).links.length,via.links.length);
  pass('H01 integrated route dispatch, fail-closed session and operation boundary, native source ACL');
 
- // Full synthetic Phase 2 database backup/restore, in this fixture only.
+ // Atomic Mail -> Calendar handoff with the common restricted transaction role.
+ const eventProject=await registry.createProject(admin,{code:'HANDOFF-QA',name:'Handoff fixture',members:[a,b]});
+ const hp=eventProject.project_id;
+ const ownedCalendar=await cal.createCalendar(a,{name:'Handoff calendar',kind:'project',projectId:hp,zone:'Asia/Bangkok'},op());
+ const hmail=await mail.ingestFixture(mb,{...mailData,remoteMessageId:'handoff-calendar-qa',subject:'Source for manually reviewed event'});
+ const handoffLink=await mi.setLink(a,hmail.id,hp,{active:true,expected_revision:0,source_version:1,reason:'Fixture explicit relation'},op());
+ const runtimeCalendar=createPostgresCalendar(runtimePool),runtimeMailLinks=createMailProjectLinks(runtimePool,{assertProjectAccess,assertMailSharePolicy:async(c,x)=>{if(denyPolicy.has(x.actor))throw Object.assign(Error('Fixture policy deny'),{status:403})}});
+ const handoffs=createMailCalendarHandoffs(runtimePool,{calendar:runtimeCalendar,mailLinks:runtimeMailLinks,assertProjectAccess,authorizeEventSource:async(c,actor,id)=>{const x=await loadEvent(c,id,actor);if(!x.detail)throw Object.assign(Error('Not found'),{status:404})}});
+ const eventInput={confirm:true,source_version:1,project_revision:1,relation_revision:handoffLink.revision,calendar_id:ownedCalendar.id,title:'User-entered private deadline',time};
+ const route=(actor,data,key)=>mailCalendarHandoffRoute(handoffs,{actor,method:'POST',url:new URL('http://localhost/api/phase2/v1/mail/messages/'+hmail.id+'/projects/'+hp+'/calendar-events'),body:async()=>data,idempotencyKey:key});
+ await rejects(route(a,{...eventInput,confirm:false},op()),400);
+ await rejects(route(a,{...eventInput,project_revision:2},op()),409);
+ await rejects(route(a,{...eventInput,calendar_id:personal.id},op()),409);
+ await rejects(route(b,eventInput,op()),404);
+ const eventOp=op(),createdEvent=await route(a,eventInput,eventOp);
+ assert.equal((await route(a,eventInput,eventOp)).id,createdEvent.id);
+ await rejects(route(a,{...eventInput,title:'Changed input'},eventOp),409);
+ assert.equal((await cal.getEvent(a,createdEvent.id)).visibility,'private');
+ assert.equal((await cal.getEvent(a,createdEvent.id)).description,'');
+ await rejects(cal.getEvent(b,createdEvent.id),404);
+ assert.deepEqual((await handoffs.get(a,createdEvent.id)).source,{module:'mail',object_id:hmail.id,revision:1});
+ await rejects(handoffs.get(b,createdEvent.id),404);
+ denyPolicy.add(a);await rejects(handoffs.get(a,createdEvent.id),403);await rejects(route(a,eventInput,eventOp),403);denyPolicy.delete(a);
+ await mi.setLink(a,hmail.id,hp,{active:false,expected_revision:1,reason:'Explicit unlink'},op());
+ await rejects(handoffs.get(a,createdEvent.id),404);await rejects(route(a,eventInput,eventOp),404);
+ assert.equal((await cal.getEvent(a,createdEvent.id)).title,eventInput.title);
+ assert.equal((await one('SELECT count(*)::int n FROM dice_mail.calendar_handoffs')).n,1);
+ await assert.rejects(runtimePool.query('DELETE FROM dice_mail.calendar_handoffs'),{code:'42501'});
+ pass('K11 Mail -> Calendar atomic private event, exact source/relation/project revision, replay, native ACL, revocation and immutable provenance');
+ // Verify the actual combined fixture archive, including the new typed handoff
+ // and shared AI budget, not just the former baseline schema.
  assert.match(name,/^dice-project-qa-[a-f0-9]{12}$/);
- const sourceDb=(await one('SELECT current_database() AS n')).n;
- assert.equal(sourceDb,'dice_project_fixture');
  const restoredName='dice_project_restore_fixture',archive='/tmp/dice-project-restore-fixture.pgdump';
- const tables=async db=>(await db.query("SELECT schemaname,tablename FROM pg_tables WHERE schemaname='public' OR schemaname LIKE 'dice_%' ORDER BY schemaname,tablename")).rows;
- const digest=async(db,t)=>{
-  const quote=x=>'"'+x.replaceAll('"','""')+'"';
-  const qualified=quote(t.schemaname)+'.'+quote(t.tablename);
-  const rows=(await db.query('SELECT to_jsonb(t)::text AS row FROM '+qualified+' t ORDER BY to_jsonb(t)::text COLLATE "C"')).rows;
-  return {count:rows.length,sha256:createHash('sha256').update(JSON.stringify(rows.map(x=>x.row))).digest('hex')}
- };
- const list=await tables(pool),before=[];
- for(const t of list)before.push(await digest(pool,t));
- await run('docker',['exec',name,'pg_dump','-U','postgres','-d',sourceDb,'-Fc','-f',archive],{timeout:30000});
+ const tableList=async db=>(await db.query("SELECT schemaname,tablename FROM pg_tables WHERE schemaname='public' OR schemaname LIKE 'dice_%' ORDER BY schemaname,tablename")).rows;
+ const digest=async(db,t)=>{const quoted=x=>'"'+x.replaceAll('"','""')+'"';const rows=(await db.query('SELECT to_jsonb(t)::text AS row FROM '+quoted(t.schemaname)+'.'+quoted(t.tablename)+' t ORDER BY to_jsonb(t)::text COLLATE "C"')).rows;return [rows.length,createHash('sha256').update(JSON.stringify(rows.map(r=>r.row))).digest('hex')]};
+ const tables=await tableList(pool),before=[];for(const t of tables)before.push(await digest(pool,t));
+ await run('docker',['exec',name,'pg_dump','-U','postgres','-d','dice_project_fixture','-Fc','-f',archive],{timeout:30000});
  await run('docker',['exec',name,'createdb','-U','postgres',restoredName],{timeout:10000});
  await run('docker',['exec',name,'pg_restore','-U','postgres','-d',restoredName,'--exit-on-error',archive],{timeout:40000});
  const restored=new Pool({host:'127.0.0.1',port:Number(port.split(':')[1]),database:restoredName,user:'postgres',password,max:2,connectionTimeoutMillis:2000});
  const restoredRuntime=new Pool({host:'127.0.0.1',port:Number(port.split(':')[1]),database:restoredName,user:'dice_runtime',password:runtimePassword,max:2,connectionTimeoutMillis:2000});
  try{
-  assert.deepEqual(await tables(restored),list);
-  for(const [i,t] of list.entries())assert.deepEqual(await digest(restored,t),before[i],t.schemaname+'.'+t.tablename);
+  assert.deepEqual(await tableList(restored),tables);
+  for(const [i,t] of tables.entries())assert.deepEqual(await digest(restored,t),before[i],t.schemaname+'.'+t.tablename);
+  assert.equal((await createPostgresTasks(restoredRuntime).detail(a,createdTask.created_task_id)).task.title,handoffPayload.title);
+  assert.equal((await createPostgresCalendar(restoredRuntime).getEvent(a,createdEvent.id)).title,eventInput.title);
+  await rejects(createPostgresCalendar(restoredRuntime).getEvent(b,createdEvent.id),404);
+  assert.equal((await createAiBudget(restoredRuntime,{dailyCalls:2,monthlyCalls:2,clock:()=>new Date('2026-12-06T02:00:00Z')}).status()).reserved.daily,2);
+  await assert.rejects(restoredRuntime.query('DELETE FROM dice_mail.calendar_handoffs'),{code:'42501'});
   const recoveredTasks=createPostgresTasks(restoredRuntime),recoveredMail=createPostgresMail(restored,{attachmentCipher});
   assert.equal(await recoveredTasks.ready(),true);
   assert.equal((await recoveredTasks.detail(a,createdTask.created_task_id)).task.title,handoffPayload.title);
@@ -422,7 +466,7 @@ try{
   await assert.rejects(restored.query("DELETE FROM dice_calendar.event_versions"),{code:'23514'});
   const priv=await restoredRuntime.query("SELECT has_column_privilege(current_user,'dice_mail.chat_card_refs','kind','SELECT') AS marker,has_column_privilege(current_user,'dice_mail.chat_card_refs','source_ref','SELECT') AS source");
   assert.deepEqual(priv.rows[0],{marker:true,source:false});
-  pass('R01 restored '+list.length+' tables with exact SHA256 row digests; native Task ACL, shared attachment decryption, immutable history and restricted card grants');
+  pass('R02 combined restore '+tables.length+' tables exact row SHA256, new handoff, AI budget and native ACL');
  }finally{await restoredRuntime.end();await restored.end()}
  console.log('PROJECT_INTEGRATION_FIXTURE_OK')
 }finally{if(runtimePool)await runtimePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}
