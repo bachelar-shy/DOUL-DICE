@@ -25,21 +25,32 @@ const packetLabels={
  ko:{packets:'발행 후보',preparePacket:'후보 패키지 구성',packetDetails:'후보 상세',referencesCurrent:'현재 참조 유효',referencesStale:'참조 변경됨',correspondence:'대외 문서 보고 이력',reportedEvent:'보고 유형',reported_sent:'발행 보고',reported_received:'수신 보고',reported_accepted:'수락 보고',reported_rejected:'반려 보고',recordReport:'원본 연결 보고 등록',reportNotice:'보고 기록입니다. 메일 원본을 연결하되 실제 발행·수신·계약상 승인을 독립적으로 확인한 것은 아닙니다.',sourceMessage:'원본 메일',manifestHash:'패키지 해시',selectDeliverables:'현재 내부 검토된 성과품 선택'},
  vi:{packets:'Bộ hồ sơ dự kiến phát hành',preparePacket:'Tạo bộ hồ sơ dự kiến',packetDetails:'Chi tiết bộ hồ sơ',referencesCurrent:'Tham chiếu còn hiệu lực',referencesStale:'Tham chiếu đã thay đổi',correspondence:'Báo cáo trao đổi',reportedEvent:'Sự kiện báo cáo',reported_sent:'Báo cáo đã gửi',reported_received:'Báo cáo đã nhận',reported_accepted:'Báo cáo đã chấp nhận',reported_rejected:'Báo cáo từ chối',recordReport:'Ghi báo cáo có nguồn',reportNotice:'Chỉ là báo cáo liên kết thư; chưa xác minh độc lập việc gửi, nhận hoặc chấp thuận hợp đồng.',sourceMessage:'Thư nguồn',manifestHash:'Mã băm bộ hồ sơ',selectDeliverables:'Chọn hồ sơ đã xem xét nội bộ hiện tại'}
 };
+const v8Labels={
+ en:{financeLedger:'Reported finance ledger',ledgerNotice:'Reported amounts only. No verified certification, accounting posting, invoice issuance or payment approval.',backContracts:'Back to contracts',addFinanceReport:'Add reported record',referenceCode:'Reference code',recordKind:'Record type',evidenceLocator:'Evidence locator',periodStart:'Period start',periodEnd:'Period end (exclusive)',parentRecord:'Related record',secondRecord:'Second related record',totalReported:'Reported totals',claim:'Claim',certification:'Certification report',invoice:'Invoice report',credit:'Credit report',cash:'Receipt/payment report',finance_allocation:'Settlement allocation',allocation_reversal:'Allocation reversal',advance:'Advance report',advance_recovery:'Advance recovery',retention_hold:'Retention held',retention_release:'Retention released',deduction:'Other deduction',claimed:'Claimed',certified:'Reported certified',uncertified:'Uncertified',advance_reported:'Advance reported',advance_unrecovered:'Advance remaining',retention_balance:'Retention balance',deductions:'Deductions',net_due:'Reported net due',invoice_reported:'Invoices reported',credit_reported:'Credits reported',net_invoiced:'Net invoiced',cash_reported:'Cash reported',total_reported_cash:'Cash including advances',allocated:'Allocated',invoice_outstanding:'Outstanding invoice',unallocated_cash:'Unallocated cash',unbilled_due:'Unbilled due',contract_remaining:'Contract balance',workforce:'Cross-project workload',workforceNotice:'Self-declared capacity and leave; active project allocations only. Not HR approval or utilization.',ownWorkforce:'My workload',grantedWorkforce:'Granted workforce scope',capacityMinutes:'Capacity (minutes)',leaveMinutes:'Leave (minutes)',plannedMinutes:'Allocated (minutes)',workforceEdit:'Edit own capacity and leave',ownAllocations:'My project allocations',openNative:'Open original record'},
+ ko:{financeLedger:'재무 보고 원장',ledgerNotice:'보고된 금액만 표시합니다. 실제 기성 인증·회계 전표·세금계산서 발행·지급 승인은 지원하지 않습니다.',backContracts:'계약 목록',addFinanceReport:'재무 기록 등록',referenceCode:'참조번호',recordKind:'기록 유형',evidenceLocator:'근거 위치',periodStart:'기간 시작',periodEnd:'기간 종료(미포함)',parentRecord:'관련 기록',secondRecord:'두 번째 관련 기록',totalReported:'보고 금액 집계',claim:'기성 청구',certification:'기성 인정 보고',invoice:'청구서 보고',credit:'차감전표 보고',cash:'입금·지급 보고',finance_allocation:'정산 배분',allocation_reversal:'정산 취소',advance:'선급금 보고',advance_recovery:'선급금 회수',retention_hold:'유보금 설정',retention_release:'유보금 해제',deduction:'기타 공제',claimed:'청구액',certified:'인정 보고액',uncertified:'미인정액',advance_reported:'선급금',advance_unrecovered:'선급금 잔액',retention_balance:'유보금 잔액',deductions:'공제액',net_due:'보고 정산대상액',invoice_reported:'청구서 보고액',credit_reported:'차감전표',net_invoiced:'순청구액',cash_reported:'입출금 보고액',total_reported_cash:'선급금 포함 입출금',allocated:'정산 배분액',invoice_outstanding:'미결제 청구액',unallocated_cash:'미배분 입출금',unbilled_due:'미청구액',contract_remaining:'계약 잔액',workforce:'복수 프로젝트 인력 배치',workforceNotice:'본인 신고 가용시간·휴가와 활성 프로젝트 배치만 집계합니다. 인사 승인이나 가동률이 아닙니다.',ownWorkforce:'내 배치 현황',grantedWorkforce:'별도 권한 인력 현황',capacityMinutes:'기준시간(분)',leaveMinutes:'휴가(분)',plannedMinutes:'배치시간(분)',workforceEdit:'내 기준시간·휴가 수정',ownAllocations:'내 프로젝트별 배치',openNative:'원본 기록 열기'},
+ vi:{financeLedger:'Sổ báo cáo tài chính',ledgerNotice:'Chỉ là số liệu báo cáo. Không xác nhận nghiệm thu, ghi sổ kế toán, phát hành hóa đơn hoặc duyệt thanh toán.',backContracts:'Danh sách hợp đồng',addFinanceReport:'Thêm báo cáo',referenceCode:'Mã tham chiếu',recordKind:'Loại bản ghi',evidenceLocator:'Vị trí bằng chứng',periodStart:'Bắt đầu kỳ',periodEnd:'Kết thúc kỳ (không gồm)',parentRecord:'Bản ghi liên quan',secondRecord:'Bản ghi liên quan thứ hai',totalReported:'Tổng số đã báo cáo',claim:'Đề nghị thanh toán',certification:'Báo cáo xác nhận',invoice:'Báo cáo hóa đơn',credit:'Báo cáo giảm trừ',cash:'Báo cáo thu chi',finance_allocation:'Phân bổ thanh toán',allocation_reversal:'Đảo phân bổ',advance:'Báo cáo tạm ứng',advance_recovery:'Thu hồi tạm ứng',retention_hold:'Giữ lại',retention_release:'Giải tỏa giữ lại',deduction:'Khấu trừ khác',claimed:'Đã đề nghị',certified:'Đã báo cáo xác nhận',uncertified:'Chưa xác nhận',advance_reported:'Tạm ứng',advance_unrecovered:'Tạm ứng còn lại',retention_balance:'Số dư giữ lại',deductions:'Khấu trừ',net_due:'Số phải trả theo báo cáo',invoice_reported:'Hóa đơn báo cáo',credit_reported:'Giảm trừ báo cáo',net_invoiced:'Hóa đơn ròng',cash_reported:'Thu chi báo cáo',total_reported_cash:'Thu chi gồm tạm ứng',allocated:'Đã phân bổ',invoice_outstanding:'Hóa đơn chưa thanh toán',unallocated_cash:'Thu chi chưa phân bổ',unbilled_due:'Chưa lập hóa đơn',contract_remaining:'Số dư hợp đồng',workforce:'Phân bổ nhiều dự án',workforceNotice:'Thời gian và nghỉ phép tự khai báo, chỉ gồm dự án hoạt động. Không phải duyệt nhân sự hay tỷ lệ sử dụng.',ownWorkforce:'Phân bổ của tôi',grantedWorkforce:'Nhân sự được cấp quyền',capacityMinutes:'Năng lực (phút)',leaveMinutes:'Nghỉ (phút)',plannedMinutes:'Phân bổ (phút)',workforceEdit:'Sửa thời gian và nghỉ của tôi',ownAllocations:'Phân bổ theo dự án của tôi',openNative:'Mở bản ghi gốc'}
+};
+const meetingV8Labels={
+ en:{meetingLinks:'Meeting links',meetingLinkNotice:'Only meetings you host and can currently access. Linking does not share the original meeting.',linkMeeting:'Link meeting',unlinkMeeting:'Unlink meeting',refreshMeeting:'Refresh meeting link',linkCurrent:'Current',linkStale:'Needs refresh',notLinked:'Not linked'},
+ ko:{meetingLinks:'회의 연결 관리',meetingLinkNotice:'현재 접근 가능한 본인 주최 회의만 연결합니다. 연결은 원본 회의 공유 권한을 부여하지 않습니다.',linkMeeting:'회의 연결',unlinkMeeting:'회의 연결 해제',refreshMeeting:'회의 연결 갱신',linkCurrent:'유효',linkStale:'갱신 필요',notLinked:'미연결'},
+ vi:{meetingLinks:'Liên kết cuộc họp',meetingLinkNotice:'Chỉ các cuộc họp do bạn chủ trì và hiện có quyền truy cập. Liên kết không chia sẻ cuộc họp gốc.',linkMeeting:'Liên kết cuộc họp',unlinkMeeting:'Hủy liên kết',refreshMeeting:'Làm mới liên kết',linkCurrent:'Hiện tại',linkStale:'Cần làm mới',notLinked:'Chưa liên kết'}
+};
+const reportParents={claim:[],certification:['claim'],invoice:['certification'],credit:['invoice'],cash:[],allocation:['invoice','cash'],allocation_reversal:['allocation'],advance:[],advance_recovery:['certification','advance'],retention_hold:['certification'],retention_release:['certification','retention_hold'],deduction:['certification']};
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=String(text);return n};
 const button=(label,fn)=>{const b=el('button',label);b.type='button';b.addEventListener('click',fn);return b};
 const option=(id,label)=>{const o=el('option',label);o.value=id;return o};
 const input=(type,value='',max)=>{const x=el('input');x.type=type;x.value=value;if(max)x.maxLength=max;return x};
 const select=items=>{const x=el('select');for(const [id,label] of items)x.append(option(id,label));return x};
 const nextDate=(date,days)=>{const d=new Date(date+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10)};
-export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',enableFinanceDrafts=false,enableCorrespondence=false}={}){
+export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',enableFinanceDrafts=false,enableCorrespondence=false,enableFinanceReports=false,enableWorkforce=false,enableMeetingLinks=false,openNativeSource=null}={}){
  if(typeof api!=='function'||typeof actorId!=='string'||!actorId||typeof localDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(localDate))throw TypeError('Authenticated host and local date required');
- const t={...(dictionary[locale]||dictionary.en),...(extra[locale]||extra.en),...(planningLabels[locale]||planningLabels.en),...(extension[locale]||extension.en),...(packetLabels[locale]||packetLabels.en)};let disposed=false,generation=0,project=null,tab='plan',day=localDate,projects=[],dialog=null;
+ const t={...(dictionary[locale]||dictionary.en),...(extra[locale]||extra.en),...(planningLabels[locale]||planningLabels.en),...(extension[locale]||extension.en),...(packetLabels[locale]||packetLabels.en),...(v8Labels[locale]||v8Labels.en),...(meetingV8Labels[locale]||meetingV8Labels.en)};let disposed=false,generation=0,project=null,tab='plan',day=localDate,projects=[],dialog=null,selectedLedger=null,workforceScope='own';
  const txt=v=>t[v]??v??'—',path=(p,s)=>'/api/projects/'+encodeURIComponent(p.id)+'/execution/'+s;
  root.classList.add('dice-execution');const top=el('header'),heading=el('h2',t.title),chooser=select([]),nav=el('nav'),notice=el('p'),panel=el('section');
  chooser.setAttribute('aria-label',t.project);notice.setAttribute('role','status');panel.setAttribute('aria-label',t.title);
  top.append(heading,chooser,button(t.refresh,()=>{void loadProjects()}));root.replaceChildren(top,nav,notice,panel);
- const tabs=['dashboard','profile','plan','reference','deliverables','packets','issues','people','weekly','sources',...(enableFinanceDrafts===true?['financeDrafts']:[])];
- const switchTab=k=>{if(tab!==k){tab=k;void render()}};
+ const tabs=['dashboard','profile','plan','reference','deliverables','packets','issues','people','weekly',...(enableWorkforce===true?['workforce']:[]),'sources',...(enableMeetingLinks===true?['meetingLinks']:[]),...(enableFinanceDrafts===true?['financeDrafts']:[])];
+ const switchTab=k=>{if(tab!==k){selectedLedger=null;tab=k;void render()}};
  const navButtons={};for(const k of tabs){const b=button(t[k],()=>switchTab(k));navButtons[k]=b;nav.append(b)}
  function closeDialog(){if(dialog){dialog.close();dialog.remove();dialog=null}}
  const writable=()=>project&&!project.archived_at,manager=()=>writable()&&project.role==='manager';
@@ -157,6 +168,14 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',
 
  }
  function editAvailability(x){formDialog(t.availabilityEdit,f=>{const minutes=field(f,t.availableMinutes,input('number',x.available_minutes??''));minutes.min='0';minutes.max='1440';minutes.step='1';return {minutes}},(v,p,key)=>api('POST',path(p,'availability'),{work_date:x.date,expected_revision:x.availability_revision,available_minutes:v.minutes.value===''?null:Number(v.minutes.value)},{idempotencyKey:key}))}
+ function changeMeetingLink(x,active){
+  const title=active?(x.active?t.refreshMeeting:t.linkMeeting):t.unlinkMeeting;
+  formDialog(title,f=>{f.append(el('p',x.title),el('p',t.meetingLinkNotice));return {reason:field(f,t.reason,input('text','',500),true)}},(a,p,key)=>api('PATCH',path(p,'meeting-links/'+x.meeting_id),{expected_revision:x.revision,active,source_version:x.source_version,reason:a.reason.value},{idempotencyKey:key}))
+ }
+ async function meetingLinks(){
+  panel.append(el('p',t.meetingLinkNotice));
+  await listSection(panel,t.meetingLinks,'meeting-links/candidates',[t.name,t.sourceVersion,t.state,t.edit],x=>{const actions=el('div');actions.className='execution-actions';if(writable()){if(!x.current)actions.append(button(x.active?t.refreshMeeting:t.linkMeeting,()=>changeMeetingLink(x,true)));if(x.active)actions.append(button(t.unlinkMeeting,()=>changeMeetingLink(x,false)))}return [x.title,x.source_version,x.current?t.linkCurrent:x.active?t.linkStale:t.notLinked,actions]})
+ }
  async function sources(){
   const p=project,g=generation;panel.append(el('p',t.nativeNotice));const endpoint='/api/projects/'+encodeURIComponent(p.id)+'/overview';
   const first=await api('GET',endpoint+'?limit=20');if(disposed||g!==generation)return;
@@ -164,10 +183,47 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',
   for(const key of ['tasks','rooms','messages','calendar','mail','meetings']){
    const {box}=section(panel,t[key]),content=el('div'),footer=el('div');box.append(content,footer);
    let sectionData=first.sections[key],items=[];
-   function draw(data){content.replaceChildren();footer.replaceChildren();if(!data?.available){content.append(el('p',t.unavailable));return}items=data.items;if(items.length)table(content,[t.name,t.sourceVersion],items.map(x=>[x.title??x.object_id,x.source_version??x.source_revision??x.revision]));else content.append(el('p',t.empty));
+   function draw(data){content.replaceChildren();footer.replaceChildren();if(!data?.available){content.append(el('p',t.unavailable));return}items=data.items;if(items.length)table(content,[t.name,t.sourceVersion,...(typeof openNativeSource==='function'?[t.openNative]:[])],items.map(x=>[x.title??x.object_id,x.source_version??x.source_revision??x.revision,...(typeof openNativeSource==='function'?[button(t.openNative,async()=>{try{await openNativeSource({project_id:p.id,section:key,module:x.module,object_id:x.object_id,relation_id:x.relation_id??null,revision:x.revision,source_version:x.source_version??x.source_revision??x.revision})}catch(e){if(g===generation)notice.textContent=t.unavailable}})]:[])]));else content.append(el('p',t.empty));
     if(data.limited||data.next_cursor)footer.append(el('small',t.partial));if(data.next_cursor){const more=button(t.more,async()=>{more.disabled=true;content.replaceChildren(el('p',t.loading));try{const r=await api('GET',endpoint+'?limit=20&'+key+'_after='+encodeURIComponent(data.next_cursor));if(disposed||g!==generation)return;if(r.contract_version!==1||r.project?.id!==p.id)throw Error('Source contract mismatch');draw(r.sections[key])}catch(e){if(g===generation){content.replaceChildren(el('p',t.unavailable));footer.replaceChildren()}}});footer.append(more)}
    }draw(sectionData)
   }
+ }
+ function financeReportEditor(contract,version,records){
+  formDialog(t.addFinanceReport,f=>{
+   f.append(el('p',t.ledgerNotice));
+   const kind=field(f,t.recordKind,select(Object.keys(reportParents).map(k=>[k,k==='allocation'?t.finance_allocation:t[k]])),true);
+   const ref=field(f,t.referenceCode,input('text','',120),true),date=field(f,t.date,input('date',localDate),true),due=field(f,t.due,input('date')),start=field(f,t.periodStart,input('date')),end=field(f,t.periodEnd,input('date')),amount=field(f,t.amountMinor,input('text','',30),true);
+   const parent=field(f,t.parentRecord,select([])),second=field(f,t.secondRecord,select([]));
+   const hash=field(f,t.sourceHash,input('text','',64),true),locator=field(f,t.evidenceLocator,input('text','',240),true);
+   function refresh(){
+    const expected=reportParents[kind.value];
+    for(const [i,node] of [parent,second].entries()){node.replaceChildren(option('',t.none),...records.filter(r=>r.event_kind===expected[i]).map(r=>option(r.id,r.reference_code+' / '+r.amount_minor)));node.disabled=!expected[i];node.required=!!expected[i];node.parentElement.hidden=!expected[i]}
+    for(const node of [start,end]){node.disabled=kind.value!=='claim';node.parentElement.hidden=node.disabled}
+   }
+   kind.addEventListener('change',refresh);refresh();return {kind,ref,date,due,start,end,amount,parent,second,hash,locator}
+  },(v,p,key)=>api('POST',path(p,'contract-drafts/'+contract+'/reports'),{contract_revision:version,event_kind:v.kind.value,reference_code:v.ref.value,event_date:v.date.value,due_date:v.due.value||null,period_start:v.start.disabled?null:v.start.value||null,period_end_exclusive:v.end.disabled?null:v.end.value||null,amount_minor:v.amount.value,parent_id:v.parent.disabled?null:v.parent.value||null,second_parent_id:v.second.disabled?null:v.second.value||null,evidence_sha256:v.hash.value,evidence_locator:v.locator.value},{idempotencyKey:key}))
+ }
+ async function financeLedger(id){
+  const p=project,g=generation,suffix='contract-drafts/'+id+'/reports';
+  panel.append(button(t.backContracts,()=>{selectedLedger=null;void render()}),el('p',t.ledgerNotice));
+  const first=await api('GET',path(p,suffix+'?limit=50'));if(disposed||g!==generation)return;
+  const summary=section(panel,t.totalReported),v=first.summary;
+  summary.box.append(el('p',[txt(v.direction),v.currency??'—',t.amountScale+': '+(v.amount_scale??'—'),txt(v.tax_basis),t.version+': '+v.contract_revision].join(' / ')));
+  table(summary.box,[t.name,t.amountMinor],Object.entries(v.amounts).map(([k,n])=>[txt(k),n]));
+  const records=section(panel,t.financeLedger),content=el('div'),footer=el('div');records.box.append(content,footer);
+  if(first.can_write)records.header.append(button(t.addFinanceReport,async()=>{try{const all=await allOptions(suffix);if(!all||disposed||g!==generation)return;financeReportEditor(id,v.contract_revision,all)}catch(e){if(g===generation)notice.textContent=t.unavailable}}));
+  function draw(r){content.replaceChildren();footer.replaceChildren();if(r.items.length)table(content,[t.recordKind,t.referenceCode,t.date,t.due,t.amountMinor,t.version,t.evidenceLocator],r.items.map(x=>[x.event_kind==='allocation'?t.finance_allocation:txt(x.event_kind),x.reference_code,x.event_date,x.due_date,x.amount_minor,x.contract_revision,x.evidence_locator]));else content.append(el('p',t.empty));
+   if(r.next_cursor)footer.append(button(t.more,async()=>{content.replaceChildren(el('p',t.loading));footer.replaceChildren();try{const next=await api('GET',path(p,suffix+'?limit=50&after='+encodeURIComponent(r.next_cursor)));if(g===generation&&!disposed)draw(next)}catch(e){if(g===generation)panel.replaceChildren(el('p',t.unavailable))}}))
+  }draw(first)
+ }
+ function workforceEditor(x){
+  formDialog(t.workforceEdit,f=>{f.append(el('p',x.date),el('p',t.workforceNotice));const cap=field(f,t.capacityMinutes,input('number',x.capacity_minutes??'')),leave=field(f,t.leaveMinutes,input('number',x.leave_minutes??''));for(const n of [cap,leave]){n.min='0';n.max='1440';n.step='1'}return {cap,leave}},(a,p,key)=>api('POST',path(p,'workforce'),{work_date:x.date,expected_revision:x.revision,capacity_minutes:a.cap.value===''?null:Number(a.cap.value),leave_minutes:a.leave.value===''?null:Number(a.leave.value)},{idempotencyKey:key}))
+ }
+ async function workforce(){
+  const p=project,g=generation,bar=el('div'),d=input('date',day),scope=select([['own',t.ownWorkforce],['granted',t.grantedWorkforce]]);bar.className='execution-actions';d.setAttribute('aria-label',t.workDate);scope.setAttribute('aria-label',t.workforce);scope.value=workforceScope;scope.addEventListener('change',()=>{workforceScope=scope.value;void render()});d.addEventListener('change',()=>{if(d.value){day=d.value;void render()}});
+  bar.append(button(t.previousWeek,()=>{day=nextDate(day,-7);void render()}),d,button(t.nextWeek,()=>{day=nextDate(day,7);void render()}),scope);panel.append(bar,el('p',t.workforceNotice));const result=await api('GET',path(p,'workforce?startDate='+encodeURIComponent(day)+'&scope='+encodeURIComponent(workforceScope)));if(disposed||g!==generation)return;
+  const rows=[];for(const person of result.items)for(const x of person.days){const detail=el('div');if(x.own_allocations)for(const a of x.own_allocations)detail.append(el('p',a.code+' / '+a.name+': '+a.minutes));rows.push([person.name,x.date,x.capacity_minutes,x.leave_minutes,x.available_minutes,x.planned_minutes,x.excess_minutes,detail,writable()&&person.person_id===actorId?button(t.edit,()=>workforceEditor(x)):null])}
+  if(rows.length)table(panel,[t.person,t.workDate,t.capacityMinutes,t.leaveMinutes,t.availableMinutes,t.plannedMinutes,t.excessMinutes,t.ownAllocations,t.edit],rows);else panel.append(el('p',t.empty))
  }
  function financeEditor(x=null){
   const v=x?.version;formDialog(x?t.editDraft:t.addDraft,f=>({
@@ -179,9 +235,10 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',
   }),(a,p,key)=>{const nullable=y=>y.trim()||null,version={expected_revision:v?.revision??0,amount_minor:nullable(a.amount.value),currency:nullable(a.currency.value),amount_scale:a.scale.value===''?null:Number(a.scale.value),tax_basis:a.tax.value||null,source_sha256:nullable(a.hash.value),clause_locator:nullable(a.clause.value),effective_date:a.date.value||null,terms_note:nullable(a.note.value),reason:a.reason.value};return api(x?'PATCH':'POST',path(p,'contract-drafts'+(x?'/'+x.id:'')),x?version:{direction:a.direction.value,counterparty_label:a.counterparty.value,contract_code:a.code.value,version},{idempotencyKey:key})})
  }
  async function financeDrafts(){
+  if(selectedLedger?.project===project.id&&enableFinanceReports===true)return financeLedger(selectedLedger.id);
   const p=project,g=generation,first=await api('GET',path(p,'contract-drafts?limit=20'));if(disposed||g!==generation)return;panel.append(el('p',t.financeNotice));
   const {box,header}=section(panel,t.financeDrafts);if(first.can_write)header.append(button(t.addDraft,()=>financeEditor()));const content=el('div'),footer=el('div');box.append(content,footer);let items=[];
-  function draw(data){content.replaceChildren();footer.replaceChildren();items=data.items;if(items.length)table(content,[t.issueType,t.contractCode,t.counterparty,t.amountMinor,t.currency,t.amountScale,t.taxBasis,t.version,t.edit],items.map(x=>[txt(x.direction),x.contract_code,x.counterparty_label,x.version.amount_minor,x.version.currency,x.version.amount_scale,txt(x.version.tax_basis),x.version.revision,data.can_write?button(t.edit,()=>financeEditor(x)):null]));else content.append(el('p',t.empty));
+  function draw(data){content.replaceChildren();footer.replaceChildren();items=data.items;if(items.length)table(content,[t.issueType,t.contractCode,t.counterparty,t.amountMinor,t.currency,t.amountScale,t.taxBasis,t.version,t.edit],items.map(x=>[txt(x.direction),x.contract_code,x.counterparty_label,x.version.amount_minor,x.version.currency,x.version.amount_scale,txt(x.version.tax_basis),x.version.revision,(()=>{const actions=el('div');actions.className='execution-actions';if(data.can_write)actions.append(button(t.edit,()=>financeEditor(x)));if(enableFinanceReports===true)actions.append(button(t.financeLedger,()=>{selectedLedger={project:p.id,id:x.id};void render()}));return actions})()]));else content.append(el('p',t.empty));
    if(data.next_cursor){const more=button(t.more,async()=>{more.disabled=true;content.replaceChildren(el('p',t.loading));try{const r=await api('GET',path(p,'contract-drafts?limit=20&after='+encodeURIComponent(data.next_cursor)));if(disposed||g!==generation)return;draw(r)}catch(e){if(g===generation){panel.replaceChildren(el('p',t.unavailable))}}});footer.append(el('small',t.partial),more)}
   }draw(first)
  }
@@ -276,13 +333,13 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',
  async function render(){
   const g=++generation;closeDialog();panel.replaceChildren();for(const k of tabs)navButtons[k].setAttribute('aria-pressed',String(tab===k));
   notice.textContent=project?.archived_at?t.archived:'';if(!project){panel.append(el('p',t.noProject));return}
-  try{await ({dashboard,profile,plan,reference,deliverables,packets,issues,people,weekly,sources,financeDrafts}[tab])()}catch(e){if(!disposed&&g===generation)panel.replaceChildren(el('p',t.unavailable))}
+  try{await ({dashboard,profile,plan,reference,deliverables,packets,issues,people,weekly,workforce,sources,meetingLinks,financeDrafts}[tab])()}catch(e){if(!disposed&&g===generation){panel.replaceChildren(el('p',t.unavailable));if(tab==='workforce'&&workforceScope!=='own')panel.append(button(t.ownWorkforce,()=>{workforceScope='own';void render()}));if(tab==='financeDrafts'&&selectedLedger)panel.append(button(t.backContracts,()=>{selectedLedger=null;void render()}))}}
  }
  async function loadProjects(){
   const g=++generation;closeDialog();panel.replaceChildren(el('p',t.loading));
   try{const r=await api('GET','/api/projects');if(disposed||g!==generation)return;projects=r.projects;const prior=project?.id;project=projects.find(x=>x.id===prior)??projects[0]??null;chooser.replaceChildren(...projects.map(x=>option(x.id,x.code+' · '+x.name)));chooser.disabled=!project;if(project)chooser.value=project.id;await render()}
   catch(e){if(!disposed&&g===generation){project=null;projects=[];chooser.replaceChildren();chooser.disabled=true;panel.replaceChildren(el('p',t.unavailable))}}
  }
- chooser.addEventListener('change',()=>{project=projects.find(x=>x.id===chooser.value)??null;void render()});
+ chooser.addEventListener('change',()=>{selectedLedger=null;workforceScope='own';project=projects.find(x=>x.id===chooser.value)??null;void render()});
  void loadProjects();return {dispose(){disposed=true;generation++;closeDialog();root.replaceChildren();root.classList.remove('dice-execution')}}
 }

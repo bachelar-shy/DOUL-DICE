@@ -3,7 +3,7 @@ import {withPgTransaction} from '../postgres-workspace.mjs';
 import {accessV4,uuid,actorId,ver,str,reason,exact,digest,invalidate,bad,missing,conflict,denied,unavailable,one,writeConflict} from './v4-common.mjs';
 export async function accessV7(c,actor,project,{write=false,manager=false}={}){
  const p=await accessV4(c,actor,project,{write,manager});
- if((await c.query('SELECT version FROM dice_project_execution.schema_version ORDER BY version')).rows.map(x=>Number(x.version)).join(',')!=='1,2,3,4,5,6,7')throw unavailable();
+ if(!['1,2,3,4,5,6,7','1,2,3,4,5,6,7,8'].includes((await c.query('SELECT version FROM dice_project_execution.schema_version ORDER BY version')).rows.map(x=>Number(x.version)).join(',')))throw unavailable();
  return p
 }
 const cols='project_id,deliverable_id,revision_id,assignment_version,reviewer_id,template_version_id,assigned_by,reason,recorded_at';

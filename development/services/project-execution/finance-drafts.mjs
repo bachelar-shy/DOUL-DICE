@@ -32,7 +32,11 @@ async function save(c,p,actor,head,id,input,op){
   if(input.expected_revision!==0)throw conflict();
   h=await one(c,'INSERT INTO dice_project_execution.contract_drafts(project_id,direction,counterparty_label,contract_code,created_by) VALUES($1,$2,$3,$4,$5) RETURNING '+hCols,[p.id,head.direction,head.counterparty_label,head.contract_code,actor])
  }else{
-  h=await header(c,p.id,id);const old=await latest(c,p.id,id);if(Number(old?.revision??0)!==input.expected_revision)throw conflict()
+  h=await header(c,p.id,id);const old=await latest(c,p.id,id);if(Number(old?.revision??0)!==input.expected_revision)throw conflict();
+  if((await one(c,"SELECT to_regclass('dice_project_execution.finance_reports') IS NOT NULL AS ready")).ready){
+   const tally=await one(c,"SELECT count(*)::int AS n,COALESCE(sum(amount_minor) FILTER(WHERE event_kind='certification'),0)::text AS certified FROM dice_project_execution.finance_reports WHERE project_id=$1 AND contract_id=$2",[p.id,id]);
+   if(tally.n&&(input.amount_minor===null||BigInt(input.amount_minor)<BigInt(tally.certified)||input.currency!==old.currency||input.amount_scale!==old.amount_scale||input.tax_basis!==old.tax_basis||!input.source_sha256||!input.clause_locator||!input.effective_date||input.effective_date<old.effective_date))throw conflict()
+  }
  }
  const v=await one(c,'INSERT INTO dice_project_execution.contract_draft_versions(project_id,contract_id,revision,amount_minor,currency,amount_scale,tax_basis,source_sha256,clause_locator,effective_date,terms_note,actor_id,reason,operation_id,request_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING '+vCols,[p.id,h.id,input.expected_revision+1,input.amount_minor,input.currency,input.amount_scale,input.tax_basis,input.source_sha256,input.clause_locator,input.effective_date,input.terms_note,actor,input.reason,op,hash]);
  // Do not notify project-wide streams or expose even the existence of a finance draft.

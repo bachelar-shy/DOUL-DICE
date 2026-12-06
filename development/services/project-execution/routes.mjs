@@ -14,9 +14,15 @@ import {createExecutionPeerReview,executionPeerReviewRoute} from './peer-review.
 import {createExecutionAvailability,executionAvailabilityRoute} from './availability.mjs';
 import {createExecutionFinanceDrafts,executionFinanceDraftRoute} from './finance-drafts.mjs';
 import {createExecutionCorrespondence,executionCorrespondenceRoute} from './correspondence.mjs';
+import {createExecutionFinanceReports,executionFinanceReportRoute} from './finance-reports.mjs';
+import {createExecutionWorkforce,executionWorkforceRoute} from './workforce.mjs';
+import {executionMeetingLinkRoute} from './meeting-links.mjs';
 import {actorId,missing,uuid,bad} from './v3-common.mjs';
-export function createExecutionRoutes(pool,{enableFinanceDrafts=false,mailEvidence=null}={}){
+export function createExecutionRoutes(pool,{enableFinanceDrafts=false,mailEvidence=null,enableWorkforce=false,meetingLinks=null}={}){
  const routes=[
+  ...(enableFinanceDrafts===true?[[/^contract-drafts\/[^/]+\/reports$/,executionFinanceReportRoute,createExecutionFinanceReports(pool)]]:[]),
+  ...(enableWorkforce===true?[[/^workforce$/,executionWorkforceRoute,createExecutionWorkforce(pool)]]:[]),
+  ...(meetingLinks?[[/^meeting-links(?:\/|$)/,executionMeetingLinkRoute,meetingLinks]]:[]),
   ...(mailEvidence?[[/^review-packets\/[^/]+\/correspondence$/,executionCorrespondenceRoute,createExecutionCorrespondence(pool,mailEvidence)]]:[]),
   [/^deliverables\/[^/]+\/revisions\/[^/]+\/peer-review$/,executionPeerReviewRoute,createExecutionPeerReview(pool)],
   [/^availability$/,executionAvailabilityRoute,createExecutionAvailability(pool)],

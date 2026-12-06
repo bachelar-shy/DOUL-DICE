@@ -8,10 +8,10 @@ import {createExecutionRoutes} from '../services/project-execution/routes.mjs';
 import {createExecutionPeople} from '../services/project-execution/people.mjs';
 // Real K services and DB, disposable loopback-only server with server-fixed fixture actor.
 // This tests the module UI, not production login, server shell, or Web Beta rollout.
-async function withExecutionBrowser(pool,actor,locale,run,{width=1280,height=800,enableFinanceDrafts=false,enableCorrespondence=false,adapters={},mailEvidence=null}={}){
- const registry=createProjectService(pool,{messengerLinks:true,adapters}),route=createExecutionRoutes(pool,{enableFinanceDrafts,mailEvidence}),errors=[];
+async function withExecutionBrowser(pool,actor,locale,run,{width=1280,height=800,enableFinanceDrafts=false,enableCorrespondence=false,enableFinanceReports=false,enableWorkforce=false,meetingLinks=null,adapters={},mailEvidence=null}={}){
+ const registry=createProjectService(pool,{messengerLinks:true,adapters}),route=createExecutionRoutes(pool,{enableFinanceDrafts,mailEvidence,enableWorkforce,meetingLinks}),errors=[];
  const [js,css,hostCss]=await Promise.all([...['workspace.js','workspace.css'].map(f=>readFile(new URL('../apps/web/project-execution/'+f,import.meta.url),'utf8')),readFile(new URL('../apps/web/v018/shell.css',import.meta.url),'utf8')]);
- const boot="import {mountExecutionWorkspace} from '/workspace.js'; const api=async(method,path,data,options)=>{const r=await fetch(path,{method,headers:method==='GET'?{}:{'Content-Type':'application/json','Idempotency-Key':options?.idempotencyKey||crypto.randomUUID()},body:method==='GET'?undefined:JSON.stringify(data)});if(!r.ok)throw Error('Rejected');return r.json()};window.execution=mountExecutionWorkspace(document.querySelector('main'),{api,..."+JSON.stringify({actorId:actor,locale,localDate:'2026-12-06',enableFinanceDrafts,enableCorrespondence})+"});";
+ const boot="import {mountExecutionWorkspace} from '/workspace.js'; const api=async(method,path,data,options)=>{const r=await fetch(path,{method,headers:method==='GET'?{}:{'Content-Type':'application/json','Idempotency-Key':options?.idempotencyKey||crypto.randomUUID()},body:method==='GET'?undefined:JSON.stringify(data)});if(!r.ok)throw Error('Rejected');return r.json()};window.execution=mountExecutionWorkspace(document.querySelector('main'),{api,..."+JSON.stringify({actorId:actor,locale,localDate:'2026-12-06',enableFinanceDrafts,enableCorrespondence,enableFinanceReports,enableWorkforce,enableMeetingLinks:!!meetingLinks})+"});";
  const server=createServer(async(req,res)=>{
   const send=(status,type,value)=>{res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'"});res.end(value)};
   try{
@@ -240,4 +240,40 @@ export async function checkExecutionCorrespondenceBrowser({pool,actor,project,pa
   await row.getByRole('button',{name:'Candidate details',exact:true}).click();await dlg.getByText('Reported rejected',{exact:true}).waitFor();assert.ok(await dlg.getByText('Report only. Mail evidence is linked; dispatch, receipt and contractual acceptance are not independently verified.',{exact:true}).isVisible());await capture(page,'en-correspondence-report-1280x800');
  },{enableCorrespondence:true,mailEvidence:mailLinks,adapters:{calendar:calendarLinks,mail:mailLinks}});
  console.log('PASS K38 actual browser native Calendar/Mail projection and source-linked correspondence report; no external action')
+}
+
+export async function checkExecutionV8Browser({pool,manager,member,P,v8}){
+ const options={enableFinanceDrafts:true,enableFinanceReports:true,enableWorkforce:true,meetingLinks:v8.meetings,adapters:{meetings:v8.meetings}};
+ await withExecutionBrowser(pool,manager,'en',async page=>{
+  const choice=page.getByRole('combobox',{name:'Project',exact:true});await choice.locator('option').first().waitFor({state:'attached'});await choice.selectOption(P);
+  await page.getByRole('button',{name:'Contract drafts',exact:true}).click();
+  const contract=page.getByRole('row').filter({has:page.getByRole('cell',{name:'V8-LEDGER',exact:true})});
+  await contract.getByRole('button',{name:'Reported finance ledger',exact:true}).click();
+  const balance=page.getByRole('row').filter({has:page.getByRole('cell',{name:'Outstanding invoice',exact:true})});
+  await balance.getByRole('cell',{name:'230',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Add reported record',exact:true}).click();
+  const dlg=page.locator('dialog');await dlg.getByLabel('Record type',{exact:true}).selectOption('cash');
+  await dlg.getByLabel('Reference code',{exact:true}).fill('UI-CASH-V8');await dlg.getByLabel('Date',{exact:true}).fill('2026-12-13');
+  await dlg.getByLabel('Amount (minor units)',{exact:true}).fill('50');await dlg.getByLabel('Declared source SHA-256',{exact:true}).fill('d'.repeat(64));await dlg.getByLabel('Evidence locator',{exact:true}).fill('Synthetic browser cash evidence');
+  await dlg.getByRole('button',{name:'Save',exact:true}).click();await dlg.waitFor({state:'detached'});await page.getByRole('cell',{name:'UI-CASH-V8',exact:true}).waitFor();
+  await page.getByRole('row').filter({has:page.getByRole('cell',{name:'Unallocated cash',exact:true})}).getByRole('cell',{name:'120',exact:true}).waitFor();await capture(page,'en-v8-finance-ledger-1280x800');
+  await page.getByRole('button',{name:'Cross-project workload',exact:true}).click();
+  await page.getByLabel('Work date',{exact:true}).fill(v8.staff.start);const row=page.getByRole('row').filter({has:page.getByRole('cell',{name:v8.staff.day,exact:true})});
+  await row.getByRole('cell',{name:'420',exact:true}).waitFor();await row.getByRole('cell',{name:'60',exact:true}).waitFor();
+  await row.getByRole('button',{name:'Edit',exact:true}).click();await dlg.getByLabel('Leave (minutes)',{exact:true}).fill('90');await dlg.getByRole('button',{name:'Save',exact:true}).click();await dlg.waitFor({state:'detached'});await row.getByRole('cell',{name:'30',exact:true}).waitFor();
+  await capture(page,'en-v8-cross-project-workforce-1280x800');
+  await page.getByRole('button',{name:'Meeting links',exact:true}).click();
+  const candidate=page.getByRole('row').filter({has:page.getByRole('cell',{name:'Unlinked synthetic meeting',exact:true})});
+  await candidate.getByRole('button',{name:'Link meeting',exact:true}).click();await dlg.getByLabel('Reason',{exact:true}).fill('Synthetic explicit browser link');await dlg.getByRole('button',{name:'Save',exact:true}).click();await dlg.waitFor({state:'detached'});
+  await candidate.getByRole('cell',{name:'Current',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Linked records',exact:true}).click();await page.getByRole('cell',{name:'Unlinked synthetic meeting',exact:true}).waitFor();await capture(page,'en-v8-native-meetings-1280x800');
+  await page.getByRole('button',{name:'Meeting links',exact:true}).click();await candidate.getByRole('button',{name:'Unlink meeting',exact:true}).click();await dlg.getByLabel('Reason',{exact:true}).fill('Synthetic explicit browser unlink');await dlg.getByRole('button',{name:'Save',exact:true}).click();await dlg.waitFor({state:'detached'});await candidate.getByRole('cell',{name:'Not linked',exact:true}).waitFor()
+ },options);
+ await withExecutionBrowser(pool,member,'ko',async page=>{
+  const choice=page.getByRole('combobox',{name:'프로젝트',exact:true});await choice.locator('option').first().waitFor({state:'attached'});await choice.selectOption(P);
+  await page.getByRole('button',{name:'회의 연결 관리',exact:true}).click();await page.getByText('등록된 항목 없음',{exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'회의 연결',exact:true}).count(),0);
+  await page.getByRole('button',{name:'연결 기록',exact:true}).click();await page.getByRole('cell',{name:v8.source.title,exact:true}).waitFor();assert.equal(await page.getByRole('cell',{name:'Unlinked synthetic meeting',exact:true}).count(),0);
+  await page.getByRole('button',{name:'계약 초안',exact:true}).click();await page.getByText('접근할 수 없거나 변경되었습니다. 다시 확인하세요.',{exact:true}).waitFor();assert.equal(await page.getByText('V8-LEDGER',{exact:true}).count(),0);
+ },options);
+ console.log('PASS K43 actual Chrome finance report entry, cross-project leave edit, explicit native meeting link/unlink and access denial')
 }

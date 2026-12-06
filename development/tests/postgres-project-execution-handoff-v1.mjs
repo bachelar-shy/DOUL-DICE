@@ -21,6 +21,12 @@ import {createExecutionFileRefs} from '../services/project-execution/file-refs.m
 import {checkExecutionOverview} from './project-execution-overview-check.mjs';
 import {createExecutionOverview} from '../services/project-execution/overview.mjs';
 import {checkExecutionV7} from './project-execution-v7-check.mjs';
+import {checkExecutionV8} from './project-execution-v8-check.mjs';
+import {createExecutionFinanceReports} from '../services/project-execution/finance-reports.mjs';
+import {createExecutionWorkforce} from '../services/project-execution/workforce.mjs';
+import {createExecutionMeetingLinks} from '../services/project-execution/meeting-links.mjs';
+import {createExecutionDecisionContext} from '../services/project-execution/decision-context.mjs';
+import {withPgTransaction} from '../services/postgres-workspace.mjs';
 import {createExecutionPeerReview} from '../services/project-execution/peer-review.mjs';
 import {createExecutionFinanceDrafts} from '../services/project-execution/finance-drafts.mjs';
 import {createExecutionCorrespondence} from '../services/project-execution/correspondence.mjs';
@@ -110,10 +116,11 @@ export async function checkExecutionHandoffs({pool,runtimePool,registry,nativeTa
  assert.deepEqual(await corr.list(actor,mailProject,packet.id),{items:[],next_cursor:null});await assert.rejects(corr.record(actor,mailProject,packet.id,evidence,key),{status:404});
  await assert.rejects(runtimePool.query('DELETE FROM dice_project_execution.correspondence_reports'),{code:'42501'});
  console.log('PASS K37 actual common native overview, exact Mail-linked reported correspondence, policy revocation and no release authority');
+ const v8=await checkExecutionV8({pool,runtimePool,schema,manager:actor,member,admin:nonmemberAdmin,outsider,disabled,P,Q,phase:pPhase.id,otherPhase:qPhase.id,k3,k4,v7});
  const afterOverview=await overview.view.summary(member,P,overview.date),afterWeekly=await overview.view.weekly(member,P,overview.start);
 
  assert.equal((await base.get(actor,mailProject,confirmed.version)).snapshot.project_id,mailProject);
- return {project:P,member,outsider,packet:k3.packet.id,manifestHash:k3.packet.manifest_hash,issue:k3.issue.id,deliverable:k3.deliverable.id,workRecord:k4.record.id,fileRevision:k4.source.revision,fileRef:k4.source.refId,range:k4.range,profileRevision:2,templateVersion:config.template.id,templateReview:config.review.id,overviewDate:overview.date,overviewStart:overview.start,overviewSummary:afterOverview,overviewWeekly:afterWeekly,v7QA:v7.qa,financeId:v7.commercial.id,financeManager:actor,financeAmount:v7.commercial.amount,correspondenceProject:mailProject,correspondencePacket:packet.id,correspondenceActor:actor};
+ return {project:P,member,outsider,packet:k3.packet.id,manifestHash:k3.packet.manifest_hash,issue:k3.issue.id,deliverable:k3.deliverable.id,workRecord:k4.record.id,fileRevision:k4.source.revision,fileRef:k4.source.refId,range:k4.range,profileRevision:2,templateVersion:config.template.id,templateReview:config.review.id,overviewDate:overview.date,overviewStart:overview.start,overviewSummary:afterOverview,overviewWeekly:afterWeekly,v7QA:v7.qa,financeId:v7.commercial.id,financeManager:actor,financeAmount:v7.commercial.amount,correspondenceProject:mailProject,correspondencePacket:packet.id,correspondenceActor:actor,v8Financial:v8.financial,v8Staff:v8.staff,v8Source:v8.source};
 }
 export async function checkRestoredK3(runtimePool,fixture){
  const d=createExecutionDeliverables(runtimePool),i=createExecutionIssues(runtimePool);
@@ -152,6 +159,16 @@ export async function checkRestoredK3(runtimePool,fixture){
  assert.equal((await runtimePool.query('SELECT count(*)::int AS n FROM dice_project_execution.correspondence_reports WHERE project_id=$1 AND packet_id=$2',[fixture.correspondenceProject,fixture.correspondencePacket])).rows[0].n,4);
  await assert.rejects(runtimePool.query('DELETE FROM dice_project_execution.correspondence_reports'),{code:'42501'});
  console.log('PASS KX06 restored independent review, scoped finance grant and correspondence reports');
+ const reports=createExecutionFinanceReports(runtimePool),workforce=createExecutionWorkforce(runtimePool),meetings=createExecutionMeetingLinks(runtimePool),decision=createExecutionDecisionContext();
+ assert.deepEqual((await reports.list(fixture.financeManager,fixture.project,fixture.v8Financial.contract,{limit:50})).summary,fixture.v8Financial.summary);
+ await assert.rejects(reports.list(fixture.member,fixture.project,fixture.v8Financial.contract),{status:403});
+ assert.deepEqual(await workforce.weekly(fixture.financeManager,fixture.project,fixture.v8Staff.start),fixture.v8Staff.expected);
+ await assert.rejects(workforce.weekly(fixture.member,fixture.project,fixture.v8Staff.start,'granted'),{status:403});
+ assert.ok((await meetings.listOwn(fixture.member,fixture.project)).items.some(x=>x.object_id===fixture.v8Source.meeting));
+ assert.deepEqual(await withPgTransaction(runtimePool,c=>decision(c,fixture.member,fixture.v8Source.reference)),fixture.v8Source.context);
+ await assert.rejects(withPgTransaction(runtimePool,c=>decision(c,fixture.outsider,fixture.v8Source.reference)),{status:403});
+ console.log('PASS KX07 restored exact reported ledger and workforce aggregates, native meeting relation, internal decision context and ACL');
+
 
 }
 
