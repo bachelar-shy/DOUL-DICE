@@ -7,6 +7,7 @@ export async function nativeTasksRoute(tasks,{actor,method,url,body}){
  }
  if(method==='GET'&&path==='/api/tasks/view')return tasks.view(actor,url.searchParams);
  if(method==='GET'&&path==='/api/tasks/replies'){const d=await tasks.detail(actor,url.searchParams.get('id'));return {rows:d.comments}}
+ if(method==='GET'&&path==='/api/admin/tasks/ai')return tasks.aiUsage(actor);
  if(method==='GET'&&path==='/api/admin/tasks/projects')return tasks.adminProjects(actor);
  if(method==='GET'&&path==='/api/tasks/catalog')return tasks.catalog(actor);
  if(method==='GET'&&path==='/api/tasks/items')return tasks.list(actor);
@@ -20,6 +21,7 @@ export async function nativeTasksRoute(tasks,{actor,method,url,body}){
  }
  if(method==='POST'&&path==='/api/admin/tasks/categories'){const d=await body();return d?.id?tasks.updateCategory(actor,d):tasks.createCategory(actor,d)}
  if(method==='POST'&&path==='/api/admin/tasks/projects'){const d=await body();return d?.id?tasks.updateProject(actor,d):tasks.createProject(actor,d)}
+ if(method==='POST'&&path==='/api/admin/tasks/membership-role')return tasks.setProjectMemberRole(actor,await body());
  if(method==='POST'&&path==='/api/admin/tasks/membership')return tasks.setProjectMembership(actor,await body());
  throw Object.assign(Error('Not found'),{status:404});
 }
