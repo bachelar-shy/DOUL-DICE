@@ -40,3 +40,25 @@ Private evidence directory: `/Users/automation/DOUL/dice/.data/rea-evidence/proj
 ## Candidate source/test digests
 | Relative path | SHA256 |
 |---|---|
+| apps/web/project-execution/workspace.js | 35b88e1e67da9d7c59714a86a33001a42f53c5ad2221d880ef02f4bbc036b197 |
+| infra/postgres/meetings-project-links-k-candidate-v1.sql | b74c89bd063caebe35ac08f4d6c0bcd6abcc2c8678d7e4285e49d67f2d90666c |
+| infra/postgres/project-execution-schema-v8.sql | 370e7f8d89aaefc04cd6e1878d34055fea0a70e2f7b4998331df7991f5222a7a |
+| services/project-execution/configuration.mjs | 29aac7829c88ed00dfabcd7fa950240edef4f80bd90b6e86bf0826b1fb1d338b |
+| services/project-execution/decision-context.mjs | a214ef8c85d72b4837f043e213e7d5ff587ce92b9f87fef56a7f788e9525affe |
+| services/project-execution/file-refs.mjs | 67e63623f7b19a563ae5e9d00851ab9d8e6573080c835cc052dfb5463d8129f4 |
+| services/project-execution/finance-drafts.mjs | 8621820631bb0f63698500a1aa96ca524cceb6df07860b4bfbff6387a781e5af |
+| services/project-execution/finance-reports.mjs | 74c2a3b1815f22c1833fd1ddc6bd1c4946b981c2a7c0123ab1ddc404245b5bbc |
+| services/project-execution/meeting-links.mjs | 10f79d8a285b4e066fe1851de6a895896a1a100f93d9a5fe5557fba9e5fd3160 |
+| services/project-execution/peer-review.mjs | f74d2be7895c7b9e91cd4a808db67613f3cddad0a90061efdeea97802c0bb2ef |
+| services/project-execution/people.mjs | fd9a4cfa2e5480cc94eb3fe883106a0a7f16fda50b0ce7d9f15c10be74ee051c |
+| services/project-execution/phases.mjs | f6ea10a958e23facd1cdd4718446b4fb5353c902eb0ffc79b10fd2e2fda90b52 |
+| services/project-execution/plan.mjs | 8f736cdc6e2d7263da95f5f384a920532cffc7211f65601455ac802fc1e161dd |
+| services/project-execution/routes.mjs | 3571818f1549a7543f065a11960192efecb6b584e97ab046cb840119058cb294 |
+| services/project-execution/v3-common.mjs | b65330d90bf00b0d74c41a50585d1f94a3ccbc43baac8077243ac4a5a9016726 |
+| services/project-execution/v4-common.mjs | 1b703a4189494f2da0903cfa06fa39f89ab306cf0bfa453341eb1917e4ed87c3 |
+| services/project-execution/v8-common.mjs | 6cd2683258bab795a085e9dae95afb47c7fccee2e449a1d381f3bfd5acd8c42b |
+| services/project-execution/workforce.mjs | 373222d15f442cdd61885ce5ae93bfe26593b95e2f70604e786e19fa4df458bb |
+| tests/browser-project-execution-fixture.mjs | ebf106e0a1d51f31c6bc7d19347160e38853c9be46be93ee107c356889096166 |
+| tests/postgres-project-execution-handoff-v1.mjs | 5735927c4ebf0ceee4aaa10d1c0ae40705a79cc256d765ee42e866b9cf085a67 |
+| tests/postgres-project-execution-v1.mjs | 919d0787e9e1308e7ac79c31f6c2ce47fd6cdf1c1791118f267079084d4c247c |
+| tests/project-execution-v8-check.mjs | 4724ca11a1e8c969fa46deb22908a13a000587b3e89feb1ec8117384b6178753 |
