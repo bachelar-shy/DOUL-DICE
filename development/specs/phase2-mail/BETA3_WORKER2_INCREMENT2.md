@@ -1,0 +1,10 @@
+# Mail worker 2 — beta.3 increment 2
+
+Parent: 3fcc9a1. Earlier module settings and audience-consent handoff retained.
+
+- Add mail-draft-review-v2.sql after attachment and draft-source migrations. Immutable sender and attachment-reference records per native draft revision. Existing sender history is backfilled from the formerly fixed draft identity; lock draft tables during backfill. Coordinated migration with new code required: old writers after migration would omit the new revision records. No production migration performed.
+- Editing draft may switch only to enabled, verified identity within the same mailbox; old recipient hashes cannot authorize new identity. Direct uploads, cross-mailbox sender changes and actual send still unavailable.
+- Reply/forward draft explicitly selects clean, same-source native attachments. Default none; no blob copy, no unrelated attachment IDs or quarantined items. Pinned attachment metadata and source ACL rechecked. Draft-only references; even fixture queue is rejected until references are removed. No claim of general outgoing attachment delivery.
+- Private preview is a separate view of unsaved current sender, To/Cc/Bcc, subject, plain text and selected attachments. No external delivery; preview does not create a draft by itself. Save uses stable operation ID for identical payload retry. Native 778x700 composer has sticky save area; fixed earlier screenshot clipping. Trash/spam require confirmation, inbox restore uses native folder state. Revalidation checks open composer sender/draft access; full automatic host/offline behavior remains lead acceptance.
+- Verified npm test 149/149; isolated PostgreSQL/Chromium 41 groups (J01-J36, J38-J40 and J-W2-04/05; J37 remains integrated). Synthetic capture mail-draft-preview.png (1500x850) locally under .data/worker2-beta3-captures. No original matched image.
+- Remaining: richer compose, cross-message/local attachments, provider folder/identity synchronization, outgoing send, external OAuth, original UI/UX comparison. Lead owns common host, deployment and full merged regression.

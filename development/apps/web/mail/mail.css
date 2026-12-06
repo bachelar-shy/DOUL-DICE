@@ -14,3 +14,12 @@
 .dm-thread-group h4,.dm-thread-hint{font-size:11px;margin:4px 8px;font-weight:500;color:var(--muted,#777)}
 .dm-thread-group .dm-row{padding-left:14px}
 .dm-load-more{display:block;width:calc(100% - 16px);margin:8px;text-align:center}
+.dm-reader-more{position:relative;align-self:center}.dm-reader-more summary{cursor:pointer;border:1px solid var(--line,#ddd);border-radius:5px;padding:6px 9px;list-style:none}.dm-reader-more[open]{z-index:4}.dm-reader-more[open] button{display:block;width:100%;text-align:left}.dm-draft-attachments{padding:8px;border:1px solid var(--line,#ddd);border-radius:5px}.dm-draft-attachments label{display:flex;align-items:center;gap:6px;margin:5px 0}.dm-draft-attachments p{font-size:12px;margin:5px 0}.dm-draft-preview{border:1px solid var(--line,#ddd);padding:10px;max-height:240px;overflow:auto}.dm-draft-preview .dm-body{white-space:pre-wrap;overflow-wrap:anywhere}
+/* The preview is a separate view, not an extra pane below the composer. */
+.dm-native-compose form{display:flex;flex-direction:column;min-height:100%;gap:8px}
+.dm-native-compose form>.dm-field:has(textarea){flex:1;min-height:180px}
+.dm-compose form[data-draft-mode=preview]>:not(h3):not(.dm-draft-preview):not(.dm-hint):not(.dm-error):not(.dm-draft-foot){display:none}
+.dm-native-compose form[data-draft-mode=preview]{height:100%;min-height:100%}
+.dm-compose form[data-draft-mode=preview]>.dm-draft-preview{flex:1;max-height:none;min-height:0;overflow:auto}
+.dm-preview-back{margin-bottom:8px}
+.dm-native-compose .dm-draft-foot{position:sticky;bottom:-16px;background:var(--surface,#fff);padding:8px 0;z-index:2;margin-top:auto;border-top:1px solid var(--line,#e9e9e9)}
