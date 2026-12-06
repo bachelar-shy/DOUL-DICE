@@ -11,10 +11,11 @@ const node=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.text
 const button=(text,action)=>{const b=node('button',text);b.type='button';b.onclick=action;return b};
 export function mountProjectDecisionReview(root,{api,decisionId,advisoryId=null,locale='en',projectNames={},projectChoices=[],onOpenTaskDraft,taskCategories=[],enableConfirmedTask=false,onTaskCreated=()=>{}}){
  if(typeof api!=='function')throw TypeError('Authenticated API required');
+ root.classList.add('dice-project-decision-module');
  const t=copy[locale]??copy.en,w=reviewCopy[locale]??reviewCopy.en;let disposed=false,generation=0;
  function renderWorkEvidence(panel,risk){
   const review=risk.work_review;if(!review)return;
-  const section=node('section');section.setAttribute('aria-label',w.heading);
+  const section=node('section');section.className='dp-evidence';section.setAttribute('aria-label',w.heading);
   section.append(node('h3',w.heading),node('p',w.notice));
   const dl=node('dl');
   judgmentIds.forEach((id,i)=>{dl.append(node('dt',w.criteria[i]),node('dd',w.states[review.answers?.[id]?.state]??w.states.unavailable))});
@@ -45,6 +46,35 @@ export function mountProjectDecisionReview(root,{api,decisionId,advisoryId=null,
    catch{error.textContent=t.error;save.disabled=false;cancel.disabled=false}
   };
  }
+ const obligationCopy=locale==='ko'?{open:'원본 구절별 업무 검토',source:'원본 근거 (구절 선택)',selection:'선택 구절',type:'검토 구분',save:'검토 기록 저장',newItem:'새 검토 항목',edit:'수정',notice:'원본 구절을 직접 선택해 검토 구분을 기록합니다. 업무 개수나 책임자·기한을 자동 확정하지 않습니다.',action:'실행',followup:'후속 확인',existing_task:'기존 업무 대조',clarify:'추가 확인',information:'정보',deferred:'보류',confirm:'선택 구절과 검토 구분을 확인했습니다.',close:'종료'}:locale==='vi'?{open:'Xem xét từng đoạn nguồn',source:'Bằng chứng nguồn (chọn đoạn)',selection:'Đoạn đã chọn',type:'Loại xem xét',save:'Lưu xem xét',newItem:'Mục mới',edit:'Sửa',notice:'Chọn đoạn nguồn và ghi loại xem xét. Không tự xác định số công việc, người phụ trách hay hạn.',action:'Thực hiện',followup:'Theo dõi',existing_task:'Đối chiếu công việc',clarify:'Làm rõ',information:'Thông tin',deferred:'Hoãn',confirm:'Đã xác nhận đoạn và loại xem xét.',close:'Thoát'}:{open:'Review individual source passages',source:'Original evidence (select passage)',selection:'Selected passage',type:'Review disposition',save:'Save review item',newItem:'New review item',edit:'Edit',notice:'Select each passage and record its review disposition. No automatic task count, responsibility, deadline or operational action.',action:'Action',followup:'Follow-up',existing_task:'Check existing work',clarify:'Clarify',information:'Information',deferred:'Deferred',confirm:'I confirm the selected passage and disposition.',close:'Exit'};
+ async function openObligations(){
+  const o=obligationCopy,seq=generation,d=node('dialog'),form=node('form'),err=node('p');err.setAttribute('role','alert');d.dataset.obligationReview='true';d.className='dp-review-dialog';form.append(node('h3',o.open),node('p',o.notice));
+  const field=(label,el)=>{const l=node('label');el.setAttribute('aria-label',label);l.className=el.type==='checkbox'?'dp-check':'dp-field';l.append(node('span',label),el);form.append(l);return el};
+  const source=field(o.source,node('textarea'));source.readOnly=true;source.rows=7;source.cols=55;
+  const selected=node('p');selected.className='dp-selected-passage';selected.setAttribute('aria-label',o.selection);form.append(selected);
+  const type=field(o.type,node('select'));for(const v of ['action','followup','existing_task','clarify','information','deferred']){const option=node('option',o[v]);option.value=v;type.append(option)}
+  const confirm=node('input');confirm.type='checkbox';field(o.confirm,confirm);
+  const list=node('section'),save=button(o.save,()=>void persist()),reset=button(o.newItem,()=>resetItem()),close=button(o.close,()=>d.close());
+  save.disabled=true;list.className='dp-reviewed-list';const actions=node('div');actions.className='dp-actions';actions.append(reset,close,save);form.append(err,actions,list);d.append(form);root.append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();
+  let current=null,packet=null,pending=false,operation=crypto.randomUUID(),submitted=null,start=0,end=0;
+  const valid=()=>!disposed&&seq===generation&&d.open;
+  const display=()=>{if(submitted&&(submitted.start!==start||submitted.end!==end)){submitted=null;operation=crypto.randomUUID()}selected.textContent=source.value.slice(start,end);confirm.checked=false;save.disabled=true};
+  // Selection is read only; do not edit or duplicate the source in a journal.
+  source.addEventListener('select',()=>{if(pending||source.selectionStart===start&&source.selectionEnd===end)return;start=source.selectionStart;end=source.selectionEnd;display()});
+  type.onchange=()=>{if(submitted&&submitted.disposition!==type.value){submitted=null;operation=crypto.randomUUID()}confirm.checked=false;save.disabled=true};confirm.onchange=()=>{save.disabled=!confirm.checked||end<=start||end-start>1000};
+  function resetItem(){if(pending)return;current=null;operation=crypto.randomUUID();submitted=null;start=end=0;source.setSelectionRange(0,0);display();save.disabled=true}
+  function render(data){packet=data;source.value=data.source_text;list.replaceChildren();for(const item of data.items){const row=node('p');row.append(node('strong',o[item.disposition]+': '),node('span',item.excerpt),button(o.edit,()=>{if(pending)return;current=item;operation=crypto.randomUUID();submitted=null;start=item.start;end=item.end;source.setSelectionRange(start,end);type.value=item.disposition;display();save.disabled=true}));list.append(row)}resetItem()}
+  async function persist(){
+   if(pending||!valid()||!packet||!confirm.checked||end<=start||end-start>1000)return;
+   if(!submitted)submitted={obligationId:current?.id??crypto.randomUUID(),expectedRevision:current?.revision??0,start,end,disposition:type.value,sourceHash:packet.source_hash,decisionRevision:packet.decision_revision,projectRevision:packet.project_revision,confirm:true};
+   pending=true;save.disabled=true;close.disabled=reset.disabled=true;source.disabled=type.disabled=confirm.disabled=true;
+   try{const result=await api('POST','/project-work-advisories/'+encodeURIComponent(advisoryId)+'/obligations',submitted,{idempotencyKey:operation});if(valid()){err.textContent='';pending=false;render(result)}}
+   catch{if(valid()){err.textContent=t.error;save.disabled=false}}
+   finally{pending=false;if(valid()){close.disabled=reset.disabled=false;source.disabled=type.disabled=confirm.disabled=false}}
+  }
+  d.addEventListener('cancel',e=>{if(pending)e.preventDefault()});form.onsubmit=e=>e.preventDefault();
+  try{const data=await api('GET','/project-work-advisories/'+encodeURIComponent(advisoryId)+'/obligations');if(valid())render(data)}catch{if(valid())err.textContent=t.error}
+ }
  function name(id){return projectNames[id]??projectChoices.find(x=>x.project_id===id)?.name??id}
  async function refresh(){
   const seq=++generation;root.replaceChildren(node('h2',t.title));
@@ -61,6 +91,7 @@ export function mountProjectDecisionReview(root,{api,decisionId,advisoryId=null,
    async function review(outcome){if(busy||outcome==='selected'&&!chosen.size)return;busy=true;for(const x of controls)x.disabled=true;try{await api('POST','/project-decisions/'+encodeURIComponent(decisionId)+'/review',{expected_revision:decision.revision,outcome,selected_projects:outcome==='selected'?[...chosen].map(([project_id,project_revision])=>({project_id,project_revision})):[]});await refresh()}catch{err.textContent=t.error;busy=false;for(const x of controls)x.disabled=false}}
    const controls=[button(t.save,()=>review('selected')),button(t.unassigned,()=>review('unassigned')),button(t.defer,()=>review('deferred'))];root.append(choices,...controls,err);
    if(advisoryId){
+    root.append(button(obligationCopy.open,()=>void openObligations()));
     try{
      const risk=await api('GET','/project-work-advisories/'+encodeURIComponent(advisoryId)+'/risk-review');if(disposed||seq!==generation)return;
      const panel=node('section');panel.append(node('h3',t.risk),node('p',t.partial),node('p',t.model+': '+risk.model_version+' · '+risk.as_of));
@@ -76,5 +107,5 @@ export function mountProjectDecisionReview(root,{api,decisionId,advisoryId=null,
    }
   }catch{if(!disposed&&seq===generation)root.append(node('p',t.error))}
  }
- void refresh();return {refresh,revalidate:refresh,dispose(){disposed=true;generation++;root.replaceChildren()}}
+ void refresh();return {refresh,revalidate:refresh,dispose(){disposed=true;generation++;root.replaceChildren();root.classList.remove('dice-project-decision-module')}}
 }

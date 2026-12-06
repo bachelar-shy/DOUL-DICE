@@ -51,7 +51,7 @@ try{
  await external('calendar','calendar-recurrence-v1');await external('mail','mail-share-notes-v1');await external('mail','mail-draft-sources-v1');await external('mail','mail-attachments-v1');await external('mail','mail-attachment-encryption-v1');await q('CREATE EXTENSION btree_gist');await external('calendar','calendar-resources-reminders-v1');
  for(const f of ['calendar-recurrence-rule-updates-v1','calendar-resource-admin-v1','calendar-preferences-transfer-v1','calendar-approval-occurrence-v1'])await external('calendar',f);
  for(const f of ['mail-personal-organization-v1','mail-notification-retry-v1','mail-attachment-scan-v1','mail-auto-share-v1','mail-folders-smart-v1','mail-native-card-v1'])await external('mail',f);
- await schema('project-decision-schema-v1');await schema('project-decision-runtime-grants');await schema('project-work-advisories-v1');await schema('project-reviewed-task-handoff-v1');await schema('project-work-assessment-claims-v2');
+ await schema('project-decision-schema-v1');await schema('project-decision-runtime-grants');await schema('project-work-advisories-v1');await schema('project-reviewed-task-handoff-v1');await schema('project-work-assessment-claims-v2');await schema('project-obligation-reviews-v1');
  await schema('tasks-runtime-grants');
  await schema('calendar-event-checkin-v1');await schema('phase2-core-card-read-grants-v1');
  await schema('ai-schema-v1');
@@ -289,6 +289,43 @@ try{
   assert.equal((await engine.get(a,uiDecision.id)).review_history.at(-1).outcome,'unassigned')
  });
  pass('DP09 Chrome project selection/correction, authorized risk review and native draft handoff without operational writes');
+ {
+  const packet=await engine.getObligationReviews(a,advisory.id);
+  assert.equal(packet.source_hash,context.source_hash);assert.equal(packet.coverage_complete,false);assert.deepEqual(packet.items,[]);
+  const beforeCount=(await one('SELECT count(*)::int n FROM dice_tasks.items')).n;
+  const start=packet.source_text.indexOf('ALPHA-01');assert.ok(start>=0);const end=start+'ALPHA-01'.length;
+  const base={obligationId:op(),expectedRevision:0,start,end,disposition:'action',sourceHash:packet.source_hash,decisionRevision:2,projectRevision:packet.project_revision,confirm:true},key=op();
+  await rejects(engine.saveObligationReview(a,advisory.id,{...base,confirm:false},op()),400);
+  await rejects(engine.saveObligationReview(a,advisory.id,{...base,end:packet.source_text.length+1},op()),400);
+  await rejects(engine.saveObligationReview(a,advisory.id,{...base,sourceHash:'stale'},op()),409);
+  await rejects(engine.saveObligationReview(b,advisory.id,base,op()),404);
+  const saved=await engine.saveObligationReview(a,advisory.id,base,key);
+  assert.equal(saved.items[0].excerpt,'ALPHA-01');assert.equal(saved.items[0].revision,1);
+  assert.equal((await engine.saveObligationReview(a,advisory.id,base,key)).items[0].revision,1);
+  await rejects(engine.saveObligationReview(a,advisory.id,{...base,obligationId:op()},op()),409);
+  const change={...base,expectedRevision:1,disposition:'clarify'};
+  const parallel=await Promise.allSettled([engine.saveObligationReview(a,advisory.id,change,op()),engine.saveObligationReview(a,advisory.id,{...change,disposition:'deferred'},op())]);
+  assert.equal(parallel.filter(x=>x.status==='fulfilled').length,1);assert.ok(parallel.filter(x=>x.status==='rejected').every(x=>x.reason.status===409));
+  await assert.rejects(q('DELETE FROM dice_project_decision.obligation_reviews'),{code:'23514'});
+  assert.equal((await one('SELECT count(*)::int n FROM dice_tasks.items')).n,beforeCount);
+  await withDecisionBrowser({actor:a,service:engine,decisionId:decision.id,advisoryId:advisory.id,projectNames:{[P]:'Alpha Factory'}},async(page,baseURL)=>{
+   await page.goto(baseURL);await page.getByRole('button',{name:'Review individual source passages',exact:true}).click();
+   const dialog=page.locator('dialog[data-obligation-review][open]'),src=dialog.getByLabel('Original evidence (select passage)',{exact:true});
+   await page.waitForFunction(()=>document.querySelector('dialog textarea')?.value.includes('ALPHA-01'));
+   const text=await src.inputValue(),second=text.indexOf('BETA-02');assert.ok(second>=0);
+   await src.evaluate((el,range)=>{el.focus();el.setSelectionRange(range[0],range[1]);el.dispatchEvent(new Event('select'))},[second,second+7]);
+   await dialog.getByLabel('Review disposition',{exact:true}).selectOption('followup');
+   await dialog.getByLabel('I confirm the selected passage and disposition.',{exact:true}).check();
+   await dialog.getByRole('button',{name:'Save review item',exact:true}).click();
+   await dialog.locator('section').getByText('BETA-02',{exact:true}).waitFor();
+   const current=await engine.getObligationReviews(a,advisory.id);assert.equal(current.items.length,2);assert.ok(current.items.some(x=>x.excerpt==='BETA-02'&&x.disposition==='followup'));
+   if(process.env.DICE_WORKER2_CAPTURE_DIR)await page.screenshot({path:process.env.DICE_WORKER2_CAPTURE_DIR+'/decision-individual-review.png'});
+   await dialog.getByRole('button',{name:'Exit',exact:true}).click()
+  });
+  assert.equal((await one('SELECT count(*)::int n FROM dice_tasks.items')).n,beforeCount);
+  pass('D-W2-03 individual source span dispositions, revision and concurrent update, browser manual selection, no task writes')
+ }
+
 
 
 
@@ -450,6 +487,7 @@ try{
  });
  await roleEngine.review(a,handoffRun.id,{expected_revision:2,outcome:'unassigned',selected_projects:[]},op());
  await rejects(roleEngine.createConfirmedTask(a,hAdvisory.id,handoffPayload,op(),nativeTasks),409);
+ await rejects(roleEngine.getObligationReviews(a,hAdvisory.id),409);
  pass('DP11 Chrome explicit confirmation creates native Task, stale review blocks subsequent creation');
  await q('UPDATE dice_tasks.projects SET archived_at=now(),revision=revision+1 WHERE id=$1',[P]);
  assert.equal((await proj.overview(a,P)).sections.calendar.items.length,2);

@@ -7,6 +7,8 @@ export async function projectDecisionRoute(service,{actor,method,url,body,idempo
  if(handoff&&method==='GET')return service.getTaskHandoff(actor,handoff[1]);
  const assess=url.pathname.match(/^\/api\/phase2\/v1\/project-decisions\/([^/]+)\/assess$/);
  if(assess&&method==='POST'){if(!provider)throw Object.assign(Error('Approved provider unavailable'),{status:503});const d=await body();if(d.confirmProvider!==true)throw Object.assign(Error('Explicit assessment confirmation required'),{status:400});return provider.propose({actor,decisionId:assess[1],decisionRevision:d.decisionRevision,projectId:d.projectId,language:d.language,now:new Date().toISOString(),taskRefs:d.taskRefs??[],operationId:idempotencyKey})}
+ const obligations=url.pathname.match(/^\/api\/phase2\/v1\/project-work-advisories\/([^/]+)\/obligations$/);
+ if(obligations){if(method==='GET')return service.getObligationReviews(actor,obligations[1]);if(method==='POST')return service.saveObligationReview(actor,obligations[1],await body(),idempotencyKey)}
  const advisory=url.pathname.match(/^\/api\/phase2\/v1\/project-work-advisories\/([^/]+)(?:\/(risk-review))?$/);
  if(advisory&&method==='GET')return advisory[2]?service.getRiskReview(actor,advisory[1],{asOf:new Date().toISOString()}):service.getWorkAdvisory(actor,advisory[1]);
  const m=url.pathname.match(/^\/api\/phase2\/v1\/project-decisions\/([^/]+)(?:\/(review))?$/);
