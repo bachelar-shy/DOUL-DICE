@@ -4,6 +4,7 @@ export async function calendarRoute(service,{actor,method,url,body,idempotencyKe
  if(!url.pathname.startsWith('/api/phase2/v1/'))throw fail(404,'Not found');
  const path=url.pathname.replace(/^\/api\/phase2\/v1/,'');
  if(method==='GET'&&path==='/calendars')return service.listCalendars(actor);
+ if(method==='POST'&&path==='/calendars/ensure-personal')return service.ensurePersonal(actor);
  if(method==='POST'&&path==='/calendars')return service.createCalendar(actor,await body(),idempotencyKey);
  if(path==='/calendar/view-preferences'){if(method==='GET')return service.getViewPreferences(actor);if(method==='PATCH')return service.setViewPreferences(actor,await body(),idempotencyKey)}
  let transfer=path.match(/^\/calendar\/events\/([^/]+)\/organizer-transfers$/);

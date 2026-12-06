@@ -28,6 +28,7 @@ export async function setupPhase2HostFixture({pool,runtimePool,owner,recipient})
  await schema('mail-calendar-handoffs-v1');await schema('mail-task-handoffs-v1');await schema('calendar-related-records-v1');
  const project=await createProjectRegistry(pool).createProject(owner,{code:'PHASE2-HOST-QA',name:'Fixture integrated project',members:[recipient]});
  const cal=createPostgresCalendar(pool),mail=createPostgresMail(pool,{publishCard:publishTypedMailCard});
+ const ensured=await Promise.all(Array.from({length:4},()=>cal.ensurePersonal(owner)));assert.equal(new Set(ensured.map(x=>x.id)).size,1);assert.equal((await cal.listCalendars(owner)).calendars.length,1);assert.equal(ensured[0].ownerId,owner);await assert.rejects(cal.ensurePersonal('fixture-unknown-disabled'),{status:403});console.log('PASS H11 concurrent automatic personal calendar and authenticated owner isolation');
  const calendar=await cal.createCalendar(recipient,{name:'Fixture integrated Calendar',zone:'Asia/Bangkok'},randomUUID());
  const projectCalendar=await cal.createCalendar(recipient,{name:'Fixture project calendar',zone:'Asia/Bangkok',kind:'project',projectId:project.project_id},randomUUID());
  const start=new Date(Date.now()+3600000);

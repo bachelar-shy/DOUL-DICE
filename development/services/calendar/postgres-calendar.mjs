@@ -112,6 +112,15 @@ export function createPostgresCalendar(pool,{authorizeResourceAdmin=null}={}){
    const r=await one(c,'UPDATE dice_calendar.organizer_transfers SET state=$2,revision=revision+1 WHERE id=$1 RETURNING *',[id,state]);return {ref:{id},value:transferDto(r)}
   },async ref=>transferDto(await transfer(c,actor,ref.id)))),
   listCalendars:actor=>read(actor,async c=>{const {rows}=await c.query('SELECT c.* FROM dice_calendar.calendars c LEFT JOIN dice_calendar.calendar_grants g ON g.calendar_id=c.id AND g.user_id=$1 AND g.revoked_at IS NULL WHERE c.archived_at IS NULL AND (c.owner_id=$1 OR g.user_id IS NOT NULL) ORDER BY c.name,c.id LIMIT 201',[actor]);if(rows.length>200)throw fail(422,'Too many calendars');const out=[];for(const r of rows){try{const p=await permission(c,r,actor);if(p)out.push(calDto(r,p))}catch(e){if(e.status!==403)throw e}}return {calendars:out}}),
+  // First access creates only the authenticated user's own empty personal calendar.
+  // Fixed receipt/payload, actor scope and SERIALIZABLE retry make concurrent opens safe.
+  ensurePersonal:actor=>withPgTransaction(pool,c=>command(c,actor,'d1ce0000-0000-4000-8000-000000000001','calendar.ensure_personal',{},async key=>{
+   const existing=await one(c,"SELECT * FROM dice_calendar.calendars WHERE owner_id=$1 AND kind='personal' AND archived_at IS NULL ORDER BY name,id LIMIT 1",[actor]);
+   if(existing)return {ref:{id:existing.id},value:calDto(existing,'manage')};
+   const pref=await one(c,'SELECT zone FROM dice_calendar.view_preferences WHERE user_id=$1',[actor]);
+   const r=await one(c,"INSERT INTO dice_calendar.calendars(owner_id,kind,name,zone) VALUES($1,'personal','My Calendar',$2) RETURNING *",[actor,pref?.zone??'Asia/Bangkok']);
+   await record(c,actor,key,r,null,'calendar.created',{after:calDto(r,'manage')});return {ref:{id:r.id},value:calDto(r,'manage')}
+  },async ref=>{const {r,p}=await calendar(c,ref.id,actor);return calDto(r,p)})),
   createCalendar:(actor,data,op)=>tx(c=>command(c,actor,op,'calendar.create',data,async key=>{
    const d=object(data),kind=choice(d.kind??'personal',['personal','project']),projectId=kind==='project'?uuid(d.projectId):null;if(kind==='personal'&&d.projectId!=null)throw bad();
    await project(c,projectId,actor,true);
