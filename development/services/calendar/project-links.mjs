@@ -10,8 +10,8 @@ const nativeVisible=`
  cal.archived_at IS NULL
  AND (cal.project_id IS NULL OR EXISTS(SELECT 1 FROM dice_tasks.project_members pm WHERE pm.project_id=cal.project_id AND pm.user_id=$1))
  AND (cal.owner_id=$1 OR EXISTS(SELECT 1 FROM dice_calendar.calendar_grants g WHERE g.calendar_id=cal.id AND g.user_id=$1 AND g.revoked_at IS NULL)
- OR EXISTS(SELECT 1 FROM dice_calendar.attendees a WHERE a.event_id=e.id AND a.user_id=$1))
- AND (cal.owner_id=$1 OR e.organizer_id=$1 OR EXISTS(SELECT 1 FROM dice_calendar.attendees a WHERE a.event_id=e.id AND a.user_id=$1)
+ OR EXISTS(SELECT 1 FROM dice_calendar.attendees a WHERE a.event_id=e.id AND a.user_id=$1 AND to_jsonb(a)->>'removed_at' IS NULL))
+ AND (cal.owner_id=$1 OR e.organizer_id=$1 OR EXISTS(SELECT 1 FROM dice_calendar.attendees a WHERE a.event_id=e.id AND a.user_id=$1 AND to_jsonb(a)->>'removed_at' IS NULL)
  OR (e.visibility<>'private' AND EXISTS(SELECT 1 FROM dice_calendar.calendar_grants g WHERE g.calendar_id=cal.id AND g.user_id=$1 AND g.revoked_at IS NULL AND g.permission IN ('detail','edit'))))
  AND (e.state='confirmed' OR e.organizer_id=$1 OR cal.owner_id=$1)`;
 export function createCalendarProjectLinks(pool,{assertProjectAccess}={}){

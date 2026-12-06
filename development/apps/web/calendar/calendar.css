@@ -16,3 +16,10 @@
 .dc-reference-shell .dc-secondary-zone{font-size:9px;line-height:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .dc-event[data-my-response=no]{text-decoration:line-through;opacity:.65}
 .dc-event[data-my-response=maybe]{border-style:dashed}
+.dc-reference-shell .dc-overflow-events{background:var(--hover,#e9f0ff);border:1px solid var(--line,#ccd6eb);border-left:3px solid #3978f6;text-align:left;white-space:normal;padding:3px 6px;z-index:2;color:var(--text,#21354b)}
+.dc-dense-dialog form>.dc-event{display:block;position:static;width:100%;height:auto;min-height:30px;text-align:left;white-space:normal;margin:4px 0}
+.dc-event-detail{width:min(440px,calc(100vw - 36px));max-height:calc(100vh - 40px)}
+.dc-detail-description{white-space:pre-wrap;overflow-wrap:anywhere}
+.dc-detail-guests p{font-size:12px;margin:5px 0}
+.dc-guest-line{display:flex;align-items:center;gap:6px;margin:4px 0}.dc-guest-line>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.dc-editor-day>strong small{display:block;font-size:10px;font-weight:400;opacity:.75}.dc-editor-day[data-attendee-id] .dc-availability-track[data-coverage=unknown]{background:repeating-linear-gradient(135deg,transparent,transparent 6px,var(--hover,#eee) 6px,var(--hover,#eee) 12px);font-size:11px}

@@ -99,7 +99,7 @@ export function createCalendarRecurrence(pool,{loadEvent,eventDto,account,bump,a
   WHERE e.state='confirmed' AND cal.archived_at IS NULL
   AND (cal.project_id IS NULL OR EXISTS(SELECT 1 FROM dice_tasks.project_members pm WHERE pm.project_id=cal.project_id AND pm.user_id=$1))
   AND ${calendarSelectionPredicate(2,invitationMode)}
-  AND (cal.owner_id=$1 OR EXISTS(SELECT 1 FROM dice_calendar.calendar_grants g WHERE g.calendar_id=cal.id AND g.user_id=$1 AND g.revoked_at IS NULL) OR EXISTS(SELECT 1 FROM dice_calendar.attendees a WHERE a.event_id=e.id AND a.user_id=$1))
+  AND (cal.owner_id=$1 OR EXISTS(SELECT 1 FROM dice_calendar.calendar_grants g WHERE g.calendar_id=cal.id AND g.user_id=$1 AND g.revoked_at IS NULL) OR EXISTS(SELECT 1 FROM dice_calendar.attendees a WHERE a.event_id=e.id AND a.user_id=$1 AND to_jsonb(a)->>'removed_at' IS NULL))
   ${projectFilter?.enabled?calendarProjectPredicate(1,3):""} ORDER BY e.id LIMIT 101`,projectFilter?.enabled?[actor,calendarIds,projectFilter.projectId]:[actor,calendarIds]);
   if(rows.length>100)throw fail(422,'Narrow recurring calendar selection');
   const out=[];

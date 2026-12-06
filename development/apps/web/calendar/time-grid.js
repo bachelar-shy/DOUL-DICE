@@ -21,7 +21,7 @@ export function daySlots(events,day,zone){
  timed.sort((a,b)=>a.start-b.start||b.end-a.end);
  // Allocate non-overlapping lanes inside connected overlap groups.
  let group=[],lanes=[],groupEnd=-1;
- const flush=()=>{for(const item of group)item.lanes=lanes.length;group=[];lanes=[];groupEnd=-1};
+ const flush=()=>{for(const item of group){item.lanes=lanes.length;item.groupStart=group[0].start;item.groupEnd=groupEnd}group=[];lanes=[];groupEnd=-1};
  for(const item of timed){
   if(item.start>=groupEnd)flush();
   let lane=lanes.findIndex(e=>e<=item.start);if(lane<0)lane=lanes.length;lanes[lane]=item.end;
@@ -42,4 +42,18 @@ export function moveAllDay(event,day){
  const start=Date.parse(day+'T00:00:00Z'),length=Date.parse(event.time.endDateExclusive+'T00:00:00Z')-Date.parse(event.time.startDate+'T00:00:00Z');
  if(!Number.isFinite(start)||new Date(start).toISOString().slice(0,10)!==day||!(length>0))throw Error('Invalid day');
  return {...event.time,startDate:day,endDateExclusive:new Date(start+length).toISOString().slice(0,10)}
+}
+
+// A dense connected group is presented once, with all authorized original
+// entries available in a detail list. No event is discarded or re-identified.
+export function compactTimedSlots(timed,maxLanes=4){
+ if(!Array.isArray(timed)||!Number.isInteger(maxLanes)||maxLanes<2||maxLanes>20)throw Error('Invalid display limit');
+ const out=[],groups=new Map();
+ for(const item of timed){
+  if(item.lanes<=maxLanes){out.push(item);continue}
+  const key=item.groupStart+':'+item.groupEnd;
+  if(!groups.has(key)){const g={overflow:true,start:item.groupStart,end:item.groupEnd,items:[]};groups.set(key,g);out.push(g)}
+  groups.get(key).items.push(item)
+ }
+ return out
 }

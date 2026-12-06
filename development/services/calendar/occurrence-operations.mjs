@@ -23,9 +23,9 @@ export function createOccurrenceOperations(pool,{account,loadEvent,command,recor
   if(x.attendee&&!independent&&(await one(c,'SELECT included FROM dice_calendar.occurrence_attendance WHERE event_id=$1 AND occurrence_key=$2 AND user_id=$3',[id,o.occurrenceKey,actor]))?.included===false)throw write?denied():missing();
   return {x,o}}
  const manages=(x,actor)=>!!x.edit&&[x.r.organizer_id,x.cal.owner_id].includes(actor);
- async function attendance(c,id,k,user){const base=await one(c,'SELECT * FROM dice_calendar.attendees WHERE event_id=$1 AND user_id=$2',[id,user]);if(!base)throw missing();return {base,row:await one(c,'SELECT * FROM dice_calendar.occurrence_attendance WHERE event_id=$1 AND occurrence_key=$2 AND user_id=$3',[id,k,user])}}
+ async function attendance(c,id,k,user){const base=await one(c,"SELECT * FROM dice_calendar.attendees a WHERE event_id=$1 AND user_id=$2 AND to_jsonb(a)->>'removed_at' IS NULL",[id,user]);if(!base)throw missing();return {base,row:await one(c,'SELECT * FROM dice_calendar.occurrence_attendance WHERE event_id=$1 AND occurrence_key=$2 AND user_id=$3',[id,k,user])}}
  async function get(c,actor,id,key){
-  const {x,o}=await ctx(c,actor,id,key);const {rows}=await c.query('SELECT a.*,o.included,o.response AS override_response,o.revision AS override_revision FROM dice_calendar.attendees a LEFT JOIN dice_calendar.occurrence_attendance o ON o.event_id=a.event_id AND o.user_id=a.user_id AND o.occurrence_key=$2 WHERE a.event_id=$1 ORDER BY a.user_id',[id,key]);
+  const {x,o}=await ctx(c,actor,id,key);const {rows}=await c.query("SELECT a.*,o.included,o.response AS override_response,o.revision AS override_revision FROM dice_calendar.attendees a LEFT JOIN dice_calendar.occurrence_attendance o ON o.event_id=a.event_id AND o.user_id=a.user_id AND o.occurrence_key=$2 WHERE a.event_id=$1 AND to_jsonb(a)->>'removed_at' IS NULL ORDER BY a.user_id",[id,key]);
   const guests=rows.map(r=>att(r,r.override_revision==null?null:{included:r.included,response:r.override_response,revision:r.override_revision}));
   const r=await one(c,'SELECT * FROM dice_calendar.occurrence_reminders WHERE event_id=$1 AND occurrence_key=$2 AND user_id=$3',[id,key,actor]);
   return {...o,canManage:manages(x,actor),ownAttendance:guests.find(g=>g.userId===actor)??null,attendees:guests,reminder:r?{...rem(r),stale:!current(r,o)}:null}

@@ -442,6 +442,7 @@ try{
   await page.getByRole('button',{name:'Create event',exact:true}).click();
   const dialog=page.locator('dialog[open]');await dialog.getByLabel('Title',{exact:true}).fill('Fixture reminder from settings');
   assert.equal(await dialog.getByLabel('Personal reminder',{exact:true}).inputValue(),'10');
+  await dialog.getByLabel('Start time',{exact:true}).fill('19:00');await dialog.getByLabel('End time',{exact:true}).fill('19:30');
   await dialog.getByRole('button',{name:'Save',exact:true}).click();await dialog.waitFor({state:'hidden'});
   await page.getByRole('button',{name:/Fixture reminder from settings/}).waitFor();
   if(process.env.DICE_WORKER2_CAPTURE_DIR)await page.screenshot({path:process.env.DICE_WORKER2_CAPTURE_DIR+'/calendar-settings-applied.png'});
@@ -481,5 +482,74 @@ try{
  assert.ok(!(await s.recurrence.get(f,limitedSeries.id)).exceptions.some(x=>x.occurrenceKey==='2026-12-06'));
  assert.equal((await s.occurrence.get(f,limitedSeries.id,'2026-12-07')).ownAttendance.included,true);
  pass('I-W2-03 excluded occurrence cannot inherit series detail; independent busy-only scope and exception redaction');
+ {
+ await schema('calendar-attendee-lifecycle-v2');
+ const guestCal=await s.createCalendar(a,{name:'Guest lifecycle fixture',zone:'Asia/Bangkok'},randomUUID());
+ const guestTime={...timed,startsAt:'2026-12-06T14:00:00+07:00',endsAt:'2026-12-06T15:00:00+07:00'};
+ const guestEvent=await s.createEvent(a,guestCal.id,{title:'Guest edit fixture',visibility:'private',time:guestTime,attendees:[{userId:f,role:'required'}]},randomUUID());
+ const yes=await s.rsvp(f,guestEvent.id,{expectedRevision:1,response:'yes'},randomUUID());
+ assert.equal(yes.revision,2);
+ await s.resources.setReminder(f,guestEvent.id,{expectedRevision:0,minutesBefore:10,enabled:true},randomUUID());
+ const changeOp=randomUUID(),change={expectedRevision:1,patch:{attendees:[{userId:f,role:'optional'},{userId:b,role:'required'}]}};
+ const edited=await s.updateEvent(a,guestEvent.id,change,changeOp);
+ assert.equal(edited.revision,2);assert.equal(edited.attendees.find(x=>x.userId===f).response,'yes');
+ assert.equal(edited.attendees.find(x=>x.userId===f).role,'optional');
+ assert.equal((await s.updateEvent(a,guestEvent.id,change,changeOp)).revision,2);
+ await rejects(s.updateEvent(f,guestEvent.id,{expectedRevision:2,patch:{attendees:[]}},randomUUID()),403);
+ await rejects(s.updateEvent(a,guestEvent.id,{expectedRevision:1,patch:{attendees:[]}},randomUUID()),409);
+ const streamBefore=Number((await pool.query('SELECT revision FROM public.dice_core_stream WHERE user_id=$1',[f])).rows[0].revision);
+ const removed=await s.updateEvent(a,guestEvent.id,{expectedRevision:2,patch:{attendees:[{userId:b,role:'required'}]}},randomUUID());assert.equal(removed.attendees.length,1);
+ await rejects(s.getEvent(f,guestEvent.id),404);
+ assert.ok(!(await s.listEvents(f,{...range,invitationMode:'only'})).events.some(x=>x.id===guestEvent.id));
+ assert.ok(!(await s.searchEvents(f,{...range,query:'Guest edit fixture',invitationMode:'only'})).events.length);
+ assert.ok(Number((await pool.query('SELECT revision FROM public.dice_core_stream WHERE user_id=$1',[f])).rows[0].revision)>streamBefore);
+ const restored=await s.updateEvent(a,guestEvent.id,{expectedRevision:3,patch:{attendees:[{userId:b,role:'required'},{userId:f,role:'optional'}]}},randomUUID());
+ assert.equal(restored.attendees.find(x=>x.userId===f).response,'pending');assert.equal((await s.resources.getReminder(f,guestEvent.id)).reminder.enabled,false);
+ await rejects(s.rsvp(f,guestEvent.id,{expectedRevision:2,response:'yes'},randomUUID()),409);
+ await rejects(s.updateEvent(a,limitedSeries.id,{expectedRevision:1,scope:'series',patch:{attendees:[]}},randomUUID()),422);
+ const exportOwn=await s.exportCalendar(f,{...range,calendarIds:[recipientCal.id],includeDetails:true,invitationMode:'only'});
+ assert.ok(!exportOwn.content.includes('Guest edit fixture'));
+ pass('I-W2-04 revisioned single-event guest add/remove/role/reinvite, reminder invalidation, export ACL, active invitation scope');
+ const routeGuest=x=>x.url.pathname.endsWith('/test-directory')?Promise.resolve({people:[{id:b,name:'Fixture Member'},{id:f,name:'Fixture Outsider'}]}):calendarRoute(s,x);
+ await withModuleBrowser({actor:a,route:routeGuest},async(page,base)=>{
+  await page.goto(base+'?reference&directory&actor='+a);await page.getByRole('button',{name:/Guest edit fixture/}).click();
+  const detail=page.locator('.dc-event-detail[open]');await detail.waitFor();assert.equal(await detail.locator('input').count(),0);
+  await detail.getByRole('button',{name:'Edit',exact:true}).click();const editor=page.locator('.dc-event-editor[open]');await editor.waitFor();
+  await editor.getByLabel('Role for Fixture Member',{exact:true}).selectOption('optional');
+  await editor.getByRole('button',{name:'Remove Fixture Outsider',exact:true}).click();
+  await editor.getByRole('button',{name:'Save',exact:true}).click();await editor.waitFor({state:'hidden'});
+  await page.getByRole('button',{name:/Guest edit fixture/}).click();await detail.waitFor();assert.ok(!(await detail.innerText()).includes(f));
+  await detail.getByRole('button',{name:'Close',exact:true}).click();
+ });
+ const afterGuestUi=await s.getEvent(a,guestEvent.id);assert.equal(afterGuestUi.attendees.length,1);assert.equal(afterGuestUi.attendees[0].role,'optional');
+ const denseCal=await s.createCalendar(a,{name:'Dense display fixture',zone:'Asia/Bangkok'},randomUUID());
+ const denseTime={...timed,startsAt:'2026-12-06T16:00:00+07:00',endsAt:'2026-12-06T17:00:00+07:00'};
+ for(let i=0;i<6;i++)await s.createEvent(a,denseCal.id,{title:'Dense fixture '+i,time:denseTime},randomUUID());
+ await withModuleBrowser({actor:a,route:x=>calendarRoute(s,x)},async(page,base)=>{
+  await page.goto(base+'?reference&actor='+a);
+  const overflow=page.locator('.dc-day[data-date="2026-12-06"] .dc-overflow-events').filter({hasText:'(6)'});await overflow.waitFor();
+  for(const w of [1000,1400,1788]){await page.setViewportSize({width:w,height:850});assert.ok((await overflow.boundingBox()).width>70)}
+  await overflow.click();const list=page.locator('.dc-dense-dialog[open]');await list.waitFor();
+  assert.equal(await list.getByRole('button',{name:/Dense fixture/}).count(),6);
+  await list.getByRole('button',{name:/Dense fixture 3/}).click();await page.locator('.dc-event-detail[open]').getByRole('heading',{name:'Dense fixture 3',exact:true}).waitFor();
+  if(process.env.DICE_WORKER2_CAPTURE_DIR)await page.screenshot({path:process.env.DICE_WORKER2_CAPTURE_DIR+'/calendar-dense-detail.png'});
+ });
+ pass('I-W2-05 Chrome distinct read/edit, guest roles/removal and dense event inspection at three widths');
+ const colleagueCalendar=await s.createCalendar(b,{name:'Authorized colleague calendar',zone:'Asia/Bangkok'},randomUUID());
+ await s.setGrant(b,colleagueCalendar.id,a,{permission:'busy',expectedRevision:0},randomUUID());
+ await s.createEvent(b,colleagueCalendar.id,{title:'Private colleague title',visibility:'private',time:{...timed,startsAt:'2026-12-06T14:00:00+07:00',endsAt:'2026-12-06T15:00:00+07:00'}},randomUUID());
+ await withModuleBrowser({actor:a,route:routeGuest},async(page,base)=>{
+  await page.goto(base+'?reference&directory&actor='+a);
+  await page.getByRole('button',{name:'Create event',exact:true}).click();const editor=page.locator('.dc-event-editor[open]');
+  await editor.getByLabel('Search coworkers',{exact:true}).fill('Fixture Member');await editor.getByRole('button',{name:'Fixture Member',exact:true}).click();
+  await editor.getByLabel('Search coworkers',{exact:true}).fill('Fixture Outsider');await editor.getByRole('button',{name:'Fixture Outsider',exact:true}).click();
+  const member=editor.locator('[data-attendee-id="'+b+'"]'),outsider=editor.locator('[data-attendee-id="'+f+'"]');
+  await member.getByText('Partial coverage',{exact:true}).waitFor();await outsider.locator('[data-coverage=unknown]').waitFor();
+  assert.equal(await member.locator('.dc-availability-busy').count(),1);assert.ok(!(await editor.innerText()).includes('Private colleague title'));
+  await editor.getByRole('button',{name:'Cancel',exact:true}).click();
+ });
+ pass('I-W2-06 selected attendee availability shows partial authorized calendar intervals and unknown unshared person, never private event titles');
+
+ }
  console.log('CALENDAR_FIXTURE_OK')
 }finally{if(rolePool)await rolePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}
