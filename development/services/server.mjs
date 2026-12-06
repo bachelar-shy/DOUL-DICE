@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import {createIdentity} from './identity.mjs';
 import {createOidcPreviewRoutes} from './task-integration/oidc-preview-routes.mjs';
+import {createNativeOidcRoutes} from './task-integration/native-oidc-routes.mjs';
 import {nativeTasksRoute} from './tasks/native-routes.mjs';
 import {projectRoute} from './projects/routes.mjs';
 import {createAdmin} from './admin.mjs';
@@ -28,7 +29,8 @@ import {createTextPreview} from './text-preview.mjs';
 import {createTranslation,localTranslationProvider} from './translation.mjs';
 import {createEvents} from './events.mjs';
 import {createMessageState,messageFields,messageJoins,projectReplyQuote} from './message-state.mjs';
-import { readFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, mkdirSync, createReadStream, constants as fsConstants } from 'node:fs';
+import {pipeline} from 'node:stream/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -54,7 +56,7 @@ for(const name of ['admin.css','admin.js'])assets.set('/admin-assets/v012/'+name
 for(const name of ['admin.css','admin.js'])assets.set('/admin-assets/v016/'+name,{path:fileURLToPath(new URL('../apps/admin/v016/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
 const fail = (status, message) => Object.assign(new Error(message), {status});
 
-export function createDice({database, port=0, mode='fixture',translationProvider=null,postgresWorkspace=null,postgresCore=null,postgresWebFixture=false,postgresPasswordIdentity=false,postgresDomainAdmin=false,meetingService=null,taskPreview=null,nativeTasks=null,phase2=null,oidcPreview=null,oidcRegistry=null,releaseVersion=null,uiVersion=mode==='fixture'?'v024':'v014'}={}) {
+export function createDice({database, port=0, mode='fixture',translationProvider=null,postgresWorkspace=null,postgresCore=null,postgresWebFixture=false,postgresPasswordIdentity=false,postgresDomainAdmin=false,meetingService=null,taskPreview=null,nativeTasks=null,phase2=null,oidcPreview=null,oidcRegistry=null,nativeOidc=null,desktopRelease=null,releaseVersion=null,uiVersion=mode==='fixture'?'v024':'v014'}={}) {
   if(!['v014','v015','v016','v017','v018','v019','v020','v021','v022','v023','v024'].includes(uiVersion)||mode==='pilot'&&!['v014','v019','v020','v021','v022','v023','v024'].includes(uiVersion))throw Error('Invalid preview UI version');
   const extendedProfiles=['v021','v022','v023','v024'].includes(uiVersion);
   const syncChatList=['v019','v020','v021','v022','v023','v024'].includes(uiVersion);
@@ -66,6 +68,8 @@ export function createDice({database, port=0, mode='fixture',translationProvider
   if(taskPreview&&(mode!=='fixture'||postgresCore||postgresWorkspace||!['v018','v019','v020','v021','v022','v023','v024'].includes(uiVersion)))throw Error('Tasks preview is isolated SQLite fixture only');
   if(phase2&&(!nativeTasks||mode!=='pilot'||!postgresCore||!postgresPasswordIdentity||!postgresDomainAdmin||uiVersion!=='v024'||typeof phase2.handle!=='function'||typeof phase2.ready!=='function'))throw Error('Phase 2 requires authenticated PostgreSQL native host');
   if(nativeTasks&&(mode!=='pilot'||!postgresCore||!postgresPasswordIdentity||!postgresDomainAdmin||taskPreview||uiVersion!=='v024'))throw Error('Native Tasks require authenticated PostgreSQL pilot');
+  if(nativeOidc&&(mode!=='pilot'||!postgresCore||!postgresPasswordIdentity||!postgresDomainAdmin||uiVersion!=='v024'||oidcPreview||!nativeOidc.registry))throw Error('Native OIDC requires authenticated PostgreSQL pilot');
+  if(desktopRelease&&(mode!=='pilot'||!postgresPasswordIdentity||typeof desktopRelease.metadata!=='function'))throw Error('Desktop release requires authenticated pilot');
   if(oidcPreview&&(mode!=='fixture'||postgresCore||postgresWorkspace||typeof oidcPreview!=='function'||!['v018','v019','v020','v021','v022','v023','v024'].includes(uiVersion)))throw Error('OIDC preview is isolated fixture only');
   // A separate authenticated, single-organization migration mode uses the
   // established password verifier against a dedicated identity-only SQLite DB.
@@ -110,7 +114,8 @@ export function createDice({database, port=0, mode='fixture',translationProvider
     db.exec('ALTER TABLE messages ADD COLUMN reply_to TEXT REFERENCES messages(id)');
   }
   if(oidcRegistry&&(!oidcPreview||mode!=='fixture'))throw Error('OIDC registry requires isolated preview');
-  const identity=createIdentity(db,mode,{fixturePasswords,oidcRegistry});
+  const identity=createIdentity(db,mode,{fixturePasswords,oidcRegistry,nativeOidcRegistry:nativeOidc?.registry});
+  const nativeOidcRoutes=nativeOidc?createNativeOidcRoutes({provider:nativeOidc,issue:async proof=>{await postgresCore.authorize(proof.diceId);const person=await postgresCore.profile(proof.diceId);const result=identity.issueNativeOidc(proof);return {...result,user:{id:person.id,name:person.name}}}}):null;
   const oidcRoutes=oidcPreview?createOidcPreviewRoutes({factory:oidcPreview,issue:identity.issueOidcFixture}):null;
   const hasPasswordUsers=db.prepare('SELECT 1 FROM credentials WHERE enabled=1 LIMIT 1');
   const admin=createAdmin(db,mode);
@@ -180,7 +185,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
   async function enforcePilotSession(req){
    if(!postgresPasswordIdentity||!postgresDomainAdmin)return;
    const s=identity.sessionInfo(req),seconds=await postgresCore.domainAdmin.sessionSeconds();
-   if(Date.now()>=s.expires_at-86400000+seconds*1000){identity.logout(req);throw fail(401,'Session expired by organization policy')}
+   if(Date.now()>=(s.issued_at??s.expires_at-86400000)+seconds*1000){identity.logout(req);throw fail(401,'Session expired by organization policy')}
   }
   let inviteWindow=0,inviteAttempts=0,inviteBusy=0;
   const server=http.createServer(async(req,res)=>{
@@ -192,6 +197,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
       const url=new URL(req.url,'http://127.0.0.1:'+actual);
       const method=req.method;
       if(oidcRoutes&&await oidcRoutes({req,res,url,method,body,json}))return;
+      if(nativeOidcRoutes&&await nativeOidcRoutes({req,res,url,method,body,json}))return;
       if(coreRoutes&&method==='GET'&&(url.pathname==='/admin'&&!postgresDomainAdmin||url.pathname==='/'&&!postgresWebFixture))throw fail(501,'PostgreSQL core fixture API only');
       if(method==='GET'&&url.pathname==='/'){
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'"+meetingCsp+"; media-src 'self' blob:; img-src 'self' blob:; frame-ancestors 'none'"});res.end(readFileSync(selectedWeb));return;
@@ -221,7 +227,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
         if(coreRoutes){let ready=false;try{ready=await postgresCore.health()}catch{}json(res,ready?200:503,{service:'dice',mode:postgresPasswordIdentity?'loopback-postgres-password-pilot':'loopback-postgres-core-fixture',version:release,database:ready});return;}
         json(res,200,{service:'dice',mode:'loopback-'+mode,version:release,database:db.prepare('SELECT 1 AS ok').get().ok===1});return;
       }
-      if(method==='GET'&&url.pathname==='/api/info'){json(res,200,{mode,version:release,chat_list_sync:syncChatList,profile_directory:extendedProfiles,password_login:mode==='pilot'||fixturePasswords&&!!hasPasswordUsers.get(),...(phase2?{phase2:phase2.capabilities}:{}),...(meetingService?{meetings:true}:{}),...(taskPreview?{tasks_preview:true}:{}),...(nativeTasks?{tasks_native_api:true,tasks_native_drafts:nativeTasks.draftEnabled===true,...(nativeTasks.projects?{projects_contract:1}:{})}:{}),...(oidcPreview?{oidc_preview:true}:{}),backend:coreRoutes?(postgresPasswordIdentity?'postgres-password-pilot':'postgres-core-fixture'):postgresWorkspace?'hybrid-workspace-fixture':'sqlite'});return;}
+      if(method==='GET'&&url.pathname==='/api/info'){json(res,200,{mode,version:release,chat_list_sync:syncChatList,profile_directory:extendedProfiles,password_login:mode==='pilot'||fixturePasswords&&!!hasPasswordUsers.get(),...(phase2?{phase2:phase2.capabilities}:{}),...(meetingService?{meetings:true}:{}),...(taskPreview?{tasks_preview:true}:{}),...(nativeTasks?{tasks_native_api:true,tasks_native_drafts:nativeTasks.draftEnabled===true,...(nativeTasks.projects?{projects_contract:1}:{})}:{}),...(oidcPreview?{oidc_preview:true}:{}),...(nativeOidc?{doul_sso:true}:{}),...(desktopRelease?{desktop_release:true}:{}),backend:coreRoutes?(postgresPasswordIdentity?'postgres-password-pilot':'postgres-core-fixture'):postgresWorkspace?'hybrid-workspace-fixture':'sqlite'});return;}
       if(method==='POST'&&url.pathname==='/api/dev/login'){
         json(res,200,identity.fixtureLogin(await body(req)));return;
       }
@@ -255,6 +261,18 @@ export function createDice({database, port=0, mode='fixture',translationProvider
         if(identity.user(req)!==id)throw fail(401,'Login required');
         await postgresCore.authorize(id);json(res,200,result);return;
       }
+      if(method==='GET'&&url.pathname==='/api/desktop/artifact'){
+        if(!desktopRelease)throw fail(404,'Not found');await postgresCore.authorize(id);
+        const a=await desktopRelease.artifact(url.searchParams.get('platform'));
+        if(identity.user(req)!==id)throw fail(401,'Login required');await postgresCore.authorize(id);
+        res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':a.size,'Content-Disposition':'attachment; filename="'+a.filename+'"','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Content-SHA256':a.sha256});
+        await pipeline(createReadStream(a.path,{flags:fsConstants.O_RDONLY|fsConstants.O_NOFOLLOW}),res).catch(()=>{res.destroy()});return
+      }
+      if(method==='GET'&&url.pathname==='/api/desktop/release'){
+        if(!desktopRelease)throw fail(404,'Not found');await postgresCore.authorize(id);
+        const data=desktopRelease.metadata({platform:url.searchParams.get('platform'),currentVersion:url.searchParams.get('version')});
+        json(res,200,data);return
+      }
       if(nativeTasks&&method==='GET'&&url.pathname==='/api/me'){
         await postgresCore.authorize(id);const me=await postgresCore.domainAdmin.me(id,true);
         if(await nativeTasks.canManageProjects(id))me.capabilities=[...me.capabilities,'tasks_admin',...(nativeTasks.projects?['projects_admin']:[])];
@@ -264,7 +282,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
         await postgresCore.authorize(id);
         const result=await projectRoute(nativeTasks.projects,{actor:id,method,url,body:()=>body(req,32768)});
         if(identity.user(req)!==id)throw fail(401,'Login required');
-        await postgresCore.authorize(id);json(res,200,result);return;
+        await postgresCore.authorize(id);json(res,200,result);return
       }
       if(nativeTasks&&(url.pathname.startsWith('/api/tasks/')||url.pathname.startsWith('/api/admin/tasks/'))){
         await postgresCore.authorize(id);

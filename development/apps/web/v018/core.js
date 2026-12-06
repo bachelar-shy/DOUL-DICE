@@ -601,6 +601,15 @@ async function restoreWebSession(){
  const info=await appInfo;
  if(nativeSearchMode){finishWebStartup();return}
  if(initialSessionQuery.get('oidc_preview')==='1'&&info?.oidc_preview)return;
+ if(info?.doul_sso){
+  $('oidc-preview-login').classList.remove('hidden');$('oidc-preview-login').onclick=()=>location.assign('/auth/doul/start');
+  if(initialSessionQuery.get('doul_sso')==='1'){
+   history.replaceState(null,'',location.pathname);loginBusy=true;clearSavedWebSession();token='';
+   try{const result=await api('/api/auth/doul/session','POST',{});await activateSession(result.token,result.user)}
+   catch(e){token='';person=null;$('loginerr').textContent=t(e.message)}
+   finally{loginBusy=false;finishWebStartup(!person)}return
+  }
+ }
  if(loginBusy||person||(dedicatedChatId&&window.opener))return;
  const stored=savedWebSession();
  if(!stored||info?.mode!=='pilot'||initialSessionQuery.get('search-window')==='1'){finishWebStartup(true);return}

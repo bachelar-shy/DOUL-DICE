@@ -1,3 +1,6 @@
+import {createProjectRegistry,assertProjectAccess} from '../services/projects/registry.mjs';
+import {createProjectService} from '../services/projects/overview.mjs';
+import {createCalendarProjectLinks,calendarProjectRoute} from '../services/calendar/project-links.mjs';
 import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';
 import {randomBytes,randomUUID} from 'node:crypto';
@@ -367,5 +370,57 @@ try{
   const file=await download;assert.equal(file.suggestedFilename(),'dice-calendar.ics');const contents=await readFile(await file.path(),'utf8');assert.ok(contents.includes('BEGIN:VCALENDAR'));assert.ok(!contents.includes('Private description'));
  });
  pass('I35 Chrome explicit finite ICS download and details excluded by default');
+ // Published common contract, no second registry; separate project and native access.
+ await pool.query('CREATE ROLE dice_runtime NOLOGIN');
+ await schema('calendar-project-links-v1');await schema('calendar-project-links-grants');
+ const registry=createProjectRegistry(pool),links=createCalendarProjectLinks(pool,{assertProjectAccess});
+ const p=await registry.createProject(d,{code:'CAL-QA',name:'Calendar Project QA',members:[a,b]});
+ const pp=await s.createCalendar(a,{name:'Project Calendar QA',zone:'Asia/Bangkok',kind:'project',projectId:p.project_id},randomUUID());
+ const inherited=await s.createEvent(a,pp.id,{title:'Inherited QA deadline',time:timed},randomUUID());
+ const recurring=await s.createEvent(a,cal.id,{title:'Explicit QA recurrence',time:timed,visibility:'private'},randomUUID());
+ const link=await links.setLink(a,recurring.id,p.project_id,{active:true,source_revision:1,expected_revision:0,reason:'Fixture link'},randomUUID());
+ await s.recurrence.create(a,recurring.id,{expectedRevision:1,rule:{frequency:'daily',count:3}},randomUUID());
+ await s.recurrence.exception(a,recurring.id,'2026-12-07',{expectedEventRevision:1,expectedSeriesRevision:1,expectedRevision:0,state:'moved',time:{...timed,startsAt:'2026-12-09T09:00:00+07:00',endsAt:'2026-12-09T10:00:00+07:00'}},randomUUID());
+ const scopedRange={...range,endDateExclusive:'2026-12-10',projectId:p.project_id};
+ const result=await s.listEvents(a,scopedRange);
+ assert.equal(result.events.filter(x=>x.id===recurring.id).length,3);
+ assert.ok(result.events.some(x=>x.id===recurring.id&&x.occurrenceKey==='2026-12-07'&&x.time.startsAt.startsWith('2026-12-09')));
+ assert.ok(result.events.some(x=>x.id===inherited.id));assert.ok(!result.events.some(x=>x.id===e.id));
+ assert.ok(!(await s.listEvents(a,{...scopedRange,projectId:null})).events.some(x=>[inherited.id,recurring.id].includes(x.id)));
+ await s.setGrant(a,pp.id,b,{permission:'busy',expectedRevision:0},randomUUID());
+ assert.deepEqual((await s.listEvents(b,scopedRange)).events,[]);
+ await rejects(s.listEvents(f,scopedRange),403);
+ const common=createProjectService(pool,{registry,adapters:{calendar:links}});
+ const one=await common.overview(a,p.project_id,new URLSearchParams('limit=1'));
+ assert.equal(one.sections.calendar.items.length,1);assert.ok(one.sections.calendar.next_cursor);
+ const two=await common.overview(a,p.project_id,new URLSearchParams({limit:'1',calendar_after:one.sections.calendar.next_cursor}));
+ assert.equal(two.sections.calendar.items.length,1);assert.equal(two.sections.calendar.next_cursor,null);
+ assert.equal((await common.overview(b,p.project_id)).sections.calendar.items.length,0);
+ pass('I36 UUID scope before range/recurrence pagination, moved occurrence, free/busy isolation and common adapter cursor');
+ const renamed=await registry.updateProject(d,{id:p.project_id,expected_revision:1,name:'Renamed Calendar QA',archived:false});
+ assert.equal((await links.getLinks(a,recurring.id)).links[0].id,link.id);
+ const archived=await registry.updateProject(d,{id:p.project_id,expected_revision:renamed.revision,name:'Renamed Calendar QA',archived:true,reason:'Fixture archive'});
+ assert.equal((await s.listEvents(a,scopedRange)).events.length,4);
+ await rejects(s.createEvent(a,pp.id,input,randomUUID()),403);
+ await rejects(links.setLink(a,recurring.id,p.project_id,{active:false,expected_revision:1,reason:'Fixture denied'},randomUUID()),403);
+ const reopened=await registry.updateProject(d,{id:p.project_id,expected_revision:archived.revision,name:'Renamed Calendar QA',archived:false,reason:'Fixture reopen'});
+ const nativeRoute=x=>x.url.pathname.endsWith('/test-project-directory')?registry.list(x.actor):x.url.pathname.includes('/projects')?calendarProjectRoute(links,x):calendarRoute(s,x);
+ await withModuleBrowser({actor:a,route:nativeRoute},async(page,base)=>{
+  await page.goto(base+'?projects');
+  await page.locator('.dc-sidebar select[aria-label="Project"]').selectOption(p.project_id);
+  await page.getByRole('button',{name:/Inherited QA deadline/}).waitFor();
+  assert.equal(await page.getByRole('button',{name:/Fixture timed event/}).count(),0);
+  await page.getByRole('button',{name:/Inherited QA deadline/}).click();
+  await page.getByRole('button',{name:'Project links',exact:true}).click();
+  await page.getByText('CAL-QA · Renamed Calendar QA · Inherited calendar',{exact:true}).waitFor();
+  await page.locator('dialog[open]').getByRole('button',{name:/^(Close|Cancel)$/}).click();
+  await page.locator('.dc-sidebar select[aria-label="Project"]').selectOption('unassigned');
+  await page.getByRole('button',{name:/Inherited QA deadline/}).waitFor({state:'detached'});
+ });
+ await registry.setProjectMembership(d,{project_id:p.project_id,user_id:a,enabled:false,expected_revision:reopened.revision});
+ await rejects(s.listEvents(a,scopedRange),403);await rejects(common.overview(a,p.project_id),403);
+ assert.ok((await s.listEvents(a,{...range,projectId:null})).events.some(x=>x.id===recurring.id));
+ assert.equal((await links.getLinks(a,recurring.id)).links.length,0);
+ pass('I37 rename/archive/reactivation and membership revoke, project picker/browser and personal workflow retained');
  console.log('CALENDAR_FIXTURE_OK')
 }finally{if(rolePool)await rolePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}

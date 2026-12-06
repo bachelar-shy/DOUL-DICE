@@ -12,13 +12,13 @@ export async function calendarRoute(service,{actor,method,url,body,idempotencyKe
  if(transfer&&method==='POST')return service.resolveTransfer(actor,transfer[1],await body(),idempotencyKey);
  transfer=path.match(/^\/calendars\/([^/]+)\/grants$/);
  if(transfer&&method==='GET')return service.listGrants(actor,transfer[1]);
- if(method==='GET'&&path==='/calendar/search')return service.searchEvents(actor,{query:url.searchParams.get('query'),startDate:url.searchParams.get('startDate'),endDateExclusive:url.searchParams.get('endDateExclusive'),zone:url.searchParams.get('zone'),calendarIds:url.searchParams.getAll('calendarId')});
+ if(method==='GET'&&path==='/calendar/search')return service.searchEvents(actor,{query:url.searchParams.get('query'),startDate:url.searchParams.get('startDate'),endDateExclusive:url.searchParams.get('endDateExclusive'),zone:url.searchParams.get('zone'),calendarIds:url.searchParams.getAll('calendarId'),...(url.searchParams.has('projectId')?{projectId:url.searchParams.get('projectId')==='unassigned'?null:url.searchParams.get('projectId')}:{})});
  let lifecycle=path.match(/^\/calendar\/events\/([^/]+)\/(duplicate|move-calendar)$/);
  if(method==='POST'&&lifecycle)return lifecycle[2]==='duplicate'?service.duplicateEvent(actor,lifecycle[1],await body(),idempotencyKey):service.moveCalendar(actor,lifecycle[1],await body(),idempotencyKey);
  if(method==='POST'&&path==='/calendar/export')return service.exportCalendar(actor,await body());
  let check=path.match(/^\/calendar\/events\/([^/]+)\/check-in$/);
  if(check&&method==='POST')return service.checkInEvent(actor,check[1],await body(),idempotencyKey);
- if(method==='GET'&&path==='/calendar/events')return service.listEvents(actor,{startDate:url.searchParams.get('startDate'),endDateExclusive:url.searchParams.get('endDateExclusive'),zone:url.searchParams.get('zone'),calendarIds:url.searchParams.getAll('calendarId')});
+ if(method==='GET'&&path==='/calendar/events')return service.listEvents(actor,{startDate:url.searchParams.get('startDate'),endDateExclusive:url.searchParams.get('endDateExclusive'),zone:url.searchParams.get('zone'),calendarIds:url.searchParams.getAll('calendarId'),...(url.searchParams.has('projectId')?{projectId:url.searchParams.get('projectId')==='unassigned'?null:url.searchParams.get('projectId')}:{})});
  if(method==='GET'&&path==='/calendar/availability')return service.availability(actor,{startDate:url.searchParams.get('startDate'),endDateExclusive:url.searchParams.get('endDateExclusive'),zone:url.searchParams.get('zone'),calendarIds:url.searchParams.getAll('calendarId')});
  if(method==='GET'&&path==='/calendar/resources')return service.resources.listResources(actor);
  if(method==='GET'&&path==='/calendar/occurrence-reminders/due')return service.occurrence.due(actor);

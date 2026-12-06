@@ -84,11 +84,11 @@ export async function checkNativeTaskBrowser({base,actor,credential,adminActor,a
   // Revoke the actual fixture token without using the browser sign-out handler.
   // A revoked session must never be restored even if tab storage still has it.
   await p.evaluate(async()=>{updateController?.abort();const r=await fetch('/api/auth/logout',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw Error('Fixture logout failed')});
-  // An in-flight authorized request may independently observe the revocation
-  // and start the host's normal reload. Accept only the navigation abort from
-  // that race, then require the actual signed-out state below.
-  try{await p.reload()}catch(e){if(!String(e.message).includes('net::ERR_ABORTED'))throw e}
-  await p.waitForFunction(()=>!savedWebSession()&&!loginBusy);
+  // Revocation can trigger the client's own reload concurrently. Verify
+  // the resulting authentication state even when that navigation supersedes
+  // the test's reload; other navigation errors remain failures.
+  try{await p.reload({waitUntil:'commit'})}catch(e){if(!String(e).includes('net::ERR_ABORTED'))throw e}
+  await p.locator('#login:not(.hidden)').waitFor();await p.waitForFunction(()=>!savedWebSession()&&!loginBusy);
   await p.locator('#login:not(.hidden)').waitFor();assert.equal(webLogins,1);
   await p.locator('#login-user').fill(actor);await p.locator('#login-password').fill(credential);await p.locator('#pilot-login button[type=submit]').click();
   await p.locator('#app:not(.hidden)').waitFor();assert.equal(webLogins,2);
@@ -129,15 +129,83 @@ export async function checkNativeTaskBrowser({base,actor,credential,adminActor,a
   await ad.locator('#edit-form button[type=submit]').click();
   await categoryRow.getByText('Disabled for new tasks',{exact:true}).waitFor();
   const projectRow=ad.locator('tr').filter({has:ad.getByRole('cell',{name:'UI-PROJ',exact:true})});
+  // Explicitly delegate a project category role in the common admin UI.
+  const memberRow=projectRow.locator('.row-actions').filter({hasText:actor});
+  await memberRow.getByRole('button',{name:'Change project role',exact:true}).click();
+  await ad.locator('#edit-fields [name=role]').selectOption('manager');
+  await ad.locator('#edit-fields [name=reason]').fill('Fixture scoped manager');
+  await ad.locator('#edit-form button[type=submit]').click();
+  await memberRow.getByText(/Project manager/).waitFor();
+  const scoped=await newPage();
+  await scoped.goto(base+'/admin');
+  await scoped.locator('#username').fill(actor);await scoped.locator('#password').fill(credential);await scoped.locator('#pilot button[type=submit]').click();
+  await scoped.locator('#console:not([hidden])').waitFor();
+  await scoped.getByRole('heading',{name:'Projects',exact:true}).waitFor();
+  await scoped.getByRole('cell',{name:'UI-PROJ',exact:true}).waitFor();
+  assert.equal(await scoped.getByRole('cell',{name:'HTTP-1',exact:true}).count(),0);
+  assert.equal(await scoped.getByRole('button',{name:'Create project',exact:true}).count(),0);
+  assert.equal(await scoped.getByRole('button',{name:'Change project role',exact:true}).count(),0);
+  await scoped.getByRole('button',{name:'Create category',exact:true}).click();
+  await scoped.locator('#edit-fields [name=name]').fill('Fixture delegated category');
+  await scoped.locator('#edit-form button[type=submit]').click();
+  await scoped.getByRole('cell',{name:'Fixture delegated category',exact:true}).waitFor();
+  await scoped.close();
+  console.log('PASS common Projects admin scoped manager actual browser authority');
+
   await projectRow.getByRole('button',{name:'Edit task project',exact:true}).click();
   await ad.locator('#edit-fields [name=state]').selectOption('archived');
   await ad.locator('#edit-fields [name=reason]').fill('Fixture archive');
   await ad.locator('#edit-form button[type=submit]').click();
   await projectRow.getByText('Archived project',{exact:true}).waitFor();
-  await ad.locator('#admin-language').selectOption('ko');await ad.getByRole('heading',{name:'\uc5c5\ubb34 \ud504\ub85c\uc81d\ud2b8',exact:true}).waitFor();
-  await ad.locator('#admin-language').selectOption('vi');await ad.getByRole('heading',{name:'D\u1ef1 \u00e1n c\u00f4ng vi\u1ec7c',exact:true}).waitFor();
+  await ad.locator('#admin-language').selectOption('ko');await ad.getByRole('heading',{name:'\uc218\ud589 \ud504\ub85c\uc81d\ud2b8',exact:true}).waitFor();
+  await ad.locator('#admin-language').selectOption('vi');await ad.getByRole('heading',{name:'D\u1ef1 \u00e1n',exact:true}).waitFor();
   await ad.locator('#signout').click();await ad.locator('#login:not([hidden])').waitFor();await ad.waitForLoadState('load');await ad.waitForFunction(()=>!savedAdminSession()&&!identity&&!busy);
   await ad.locator('#login:not([hidden])').waitFor();assert.equal(await ad.evaluate(()=>!!savedAdminSession()),false);
   assert.deepEqual(errors,[]);console.log('PASS native project administration browser KR/VI/EN and sign-out');
+  // Two independent user workspaces, using the current common project UUID.
+  // Exercise the actual message-linked request UI and durable stream updates.
+  const openWorker=async(user,password)=>{
+   const page=await newPage();await page.goto(base);
+   await page.locator('#login-user').fill(user);await page.locator('#login-password').fill(password);
+   await page.locator('#pilot-login button[type=submit]').click();
+   await page.locator('#app:not(.hidden)').waitFor();
+   await page.locator('#rooms [data-room="fixture-room"]').click();
+   await page.waitForFunction(()=>room==='fixture-room'&&!entryPending);
+   return page
+  };
+  const sender=await openWorker(adminActor,adminCredential),receiver=await openWorker(actor,credential);
+  const title='Common project browser linked work',detail=page=>page.locator('#tasks-detail'),heading=(page,name)=>detail(page).getByRole('heading',{name,exact:true});
+  const sourceText='Common project fixture source note';
+  await sender.locator('#text').fill(sourceText);await sender.locator('#send').click();
+  await receiver.locator('#timeline').getByText(sourceText,{exact:true}).first().waitFor();
+  await sender.locator('#timeline').getByText(sourceText,{exact:true}).first().click({button:'right'});
+  await sender.getByRole('menuitem',{name:'Multiselect'}).click();
+  await sender.locator('#selection-task').click();
+  await sender.locator('#tasks-title').fill(title);
+  await sender.locator('#tasks-category').selectOption({label:'HTTP project'});
+  await sender.locator('#tasks-kind').selectOption('followup');
+  await sender.locator('#tasks-assignee').selectOption(actor);
+  await sender.locator('#tasks-requested').fill('2026-12-06T15:00');
+  await sender.locator('#tasks-preset').selectOption('2');
+  await sender.locator('#tasks-submit').click();
+  await heading(sender,title).waitFor();await heading(sender,'Task request · Pending acceptance').waitFor();
+  await receiver.locator('#timeline .task-source-card').filter({hasText:title}).click();
+  await heading(receiver,title).waitFor();
+  await detail(receiver).getByRole('button',{name:'Accept task',exact:true}).click();
+  await heading(receiver,'Task request · Accepted').waitFor();
+  await detail(receiver).getByRole('button',{name:'Propose deadline',exact:true}).click();
+  await receiver.locator('#task-proposal-due').fill('2026-12-06T18:00');
+  await receiver.locator('#task-proposal-note').fill('Fixture shared project schedule');
+  await receiver.locator('#task-proposal-form').getByRole('button',{name:'Send',exact:true}).click();
+  await heading(receiver,'Task request · Deadline proposed').waitFor();
+  await detail(sender).getByRole('button',{name:'Approve deadline',exact:true}).click();
+  await heading(receiver,'Task request · Accepted').waitFor();
+  await detail(receiver).getByRole('button',{name:'Complete task',exact:true}).click();
+  await sender.waitForFunction(()=>{const r=taskView?.tasks.find(r=>r.title==='Common project browser linked work'&&r.requester_check);return r?.status==='active'&&taskView.assignments[r.id]?.action_status==='done'});
+  const ids=await sender.evaluate(async()=>{const check=taskView.tasks.find(r=>r.title==='Common project browser linked work'&&r.requester_check),result=await api('/api/projects/'+check.project_id+'/overview');return {project:result.project.id,task:check.project_id,visible:result.sections.tasks.items.some(r=>r.object_id===check.id)}});
+  assert.equal(ids.project,ids.task);assert.equal(ids.visible,true);
+  assert.deepEqual(errors,[]);
+  console.log('PASS two-user message-linked project request, source card, negotiation, completion and common overview UUID');
+
  }finally{await browser.close()}
 }
