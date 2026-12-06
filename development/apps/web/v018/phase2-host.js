@@ -73,7 +73,7 @@
     mounted=m.mountCalendar(root(),{api:call,locale:uiLanguage(),viewOptions:viewOptions().calendar,actorId:person.id,loadDirectory:()=>api('/api/directory','GET'),onOpenSettings:()=>window.diceOpenSettingsSection?.('calendar'),...(capabilities.project_links?{loadProjects}:{}),...((capabilities.calendar_related||capabilities.mail_calendar_handoff)?{loadLinkedRecords:linkedRecords,onOpenLinkedRecord:openLinkedRecord,manageRelatedRecords:!!capabilities.calendar_related}:{}),...(capabilities.task_milestones?{loadTaskMilestones:q=>call('GET','/calendar/task-milestones?'+new URLSearchParams(q)),onOpenTask:async id=>{showNavigation('tasks');await loadTaskView();if(taskRows().some(r=>r.id===id)){taskSelected=id;renderTaskView()}}}:{})});
    }else if(view==='projects'){style('project-execution/workspace.css');const m=await import('/ui/phase2/project-execution/workspace.js');if(seq!==version||!person)return;
     const localDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-    mounted=m.mountExecutionWorkspace(root(),{api:(method,path,data,options={})=>api(path,method,data,method==='GET'?{}:{idempotencyKey:options.idempotencyKey??crypto.randomUUID()}),actorId:person.id,locale:uiLanguage(),localDate});
+    mounted=m.mountExecutionWorkspace(root(),{api:(method,path,data,options={})=>api(path,method,data,method==='GET'?{}:{idempotencyKey:options.idempotencyKey??crypto.randomUUID()}),actorId:person.id,locale:uiLanguage(),localDate,enableFinanceDrafts:capabilities.projectFinance,enableFinanceReports:capabilities.projectFinance,enableWorkforce:capabilities.projectWorkforce});
    }else if(view==='mail'){style('mail/mail.css');const m=mailModule??=await import('/ui/phase2/mail/mail-ui.js');let targets=[];
     if(capabilities.chat_targets)targets=(await call('GET','/mail/chat-targets')).targets;
     if(seq!==version)return;
@@ -158,7 +158,7 @@
  window.diceRegisterSettingsSection('calendar',calendarSettings);
  window.diceRegisterSettingsSection('mail',mailSettings);
  appInfo.then(info=>{
-  capabilities={...(info?.phase2??{}),projects:info?.project_execution===true};window.dicePhase2Capabilities=capabilities;localize();
+  capabilities={...(info?.phase2??{}),projects:info?.project_execution===true,projectFinance:info?.project_execution_capabilities?.finance_records===true,projectWorkforce:info?.project_execution_capabilities?.workforce_declarations===true};window.dicePhase2Capabilities=capabilities;localize();
   for(const k of ['calendar','mail','projects']){const b=document.getElementById('nav-'+k);b.classList.toggle('hidden',!capabilities[k]);b.onclick=()=>showNavigation(k)}
   document.addEventListener('dice-navigation-change',()=>{const view=document.getElementById('app').dataset.nav;void open(view)});
   document.addEventListener('dice-language-change',()=>{localize();const view=document.getElementById('app').dataset.nav;if(capabilities[view])void open(view)});
