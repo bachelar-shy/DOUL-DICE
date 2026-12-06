@@ -67,9 +67,9 @@ async function loadTaskView({background=false}={}){
   if(epoch!==taskEpoch)return;
   if(background&&(taskBusy||taskEditing())){taskRefreshDeferred();return}
   if(background&&taskView?.task_revision===data.task_revision){taskRefreshClear();return}
-  taskView=data;taskRefreshClear();$('tasks-error').textContent='';
+  taskView=data;window.diceRefreshTaskBadge?.();taskRefreshClear();$('tasks-error').textContent='';
   if(background&&$('app').dataset.nav!=='tasks')renderTaskSourceCards();else renderTaskView();
- }catch(e){if(epoch===taskEpoch){if(background&&!nativeTasksEnabled){taskRefreshDeferred();return}taskView=null;taskError(e);$('tasks-list').replaceChildren();$('tasks-detail').replaceChildren();if(nativeTasksEnabled){$('tasks-filters').replaceChildren();$('tasks-projects').replaceChildren();if(e.status===403&&$('tasks-create-dialog').open)$('tasks-create-dialog').close()}renderTaskSourceCards()}}
+ }catch(e){if(epoch===taskEpoch){if(background&&!nativeTasksEnabled){taskRefreshDeferred();return}taskView=null;window.diceRefreshTaskBadge?.();taskError(e);$('tasks-list').replaceChildren();$('tasks-detail').replaceChildren();if(nativeTasksEnabled){$('tasks-filters').replaceChildren();$('tasks-projects').replaceChildren();if(e.status===403&&$('tasks-create-dialog').open)$('tasks-create-dialog').close()}renderTaskSourceCards()}}
 }
 function queueTaskSync(){if(!tasksPreviewEnabled||!person)return;clearTimeout(taskSyncTimer);taskSyncTimer=setTimeout(()=>void loadTaskView({background:true}),180)}
 async function taskMutate(action,data,source){if(taskBusy)throw Error('Task operation in progress');setTaskBusy(true);try{const result=await api('/api/tasks/action','POST',{action,data,...(source?.length?{sources:source}:{})});if(result.created_task_id){taskSelected=result.requester_check_id||result.created_task_id;if(nativeTasksEnabled&&['create','assignment_reassign'].includes(action)){taskFilter=result.requester_check_id?'assigned-by':'all';taskKindFilter='all';$('tasks-search').value='';taskActivePage=1}}await loadTaskView();return result}catch(e){taskError(e);throw e}finally{setTaskBusy(false)}}
@@ -106,7 +106,7 @@ async function initializeNativeTasks(){
  nativeDraftEnabled=!!info.tasks_native_drafts;
  nativeTasksEnabled=!!access?.available&&!!access.native&&!document.querySelector('#app').hasAttribute('data-chat-window');
  tasksPreviewEnabled=nativeTasksEnabled;taskView=null;taskSelected=null;
- $('nav-tasks').classList.toggle('hidden',!nativeTasksEnabled);$('selection-task')?.classList.toggle('hidden',!nativeTasksEnabled);
+ $('nav-tasks').classList.toggle('hidden',!nativeTasksEnabled);window.diceRefreshTaskBadge?.();$('selection-task')?.classList.toggle('hidden',!nativeTasksEnabled);
 }
 // Called only from the existing trusted DICE shell/webview UI. No task is sent
 // without the normal explicit create dialog submission.

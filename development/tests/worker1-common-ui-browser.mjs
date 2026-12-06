@@ -87,6 +87,43 @@ export async function checkStandaloneSettings(page,{meetings=false}={}){
  }finally{page.off('request',record)}
 }
 
+export async function checkWorker1TaskPreferences(page){
+ const d=page.locator('#settings-dialog[open]'),badge=page.locator('#nav-tasks .task-nav-badge'),search=page.locator('#tasks-search');
+ const open=async()=>{await page.locator('#rail-profile').click();await page.locator('#settings-open').click();await d.waitFor()};
+ const tab=key=>d.locator('#ds-tab-'+key).click();
+ await open();await tab('tasks');
+ const preference=d.locator('#task-badge-mode');
+ await preference.waitFor();assert.equal(await preference.isEnabled(),true);
+ const initial=await preference.inputValue();
+ const expected=await page.evaluate(()=>taskView.badge_counts.due_today_or_overdue);assert.ok(expected>0);
+ await preference.selectOption('due_today_or_overdue');await d.locator('#ds-panel-tasks').getByRole('status').getByText('Saved',{exact:true}).waitFor();
+ await tab('shortcuts');const shortcuts=d.locator('#ds-panel-shortcuts');
+ await shortcuts.getByText('Shortcut list',{exact:true}).click();await shortcuts.getByText('Global search',{exact:true}).waitFor();
+ await shortcuts.getByText('Quick add task',{exact:true}).waitFor();
+ await d.locator('#ui-send-key').selectOption('modifier-enter');
+ await shortcuts.getByRole('button',{name:'Restore defaults',exact:true}).click();
+ assert.equal(await d.locator('#ui-send-key').inputValue(),'enter');
+ assert.equal(await page.evaluate(()=>shouldSendKey(new KeyboardEvent('keydown',{key:'Enter'}))),true);
+ assert.equal(await page.evaluate(()=>shouldSendKey(new KeyboardEvent('keydown',{key:'Enter',ctrlKey:true}))),false);
+ await tab('efficiency');await d.locator('#ds-panel-efficiency').getByRole('button',{name:'Edit Filter',exact:true}).click();
+ const filter=page.locator('#filter-edit-dialog[open]');await filter.waitFor();await d.waitFor({state:'hidden'});
+ const checkbox=filter.locator('.filter-edit-row[data-mode=muted] input');
+ const original=await checkbox.isChecked();await checkbox.setChecked(!original);
+ await filter.locator('#filter-edit-close').click();await filter.waitFor({state:'hidden'});
+ assert.equal(await page.evaluate(()=>workflowPrefs.disabled.includes('muted')),!original);
+ await badge.waitFor();assert.equal(await badge.innerText(),expected>99?'99+':String(expected));
+ await search.fill('worker1 nonexistent task');
+ await page.locator('#tasks-list').getByText('No tasks',{exact:true}).waitFor();
+ assert.equal(await badge.innerText(),expected>99?'99+':String(expected));
+ await page.reload();await page.locator('#app:not(.hidden)').waitFor();
+ await page.locator('#nav-tasks').click();await badge.waitFor();
+ assert.equal(await badge.innerText(),expected>99?'99+':String(expected));
+ await open();await tab('tasks');assert.equal(await preference.inputValue(),'due_today_or_overdue');
+ await preference.selectOption('hidden');assert.equal(await badge.isVisible(),false);
+ await preference.selectOption(initial);await page.keyboard.press('Escape');await d.waitFor({state:'hidden'});
+ console.log('PASS worker1 task badge independent of filter and reload, shortcut inventory and actual restore, filter editor cancel');
+}
+
 export async function checkWorker1Admin(page,{scoped=false}={}){
  const capture=process.env.DICE_WORKER1_CAPTURE_DIR;
  await page.setViewportSize({width:1920,height:847});

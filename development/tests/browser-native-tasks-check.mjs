@@ -80,6 +80,7 @@ export async function checkNativeTaskBrowser({base,actor,credential,adminActor,a
   await p.locator('.task-row').filter({hasText:'Fixture browser attachment'}).click();
   await p.getByRole('heading',{name:'Source file versions',exact:true}).waitFor();
   await p.getByRole('button',{name:'fixture-drawing.txt',exact:true}).waitFor();
+  const {checkWorker1TaskPreferences}=await import('./worker1-common-ui-browser.mjs');await checkWorker1TaskPreferences(p);
   if(phase2Fixture){const {checkPhase2Workspace}=await import('./phase2-existing-host-fixture.mjs');await checkPhase2Workspace(p,phase2Fixture)}
   else{const {checkStandaloneSettings}=await import('./worker1-common-ui-browser.mjs');await checkStandaloneSettings(p)}
   // Revoke the actual fixture token without using the browser sign-out handler.

@@ -18,7 +18,8 @@ try{
  const a=await browser.newPage({viewport:{width:1440,height:900},locale:'en-US',colorScheme:'dark'}),errors=[];
  a.setDefaultTimeout(15000);a.on('pageerror',e=>errors.push(e.message));
  await a.goto(base);await a.getByRole('button',{name:'Continue as Minh'}).click();await a.waitForFunction(()=>!entryPending&&!!person);
- assert.equal(await a.locator('.rail-menu button').count(),2);
+ assert.deepEqual(await a.locator('.rail-menu button:visible').evaluateAll(es=>es.map(e=>e.id)),['nav-messages','nav-contacts']);
+ for(const id of ['nav-tasks','nav-calendar','nav-mail'])assert.equal(await a.locator('#'+id).isVisible(),false);
  assert.equal(await a.locator('#nav-unread,#nav-pinned,#archive-open').count(),0);
  const nav=await a.locator('.rail').boundingBox(),avatar=await a.locator('#rail-profile').boundingBox(),search=await a.locator('#rail-search').boundingBox();assert.ok(avatar.y+avatar.height<search.y&&avatar.y-nav.y<20);
  assert.equal(await a.locator('#logout').isVisible(),false);

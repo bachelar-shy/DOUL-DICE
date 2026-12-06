@@ -54,6 +54,7 @@ try{
  const p=await service.createProject(a,{code:'SYN-1',name:'Synthetic project',members:[b,c]});
  assert.ok((await service.catalog(b)).categories.some(x=>x.id===p.category_id));
  assert.ok(!(await service.catalog(d)).categories.some(x=>x.id===p.category_id));pass('project administration and member scope');
+ const {checkTaskBadgeCounts}=await import('./task-badge-pg-check.mjs');await checkTaskBadgeCounts({pool,actor:a,member:b,other:d,project:p.project_id,category:p.category_id,general,now,pass});
  const mk=(overrides={})=>({title:'Synthetic task',category:general,task_type:'action',preset:'2',create_request_id:randomUUID(),...overrides});
  const input=mk({title:'Private project task',category:p.category_id});
  const first=await service.command(b,'create',input),id=first.created_task_id;
@@ -378,6 +379,7 @@ try{
  assert.equal(dayView.active_page.total,101);assert.equal(dayView.tasks.length,1);
  const filteredSource=await service.view(b,new URLSearchParams('scope=all&q=unique%20late-page&source_room=fixture-room'));
  assert.ok(filteredSource.source_cards[browserSource.created_task_id]);assert.equal(filteredSource.tasks.length,1);
+ assert.deepEqual(found.badge_counts,dayView.badge_counts);assert.deepEqual((await request('/api/tasks/view?scope=all&q=unique%20late-page',tokenB)).badge_counts,found.badge_counts);
  pass('server-side search and calendar across pages, independent authorized source cards');
  const {checkCommonProjects}=await import('./common-projects-pg-check.mjs');
  await checkCommonProjects({pool,service,actor:a,member:b,other:d,now,pass,phase2Adapters:!!phase2Fixture});
