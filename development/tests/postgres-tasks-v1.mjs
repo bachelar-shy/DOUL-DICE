@@ -380,7 +380,7 @@ try{
  assert.ok(filteredSource.source_cards[browserSource.created_task_id]);assert.equal(filteredSource.tasks.length,1);
  pass('server-side search and calendar across pages, independent authorized source cards');
  const {checkCommonProjects}=await import('./common-projects-pg-check.mjs');
- await checkCommonProjects({pool,service,actor:a,member:b,other:d,now,pass});
+ await checkCommonProjects({pool,service,actor:a,member:b,other:d,now,pass,phase2Adapters:!!phase2Fixture});
  const commonList=await request('/api/projects',tokenB);
  assert.equal(commonList.contract_version,1);
  const projectId=commonList.projects.find(x=>x.code==='COMMON-PROJ-FIXTURE').id;

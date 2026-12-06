@@ -11,5 +11,15 @@ export async function createDoulAI({config,pool,sdkFactory}={}){
  const create=sdkFactory??(async()=>{const {default:OpenAI}=await import('openai');return new OpenAI({baseURL:'https://api.openai.com/v1',maxRetries:0,timeout:12000})});
  const client=await create();
  const provider=createDoulDraftProvider({client,model:config.responsesModel,allowShadow:config.shadowDecisions,reserve:budget.reserve,record:budget.record});
- return Object.freeze({provider,status:budget.status})
+ // Project evidence is a separate opt-in. The integration owner supplies
+ // the source transfer policy; do not reuse the manual-note approval.
+ const projectAssessmentFor=async(service,{approveSourceTransfer,mode='responses'}={})=>{
+  if(config.projectSourceTransferApproved!==true||typeof approveSourceTransfer!=='function')throw Object.assign(Error('Project evidence transfer not approved'),{status:403});
+  if(!['responses','decisions'].includes(mode))throw Error('Invalid project assessment mode');
+  const model=mode==='responses'?config.responsesModel:config.projectDecisionsModel;
+  if(typeof model!=='string'||!model.trim()||typeof client?.[mode]?.create!=='function')throw Object.assign(Error('Project assessment transport unavailable'),{status:503});
+  const {createCommonProjectAssessment}=await import('../decision-engine/common-ai-bridge.mjs');
+  return createCommonProjectAssessment({service,client,budget,model,mode,approveSourceTransfer})
+ };
+ return Object.freeze({provider,status:budget.status,projectAssessmentFor})
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 // Reuse the existing disposable PG fixture. No new server, production data,
 // account credentials, external provider or network integration.
-export async function checkCommonProjects({pool,service,actor,member,other,now,pass}){
+export async function checkCommonProjects({pool,service,actor,member,other,now,pass,phase2Adapters=false}){
  const projects=service.projects,query=new URLSearchParams('limit=1');
  const p=await projects.createProject(actor,{code:'COMMON-PROJ-FIXTURE',name:'Common project fixture',members:[member,other]});
  const id=p.project_id,room='common-project-fixture-room',msg='common-project-fixture-message';
@@ -33,7 +33,7 @@ export async function checkCommonProjects({pool,service,actor,member,other,now,p
  assert.ok(m.sections.tasks.items.some(x=>x.object_id===privateTask.created_task_id));
  assert.ok(m.sections.tasks.items.some(x=>x.object_id===shared.created_task_id&&x.summary_only));
  assert.ok(!m.sections.tasks.items.some(x=>x.object_id===sourceTask.created_task_id));
- assert.equal(m.sections.calendar.available,false);assert.equal(m.sections.mail.available,false);assert.equal(m.sections.meetings.available,false);
+ assert.equal(m.sections.calendar.available,phase2Adapters);assert.equal(m.sections.mail.available,phase2Adapters);assert.equal(m.sections.meetings.available,false);
  const outsider=await projects.overview(other,id,new URLSearchParams());
  assert.equal(outsider.sections.rooms.items.length,0);assert.equal(outsider.sections.messages.items.length,0);
  assert.ok(!JSON.stringify(outsider).includes('Synthetic private message body'));

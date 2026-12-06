@@ -1,0 +1,46 @@
+{
+  "baseline": "862779cbc8b6d6e08e353c59503d369d33c01428",
+  "feature_heads": {
+    "calendar": "2c04c91d42cdaad8ded6492f1044b15a36044165",
+    "mail": "3c2e63926da0ca043d29dfb625fea91b22ece55e",
+    "project-decision": "e5cf3c63134ea7f0be499bdb24ebc29829c40259"
+  },
+  "verification": {
+    "merged_unit_tests": 149,
+    "calendar_pg_chrome_groups": 37,
+    "mail_pg_chrome_groups": 36,
+    "combined_project_groups": 34,
+    "native_tasks_host_reported_checks": 38,
+    "authenticated_host_checks": [
+      "H01",
+      "H02",
+      "H03",
+      "H04",
+      "H05",
+      "H06",
+      "H07",
+      "H08",
+      "H09"
+    ],
+    "restored_tables_exact_sha256": 168,
+    "case_evidence_subset": 118,
+    "case_evidence_open": 37
+  },
+  "new_migrations": [
+    "calendar-related-records-v1.sql",
+    "mail-task-handoffs-v1.sql"
+  ],
+  "existing_additive_migration": "mail-calendar-handoffs-v1.sql",
+  "actual_external_calls": 0,
+  "main_deployed": false,
+  "status": "verified_local_integration_candidate_not_production_approved",
+  "limitations": [
+    "No live OAuth/provider credentials or authorized actual employee mail/calendar data; no paid API calls.",
+    "Meeting reference linking and message drilldown tested; actual Meeting service detail/media not exercised in integrated Chrome.",
+    "K deliverable execution schema/service is still owned by independent worktree and not merged.",
+    "Native mailbox-authorized handoffs only; shared-card-only recipients do not acquire native source grants.",
+    "Core mail-card revocation and fresh related-source API ACL verified; exhaustive open-dialog/cross-device/offline cache invalidation remains unverified.",
+    "Case evidence counts are subsets, not completion rates. Remaining 37 unmatched obligations and additional partial acceptance conditions remain.",
+    "Production schema/grant/identity-key migration and deployment require integration owner review."
+  ]
+}

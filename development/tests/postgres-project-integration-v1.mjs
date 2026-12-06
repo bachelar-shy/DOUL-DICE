@@ -1,3 +1,6 @@
+import {createDoulAI} from '../services/ai/runtime.mjs';
+import {createCalendarRelatedRecords,calendarRelatedRoute} from '../services/calendar/related-records.mjs';
+import {createMailTaskHandoffs,mailTaskHandoffRoute} from '../services/mail/task-handoffs.mjs';
 import {createPhase2Routes} from '../services/phase2/routes.mjs';
 import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';
@@ -56,7 +59,7 @@ try{
  // Fixture-only grants; not a change to production role privileges.
  await q('GRANT USAGE ON SCHEMA public TO dice_runtime;GRANT SELECT ON ALL TABLES IN SCHEMA public TO dice_runtime;GRANT UPDATE(enabled) ON public.employee_profiles TO dice_runtime;GRANT UPDATE(id) ON public.rooms,public.users TO dice_runtime;GRANT UPDATE(user_id) ON public.members TO dice_runtime;GRANT UPDATE(epoch) ON public.member_epochs TO dice_runtime;GRANT INSERT,UPDATE ON public.dice_core_stream TO dice_runtime');
  for(const m of ['calendar','mail'])await external(m,m+'-project-links-grants');
- await schema('mail-calendar-handoffs-v1');
+ await schema('mail-calendar-handoffs-v1');await schema('mail-task-handoffs-v1');await schema('calendar-related-records-v1');
  runtimePool=new Pool({host:'127.0.0.1',port:Number(port.split(':')[1]),database:'dice_project_fixture',user:'dice_runtime',password:runtimePassword,max:5,connectionTimeoutMillis:2000});runtimePool.on('error',()=>{});
  assert.equal((await runtimePool.query('SELECT current_user AS u')).rows[0].u,'dice_runtime');
  for(const [id,role] of [[a,'member'],[b,'member'],[c,'member'],[outsider,'member'],[admin,'super_admin']]){await q('INSERT INTO public.users(id,name) VALUES($1,$1)',[id]);await q('INSERT INTO public.employee_profiles(user_id,role) VALUES($1,$2)',[id,role])}
@@ -159,7 +162,20 @@ try{
  await q("INSERT INTO public.dice_meetings(id,room_id,host_id,creator_id,operation_id,request_hash,title,kind,mode,state,starts_at) VALUES($1,$2,$3,$3,$4,'fixture','ALPHA-01 meeting','meeting','video','scheduled','2026-12-06T05:00:00Z')",[meeting,room,a,op()]);
  const epoch=(await one('SELECT epoch FROM public.member_epochs WHERE room_id=$1 AND user_id=$2',[room,a])).epoch;
  await q("INSERT INTO public.dice_meeting_members(meeting_id,user_id,membership_epoch,media_id,role,state) VALUES($1,$2,$3,$4,'host','invited')",[meeting,a,epoch,op()]);
- await proj.messengerLink(a,P,{kind:'message',room_id:room,message_id:message,source_revision:0,active:true,expected_revision:0,reason:'Fixture'});
+ const commonMessage=await proj.messengerLink(a,P,{kind:'message',room_id:room,message_id:message,source_revision:0,active:true,expected_revision:0,reason:'Fixture'});
+ const relatedRecords=createCalendarRelatedRecords(runtimePool);
+ const attachRelated={project_id:P,kind:'messenger',source_id:commonMessage.id,source_revision:0,event_revision:2,expected_revision:0,active:true,reason:'Fixture explicit source'};
+ const relatedOp=op(),messageRelation=await relatedRecords.change(a,e.id,attachRelated,relatedOp);
+ assert.equal((await relatedRecords.change(a,e.id,attachRelated,relatedOp)).id,messageRelation.id);
+ await rejects(relatedRecords.change(a,e.id,{...attachRelated,reason:'Changed'},relatedOp),409);
+ const meetingRelation=await relatedRecords.change(a,e.id,{...attachRelated,kind:'meetings',source_id:meeting,source_revision:1},op());
+ assert.equal((await relatedRecords.list(a,e.id)).items.length,2);
+ assert.ok((await relatedRecords.candidates(a,e.id,P,'meetings')).items.some(x=>x.source_id===meeting));
+ await rejects(relatedRecords.list(c,e.id),404);
+ await rejects(relatedRecords.change(b,e.id,attachRelated,op()),403);
+ await assert.rejects(runtimePool.query('DELETE FROM dice_calendar.event_message_link_history'),{code:'42501'});
+ pass('I38 explicit native Messenger/Meetings references, exact revisions, operation replay and native/project ACL');
+
  const overview=await proj.overview(a,P,new URLSearchParams('limit=20'));
  assert.equal(overview.sections.calendar.items.length,2);assert.equal(overview.sections.mail.items.length,1);assert.equal(overview.sections.messages.items.length,1);assert.equal(overview.sections.tasks.items.length,1);assert.equal(overview.sections.meetings.available,false);
  const o2=await proj.overview(c,P);assert.equal(o2.sections.calendar.items.length,0);assert.equal(o2.sections.mail.items.length,0);assert.equal(o2.sections.tasks.items.length,1);
@@ -259,7 +275,12 @@ try{
  pass('DP02 review/correction, authorized IDs, stale revision and no operational association mutation');
  await q('INSERT INTO public.message_edits(message_id,revision,edit_id,text,edited_at) VALUES($1,1,$2,$3,$4)',[message,op(),'Revised source','2026-12-06T01:00:00Z']);
  await rejects(engine.get(a,results[2].id),409);
+ assert.equal((await relatedRecords.list(a,e.id)).items.find(x=>x.module==='messenger').source_changed,true);
+
  await q('DELETE FROM public.members WHERE room_id=$1 AND user_id=$2',[room,a]);await rejects(engine.get(a,results[3].id),404);
+ assert.deepEqual((await relatedRecords.list(a,e.id)).items,[]);
+ pass('I39 current source edit and membership-epoch revocation do not leak related record metadata');
+
  await q('DELETE FROM dice_tasks.project_members WHERE project_id=$1 AND user_id=$2',[Q,a]);
  const filtered=await engine.get(a,decision.id);assert.ok(!filtered.candidates.some(x=>x.project_id===Q));
  assert.ok(!(await ci.getLinks(a,e.id)).links.some(x=>x.project_id===Q));
@@ -360,6 +381,16 @@ try{
  assert.equal(await budget.reserve({kind:'decisions'}),false);
  await rejects(governedProvider.propose({actor:a,decisionId:handoffRun.id,decisionRevision:2,projectId:P,language:'en',now:new Date().toISOString(),operationId:op()}),429);
  pass('DP12 common A-H budget shared by manual draft and project assessment; quota blocks further calls');
+ const runtimeConfig={enabled:true,manualNoteOnly:true,dataTransferApproved:true,responsesModel:'fixture-model',shadowDecisions:false,dailyCalls:2,monthlyCalls:2};
+ const mockSdk={responses:{create:async()=>{throw Error('No provider network in fixture')}}};
+ const defaultRuntime=await createDoulAI({config:runtimeConfig,pool:runtimePool,sdkFactory:async()=>mockSdk});
+ await rejects(defaultRuntime.projectAssessmentFor(roleEngine,{approveSourceTransfer:async()=>true}),403);
+ const approvedRuntime=await createDoulAI({config:{...runtimeConfig,projectSourceTransferApproved:true},pool:runtimePool,sdkFactory:async()=>mockSdk});
+ await rejects(approvedRuntime.projectAssessmentFor(roleEngine,{approveSourceTransfer:async()=>true,mode:'decisions'}),503);
+ const approvedBridge=await approvedRuntime.projectAssessmentFor(roleEngine,{approveSourceTransfer:async()=>false});
+ await rejects(approvedBridge.propose({actor:a,decisionId:handoffRun.id,decisionRevision:2,projectId:P,language:'en',now:new Date().toISOString(),operationId:op()}),403);
+ pass('DP13 shared runtime composition requires separate source transfer approval and available SDK; no network');
+
 
  const nativeTasks=createPostgresTasks(runtimePool),due=new Date(Date.now()+86400000).toISOString();
  const handoffPayload={title:'Manually confirmed work',category:p1.category_id,task_type:'action',due,decisionRevision:2,confirm:true,acknowledgeExisting:true};
@@ -420,6 +451,15 @@ try{
  await rejects(route(a,{...eventInput,project_revision:2},op()),409);
  await rejects(route(a,{...eventInput,calendar_id:personal.id},op()),409);
  await rejects(route(b,eventInput,op()),404);
+ const taskHandoffs=createMailTaskHandoffs(runtimePool,{nativeTasks,mailLinks:runtimeMailLinks,assertProjectAccess});
+ const taskData={confirm:true,acknowledgeExisting:true,source_version:1,project_revision:1,relation_revision:handoffLink.revision,category:eventProject.category_id,title:'Manually reviewed mail task',task_type:'action',due:new Date(Date.now()+86400000).toISOString()};
+ await rejects(taskHandoffs.create(a,hmail.id,hp,{...taskData,category:p1.category_id},op()),409);
+ await rejects(taskHandoffs.create(a,hmail.id,hp,{...taskData,confirm:false},op()),400);
+ const taskOp=op(),createdMailTask=await taskHandoffs.create(a,hmail.id,hp,taskData,taskOp);
+ assert.equal((await taskHandoffs.create(a,hmail.id,hp,taskData,taskOp)).created_task_id,createdMailTask.created_task_id);
+ await rejects(taskHandoffs.create(a,hmail.id,hp,{...taskData,title:'Changed'},taskOp),409);
+ assert.equal((await taskHandoffs.get(a,createdMailTask.created_task_id)).source.object_id,hmail.id);
+ await rejects(taskHandoffs.get(b,createdMailTask.created_task_id),404);
  const eventOp=op(),createdEvent=await route(a,eventInput,eventOp);
  assert.equal((await route(a,eventInput,eventOp)).id,createdEvent.id);
  await rejects(route(a,{...eventInput,title:'Changed input'},eventOp),409);
@@ -431,6 +471,11 @@ try{
  denyPolicy.add(a);await rejects(handoffs.get(a,createdEvent.id),403);await rejects(route(a,eventInput,eventOp),403);denyPolicy.delete(a);
  await mi.setLink(a,hmail.id,hp,{active:false,expected_revision:1,reason:'Explicit unlink'},op());
  await rejects(handoffs.get(a,createdEvent.id),404);await rejects(route(a,eventInput,eventOp),404);
+ await rejects(taskHandoffs.get(a,createdMailTask.created_task_id),404);await rejects(taskHandoffs.create(a,hmail.id,hp,taskData,taskOp),404);
+ assert.equal((await nativeTasks.detail(a,createdMailTask.created_task_id)).task.title,taskData.title);
+ await assert.rejects(runtimePool.query('DELETE FROM dice_mail.task_handoffs'),{code:'42501'});
+ pass('J37 atomic reviewed Mail -> native Task, replay, exact category and source revocation, immutable provenance');
+
  assert.equal((await cal.getEvent(a,createdEvent.id)).title,eventInput.title);
  assert.equal((await one('SELECT count(*)::int n FROM dice_mail.calendar_handoffs')).n,1);
  await assert.rejects(runtimePool.query('DELETE FROM dice_mail.calendar_handoffs'),{code:'42501'});

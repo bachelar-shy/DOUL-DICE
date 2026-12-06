@@ -49,6 +49,14 @@
           "I27"
         ],
         "remaining_acceptance": "Display zone/default view persistence; common theme and platform behavior still require host test."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I26",
+          "I27"
+        ],
+        "remaining_acceptance": "Display zone/default view persistence; common theme and platform behavior still require host test."
       }
     },
     {
@@ -105,6 +113,15 @@
           "I11"
         ],
         "remaining_acceptance": "Native creation with guests API; guest editor and actual invitation delivery remain."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I03",
+          "I07",
+          "I11"
+        ],
+        "remaining_acceptance": "Native creation with guests API; guest editor and actual invitation delivery remain."
       }
     },
     {
@@ -146,6 +163,14 @@
         "remaining_acceptance": "Timed and all-day reviewed drag; cancel/no-write and resize-handle parity need dedicated verification."
       },
       "reconciliation_10": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I21",
+          "I28"
+        ],
+        "remaining_acceptance": "Timed and all-day reviewed drag; cancel/no-write and resize-handle parity need dedicated verification."
+      },
+      "reconciliation_11": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "I21",
@@ -199,6 +224,14 @@
           "I20"
         ],
         "remaining_acceptance": "Individual timed reminder and due acknowledgement; default reminder rules and background delivery pending."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I19",
+          "I20"
+        ],
+        "remaining_acceptance": "Individual timed reminder and due acknowledgement; default reminder rules and background delivery pending."
       }
     },
     {
@@ -240,6 +273,13 @@
         "remaining_acceptance": "Native participant RSVP states; external invitation and occurrence RSVP pending."
       },
       "reconciliation_10": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I07"
+        ],
+        "remaining_acceptance": "Native participant RSVP states; external invitation and occurrence RSVP pending."
+      },
+      "reconciliation_11": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "I07"
@@ -293,6 +333,17 @@
         "remaining_acceptance": "Existing series guest inclusion/exclusion and personal RSVP/reminder/direct room booking; adding new guests to one occurrence, approval-controlled occurrence booking and native delivery remain."
       },
       "reconciliation_10": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I13",
+          "I17",
+          "I24",
+          "I31",
+          "I32"
+        ],
+        "remaining_acceptance": "Existing series guest inclusion/exclusion and personal RSVP/reminder/direct room booking; adding new guests to one occurrence, approval-controlled occurrence booking and native delivery remain."
+      },
+      "reconciliation_11": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "I13",
@@ -356,6 +407,16 @@
           "I31"
         ],
         "remaining_acceptance": "Rule changes preserve exception and attendance/reminder identity; following-series split and series guest editing remain."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I13",
+          "I23",
+          "I24",
+          "I31"
+        ],
+        "remaining_acceptance": "Rule changes preserve exception and attendance/reminder identity; following-series split and series guest editing remain."
       }
     },
     {
@@ -406,6 +467,15 @@
           "I31"
         ],
         "remaining_acceptance": "Organizer series/occurrence cancellation and guest exclusion/decline; external attendance sync remains."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I13",
+          "I15",
+          "I31"
+        ],
+        "remaining_acceptance": "Organizer series/occurrence cancellation and guest exclusion/decline; external attendance sync remains."
       }
     },
     {
@@ -444,6 +514,13 @@
         "remaining_acceptance": "Private single-event move between own same-scope calendars; broader shared/series moves pending."
       },
       "reconciliation_10": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I22"
+        ],
+        "remaining_acceptance": "Private single-event move between own same-scope calendars; broader shared/series moves pending."
+      },
+      "reconciliation_11": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "I22"
@@ -492,6 +569,13 @@
           "I26"
         ],
         "remaining_acceptance": "Existing internal attendee acceptance of transfer; full transfer UI and provider delivery pending."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I26"
+        ],
+        "remaining_acceptance": "Existing internal attendee acceptance of transfer; full transfer UI and provider delivery pending."
       }
     },
     {
@@ -530,6 +614,13 @@
         "remaining_acceptance": "Transfer to current attendee only; explicit external and recurrence negatives need dedicated coverage."
       },
       "reconciliation_10": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I26"
+        ],
+        "remaining_acceptance": "Transfer to current attendee only; explicit external and recurrence negatives need dedicated coverage."
+      },
+      "reconciliation_11": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "I26"
@@ -578,6 +669,13 @@
           "I22"
         ],
         "remaining_acceptance": "Single native event duplicate only; individual recurring occurrence copy pending."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I22"
+        ],
+        "remaining_acceptance": "Single native event duplicate only; individual recurring occurrence copy pending."
       }
     },
     {
@@ -619,6 +717,14 @@
         "remaining_acceptance": "Native detail and destination checks; explicit read-only detail duplication and busy-only negative coverage pending."
       },
       "reconciliation_10": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I05",
+          "I22"
+        ],
+        "remaining_acceptance": "Native detail and destination checks; explicit read-only detail duplication and busy-only negative coverage pending."
+      },
+      "reconciliation_11": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "I05",
@@ -684,6 +790,16 @@
           "I27"
         ],
         "remaining_acceptance": "Internal grants and busy/detail/edit; public/external policy matrix pending."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I05",
+          "I08",
+          "I26",
+          "I27"
+        ],
+        "remaining_acceptance": "Internal grants and busy/detail/edit; public/external policy matrix pending."
       }
     },
     {
@@ -736,6 +852,14 @@
           "I27"
         ],
         "remaining_acceptance": "Delegated edit and audit; complete delegated management workflow pending."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I06",
+          "I27"
+        ],
+        "remaining_acceptance": "Delegated edit and audit; complete delegated management workflow pending."
       }
     },
     {
@@ -768,6 +892,11 @@
         "remaining_acceptance": "External guest organization policy and authorization required."
       },
       "reconciliation_10": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "External guest organization policy and authorization required."
+      },
+      "reconciliation_11": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "External guest organization policy and authorization required."
@@ -806,6 +935,11 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Native event share card/link/QR and expiration not implemented."
+      },
+      "reconciliation_11": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native event share card/link/QR and expiration not implemented."
       }
     },
     {
@@ -838,6 +972,11 @@
         "remaining_acceptance": "Explicit series share scope and recipient authorization not implemented."
       },
       "reconciliation_10": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Explicit series share scope and recipient authorization not implemented."
+      },
+      "reconciliation_11": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Explicit series share scope and recipient authorization not implemented."
@@ -882,6 +1021,14 @@
         "remaining_acceptance": "Selected calendar busy-only projection; complete member/group availability pending."
       },
       "reconciliation_10": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I16",
+          "I17"
+        ],
+        "remaining_acceptance": "Selected calendar busy-only projection; complete member/group availability pending."
+      },
+      "reconciliation_11": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "I16",
@@ -944,6 +1091,16 @@
           "I32"
         ],
         "remaining_acceptance": "Approval request remains pending when approval conflicts; actual external-provider recovery remains."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I18",
+          "I20",
+          "I29",
+          "I32"
+        ],
+        "remaining_acceptance": "Approval request remains pending when approval conflicts; actual external-provider recovery remains."
       }
     },
     {
@@ -986,6 +1143,15 @@
         "remaining_acceptance": "Single timed event request/approve/reject/cancel and current revision/overlap guard; recurring approval and native administrator host integration remain."
       },
       "reconciliation_10": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I25",
+          "I29",
+          "I32"
+        ],
+        "remaining_acceptance": "Single timed event request/approve/reject/cancel and current revision/overlap guard; recurring approval and native administrator host integration remain."
+      },
+      "reconciliation_11": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "I25",
@@ -1042,6 +1208,15 @@
           "I30"
         ],
         "remaining_acceptance": "Inactive resource and active reservation guard plus approval policy; configurable booking capacity/time policies remain."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I25",
+          "I29",
+          "I30"
+        ],
+        "remaining_acceptance": "Inactive resource and active reservation guard plus approval policy; configurable booking capacity/time policies remain."
       }
     },
     {
@@ -1088,6 +1263,14 @@
           "I30"
         ],
         "remaining_acceptance": "Explicit authorized release tick checks policy and check-in; production scheduler, QR and configurable check-in window remain."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I25",
+          "I30"
+        ],
+        "remaining_acceptance": "Explicit authorized release tick checks policy and check-in; production scheduler, QR and configurable check-in window remain."
       }
     },
     {
@@ -1120,6 +1303,11 @@
         "remaining_acceptance": "Employee departure/handover retention policy not integrated."
       },
       "reconciliation_10": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Employee departure/handover retention policy not integrated."
+      },
+      "reconciliation_11": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Employee departure/handover retention policy not integrated."
@@ -1158,6 +1346,11 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Google OAuth, pairing, sync direction and test account required."
+      },
+      "reconciliation_11": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Google OAuth, pairing, sync direction and test account required."
       }
     },
     {
@@ -1190,6 +1383,11 @@
         "remaining_acceptance": "Exchange provider/OAuth test account required."
       },
       "reconciliation_10": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Exchange provider/OAuth test account required."
+      },
+      "reconciliation_11": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Exchange provider/OAuth test account required."
@@ -1232,6 +1430,13 @@
           "calendar-provider-change-plan.test.mjs"
         ],
         "remaining_acceptance": "Google page mapping and opaque final sync cursor with deletion review; actual OAuth, remote pull, cursor storage and transactional reconciliation remain."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "calendar-provider-change-plan.test.mjs"
+        ],
+        "remaining_acceptance": "Google page mapping and opaque final sync cursor with deletion review; actual OAuth, remote pull, cursor storage and transactional reconciliation remain."
       }
     },
     {
@@ -1267,6 +1472,14 @@
         "remaining_acceptance": "Owner-selected finite ICS export, exclusive all-day dates, UTC time and Chrome download; series rules, third-party import compatibility, delegated export policy and live host remain."
       },
       "reconciliation_10": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I33",
+          "I35"
+        ],
+        "remaining_acceptance": "Owner-selected finite ICS export, exclusive all-day dates, UTC time and Chrome download; series rules, third-party import compatibility, delegated export policy and live host remain."
+      },
+      "reconciliation_11": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "I33",
@@ -1320,6 +1533,14 @@
           "I27"
         ],
         "remaining_acceptance": "Internal grants; organization-wide/external policy pending."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I05",
+          "I27"
+        ],
+        "remaining_acceptance": "Internal grants; organization-wide/external policy pending."
       }
     },
     {
@@ -1352,6 +1573,11 @@
         "remaining_acceptance": "Actual email alias lifecycle/provider admin authority pending."
       },
       "reconciliation_10": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Actual email alias lifecycle/provider admin authority pending."
+      },
+      "reconciliation_11": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Actual email alias lifecycle/provider admin authority pending."
@@ -1398,6 +1624,13 @@
           "J26"
         ],
         "remaining_acceptance": "Delegation/revoke only; public mailbox handover/removal pending."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J26"
+        ],
+        "remaining_acceptance": "Delegation/revoke only; public mailbox handover/removal pending."
       }
     },
     {
@@ -1433,6 +1666,11 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Organization external recipient policy approval/integration pending."
+      },
+      "reconciliation_11": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Organization external recipient policy approval/integration pending."
       }
     },
     {
@@ -1465,6 +1703,11 @@
         "remaining_acceptance": "Mail retention/deletion/restore and provider reconciliation pending."
       },
       "reconciliation_10": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Mail retention/deletion/restore and provider reconciliation pending."
+      },
+      "reconciliation_11": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Mail retention/deletion/restore and provider reconciliation pending."
@@ -1511,6 +1754,13 @@
           "J24"
         ],
         "remaining_acceptance": "Synthetic quarantine fail-closed; real review/release and administration pending."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J24"
+        ],
+        "remaining_acceptance": "Synthetic quarantine fail-closed; real review/release and administration pending."
       }
     },
     {
@@ -1543,6 +1793,11 @@
         "remaining_acceptance": "Provider sending limits and approved policy pending."
       },
       "reconciliation_10": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Provider sending limits and approved policy pending."
+      },
+      "reconciliation_11": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Provider sending limits and approved policy pending."
@@ -1581,6 +1836,11 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Mailing-list approval and actual sending policy pending."
+      },
+      "reconciliation_11": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Mailing-list approval and actual sending policy pending."
       }
     },
     {
@@ -1616,6 +1876,11 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Real provider delivery audit/monitoring pending."
+      },
+      "reconciliation_11": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Real provider delivery audit/monitoring pending."
       }
     },
     {
@@ -1648,6 +1913,11 @@
         "remaining_acceptance": "Encrypted per-device mail cache controls pending."
       },
       "reconciliation_10": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Encrypted per-device mail cache controls pending."
+      },
+      "reconciliation_11": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Encrypted per-device mail cache controls pending."
@@ -1697,6 +1967,15 @@
         "remaining_acceptance": "Native CAS and stale rule/move; full concurrent integrated host verification pending."
       },
       "reconciliation_10": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I06",
+          "I22",
+          "I23"
+        ],
+        "remaining_acceptance": "Native CAS and stale rule/move; full concurrent integrated host verification pending."
+      },
+      "reconciliation_11": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "I06",
@@ -1765,6 +2044,16 @@
           "I28"
         ],
         "remaining_acceptance": "Native date/instant, DST recurrence and geometry; complete cross-platform timezone verification pending."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I04",
+          "I12",
+          "I21",
+          "I28"
+        ],
+        "remaining_acceptance": "Native date/instant, DST recurrence and geometry; complete cross-platform timezone verification pending."
       }
     },
     {
@@ -1799,6 +2088,14 @@
         "remaining_acceptance": "Synthetic Google/MS incremental pages and expired cursor handling; no actual provider data, deletion, or full resync persistence."
       },
       "reconciliation_10": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "calendar-provider-change-plan.test.mjs",
+          "mail-provider-change-plan.test.mjs"
+        ],
+        "remaining_acceptance": "Synthetic Google/MS incremental pages and expired cursor handling; no actual provider data, deletion, or full resync persistence."
+      },
+      "reconciliation_11": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "calendar-provider-change-plan.test.mjs",
@@ -1841,6 +2138,13 @@
         "remaining_acceptance": "Unknown/partial send outcomes produce reconciliation-required, never automatic retry; actual send worker and provider reconciliation remain."
       },
       "reconciliation_10": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "mail-provider-change-plan.test.mjs"
+        ],
+        "remaining_acceptance": "Unknown/partial send outcomes produce reconciliation-required, never automatic retry; actual send worker and provider reconciliation remain."
+      },
+      "reconciliation_11": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "mail-provider-change-plan.test.mjs"
@@ -1904,6 +2208,17 @@
           "DP03"
         ],
         "remaining_acceptance": "Disabled account/current source ACL; OAuth and token revocation pending."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I08",
+          "J09",
+          "J15",
+          "J26",
+          "DP03"
+        ],
+        "remaining_acceptance": "Disabled account/current source ACL; OAuth and token revocation pending."
       }
     },
     {
@@ -1944,6 +2259,14 @@
         "remaining_acceptance": "Read-only native Task projection; live host and full date precision pending."
       },
       "reconciliation_10": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "IP03",
+          "K10"
+        ],
+        "remaining_acceptance": "Read-only native Task projection; live host and full date precision pending."
+      },
+      "reconciliation_11": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "IP03",
@@ -2006,6 +2329,17 @@
           "DP11"
         ],
         "remaining_acceptance": "Explicit reviewed Task creation via native transaction, manually entered title/deadline, source journal and project checks; shared-card source and complete meeting minutes flow remain."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "DP01",
+          "DP04",
+          "DP09",
+          "DP10",
+          "DP11"
+        ],
+        "remaining_acceptance": "Explicit reviewed Task creation via native transaction, manually entered title/deadline, source journal and project checks; shared-card source and complete meeting minutes flow remain."
       }
     },
     {
@@ -2037,6 +2371,11 @@
         "remaining_acceptance": "Native offline/cross-device restart and recovery pending."
       },
       "reconciliation_10": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native offline/cross-device restart and recovery pending."
+      },
+      "reconciliation_11": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Native offline/cross-device restart and recovery pending."
@@ -2142,6 +2481,26 @@
           "DP11"
         ],
         "remaining_acceptance": "Extended isolated negative ACL and atomic task source guard; production host/role tests remain."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I05",
+          "I08",
+          "I22",
+          "I29",
+          "I31",
+          "J07",
+          "J19",
+          "J24",
+          "J31",
+          "JP01",
+          "JP02",
+          "K09",
+          "DP10",
+          "DP11"
+        ],
+        "remaining_acceptance": "Extended isolated negative ACL and atomic task source guard; production host/role tests remain."
       }
     },
     {
@@ -2215,6 +2574,21 @@
           "DP11"
         ],
         "remaining_acceptance": "Extended fixture web multilingual/responsive and new UI checks; exact desktop parity and keyboard remain."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I11",
+          "I21",
+          "I32",
+          "J11",
+          "J12",
+          "J31",
+          "J32",
+          "DP09",
+          "DP11"
+        ],
+        "remaining_acceptance": "Extended fixture web multilingual/responsive and new UI checks; exact desktop parity and keyboard remain."
       }
     },
     {
@@ -2249,6 +2623,13 @@
         "remaining_acceptance": "Internal attendee self check-in within the timed window with revision pinning and immutable receipt; full native UI, QR, organizer attendance report and device verification remain."
       },
       "reconciliation_10": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I34"
+        ],
+        "remaining_acceptance": "Internal attendee self check-in within the timed window with revision pinning and immutable receipt; full native UI, QR, organizer attendance report and device verification remain."
+      },
+      "reconciliation_11": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "I34"
@@ -2289,6 +2670,11 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "One-to-one booking/scheduler and complete availability pending."
+      },
+      "reconciliation_11": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "One-to-one booking/scheduler and complete availability pending."
       }
     },
     {
@@ -2324,6 +2710,15 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Native Meetings/meeting notes source-link and permissions pending."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I38",
+          "I39",
+          "H09"
+        ],
+        "remaining_acceptance": "Explicit Calendar-to-native Meetings relation, current participant epoch and project ACL, Chrome linking; actual meeting detail drilldown with active media service, meeting notes/recording access and broader meeting-owned project adapter remain."
       }
     },
     {
@@ -2356,6 +2751,11 @@
         "remaining_acceptance": "Document source linkage and access verification pending."
       },
       "reconciliation_10": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Document source linkage and access verification pending."
+      },
+      "reconciliation_11": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Document source linkage and access verification pending."
@@ -2406,6 +2806,14 @@
           "K10"
         ],
         "remaining_acceptance": "Task milestones in read-only panel; date-only precision and full timeline layout pending."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "IP03",
+          "K10"
+        ],
+        "remaining_acceptance": "Task milestones in read-only panel; date-only precision and full timeline layout pending."
       }
     },
     {
@@ -2438,6 +2846,11 @@
         "remaining_acceptance": "QR room booking/check-in and expiry pending."
       },
       "reconciliation_10": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "QR room booking/check-in and expiry pending."
+      },
+      "reconciliation_11": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "QR room booking/check-in and expiry pending."
@@ -2491,6 +2904,15 @@
           "I30"
         ],
         "remaining_acceptance": "Explicit early release and configured no-check-in release tick; QR and native delivery remain."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I18",
+          "I25",
+          "I30"
+        ],
+        "remaining_acceptance": "Explicit early release and configured no-check-in release tick; QR and native delivery remain."
       }
     },
     {
@@ -2523,6 +2945,11 @@
         "remaining_acceptance": "All-staff calendar scope/organization authorization pending."
       },
       "reconciliation_10": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "All-staff calendar scope/organization authorization pending."
+      },
+      "reconciliation_11": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "All-staff calendar scope/organization authorization pending."
@@ -2575,6 +3002,15 @@
           "I32"
         ],
         "remaining_acceptance": "Scoped injected administrator authority, catalog grant and approval panel; actual organizational role mapping and deployment remain."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I25",
+          "I29",
+          "I32"
+        ],
+        "remaining_acceptance": "Scoped injected administrator authority, catalog grant and approval panel; actual organizational role mapping and deployment remain."
       }
     },
     {
@@ -2607,6 +3043,11 @@
         "remaining_acceptance": "QR room check-in policy pending."
       },
       "reconciliation_10": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "QR room check-in policy pending."
+      },
+      "reconciliation_11": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "QR room check-in policy pending."
@@ -2650,6 +3091,15 @@
         "remaining_acceptance": "Single-event request form and approval policy; administrator-configurable form fields and recurring approvals remain."
       },
       "reconciliation_10": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I25",
+          "I29",
+          "I32"
+        ],
+        "remaining_acceptance": "Single-event request form and approval policy; administrator-configurable form fields and recurring approvals remain."
+      },
+      "reconciliation_11": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "I25",
@@ -2703,6 +3153,14 @@
           "I30"
         ],
         "remaining_acceptance": "Active-booking deactivation guard and configured unclaimed-release tick; bulk migration/reconciliation remains."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I25",
+          "I30"
+        ],
+        "remaining_acceptance": "Active-booking deactivation guard and configured unclaimed-release tick; bulk migration/reconciliation remains."
       }
     },
     {
@@ -2738,6 +3196,11 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "External sender warnings and provider metadata pending."
+      },
+      "reconciliation_11": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "External sender warnings and provider metadata pending."
       }
     },
     {
@@ -2770,6 +3233,11 @@
         "remaining_acceptance": "Native host navigation defaults by platform/group pending."
       },
       "reconciliation_10": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native host navigation defaults by platform/group pending."
+      },
+      "reconciliation_11": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Native host navigation defaults by platform/group pending."
@@ -2816,6 +3284,13 @@
           "J08"
         ],
         "remaining_acceptance": "Verified sender identity separated from login; actual DOUL Auth and aliases pending."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08"
+        ],
+        "remaining_acceptance": "Verified sender identity separated from login; actual DOUL Auth and aliases pending."
       }
     },
     {
@@ -2848,6 +3323,11 @@
         "remaining_acceptance": "Actual email calendar invitation generation and delivery pending."
       },
       "reconciliation_10": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Actual email calendar invitation generation and delivery pending."
+      },
+      "reconciliation_11": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Actual email calendar invitation generation and delivery pending."
@@ -2886,6 +3366,11 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "External RSVP from mail and provider reconciliation pending."
+      },
+      "reconciliation_11": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "External RSVP from mail and provider reconciliation pending."
       }
     },
     {
@@ -2921,6 +3406,11 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Mail-event sync policy and external provider required."
+      },
+      "reconciliation_11": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Mail-event sync policy and external provider required."
       }
     },
     {
@@ -2952,6 +3442,11 @@
         "remaining_acceptance": "Transactional cross-provider send/event retry contract pending."
       },
       "reconciliation_10": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Transactional cross-provider send/event retry contract pending."
+      },
+      "reconciliation_11": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Transactional cross-provider send/event retry contract pending."
@@ -2995,6 +3490,14 @@
         "remaining_acceptance": "Delegated read revocation; offline cache revocation pending."
       },
       "reconciliation_10": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J15",
+          "J26"
+        ],
+        "remaining_acceptance": "Delegated read revocation; offline cache revocation pending."
+      },
+      "reconciliation_11": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J15",
@@ -3059,6 +3562,17 @@
           "I31"
         ],
         "remaining_acceptance": "Native exclusion, approval conflict, recurring direct room booking and release; approval-controlled recurrence and QR remain."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I18",
+          "I25",
+          "I29",
+          "I30",
+          "I31"
+        ],
+        "remaining_acceptance": "Native exclusion, approval conflict, recurring direct room booking and release; approval-controlled recurrence and QR remain."
       }
     },
     {
@@ -3100,6 +3614,14 @@
         "remaining_acceptance": "Day/week/month navigation and native grid geometry; exact original density/platform parity pending."
       },
       "reconciliation_10": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I11",
+          "I21"
+        ],
+        "remaining_acceptance": "Day/week/month navigation and native grid geometry; exact original density/platform parity pending."
+      },
+      "reconciliation_11": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "I11",
@@ -3150,6 +3672,14 @@
           "I20"
         ],
         "remaining_acceptance": "Availability and resource dialogs; original Rooms/Scheduler tabs pending."
+      },
+      "reconciliation_11": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I17",
+          "I20"
+        ],
+        "remaining_acceptance": "Availability and resource dialogs; original Rooms/Scheduler tabs pending."
       }
     },
     {
@@ -3185,6 +3715,13 @@
         "remaining_acceptance": "Event editor create/edit; exact original dialog geometry and cancel evidence pending."
       },
       "reconciliation_10": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I11"
+        ],
+        "remaining_acceptance": "Event editor create/edit; exact original dialog geometry and cancel evidence pending."
+      },
+      "reconciliation_11": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "I11"
@@ -3228,6 +3765,13 @@
         "remaining_acceptance": "Five fixture widths no document overflow; original full shell/platform comparison pending."
       },
       "reconciliation_10": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I21"
+        ],
+        "remaining_acceptance": "Five fixture widths no document overflow; original full shell/platform comparison pending."
+      },
+      "reconciliation_11": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "I21"
@@ -3363,5 +3907,12 @@
       "open_no_matched_fixture": 26
     },
     "policy": "Verified subset, never full equivalence or release readiness."
+  },
+  "qa_reconciliation_11": {
+    "counts": {
+      "fixture_subset_linked": 48,
+      "open_no_matched_fixture": 25
+    },
+    "policy": "Subset evidence only, not completion or parity."
   }
 }

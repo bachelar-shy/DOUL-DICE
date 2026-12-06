@@ -764,6 +764,8 @@
   window.addEventListener('pagehide',stopPreview);
   let pendingLink=readMeetingId(new URL(location.href).searchParams.get('meeting'));
   const handleLink=()=>{if(!pendingLink||!person||!token)return;const id=pendingLink;pendingLink=null;const u=new URL(location.href);u.searchParams.delete('meeting');history.replaceState(null,'',u.href);void act(()=>chooseMeeting(id))};setInterval(handleLink,750);handleLink();
+  // Read-only navigation to an authorized native meeting; never join or start media.
+  document.addEventListener('dice-open-related-meeting',e=>{const id=readMeetingId(e.detail?.id);if(id&&person&&token)void act(()=>chooseMeeting(id))});
   document.addEventListener('dice-room-changed',()=>{syncChatEntry();if(!center.hidden)fillRoomPicker()});
   document.addEventListener('dice-navigation-change',()=>{if(!center.hidden)hideCenter()});
   document.addEventListener('dice-updates-revision',()=>void refresh(false));

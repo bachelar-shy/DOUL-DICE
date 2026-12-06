@@ -1,33 +1,49 @@
+import {createCalendarRelatedRecords} from '../services/calendar/related-records.mjs';
+import {createProjectService} from '../services/projects/overview.mjs';
+import {createPostgresTasks} from '../services/tasks/postgres-tasks.mjs';
+import {createMailCalendarHandoffs} from '../services/mail/calendar-handoffs.mjs';
+import {createMailTaskHandoffs} from '../services/mail/task-handoffs.mjs';
 // Extension of the established disposable native Tasks fixture. No new
 // identity mechanism, real accounts, provider access or operating-server state.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
-import {createPostgresCalendar} from '../services/calendar/postgres-calendar.mjs';
+import {createPostgresCalendar,loadEvent} from '../services/calendar/postgres-calendar.mjs';
 import {createPostgresMail} from '../services/mail/postgres-mail.mjs';
 import {publishTypedMailCard} from '../services/postgres-messages.mjs';
 import {createCalendarProjectLinks} from '../services/calendar/project-links.mjs';
 import {createTaskMilestoneProjection} from '../services/calendar/task-milestones.mjs';
 import {createMailProjectLinks} from '../services/mail/project-links.mjs';
-import {assertProjectAccess} from '../services/projects/registry.mjs';
+import {assertProjectAccess,createProjectRegistry} from '../services/projects/registry.mjs';
 import {createPhase2Routes} from '../services/phase2/routes.mjs';
 export async function setupPhase2HostFixture({pool,runtimePool,owner,recipient}){
  const q=(sql,params=[])=>pool.query(sql,params),one=async(sql,params)=>(await q(sql,params)).rows[0];
  assert.equal((await one('SELECT current_database() AS db')).db,'dice_tasks_fixture');
  const schema=async f=>q(await readFile(new URL('../infra/postgres/'+f+'.sql',import.meta.url),'utf8'));
  await q('CREATE ROLE dice_calendar_runtime NOLOGIN; CREATE ROLE dice_mail_runtime NOLOGIN');
- await schema('meetings-schema-v1');await schema('projects-links-schema-v1');
+ await schema('meetings-schema-v1');if(!(await one("SELECT to_regclass('dice_projects.messenger_links') IS NOT NULL AS ok")).ok)await schema('projects-links-schema-v1');
  for(const m of ['calendar','mail']){await schema(m+'-schema-v1');await schema(m+'-project-links-v1')}
  await schema('calendar-recurrence-v1');await q('CREATE EXTENSION btree_gist');await schema('calendar-resources-reminders-v1');
  for(const f of ['calendar-recurrence-rule-updates-v1','calendar-resource-admin-v1','calendar-preferences-transfer-v1','calendar-approval-occurrence-v1','calendar-event-checkin-v1','mail-share-notes-v1','mail-draft-sources-v1','mail-attachments-v1','mail-attachment-encryption-v1','mail-personal-organization-v1','mail-notification-retry-v1','mail-attachment-scan-v1','mail-auto-share-v1','mail-folders-smart-v1','mail-native-card-v1','phase2-core-card-read-grants-v1','calendar-project-links-grants','mail-project-links-grants'])await schema(f);
+ await schema('mail-calendar-handoffs-v1');await schema('mail-task-handoffs-v1');await schema('calendar-related-records-v1');
+ const project=await createProjectRegistry(pool).createProject(owner,{code:'PHASE2-HOST-QA',name:'Fixture integrated project',members:[recipient]});
  const cal=createPostgresCalendar(pool),mail=createPostgresMail(pool,{publishCard:publishTypedMailCard});
  const calendar=await cal.createCalendar(recipient,{name:'Fixture integrated Calendar',zone:'Asia/Bangkok'},randomUUID());
+ const projectCalendar=await cal.createCalendar(recipient,{name:'Fixture project calendar',zone:'Asia/Bangkok',kind:'project',projectId:project.project_id},randomUUID());
  const start=new Date(Date.now()+3600000);
  const event=await cal.createEvent(recipient,calendar.id,{title:'Fixture integrated schedule',time:{allDay:false,zone:'Asia/Bangkok',startsAt:start.toISOString(),endsAt:new Date(+start+3600000).toISOString()}},randomUUID());
+ const relatedEvent=await cal.createEvent(recipient,projectCalendar.id,{title:'Fixture related schedule',time:{allDay:false,zone:'Asia/Bangkok',startsAt:start.toISOString(),endsAt:new Date(+start+3600000).toISOString()}},randomUUID());
  const group='fixture-phase2-share-room',botRoom='fixture-phase2-bot-room',bot='fixture-phase2-mail-bot';
  await q("INSERT INTO public.users(id,name) VALUES($1,'Mail Assistant')",[bot]);
  await q("INSERT INTO public.rooms(id,name,kind,created_by) VALUES($1,'Fixture integrated share','group',$3),($2,'Fixture assistant','direct',$4)",[group,botRoom,owner,recipient]);
  await q('INSERT INTO public.members(room_id,user_id) VALUES($1,$3),($1,$4),($2,$4),($2,$5)',[group,botRoom,owner,recipient,bot]);
+ const relatedMessage='fixture-phase2-related-message',relatedMeeting=randomUUID();
+ await q("INSERT INTO public.messages(id,room_id,sender_id,client_id,text,created_at) VALUES($1,$2,$3,$4,'Fixture related message',now())",[relatedMessage,group,recipient,randomUUID()]);
+ const relatedEpoch=(await one('SELECT epoch FROM public.member_epochs WHERE room_id=$1 AND user_id=$2',[group,recipient])).epoch;
+ await q("INSERT INTO public.dice_meetings(id,room_id,host_id,creator_id,operation_id,request_hash,title,kind,mode,state,starts_at) VALUES($1,$2,$3,$3,$4,'fixture','Fixture related meeting','meeting','video','scheduled',$5)",[relatedMeeting,group,recipient,randomUUID(),start.toISOString()]);
+ await q("INSERT INTO public.dice_meeting_members(meeting_id,user_id,membership_epoch,media_id,role,state) VALUES($1,$2,$3,$4,'host','invited')",[relatedMeeting,recipient,relatedEpoch,randomUUID()]);
+ const commonMessage=await createProjectService(pool,{registry:createProjectRegistry(pool),messengerLinks:true}).messengerLink(recipient,project.project_id,{kind:'message',room_id:group,message_id:relatedMessage,source_revision:0,active:true,expected_revision:0,reason:'Fixture explicit'});
+ const calendarRelated=createCalendarRelatedRecords(runtimePool);
  await q('INSERT INTO dice_mail.bot_rooms(user_id,room_id,bot_actor_id) VALUES($1,$2,$3)',[recipient,botRoom,bot]);
  const mailbox=async who=>(await one("INSERT INTO dice_mail.mailboxes(owner_id,provider,authority,remote_mailbox_id,address) VALUES($1,'fixture','phase2-host',$1,$2) RETURNING id",[who,who+'@example.test'])).id;
  const senderBox=await mailbox(owner),receiverBox=await mailbox(recipient);
@@ -40,10 +56,15 @@ export async function setupPhase2HostFixture({pool,runtimePool,owner,recipient})
  const incoming=await mail.ingestFixture(receiverBox,mailInput(botSubject,botBody));
  assert.ok(incoming.notificationId);
  const posted=await mail.publishNotification(incoming.notificationId);assert.equal(posted.state,'posted');
- const ci=createCalendarProjectLinks(runtimePool,{assertProjectAccess}),mi=createMailProjectLinks(runtimePool,{assertProjectAccess,assertMailSharePolicy:async()=>{throw Object.assign(Error('External mail policy not enabled'),{status:403})}});
+ const ci=createCalendarProjectLinks(runtimePool,{assertProjectAccess}),mi=createMailProjectLinks(runtimePool,{assertProjectAccess,assertMailSharePolicy:async(c,x)=>{if(x.actor!==recipient||x.mailboxId!==receiverBox)throw Object.assign(Error('Fixture scope denied'),{status:403})}});
+ await mi.setLink(recipient,incoming.id,project.project_id,{active:true,expected_revision:0,source_version:1,reason:'Host fixture'},randomUUID());
+ const nativeTasks=createPostgresTasks(runtimePool,{clock:()=>new Date('2026-12-06T03:00:00Z')});
+ const mailTaskHandoffs=createMailTaskHandoffs(runtimePool,{nativeTasks,mailLinks:mi,assertProjectAccess});
+ const mailCalendarHandoffs=createMailCalendarHandoffs(runtimePool,{calendar:createPostgresCalendar(runtimePool),mailLinks:mi,assertProjectAccess,authorizeEventSource:async(c,actor,id)=>{const x=await loadEvent(c,id,actor);if(!x.detail)throw Object.assign(Error('Unavailable'),{status:404})}});
+
  const projection=createTaskMilestoneProjection(runtimePool,{assertProjectAccess});
- const phase2=createPhase2Routes({calendar:cal,mail,calendarLinks:ci,mailLinks:mi,milestones:projection,schemaCheck:async()=>!!(await one("SELECT to_regclass('dice_mail.chat_card_refs') IS NOT NULL AND to_regclass('dice_calendar.event_checkins') IS NOT NULL AS ok")).ok,chatTargets:async actor=>(await q("SELECT r.id,r.name,e.epoch FROM public.rooms r JOIN public.member_epochs e ON e.room_id=r.id WHERE e.user_id=$1 AND NOT EXISTS(SELECT 1 FROM public.group_policies p WHERE p.room_id=r.id AND p.restrict_sharing=1) AND NOT EXISTS(SELECT 1 FROM dice_mail.bot_rooms b WHERE b.room_id=r.id)",[actor])).rows.map(r=>({id:r.id,name:r.name,membershipEpoch:r.epoch}))});
- return {phase2,projectAdapters:{calendar:ci,mail:mi},calendarId:calendar.id,eventId:event.id,sharedSubject,sharedBody,botSubject,botBody,group,botRoom,sourceId:source.id,shareId:share.targetId,chatMessageId:share.chatMessageId,botChatId:posted.chatMessageId,revoke:()=>mail.revokeShare(owner,share.targetId,{expectedRevision:1},randomUUID())}
+ const phase2=createPhase2Routes({calendar:cal,mail,calendarLinks:ci,mailLinks:mi,milestones:projection,mailTaskHandoffs,mailCalendarHandoffs,calendarRelated,schemaCheck:async()=>!!(await one("SELECT to_regclass('dice_mail.chat_card_refs') IS NOT NULL AND to_regclass('dice_calendar.event_checkins') IS NOT NULL AS ok")).ok,chatTargets:async actor=>(await q("SELECT r.id,r.name,e.epoch FROM public.rooms r JOIN public.member_epochs e ON e.room_id=r.id WHERE e.user_id=$1 AND NOT EXISTS(SELECT 1 FROM public.group_policies p WHERE p.room_id=r.id AND p.restrict_sharing=1) AND NOT EXISTS(SELECT 1 FROM dice_mail.bot_rooms b WHERE b.room_id=r.id)",[actor])).rows.map(r=>({id:r.id,name:r.name,membershipEpoch:r.epoch}))});
+ return {phase2,projectId:project.project_id,relatedEventId:relatedEvent.id,relatedMessageId:commonMessage.id,relatedMeetingId:relatedMeeting,verifyRelated:async()=>{const v=await calendarRelated.list(recipient,relatedEvent.id);assert.equal(v.items.length,2);return v},projectCalendarId:projectCalendar.id,categoryId:project.category_id,verifyTask:async()=>{const r=await one("SELECT h.task_id,i.title FROM dice_mail.task_handoffs h JOIN dice_tasks.items i ON i.id=h.task_id WHERE h.message_id=$1",[incoming.id]);assert.equal(r.title,'Fixture reviewed mail task');return r.task_id},verifyEvent:async()=>{const r=await one("SELECT h.event_id,e.title,e.visibility FROM dice_mail.calendar_handoffs h JOIN dice_calendar.events e ON e.id=h.event_id WHERE h.message_id=$1",[incoming.id]);assert.equal(r.title,'Fixture reviewed mail event');assert.equal(r.visibility,'private');return r.event_id},projectAdapters:{calendar:ci,mail:mi},calendarId:calendar.id,eventId:event.id,sharedSubject,sharedBody,botSubject,botBody,group,botRoom,sourceId:source.id,shareId:share.targetId,chatMessageId:share.chatMessageId,botChatId:posted.chatMessageId,revoke:()=>mail.revokeShare(owner,share.targetId,{expectedRevision:1},randomUUID())}
 }
 export async function checkPhase2Workspace(page,f){
  // Uses the already authenticated browser page owned by the existing test.
@@ -86,6 +107,80 @@ export async function checkPhase2Workspace(page,f){
  await page.locator('.dice-native-mail-card').getByRole('button',{name:f.botSubject,exact:true}).click();
  await page.locator('.dm-reader').getByText(f.botBody,{exact:true}).waitFor();
  console.log('PASS H04 authenticated Mail Assistant deep link');
+ await page.setViewportSize({width:1500,height:900});
+ await page.getByRole('button',{name:'Project mail',exact:true}).click();
+ await page.locator('dialog[open]').getByLabel('Project',{exact:true}).selectOption(f.projectId);
+ await page.getByRole('button',{name:f.botSubject+' · Source version 1',exact:true}).click();
+ await page.locator('.dm-reader h2').getByText(f.botSubject,{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Project links',exact:true}).click();
+ await page.getByRole('button',{name:'Create project task',exact:true}).click();
+ let form=page.locator('dialog[open]');
+ await form.getByLabel('Title',{exact:true}).fill('Fixture reviewed mail task');
+ await form.getByLabel('Task category',{exact:true}).selectOption(f.categoryId);
+ await form.getByLabel('Deadline (Vietnam time)',{exact:true}).fill('2026-12-07T15:00');
+ await form.getByLabel('I reviewed the source and entered details. The new item will be private.',{exact:true}).check();
+ await form.getByLabel('I reviewed existing work.',{exact:true}).check();
+ await form.getByRole('button',{name:'Confirm creation',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelector('#app').dataset.nav==='tasks');
+ const taskId=await f.verifyTask();assert.ok(taskId);
+ await page.locator('#nav-mail').click();
+ await page.locator('.dm-row').filter({hasText:f.botSubject}).click();
+ await page.getByRole('button',{name:'Project links',exact:true}).click();
+ await page.getByRole('button',{name:'Create project event',exact:true}).click();
+ form=page.locator('dialog[open]');
+ await form.getByLabel('Title',{exact:true}).fill('Fixture reviewed mail event');
+ await form.getByLabel('Calendar',{exact:true}).selectOption(f.projectCalendarId);
+ await form.getByLabel('Start (Vietnam time)',{exact:true}).fill('2026-12-07T15:00');
+ await form.getByLabel('End (Vietnam time)',{exact:true}).fill('2026-12-07T16:00');
+ await form.getByLabel('I reviewed the source and entered details. The new item will be private.',{exact:true}).check();
+ await form.getByRole('button',{name:'Confirm creation',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelector('#app').dataset.nav==='calendar');
+ assert.ok(await f.verifyEvent());
+ console.log('PASS H06 authenticated project mail lookup, explicit native Task and Calendar creation, immutable source provenance');
+ for(const [lang,calLabel,mailLabel,projectLabel] of [['ko','일정','메일','프로젝트'],['vi','Lịch','Thư','Dự án'],['en','Calendar','Mail','Project']]){
+  await page.evaluate(l=>setUiPreference('language',l),lang);
+  await page.locator('#nav-calendar').getByText(calLabel,{exact:true}).waitFor();
+  await page.locator('.dc-sidebar').getByLabel(projectLabel,{exact:true}).selectOption(f.projectId);
+  await page.locator('#nav-mail').click();
+  await page.locator('#nav-mail').getByText(mailLabel,{exact:true}).waitFor();
+  await page.locator('.dm-row').filter({hasText:f.botSubject}).waitFor();
+  await page.locator('#nav-calendar').click();
+ }
+ console.log('PASS H07 native project Calendar and Mail language switches KR/VI/EN');
+ for(const theme of ['dark','light']){
+  await page.evaluate(v=>setUiPreference('theme',v),theme);
+  await page.waitForFunction(v=>document.documentElement.dataset.theme===v,theme);
+  await page.locator('.dc-sidebar').getByLabel('Project',{exact:true}).selectOption(f.projectId);
+  await page.getByRole('button',{name:/Fixture related schedule/}).waitFor();
+  assert.ok(await page.locator('.dc-grid').isVisible());
+  await page.locator('#nav-mail').click();
+  await page.getByRole('button',{name:'Project mail',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Project mail',exact:true}).click();
+  await page.locator('dialog[open]').getByLabel('Project',{exact:true}).selectOption(f.projectId);
+  await page.getByRole('button',{name:f.botSubject+' · Source version 1',exact:true}).waitFor();
+  await page.locator('dialog[open]').getByRole('button',{name:'Close',exact:true}).click();
+  await page.locator('#nav-calendar').click();
+ }
+ console.log('PASS H08 authenticated project picker and mail search in light/dark theme');
+ await page.locator('.dc-sidebar').getByLabel('Project',{exact:true}).selectOption(f.projectId);
+ await page.getByRole('button',{name:/Fixture related schedule/}).click();
+ await page.getByRole('button',{name:'Related work, meetings and deliverables',exact:true}).click();
+ const linkDialog=page.locator('dialog[open]');
+ await linkDialog.getByLabel('Select source',{exact:true}).selectOption(f.relatedMessageId);
+ await linkDialog.getByText('Reason',{exact:true}).locator('..').locator('input').fill('Fixture message link');
+ await linkDialog.getByRole('button',{name:'Save',exact:true}).click();
+ await linkDialog.getByRole('button',{name:/messenger · Fixture integrated share/}).waitFor();
+ await linkDialog.getByLabel('Source type',{exact:true}).selectOption('meetings');
+ await linkDialog.getByLabel('Select source',{exact:true}).selectOption(f.relatedMeetingId);
+ await linkDialog.getByText('Reason',{exact:true}).locator('..').locator('input').fill('Fixture meeting link');
+ await linkDialog.getByRole('button',{name:'Save',exact:true}).click();
+ await linkDialog.getByRole('button',{name:/meetings · Fixture related meeting/}).waitFor();
+ await f.verifyRelated();
+ await linkDialog.getByRole('button',{name:/messenger · Fixture integrated share/}).click();
+ await page.waitForFunction(()=>document.querySelector('#app').dataset.nav==='messages');
+ console.log('PASS H09 authenticated related-record linking for Messenger/Meetings and native message navigation');
+
+
  await page.setViewportSize({width:1500,height:900});
  await page.locator('#nav-tasks').click();
 }
