@@ -13,6 +13,9 @@ import {saveRule,changeRule,materializeRule} from './recurrence-rules.mjs';
 import {captureSourceFiles,sourceFileVersions} from './source-file-versions.mjs';
 import {createRequesterCheck,requesterCheckLink} from './requester-checks.mjs';
 import {duplicateDraftHints} from './draft-duplicates.mjs';
+import {replayTaskHistory} from './history-replay.mjs';
+import {createProjectRegistry,projectAccount as account,assertProjectAccess as projectAccess,projectAdmin as admin,categoryManager,bumpProjectUsers as bump,listMemberProjects} from '../projects/registry.mjs';
+import {createProjectService} from '../projects/overview.mjs';
 
 const fail=(status,message)=>Object.assign(Error(message),{status});
 const bad=()=>fail(400,'Invalid task request');
@@ -48,15 +51,6 @@ function deadline(d,now){
  const day=atLocal(new Date(+now+(p==='tomorrow'?86400000:0))).slice(0,10);
  return future(day+'T17:30',now);
 }
-async function account(c,id){
- const {rows:[r]}=await c.query('SELECT u.id,u.name,e.role FROM public.users u JOIN public.employee_profiles e ON e.user_id=u.id WHERE u.id=$1 AND e.enabled=1 FOR SHARE OF e',[id]);
- if(!r)throw denied();return r
-}
-async function projectAccess(c,project,actor,{write=false}={}){
- if(project===null)return;
- const {rows:[p]}=await c.query('SELECT p.archived_at FROM dice_tasks.projects p JOIN dice_tasks.project_members m ON m.project_id=p.id WHERE p.id=$1 AND m.user_id=$2 FOR SHARE OF p,m',[project,actor]);
- if(!p||(write&&p.archived_at))throw denied()
-}
 async function category(c,id,actor,{write=false}={}){
  const {rows:[r]}=await c.query('SELECT * FROM dice_tasks.categories WHERE id=$1 FOR SHARE',[uuid(id)]);
  if(!r||(write&&!r.enabled))throw denied();await projectAccess(c,r.project_id,actor,{write});return r
@@ -76,10 +70,6 @@ async function deadlineEvent(c,id,actor,kind,due,assignmentId=null,reason=null){
 }
 async function event(c,row,actor,kind,details={}){
  await c.query('INSERT INTO dice_tasks.events(item_id,revision,actor_id,kind,details) VALUES($1,$2,$3,$4,$5)',[row.id,row.revision,actor,kind,JSON.stringify(details)])
-}
-async function bump(c,ids){
- // Same durable stream as DICE messaging. Commit with the task, no separate outbox platform.
- for(const id of [...new Set(ids)].sort())await c.query('INSERT INTO public.dice_core_stream(user_id,revision) VALUES($1,1) ON CONFLICT(user_id) DO UPDATE SET revision=dice_core_stream.revision+1',[id])
 }
 async function audience(c,row){
  const ids=[row.owner_id,row.created_by];if(row.assignment)ids.push(row.assignment.requester_id,row.assignment.assignee_id);
@@ -116,7 +106,11 @@ async function fullItem(c,row,actor,now){
  const source=await taskSources(c,row.id,actor);
  const assignment=assignmentDto(row.assignment,row);
  if(source.restricted)return {task:maskTask(out),assignment:assignment?{...assignment,proposal_note:null}:null,subtasks:[],comments:[],events:[],deadlines:deadlines.map(({reason,...d})=>d),sources:[],source_files:[]};
- return {task:{...out,delete_reason:row.delete_reason,source_linked:source.linked},assignment,requester_check:row.requesterCheck?{assignment_id:row.requesterCheck.assignment_id,action_item_id:row.requesterCheck.action_item_id,state:row.requesterCheck.state,action_status:row.requesterCheck.action_status,requested_due:iso(row.requesterCheck.requested_due),committed_due:iso(row.requesterCheck.committed_due)}:null,subtasks,comments,events,deadlines,sources:source.sources,source_files:await sourceFileVersions(c,row.id,actor,source.sources)}
+ const replay=replayTaskHistory(events);
+ const current=taskHistory({after:{...row,revision:1}}).initial;
+ const same=replay.complete&&replay.revision===num(row.revision)&&Object.keys(current).every(k=>JSON.stringify(current[k])===JSON.stringify(replay.state[k]));
+ const history_integrity={complete:!!same,revision:num(row.revision),checked_events:events.length,issues:replay.complete&&!same?[{reason:'current_state_mismatch'}]:replay.issues};
+ return {task:{...out,delete_reason:row.delete_reason,source_linked:source.linked},history_integrity,assignment,requester_check:row.requesterCheck?{assignment_id:row.requesterCheck.assignment_id,action_item_id:row.requesterCheck.action_item_id,state:row.requesterCheck.state,action_status:row.requesterCheck.action_status,requested_due:iso(row.requesterCheck.requested_due),committed_due:iso(row.requesterCheck.committed_due)}:null,subtasks,comments,events,deadlines,sources:source.sources,source_files:await sourceFileVersions(c,row.id,actor,source.sources)}
 }
 function sources(raw){
  if(raw===undefined)return [];
@@ -124,10 +118,10 @@ function sources(raw){
  const links=raw.map(v=>{object(v);if(!Number.isSafeInteger(v.revision)||v.revision<0)throw bad();return {roomId:str(v.roomId,200),messageId:str(v.messageId,200),revision:v.revision}});
  if(new Set(links.map(x=>x.messageId)).size!==links.length||new Set(links.map(x=>x.roomId)).size>1)throw bad();return links
 }
-const admin=actor=>{if(actor.role!=='super_admin')throw denied()};
-export function createPostgresTasks(pool,{clock=()=>new Date(),draftProvider=null,recurrenceScheduler=false}={}){
+export function createPostgresTasks(pool,{clock=()=>new Date(),draftProvider=null,recurrenceScheduler=false,aiStatus=null,projectLinks=false,projectAdapters={}}={}){
  if(!pool||typeof pool.connect!=='function')throw Error('PostgreSQL pool required');
  const transaction=fn=>withPgTransaction(pool,fn,{isolation:'SERIALIZABLE'});
+ const projectRegistry=createProjectService(pool,{registry:createProjectRegistry(pool),messengerLinks:projectLinks,adapters:projectAdapters});
  let service;const analyzer=createTaskDraftAnalyzer({provider:draftProvider,catalog:actor=>service.catalog(actor),clock});
  const ruleDeps={account,category,item,taskSources,bump,deadlineEvent,event};
  let timer=null,inflight=null;
@@ -137,9 +131,11 @@ export function createPostgresTasks(pool,{clock=()=>new Date(),draftProvider=nul
   start(){if(recurrenceScheduler===true&&!timer){const run=()=>void tick().catch(()=>console.warn('Native Tasks recurrence tick failed'));timer=setInterval(run,60000);timer.unref();run()}},
   async close(){if(timer){clearInterval(timer);timer=null}if(inflight)await inflight.catch(()=>{})},
   draftEnabled:!!analyzer,
+  async aiUsage(actor){await transaction(async c=>admin(await account(c,actor)));return aiStatus?{enabled:true,...await aiStatus()}:{enabled:false}},
   async analyzeDraft(actor,data){
    if(!analyzer)throw fail(404,'Not found');const result=await analyzer(actor,data);
    return transaction(async c=>{await account(c,actor);
+    for(const d of result.drafts)if(d.category!==null){const cat=await category(c,d.category,actor,{write:true});if((cat.project_id??null)!==d.project_id)throw denied()}
     const categories=[...new Set(result.drafts.map(d=>d.category).filter(Boolean))];if(!categories.length)return result;
     const {rows}=await c.query("SELECT i.id,i.title,i.category_id AS category,i.kind AS task_type,i.due_at AS due FROM dice_tasks.items i JOIN dice_tasks.categories cat ON cat.id=i.category_id WHERE i.owner_id=$1 AND i.category_id=ANY($2::uuid[]) AND i.deleted_at IS NULL AND i.status<>'done' AND (cat.project_id IS NULL OR EXISTS(SELECT 1 FROM dice_tasks.project_members m WHERE m.project_id=cat.project_id AND m.user_id=$1)) ORDER BY i.due_at,i.id LIMIT 1001",[actor,categories]);
     const own=[];for(const r of rows.slice(0,1000))if(!(await taskSources(c,r.id,actor)).restricted)own.push({...r,due:iso(r.due)});
@@ -150,7 +146,7 @@ export function createPostgresTasks(pool,{clock=()=>new Date(),draftProvider=nul
   async catalog(actor){return transaction(async c=>{
    const me=await account(c,actor);
    const {rows:categories}=await c.query('SELECT cat.id,cat.name,cat.project_id FROM dice_tasks.categories cat LEFT JOIN dice_tasks.projects p ON p.id=cat.project_id WHERE cat.enabled AND (cat.project_id IS NULL OR (p.archived_at IS NULL AND EXISTS(SELECT 1 FROM dice_tasks.project_members m WHERE m.project_id=p.id AND m.user_id=$1))) ORDER BY cat.name,cat.id',[actor]);
-   return {me,categories}
+   return {me,categories,projects:await listMemberProjects(c,actor)}
   })},
   async list(actor){return transaction(async c=>{
    await account(c,actor);const now=clock();
@@ -171,15 +167,11 @@ export function createPostgresTasks(pool,{clock=()=>new Date(),draftProvider=nul
    return {preview_dates:recurrenceDates(data,clock())}
   })},
   async detail(actor,id){return transaction(async c=>{await account(c,actor);return fullItem(c,await item(c,id,actor,{allowDeleted:true}),actor,clock())})},
-  async adminProjects(actor){return transaction(async c=>{admin(await account(c,actor));
-   const {rows:projects}=await c.query('SELECT id,code,name,archived_at,revision FROM dice_tasks.projects ORDER BY name,id');
-   const {rows:accounts}=await c.query('SELECT u.id,u.name,e.enabled FROM public.users u JOIN public.employee_profiles e ON e.user_id=u.id ORDER BY u.name,u.id');
-   const {rows:members}=await c.query('SELECT m.project_id,m.user_id,m.role,u.name FROM dice_tasks.project_members m JOIN public.users u ON u.id=m.user_id ORDER BY u.name,u.id');
-   const {rows:categories}=await c.query('SELECT id,project_id,name,enabled,revision FROM dice_tasks.categories ORDER BY project_id NULLS FIRST,name,id');
-   return {projects:projects.map(p=>({...p,revision:num(p.revision),members:members.filter(m=>m.project_id===p.id)})),accounts:accounts.map(a=>({...a,enabled:Number(a.enabled)===1})),categories:categories.map(r=>({...r,revision:num(r.revision)}))}
-  })},
+  projects:projectRegistry,
+  canManageProjects:projectRegistry.canManageProjects,
+  adminProjects:projectRegistry.adminProjects,
   async createCategory(actor,data){object(data);const name=str(data.name,150),project=data.project_id===null?null:uuid(data.project_id);
-   return transaction(async c=>{admin(await account(c,actor));
+   return transaction(async c=>{await categoryManager(c,await account(c,actor),project);
     if(project){const {rows:[p]}=await c.query('SELECT archived_at FROM dice_tasks.projects WHERE id=$1 FOR SHARE',[project]);if(!p||p.archived_at)throw missing()}
     const {rows:[r]}=await c.query('INSERT INTO dice_tasks.categories(project_id,name) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING *',[project,name]);if(!r)throw fail(409,'Category name already exists');
     await c.query('INSERT INTO dice_tasks.admin_events(actor_id,kind,target_id,details) VALUES($1,$2,$3,$4)',[actor,'category_created',r.id,JSON.stringify({name,project_id:project,revision:1})]);
@@ -188,8 +180,8 @@ export function createPostgresTasks(pool,{clock=()=>new Date(),draftProvider=nul
    })
   },
   async updateCategory(actor,data){object(data);const id=uuid(data.id),expected=rev(data.expected_revision),name=str(data.name,150);if(typeof data.enabled!=='boolean')throw bad();
-   return transaction(async c=>{admin(await account(c,actor));
-    const {rows:[r]}=await c.query('SELECT * FROM dice_tasks.categories WHERE id=$1 FOR UPDATE',[id]);if(!r)throw missing();if(num(r.revision)!==expected)throw conflict();
+   return transaction(async c=>{const me=await account(c,actor);
+    const {rows:[r]}=await c.query('SELECT * FROM dice_tasks.categories WHERE id=$1 FOR UPDATE',[id]);if(!r)throw missing();await categoryManager(c,me,r.project_id);if(num(r.revision)!==expected)throw conflict();
     if(id==='00000000-0000-4000-8000-000000000001'&&!data.enabled)throw fail(409,'Default category must remain enabled');
     if(r.project_id&&data.enabled){const {rows:[p]}=await c.query('SELECT archived_at FROM dice_tasks.projects WHERE id=$1 FOR SHARE',[r.project_id]);if(!p||p.archived_at)throw missing()}
     if((await c.query('SELECT 1 FROM dice_tasks.categories WHERE id<>$1 AND project_id IS NOT DISTINCT FROM $2::uuid AND lower(name)=lower($3)',[id,r.project_id,name])).rowCount)throw fail(409,'Category name already exists');
@@ -199,38 +191,10 @@ export function createPostgresTasks(pool,{clock=()=>new Date(),draftProvider=nul
     await bump(c,[actor,...aud.map(x=>x.user_id)]);return {id,revision:expected+1}
    })
   },
-  async createProject(actor,data){object(data);const code=str(data.code,80),name=str(data.name,200);
-   if(!Array.isArray(data.members)||data.members.length>200)throw bad();
-   const members=[...new Set(data.members.map(x=>str(x,100)))];
-   return transaction(async c=>{admin(await account(c,actor));
-    const ids=[...new Set([actor,...members])].sort();for(const id of ids)await account(c,id);
-    const {rows:[p]}=await c.query('INSERT INTO dice_tasks.projects(code,name,created_by) VALUES($1,$2,$3) RETURNING *',[code,name,actor]);
-    for(const id of ids)await c.query('INSERT INTO dice_tasks.project_members(project_id,user_id,role,added_by) VALUES($1,$2,$3,$4)',[p.id,id,id===actor?'manager':'member',actor]);
-    const {rows:[cat]}=await c.query('INSERT INTO dice_tasks.categories(project_id,name) VALUES($1,$2) RETURNING id',[p.id,name]);
-    await c.query('INSERT INTO dice_tasks.admin_events(actor_id,kind,target_id,details) VALUES($1,$2,$3,$4)',[actor,'project_created',p.id,JSON.stringify({members:ids})]);await bump(c,ids);
-    return {project_id:p.id,category_id:cat.id,revision:num(p.revision)}
-   })
-  },
-  async updateProject(actor,data){object(data);const id=uuid(data.id),expected=rev(data.expected_revision),name=str(data.name,200);
-   if(typeof data.archived!=='boolean')throw bad();
-   return transaction(async c=>{admin(await account(c,actor));
-    const {rows:[old]}=await c.query('SELECT * FROM dice_tasks.projects WHERE id=$1 FOR UPDATE',[id]);if(!old)throw missing();if(num(old.revision)!==expected)throw conflict();
-    const changed=!!old.archived_at!==data.archived,reason=changed?str(data.reason,500):null;
-    const {rows:[next]}=await c.query('UPDATE dice_tasks.projects SET name=$2,archived_at=CASE WHEN $3 THEN COALESCE(archived_at,clock_timestamp()) ELSE NULL END,revision=revision+1 WHERE id=$1 RETURNING *',[id,name,data.archived]);
-    await c.query('INSERT INTO dice_tasks.admin_events(actor_id,kind,target_id,details) VALUES($1,$2,$3,$4)',[actor,'project_changed',id,JSON.stringify({before:{name:old.name,archived_at:iso(old.archived_at)},after:{name:next.name,archived_at:iso(next.archived_at)},reason,revision:num(next.revision)})]);
-    const {rows:members}=await c.query('SELECT user_id FROM dice_tasks.project_members WHERE project_id=$1',[id]);await bump(c,[actor,...members.map(x=>x.user_id)]);return {id,revision:num(next.revision)}
-   })
-  },
-  async setProjectMembership(actor,data){object(data);const project=uuid(data.project_id),user=str(data.user_id,100),revision=rev(data.expected_revision);
-   if(typeof data.enabled!=='boolean'||user===actor)throw bad();
-   return transaction(async c=>{admin(await account(c,actor));
-    const {rows:[p]}=await c.query('SELECT * FROM dice_tasks.projects WHERE id=$1 FOR UPDATE',[project]);if(!p||p.archived_at)throw missing();if(num(p.revision)!==revision)throw conflict();
-    if(data.enabled){await account(c,user);await c.query("INSERT INTO dice_tasks.project_members(project_id,user_id,role,added_by) VALUES($1,$2,'member',$3) ON CONFLICT DO NOTHING",[project,user,actor])}
-    else await c.query('DELETE FROM dice_tasks.project_members WHERE project_id=$1 AND user_id=$2',[project,user]);
-    await c.query('UPDATE dice_tasks.projects SET revision=revision+1 WHERE id=$1',[project]);
-    await c.query('INSERT INTO dice_tasks.admin_events(actor_id,kind,target_id,details) VALUES($1,$2,$3,$4)',[actor,'membership_changed',project,JSON.stringify({user,enabled:data.enabled})]);await bump(c,[actor,user]);return {revision:revision+1}
-   })
-  },
+  createProject:projectRegistry.createProject,
+  updateProject:projectRegistry.updateProject,
+  setProjectMembership:projectRegistry.setProjectMembership,
+  setProjectMemberRole:projectRegistry.setProjectMemberRole,
   async command(actor,operation,data,rawSources){
    object(data);
    if(operation==='create'){
@@ -295,6 +259,44 @@ export function createPostgresTasks(pool,{clock=()=>new Date(),draftProvider=nul
     const {rows:[next]}=await c.query('UPDATE dice_tasks.items SET deleted_at=clock_timestamp(),delete_reason=$2,revision=revision+1,updated_at=clock_timestamp() WHERE id=$1 RETURNING *,planned_on::text AS planned_on',[row.id,note]);
     await event(c,next,actor,'deleted',{reason:note,...taskHistory({before:row,after:next})});await bump(c,await audience(c,row));return {id:row.id,revision:num(next.revision)}
    });
+   if(operation==='assignment_reassign'){
+    const aid=uuid(data.assignment_id),expected=rev(data.assignment_revision),key=uuid(data.request_id),assignee=str(data.assignee,100),reason=str(data.note,500);
+    const fp=digest({aid,expected,assignee,reason,requested_due:data.requested_due,check_due:data.check_due});
+    return transaction(async c=>{
+     const me=await account(c,actor);admin(me);if(assignee===actor)throw bad();
+     await c.query('SELECT id FROM public.users WHERE id=$1 FOR NO KEY UPDATE',[actor]);
+     const previous=await receipt(c,actor,operation,key,fp);
+     if(previous){const saved=await item(c,previous,actor);const {rows:[check]}=await c.query('SELECT check_item_id FROM dice_tasks.requester_checks WHERE assignment_id=$1',[saved.assignment?.id]);return {created_task_id:previous,requester_check_id:check?.check_item_id??null,replayed:true}}
+     const {rows:[lookup]}=await c.query('SELECT item_id FROM dice_tasks.assignments WHERE id=$1',[aid]);if(!lookup)throw missing();
+     const row=await item(c,lookup.item_id,actor,{write:true}),old=row.assignment;
+     if(!old||old.requester_id!==actor)throw denied();
+     if(old.assignee_id===assignee)throw bad();
+     if(num(old.revision)!==expected||row.status==='done'||!['pending','accepted','proposed'].includes(old.state))throw conflict();
+     await category(c,row.category_id,actor,{write:true});const target=await account(c,assignee);await projectAccess(c,row.project_id,assignee,{write:true});
+     const now=clock(),requested=future(data.requested_due,now),checkDue=future(data.check_due,now);
+     const source=await taskSources(c,row.id,actor);if(source.restricted)throw denied();
+     const links=source.sources.map(({roomId,messageId,revision})=>({roomId,messageId,revision}));
+     for(const link of links){await authorizeTaskSource(c,link.roomId,actor,link.messageId,{expectedRevision:link.revision});await authorizeTaskSource(c,link.roomId,assignee,link.messageId,{expectedRevision:link.revision})}
+     // Keep only pinned attachment versions. No copying messages/comments or
+     // completed subtasks from the previous assignee to a new employee.
+     const {rows:[pinned]}=await c.query('SELECT count(*)::int AS n FROM dice_tasks.source_files WHERE item_id=$1',[row.id]);
+     const currentFiles=await sourceFileVersions(c,row.id,assignee,source.sources);if(currentFiles.length!==pinned.n)throw conflict();
+     const {rows:[next]}=await c.query("INSERT INTO dice_tasks.items(category_id,owner_id,created_by,title,kind,visibility,counterparty,priority,due_at) VALUES($1,$2,$3,$4,'action','private','',$5,$6) RETURNING *",[row.category_id,assignee,actor,row.title,row.priority,requested]);
+     const {rows:[replacement]}=await c.query("INSERT INTO dice_tasks.assignments(item_id,requester_id,assignee_id,state,requested_due) VALUES($1,$2,$3,'pending',$4) RETURNING *",[next.id,actor,assignee,requested]);
+     await deadlineEvent(c,next.id,actor,'requested',requested,replacement.id,reason);
+     for(const link of links){await c.query('INSERT INTO dice_tasks.message_links(item_id,room_id,message_id,edit_revision,linked_by) VALUES($1,$2,$3,$4,$5)',[next.id,link.roomId,link.messageId,link.revision||null,actor])}
+     await c.query('INSERT INTO dice_tasks.source_files(item_id,message_id,part,sha256,size,filename,mime) SELECT $1,message_id,part,sha256,size,filename,mime FROM dice_tasks.source_files WHERE item_id=$2',[next.id,row.id]);
+     const check=await createRequesterCheck(c,{assignment:replacement,row:next,actor,checkDue,assigneeName:target.name,links},{deadlineEvent,event,captureSourceFiles});
+     await event(c,next,actor,'assignment_replacement_created',{previous_assignment_id:aid,previous_item_id:row.id,requester_check_id:check,...taskHistory({after:next,assignmentAfter:replacement})});
+     await c.query("UPDATE dice_tasks.assignments SET state='cancelled',previous_state=NULL,proposed_due=NULL,proposal_note=NULL,revision=revision+1 WHERE id=$1",[aid]);
+     const {rows:[after]}=await c.query('SELECT * FROM dice_tasks.assignments WHERE id=$1',[aid]);
+     await touch(c,row,actor,'assignment_reassigned',{assignment_id:aid,replacement_assignment_id:replacement.id,replacement_item_id:next.id,replacement_check_id:check,reason},{status:'hold'},after);
+     const {rows:[oldCheck]}=await c.query('SELECT check_item_id FROM dice_tasks.requester_checks WHERE assignment_id=$1',[aid]);
+     if(oldCheck){const prior=await item(c,oldCheck.check_item_id,actor,{write:true});if(prior.status==='active')await touch(c,prior,actor,'requester_check_superseded',{replacement_check_id:check,reason},{status:'hold'})}
+     await saveReceipt(c,actor,operation,key,fp,next.id);await bump(c,[actor,old.assignee_id,assignee]);
+     return {created_task_id:next.id,requester_check_id:check,replayed:false}
+    })
+   }
    if(['assignment_accept','assignment_propose','assignment_decide','assignment_cancel','assignment_decline'].includes(operation))return transaction(async c=>{
     await account(c,actor);const aid=uuid(data.assignment_id),expected=rev(data.assignment_revision);
     const {rows:[lookup]}=await c.query('SELECT item_id FROM dice_tasks.assignments WHERE id=$1',[aid]);if(!lookup)throw missing();

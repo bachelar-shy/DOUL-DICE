@@ -56,7 +56,7 @@ function openTaskHistory(row){
  // A fresh, authorized detail read rather than the list's filtered event slice.
  void api('/api/tasks/detail?id='+encodeURIComponent(row.id)).then(data=>{
   if(!$('task-manage-dialog').open||$('task-manage-title').textContent!==t('Task history'))return;
-  const list=$('task-manage-fields');list.replaceChildren();for(const event of data.events||[]){const line=document.createElement('div');line.className='task-history-line';line.append(textNode('strong','',t('Task event '+event.kind)),textNode('span','note',taskDate(event.at||event.created||event.time)),textNode('span','note',[event.title,event.reason||event.details?.reason,event.old&&event.new?taskDate(event.old)+' -> '+taskDate(event.new):''].filter(Boolean).join(' / ')));list.append(line)}
+  const list=$('task-manage-fields');list.replaceChildren();if(data.history_integrity)list.append(textNode('p','note',t(data.history_integrity.complete?'Task history verified':'Task history incomplete')+' ('+data.history_integrity.checked_events+')'));for(const event of data.events||[]){const line=document.createElement('div');line.className='task-history-line';line.append(textNode('strong','',t('Task event '+event.kind)),textNode('span','note',taskDate(event.at||event.created||event.time)),textNode('span','note',[event.title,event.reason||event.details?.reason,event.old&&event.new?taskDate(event.old)+' -> '+taskDate(event.new):''].filter(Boolean).join(' / ')));list.append(line)}
   if(!list.childNodes.length)list.append(textNode('p','note',t('No history')));
  }).catch(taskDialogError);
 }

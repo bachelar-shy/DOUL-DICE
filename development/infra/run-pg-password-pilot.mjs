@@ -10,6 +10,10 @@ import {createPostgresMeetings} from '../services/postgres-meetings.mjs';
 import {createLiveKitMedia} from '../services/meeting-media.mjs';
 import {createRecordingReader} from '../services/recording-reader.mjs';
 import {createPostgresTasks} from '../services/tasks/postgres-tasks.mjs';
+import {createDoulAI} from '../services/ai/runtime.mjs';
+import {openNativeOidcRegistry} from '../services/task-integration/native-oidc-registry.mjs';
+import {createNativeOidcProvider} from '../services/task-integration/native-oidc-routes.mjs';
+import {openDesktopRelease} from '../services/desktop-release.mjs';
 const file=resolve(process.argv[2]||'');
 if(process.argv.length!==3||!(await stat(file)).isFile()||((await stat(file)).mode&0o077))throw Error('Private runtime configuration required');
 const cfg=JSON.parse(await readFile(file,'utf8'));
@@ -18,10 +22,10 @@ if(!((await stat(cfg.identity)).isFile())||((await stat(cfg.identity)).mode&0o07
 const pg=createRequire(import.meta.url)(process.env.DICE_PG_MODULE||'pg');
 const pool=new pg.Pool({host:cfg.host,port:cfg.pgPort,user:cfg.pgUser,password:cfg.pgPassword,database:cfg.pgDatabase,max:12,connectionTimeoutMillis:3000,application_name:'dice-existing-password-pilot'});
 pool.on('error',()=>console.error('PostgreSQL connection interrupted'));
-let svc,closing=false;
+let svc,oidcRegistry,closing=false;
 async function stop(){
  if(closing)return;closing=true;
- try{await svc?.close()}finally{await pool.end()}
+ try{await svc?.close()}finally{oidcRegistry?.close();await pool.end()}
 }
 try{
  if((await pool.query("SELECT value FROM dice_meta WHERE key='legacy_migration'")).rows[0]?.value!=='verified-schema15')throw Error('Verified migration target required');
@@ -35,10 +39,21 @@ try{
  if(cfg.nativeTasks!==undefined&&typeof cfg.nativeTasks!=='boolean')throw Error('Invalid native Tasks enablement');
  if(cfg.tasksRecurrence!==undefined&&typeof cfg.tasksRecurrence!=='boolean')throw Error('Invalid recurrence enablement');
  if(cfg.nativeTasks===true&&cfg.domainAdmin!==true)throw Error('Native Tasks require domain administration');
- const nativeTasks=cfg.nativeTasks===true?createPostgresTasks(pool,{recurrenceScheduler:cfg.tasksRecurrence===true}):null;
+ let ai=null,nativeOidc=null,desktopRelease=null;
+ if(cfg.nativeTasks===true&&cfg.taskAI?.enabled===true)try{ai=await createDoulAI({config:cfg.taskAI,pool})}catch{console.warn('Approved Tasks AI configuration unavailable; manual Tasks remain active')}
+ if(cfg.doulSso?.enabled===true)try{
+  const opt=cfg.doulSso;
+  oidcRegistry=openNativeOidcRegistry({path:opt.registryPath,issuer:opt.issuer});
+  nativeOidc=createNativeOidcProvider({...opt,registry:oidcRegistry});
+ }catch{oidcRegistry?.close();oidcRegistry=null;console.warn('Native DOUL SSO unavailable; existing authentication retained')}
+ if(cfg.desktopRelease?.enabled===true)try{
+  const opt=cfg.desktopRelease;
+  desktopRelease=await openDesktopRelease({root:opt.root,publicKey:opt.publicKey,minSequence:opt.minSequence});
+ }catch{console.warn('Desktop release unavailable; DICE remains active')}
+ const nativeTasks=cfg.nativeTasks===true?createPostgresTasks(pool,{recurrenceScheduler:cfg.tasksRecurrence===true,draftProvider:ai?.provider??null,aiStatus:ai?.status??null,projectLinks:cfg.projectLinks===true}):null;
  if(nativeTasks&&!await nativeTasks.ready())throw Error('Native Tasks migration not ready');
  const ready=(await pool.query("SELECT to_regclass('dice_governance') IS NOT NULL AS ready")).rows[0].ready;
- svc=createDice({releaseVersion:ready?(nativeTasks?'0.0.29':'0.0.26'):null,nativeTasks,meetingService:meetings,database:cfg.identity,mode:'pilot',port:cfg.port,uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:cfg.domainAdmin===true});
+ svc=createDice({releaseVersion:ready?(nativeTasks?'0.0.29':'0.0.26'):null,nativeTasks,nativeOidc,desktopRelease,meetingService:meetings,database:cfg.identity,mode:'pilot',port:cfg.port,uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:cfg.domainAdmin===true});
  const base=await svc.start();
  console.log(JSON.stringify({status:'ready',base,mode:'existing-password-pilot',backend:'postgres',identity:'local-password-verifier'}));
  for(const s of ['SIGINT','SIGTERM'])process.once(s,async()=>{await stop();process.exit(0)});

@@ -55,3 +55,9 @@ See [NATIVE_POSTGRES_PARALLEL_02.md](db-design/NATIVE_POSTGRES_PARALLEL_02.md) f
 
 ## Initial render session restoration v0.0.29
 [NATIVE_POSTGRES_RELEASE_029.md](db-design/NATIVE_POSTGRES_RELEASE_029.md) records the first-paint sign-in visibility fix and delayed-response browser tests.
+
+## Parallel increment 04
+[NATIVE_POSTGRES_PARALLEL_04.md](db-design/NATIVE_POSTGRES_PARALLEL_04.md) records atomic reassignment, scoped manager authority, history replay, optional native OIDC/AI/desktop release connections, real candidate package builds and remaining verification gates. 87 unit, 32 PG and 2 existing browser scenarios passed. New optional services not activated; production remains v0.0.29.
+
+## Common project contract and integration verification
+[COMMON_PROJECT_CONTRACT_V1.md](../projects/COMMON_PROJECT_CONTRACT_V1.md) establishes the existing Tasks project UUID and registry as the common contract for A-K. The common registry, explicit Messenger links, project overview and scoped admin routes are implemented in this development branch. Existing Tasks data and aliases are preserved. Latest verified results: 90 unit/regression tests, 37 PostgreSQL scenario groups, browser tests for native Tasks, scoped project administration and two-user message-linked assignment through completion, and isolated backup/restore including the new project-link and AI-budget schemas. Shared AI reservation tested with 12 concurrent callers. Calendar, Mail and Meetings overview adapters remain unavailable until independently integrated and verified. Real SSO, external AI inference/benchmark, desktop updater/device acceptance, standalone document history and production release gates remain open. No production migration or activation.

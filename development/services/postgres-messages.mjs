@@ -47,6 +47,15 @@ async function target(c,room,actor,id){
  return r;
 }
 async function active(c,room,actor,id){const r=await target(c,room,actor,id);if(r.unavailable)throw fail(409,'Message unavailable');return r}
+// Project links reuse native room membership/epoch and sharing checks.
+export async function authorizeProjectRoom(c,room,actor,{manage=false}={}){
+ if(typeof room!=='string'||!room||room.length>200)throw fail(400,'Invalid source room');
+ await access(c,room,actor);
+ const {rows:[r]}=await c.query("SELECT r.id,r.name,r.kind,r.created_by,g.role FROM rooms r LEFT JOIN group_roles g ON g.room_id=r.id AND g.user_id=$2 WHERE r.id=$1",[room,actor]);
+ if(!r||r.kind!=='group'||(manage&&r.created_by!==actor&&r.role!=='admin'))throw fail(403,'Project room access unavailable');
+ if((await c.query('SELECT 1 FROM group_policies WHERE room_id=$1 AND restrict_sharing=1',[room])).rowCount)throw fail(403,'Sharing is restricted');
+ return {id:r.id,name:r.name}
+}
 // Same transaction as the task write; do not grant source access by task ownership.
 export async function authorizeTaskSource(c,room,actor,id,{expectedRevision}={}){
  if(typeof id!=='string'||!id||id.length>200||typeof room!=='string'||!room||room.length>200)throw fail(400,'Invalid source message');
