@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import {randomUUID as op} from 'node:crypto';
+import {createMasterData} from '../services/project-execution/master-data.mjs';
+import {createExecutionManagement} from '../services/project-execution/management.mjs';
+import {createExecutionPhases} from '../services/project-execution/phases.mjs';
+import {createProjectExecutionHost} from '../services/project-execution/host.mjs';
+const rejects=(p,status)=>assert.rejects(p,{status});
+export async function checkMasterData({pool,runtimePool,schema,registry,creator,manager,member,admin,outsider,P,Q,phase,otherPhase}){
+ await schema('project-master-data-v1');
+ const s=createMasterData(runtimePool),existing=createExecutionManagement(runtimePool);
+ const off=createProjectExecutionHost(runtimePool,{financeMode:'internal_records',managementMode:'internal_review'});
+ assert.equal(off.handleFirmMaster,null);assert.equal(off.capabilities.master_data,undefined);
+ const party=op(),another=op(),contact=op(),otherContact=op(),reason='Synthetic verified record';
+ const pvalue={code:'FIRM-COMPANY-1',display_name:'Synthetic firm',party_type:'company',is_client:true,is_consultant:true,active:true,note:null,reason};
+ const create={expected_revision:0,value:pvalue},k=op();
+ await rejects(s.parties(member),403);await rejects(s.saveParty(manager,party,create,k),403);
+ const saved=await s.saveParty(admin,party,create,k);assert.deepEqual(await s.saveParty(admin,party,create,k),saved);
+ await rejects(s.saveParty(admin,another,{expected_revision:0,value:{...pvalue,code:'firm-company-1'}},op()),409);
+ await s.saveParty(admin,another,{expected_revision:0,value:{...pvalue,code:'FIRM-COMPANY-2'}},op());
+ const cvalue={party_id:party,first_name:'Synthetic',last_name:'Person',display_name:'Synthetic contact',email:'fixture@example.invalid',phone:null,active:true,reason};
+ await s.saveContact(admin,contact,{expected_revision:0,value:cvalue},op());await s.saveContact(admin,otherContact,{expected_revision:0,value:{...cvalue,party_id:another}},op());
+ await rejects(s.saveContact(admin,contact,{expected_revision:1,value:{...cvalue,party_id:another}},op()),409);
+ await rejects(s.saveParty(admin,party,{expected_revision:0,value:{...pvalue,display_name:'Stale'}},op()),409);
+ await s.saveParty(admin,party,{expected_revision:1,value:{...pvalue,display_name:'Renamed synthetic firm'}},op());
+ assert.equal((await s.parties(admin)).parties.find(x=>x.id===party).revision,2);
+ const link={expected_revision:0,value:{party_role:'client',contact_id:contact,active:true,reason}};
+ await rejects(s.linkParty(manager,P,party,link,op()),403);await rejects(s.linkParty(admin,P,party,link,op()),403);
+ await rejects(s.linkParty(creator,P,party,{...link,value:{...link.value,contact_id:otherContact}},op()),400);
+ const key=op(),linked=await s.linkParty(creator,P,party,link,key);assert.deepEqual(await s.linkParty(creator,P,party,link,key),linked);
+ assert.equal((await s.projectParties(member,P)).items[0].display_name,'Renamed synthetic firm');assert.equal((await s.projectParties(member,P)).items[0].contact_name,'Synthetic contact');
+ assert.equal((await s.projectParties(manager,Q)).items.length,0);await rejects(s.projectParties(outsider,P),403);
+ await s.linkParty(creator,P,party,{expected_revision:1,value:{...link.value,active:false}},op());
+ assert.equal((await s.projectParties(member,P)).items.length,0);assert.equal((await s.projectParties(creator,P)).items[0].active,false);
+ await assert.rejects(runtimePool.query("UPDATE dice_project_execution.firm_party_versions SET display_name='forbidden'"),{code:'42501'});
+ console.log('PASS MASTER01 canonical firm/contacts, unique codes, replay/revision, scoped links, cross-party FK and immutable records');
+ const role=op(),roleBody={expected_revision:0,value:{code:'SYNTH-ARCH',display_name:'Architect',active:true,reason}};
+ await rejects(s.saveRole(manager,role,roleBody,op()),403);await s.saveRole(admin,role,roleBody,op());
+ const rate={effective_from:'2026-01-01',currency:'VND',scale:0,billing_minor:'600000',reason},rkey=op();
+ const oldRate=await s.saveRate(admin,role,rate,rkey);assert.deepEqual(await s.saveRate(admin,role,rate,rkey),oldRate);
+ await rejects(s.saveRate(admin,role,rate,op()),409);await s.saveRate(admin,role,{...rate,effective_from:'2027-01-01',billing_minor:'800000'},op());
+ await s.assignRole(admin,{person_id:member,effective_from:'2026-01-01',role_id:role,reason},op());
+ await s.assignRole(admin,{person_id:member,effective_from:'2027-02-01',role_id:null,reason},op());
+ assert.equal((await s.roles(admin,'2026-12-06')).roles[0].current_rate.billing_minor,'600000');
+ assert.equal((await s.roles(admin,'2027-01-02')).roles[0].current_rate.billing_minor,'800000');
+ assert.equal((await s.roles(admin,'2026-12-06')).people.find(x=>x.id===member).role_id,role);
+ assert.equal((await s.roles(admin,'2027-03-01')).people.find(x=>x.id===member).role_id,null);
+ await rejects(s.roles(member,'2026-12-06'),403);await assert.rejects(runtimePool.query('DELETE FROM dice_project_execution.firm_role_rates'),{code:'42501'});
+ console.log('PASS MASTER02 role/rate and employee effective dates, immutable history, access and duplicate-date denial');
+ const plan={expected_revision:0,value:{fee_type:'hybrid',currency:'VND',scale:0,services_minor:'500000000',consultants_minor:'30000000',direct_minor:'5000000',source:'Synthetic plan',reason}};
+ await rejects(s.feePlan(member,P),403);await rejects(s.saveFeePlan(admin,P,plan,op()),403);
+ await rejects(s.saveFeePlan(manager,P,{...plan,value:{...plan.value,services_minor:'299999999'}},op()),422);
+ await rejects(s.saveFeePlan(manager,P,{...plan,value:{...plan.value,currency:'USD'}},op()),422);
+ const fpkey=op();const fp=await s.saveFeePlan(manager,P,plan,fpkey);assert.deepEqual(await s.saveFeePlan(manager,P,plan,fpkey),fp);
+ let view=await s.feePlan(manager,P);assert.equal(view.totals.total_planned_minor,'535000000');assert.equal(view.totals.allocated_minor,'300000000');assert.equal(view.totals.unallocated_minor,'200000000');
+ const second=view.phases.find(r=>r.id!==phase).id;
+ const fee={expected_revision:0,expected_budget_revision:2,value:{phase_type:'Basic design',fee_type:'fixed',linked_phase_id:second,budget_minor:'300000000',bill_rate_minor:'500000',cost_rate_minor:'200000',source:'Synthetic phase budget',reason}},fkey=op();
+ const fixed=await s.savePhaseFee(manager,P,phase,fee,fkey);assert.deepEqual(await s.savePhaseFee(manager,P,phase,fee,fkey),fixed);
+ const phase2={expected_revision:0,expected_budget_revision:0,value:{...fee.value,phase_type:'Detail',fee_type:'hourly',linked_phase_id:phase,budget_minor:'200000000'}};
+ await rejects(s.savePhaseFee(manager,P,second,phase2,op()),422);
+ await rejects(s.savePhaseFee(manager,P,second,{...phase2,value:{...phase2.value,linked_phase_id:otherPhase}},op()),422);
+ await rejects(s.savePhaseFee(manager,P,second,{...phase2,value:{...phase2.value,linked_phase_id:null,budget_minor:'200000001'}},op()),422);
+ assert.equal((await s.feePlan(manager,P)).phases.find(x=>x.id===second).fee_revision,null);
+ await s.savePhaseFee(manager,P,second,{...phase2,value:{...phase2.value,linked_phase_id:null}},op());
+ view=await s.feePlan(manager,P);assert.equal(view.totals.unallocated_minor,'0');
+ assert.equal((await existing.records(manager,P,'budget')).items.find(x=>x.record_id===phase).revision,3);
+ const prev=view.phases.find(x=>x.id===phase).budget;
+ await rejects(existing.save(manager,P,'budget',phase,{expected_revision:3,value:{...prev,budget_minor:'300000001'}},op()),422);
+ await rejects(s.saveFeePlan(manager,P,{expected_revision:1,value:{...plan.value,fee_type:'fixed'}},op()),422);
+ // Database trigger also protects the previous management writer on rollback.
+ await assert.rejects(runtimePool.query("INSERT INTO dice_project_execution.management_versions(project_id,kind,record_id,revision,payload,actor_id,operation_id,request_hash) VALUES($1,'budget',$2,4,$3,$4,$5,$6)",[P,phase,JSON.stringify({...prev,budget_minor:'300000001'}),manager,op(),'a'.repeat(64)]),{code:'23514'});
+ for(const invalid of [{...prev,budget_minor:null},{...prev,budget_minor:'-1'},{...prev,scale:null}]){
+  await assert.rejects(runtimePool.query("INSERT INTO dice_project_execution.management_versions(project_id,kind,record_id,revision,payload,actor_id,operation_id,request_hash) VALUES($1,'budget',$2,4,$3,$4,$5,$6)",[P,phase,JSON.stringify(invalid),manager,op(),'b'.repeat(64)]),{code:'23514'});
+ }
+ console.log('PASS MASTER03 existing phase budgets, declared split, atomic phase metadata+budget, same-project/cycle/type/basis/cap constraints');
+ // Two concurrent writers must not overallocate the same project. Both records roll back if a guard rejects.
+ const phase3=view.phases.find(r=>r.id!==phase&&r.id!==second);
+ if(phase3){const revised={expected_revision:1,value:{...plan.value,services_minor:'500000010'}};await s.saveFeePlan(manager,P,revised,op());const b={...phase2.value,linked_phase_id:null,budget_minor:'10'};
+  const jobs=[s.savePhaseFee(manager,P,phase3.id,{expected_revision:0,expected_budget_revision:0,value:b},op()),existing.save(manager,P,'budget',phase,{expected_revision:3,value:{...prev,budget_minor:'300000010'}},op())];
+  const results=await Promise.allSettled(jobs);assert.equal(results.filter(r=>r.status==='fulfilled').length,1);assert.equal((await s.feePlan(manager,P)).totals.unallocated_minor,'0')}
+ console.log('PASS MASTER04 concurrent allocation guard');
+}

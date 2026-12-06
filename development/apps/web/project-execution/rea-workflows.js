@@ -1,3 +1,4 @@
+import {shellLabels,authorizedProjectRows,displayAmount} from './monograph-shell.js';
 // Reconciled from R11 Milient guided evidence, independent implementation.
 // Existing authorized DICE project and work-record APIs are the only data source.
 const labels={
@@ -23,7 +24,7 @@ function grid(parent,headers,rows,cls=''){
  const body=el('tbody');for(const row of rows){const tr=el('tr');row.forEach((v,i)=>{const td=el(i?'td':'th');if(!i)td.scope='row';td.append(v instanceof Node?v:document.createTextNode(v??'—'));tr.append(td)});body.append(tr)}tb.append(body);wrap.append(tb);parent.append(wrap);return wrap
 }
 export const reaLabels=locale=>({... (labels[locale]??labels.en),...(monoLabels[locale]??monoLabels.en)});
-export function createReaWorkflows({api,actorId,locale,localDate,enableManagement=false,openProject,openDetail,getProjects,getProject,refresh,openDialog,closeDialog,isValid,state}){
+export function createReaWorkflows({api,actorId,locale,localDate,enableManagement=false,shellNavigation=false,openProject,openTemplate,enableMaster=false,openDetail,getProjects,getProject,refresh,openDialog,closeDialog,isValid,state}){
  const t=reaLabels(locale);state.month??=monthPeriod(localDate).start;state.week??=monday(localDate);state.timeWeek??=monday(localDate);state.timelineStart??=addDays(monday(localDate),-14);state.timelineScale??='week';state.timelineSort??='az';state.timelineFilter??='active';state.timelineQuery??='';state.portfolioView??='gantt';state.timeAdded??={};state.staffExpanded??={};state.reviewState??='submitted';state.portfolioScope??='all';state.portfolioFilter??='all';state.reviewResult??='';
  const active=()=>getProjects().filter(p=>!p.archived_at);
  const authorized=()=>active().filter(p=>p.role==='manager');
@@ -32,7 +33,7 @@ export function createReaWorkflows({api,actorId,locale,localDate,enableManagemen
    items.push(...r.items);cursor=r.next_cursor;if(items.length>max||cursor&&items.length>=max)throw Error(t.limit);
   }while(cursor);return items
  }
- async function mapProjects(list,fn){const out=[];for(let i=0;i<list.length;i+=4){out.push(...await Promise.all(list.slice(i,i+4).map(async p=>{try{return {p,value:await fn(p)}}catch{return {p,value:null}}})))}return out}
+ async function mapProjects(list,fn){const out=[];for(let i=0;i<list.length;i+=4){if(!isValid())break;out.push(...await Promise.all(list.slice(i,i+4).map(async p=>{try{return {p,value:await fn(p)}}catch{return {p,value:null}}})))}return out}
  function toolbar(parent,title,kind='month'){
   const bar=el('div',null,'rea-toolbar'),current=kind==='week'?state.week:state.month;
   const caption=el('strong',kind==='week'?t.week+' '+current:new Intl.DateTimeFormat(locale,{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(current+'T00:00:00Z')));
@@ -143,8 +144,22 @@ export function createReaWorkflows({api,actorId,locale,localDate,enableManagemen
  // MG-A01: aligned searchable project list and shared calendar axis.
  async function portfolio(parent){
   const controls=el('div',null,'mono-project-controls'),sub=el('div',null,'mono-project-subnav');
-  for(const [k,label] of [['gantt',t.projectList],['milestones',t.milestones],['tasks',t.tasks],['templates',t.templates],['archive',t.archived]]){const b=btn(label,()=>{state.portfolioView=k;refresh()});b.setAttribute('aria-pressed',String(state.portfolioView===k));sub.append(b)}parent.append(sub);
-  if(state.portfolioView==='templates'){parent.append(el('p',t.noTemplate));const ps=authorized(),sel=select(ps.map(p=>[p.id,p.code+' / '+p.name]));if(ps.length)parent.append(sel,btn(t.open,()=>openProject(sel.value,'dashboard')));return}
+  for(const [k,label] of [['gantt',t.projectList],['milestones',t.milestones],['tasks',t.tasks],['templates',t.templates],['archive',t.archived]]){const b=btn(label,()=>{state.portfolioView=k;refresh()});b.setAttribute('aria-pressed',String(state.portfolioView===k));sub.append(b)}if(!shellNavigation)parent.append(sub);
+  if(state.portfolioView==='templates'){
+   if(!shellNavigation){parent.append(el('p',t.noTemplate));const ps=authorized(),sel=select(ps.map(p=>[p.id,p.code+' / '+p.name]));if(ps.length)parent.append(sel,btn(t.open,()=>openProject(sel.value,'dashboard')));return}
+   parent.append(el('p',sh.builtInTemplates,'rea-help'));const busy=el('p',t.loading);parent.append(busy);
+   const data=await mapProjects(active(),p=>api('GET',path(p,'setup?locale='+encodeURIComponent(locale))));if(!isValid())return;busy.remove();
+   const visible=data.filter(x=>x.value),catalog=visible[0]?.value.templates??[],eligible=visible.filter(x=>x.value.can_apply&&x.p.role==='manager');
+   if(visible.length<data.length)parent.append(el('p',sh.missing,'rea-error'));
+   if(!catalog.length){parent.append(el('p',sh.empty));return}
+   const selector=select(eligible.map(x=>[x.p.id,x.p.code+' / '+x.p.name]));selector.setAttribute('aria-label',sh.templateProject);
+   if(eligible.length)parent.append(selector);else parent.append(el('p',sh.templateUnavailable,'rea-help'));
+   const cards=el('div',null,'mono-template-catalog');
+   for(const x of catalog){const card=el('section',null,'mono-template-card'),head=el('header'),list=el('ol');head.append(el('h3',x.name),el('small',sh.templateVersion+' '+x.version));card.append(head);
+    for(const phase of x.phases)list.append(el('li',phase.name+' · '+sh.documentCount+' '+phase.deliverables.length));
+    card.append(list);if(eligible.length&&typeof openTemplate==='function')card.append(btn(sh.useTemplate,()=>void openTemplate(selector.value,x.key)));cards.append(card)}
+   parent.append(cards);return
+  }
   const q=input('search',state.timelineQuery),sort=select([['az',t.az],['za',t.za],['code',t.codeOrder]],state.timelineSort),filter=select([['active',t.active],['all',t.allProjects],['managed',t.managed],['attention',t.attentionOnly]],state.timelineFilter);
   q.placeholder=t.search;q.setAttribute('aria-label',t.search);sort.setAttribute('aria-label',t.sort);filter.setAttribute('aria-label',t.status);controls.append(q,sort,filter);parent.append(controls);
   if(state.portfolioView==='archive')filter.hidden=true;
@@ -183,5 +198,29 @@ export function createReaWorkflows({api,actorId,locale,localDate,enableManagemen
    if(!enableManagement)out.append(el('p',t.financeUnavailable,'rea-help'));if(result.some(x=>!x.value))out.append(el('p',t.unknownCoverage,'rea-error'))
   }
  }
- return {labels:t,portfolio,timesheet,reservations,review}
+ const sh=shellLabels(locale);
+ const projectLink=(p,destination)=>btn(p.code+' / '+p.name,()=>openProject(p.id,destination),'rea-link');
+ async function scopedRows(parent,description,load,headers,convert){
+  parent.append(el('p',description,'rea-help'));const q=input('search',''),status=el('p',t.loading),out=el('div');q.setAttribute('aria-label',sh.search);q.placeholder=sh.search;parent.append(q,status,out);
+  const result=await mapProjects(authorizedProjectRows(getProjects()),load);if(!isValid())return;
+  const visible=result.filter(x=>x.value!==null),missing=result.length-visible.length;
+  status.textContent=sh.coverage+': '+visible.length+'/'+result.length+(missing?' · '+sh.missing+': '+missing:'');
+  const rows=visible.flatMap(x=>convert(x.p,x.value));
+  const draw=()=>{if(!isValid())return;out.replaceChildren();const term=q.value.trim().toLocaleLowerCase(),filtered=rows.filter(row=>!term||row.some(v=>String(v instanceof Node?v.textContent:v??'').toLocaleLowerCase().includes(term)));if(filtered.length)grid(out,headers,filtered,'mono-scoped-grid');else out.append(el('p',sh.empty))};
+  q.oninput=draw;draw()
+ }
+ async function firmHome(parent){
+  parent.append(el('p',sh.scope,'rea-help'));const busy=el('p',t.loading);parent.append(busy);
+  const projects=authorizedProjectRows(getProjects()),result=await mapProjects(projects,p=>api('GET',path(p,'dashboard?asOf='+localDate)));if(!isValid())return;busy.remove();
+  const available=result.filter(x=>x.value),count=fn=>available.length?available.reduce((n,x)=>n+fn(x.value),0):null,card=el('div',null,'mono-management-cards');
+  for(const [label,value] of [[sh.coverage,available.length+'/'+projects.length],[sh.milestoneLate,count(v=>v.milestones.past_forecast)],[sh.issuesLate,count(v=>v.issues_past_due)],[sh.deliverableReview,count(v=>v.deliverables.rework+v.deliverables.reject)]]){const b=el('div');b.append(el('small',label),el('strong',value==null?sh.unknown:String(value)));card.append(b)}parent.append(card);
+  if(available.length<projects.length)parent.append(el('p',sh.missing,'rea-error'));
+  if(result.length)grid(parent,[sh.project,sh.state,sh.milestoneLate,sh.issuesLate,sh.deliverableReview],result.map(({p,value:v})=>[projectLink(p,'dashboard'),v?sh.active:sh.missing,v?.milestones?.past_forecast,v?.issues_past_due,v?v.deliverables.rework+v.deliverables.reject:null]),'mono-scoped-grid');else parent.append(el('p',sh.empty))
+ }
+ async function firmDeliverables(parent){return scopedRows(parent,sh.scope,p=>pages(p,'deliverables',500),[sh.project,sh.code,sh.deliverable,sh.discipline,sh.revision,sh.state],(p,items)=>items.map(r=>[projectLink(p,'deliverables'),r.code,r.title,r.discipline,r.current_revision?.revision_label??null,r.review_state]))}
+ async function firmParties(parent,role){return scopedRows(parent,enableMaster?sh.partyScopeLinked:sh.partyScope,async p=>{const [legacy,canonical]=await Promise.all([api('GET',path(p,'management/party')),enableMaster?api('GET',path(p,'master-data/parties')):Promise.resolve({items:[]})]);return {legacy,canonical}},[sh.project,sh.name,sh.contact,sh.email,sh.phone,sh.state],(p,x)=>[...x.canonical.items.filter(r=>r.party_role===role&&r.active&&r.party_active).map(r=>[projectLink(p,'parties'),r.code+' / '+r.display_name,r.contact_name,r.email,r.phone,sh.active]),...x.legacy.items.filter(r=>r.payload.role===role).map(({payload:v})=>[projectLink(p,'parties'),v.name,v.contact,v.email,v.phone,v.active?sh.active:sh.archived])])}
+ const fmt=(v,b)=>displayAmount(v,b?.scale,b?.currency);
+ async function firmMoney(parent){return scopedRows(parent,sh.financeScope,p=>api('GET',path(p,'management/summary')),[sh.project,sh.contract,sh.name,sh.direction,sh.invoiced,sh.allocated],(p,x)=>x.contracts.map(r=>[projectLink(p,'financials'),r.contract_code,r.counterparty_label,r.direction,displayAmount(r.net_invoiced_minor,r.amount_scale,r.currency),displayAmount(r.allocated_cash_minor,r.amount_scale,r.currency)]))}
+ async function firmAnalytics(parent){return scopedRows(parent,sh.estimateScope,p=>api('GET',path(p,'management/summary')),[sh.project,sh.budget,sh.logged,sh.cost,sh.expense,sh.profit],(p,x)=>[[projectLink(p,'profit'),...['budget_minor','logged_value_minor','estimated_labor_cost_minor','reported_expense_minor','estimated_contribution_minor'].map(k=>fmt(x.totals[k],x.basis))]])}
+ return {labels:t,portfolio,timesheet,reservations,review,firmHome,firmDeliverables,firmMoney,firmAnalytics,firmClients:parent=>firmParties(parent,'client'),firmConsultants:parent=>firmParties(parent,'consultant')}
 }

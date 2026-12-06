@@ -220,7 +220,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
       if(method==='GET'&&url.pathname.startsWith('/ui/phase2/')){
         if(!phase2)throw fail(404,'Not found');
         const rel=url.pathname.slice('/ui/phase2/'.length),allowed=['calendar/calendar-ui.js','calendar/time-grid.js','calendar/calendar.css','mail/mail-ui.js','mail/mail.css','project-decision/review-ui.js','v018/phase2-host.js','v018/phase2-host.css'];
-        if(projectExecution)allowed.push('project-execution/workspace.js','project-execution/workspace.css','project-execution/rea-workflows.js','project-execution/management-ui.js');
+        if(projectExecution)allowed.push('project-execution/workspace.js','project-execution/workspace.css','project-execution/rea-workflows.js','project-execution/management-ui.js','project-execution/monograph-shell.js','project-execution/master-data-ui.js');
         if(!allowed.includes(rel))throw fail(404,'Not found');
         res.writeHead(200,{'Content-Type':rel.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(readFileSync(fileURLToPath(new URL('../apps/web/'+rel,import.meta.url))));return;
       }
@@ -292,6 +292,11 @@ export function createDice({database, port=0, mode='fixture',translationProvider
       if(/^\/api\/projects\/[^/]+\/execution(?:\/|$)/.test(url.pathname)){
         if(!projectExecution)throw fail(404,'Not found');await postgresCore.authorize(id);
         const result=await projectExecution.handle({actor:id,method,url,body:()=>body(req,projectExecution.capabilities.management&&method==='POST'&&/\/execution\/management\/import_preview$/.test(url.pathname)?3000000:32768),operationId:req.headers['idempotency-key']});
+        if(identity.user(req)!==id)throw fail(401,'Login required');await postgresCore.authorize(id);json(res,200,result);return;
+      }
+      if(url.pathname.startsWith('/api/admin/projects/master-data/')){
+        if(!projectExecution?.handleFirmMaster)throw fail(404,'Not found');
+        await postgresCore.authorize(id);const result=await projectExecution.handleFirmMaster({actor:id,method,url,body:()=>body(req,32768),operationId:req.headers['idempotency-key']});
         if(identity.user(req)!==id)throw fail(401,'Login required');await postgresCore.authorize(id);json(res,200,result);return;
       }
       if(url.pathname==='/api/admin/projects/management-access'){

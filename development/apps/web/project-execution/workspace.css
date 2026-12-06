@@ -207,3 +207,37 @@
 .mono-contract-intake input:not([type=checkbox]),.mono-contract-intake textarea{width:100%;min-width:0}
 .mono-contract-intake label{display:flex;flex-direction:column;gap:4px}.mono-contract-intake label:has(input[type=checkbox]){flex-direction:row;align-items:center}
 .mono-contract-intake details{border:1px solid var(--line);padding:8px}.mono-contract-intake details label{margin:5px 0}
+
+/* Authenticated Monograph reference: independent primary and secondary navigation.
+   Use DICE theme and existing project scope; do not copy vendor branding. */
+.dice-execution.execution-guided.execution-monograph{grid-template-columns:80px 184px minmax(0,1fr)}
+.execution-monograph .mono-area-rail{display:flex;flex-direction:column;gap:4px;min-height:0;min-width:0;overflow:auto;background:var(--soft);border-right:1px solid var(--line);padding:10px 4px}
+.execution-monograph .mono-area-rail button{min-height:45px;font-size:11px;white-space:normal;word-break:normal;overflow-wrap:anywhere;padding:5px 3px;border:0;border-radius:5px;color:var(--muted);background:transparent}
+.execution-monograph .mono-area-rail button[aria-pressed=true]{font-weight:600;color:var(--accent-ink,var(--accent));background:var(--selected)}
+.execution-monograph .execution-sidebar{padding:12px 7px;gap:8px}
+.execution-monograph .rea-operations-nav{border-bottom:0;padding-bottom:0}
+.execution-monograph .rea-operations-nav button{font-size:12px;padding:8px 7px}
+.execution-monograph .execution-sidebar nav{border:0;gap:2px}
+.execution-monograph .execution-sidebar nav button{padding:7px 7px;font-size:12px;min-height:30px}
+.execution-monograph .mono-scoped-grid{max-width:100%}
+@media(max-width:900px){.dice-execution.execution-guided.execution-monograph{grid-template-columns:68px 150px minmax(0,1fr)}}
+@media(max-width:650px){.dice-execution.execution-guided.execution-monograph{display:flex;flex-direction:column}.execution-monograph .mono-area-rail{flex-direction:row;flex:none;overflow-x:auto;padding:4px 7px;border-right:0;border-bottom:1px solid var(--line)}.execution-monograph .mono-area-rail button{min-height:33px;min-width:64px}.execution-monograph .execution-sidebar{max-height:none}.execution-monograph .rea-operations-nav{display:flex;flex-wrap:wrap}}
+.execution-monograph .mono-template-catalog{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:15px 0}
+.execution-monograph .mono-template-card{border:1px solid var(--line);border-radius:6px;padding:14px;display:flex;flex-direction:column;align-items:stretch;gap:8px}
+.execution-monograph .mono-template-card>header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.execution-monograph .mono-template-card h3{font-size:14px;margin:0}
+.execution-monograph .mono-template-card ol{padding-left:20px;margin:0 0 6px;line-height:1.8;flex:1}
+.execution-monograph .mono-template-card button{align-self:flex-start}
+
+/* Master data forms and ledgers use the same project workspace tokens. */
+.dice-execution .mono-master-dialog{width:min(680px,calc(100vw - 32px));max-height:calc(100dvh - 40px)}
+.dice-execution .mono-master-dialog form{display:flex;flex-direction:column;gap:12px}
+.dice-execution .mono-master-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dice-execution .mono-master-fields>p{grid-column:1/-1}
+.dice-execution .mono-master-fields>label{min-width:0}
+.dice-execution .mono-master-fields>label input:not([type=checkbox]),.dice-execution .mono-master-fields>label select{width:100%;min-width:0}
+.dice-execution .mono-master-party{border:1px solid var(--line);border-radius:6px;padding:12px;margin:12px 0}
+.dice-execution .mono-master-party>header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dice-execution .mono-master-party>header>strong{margin-right:auto}
+.dice-execution .mono-fee-plan-cards{grid-template-columns:repeat(auto-fit,minmax(138px,1fr))}
+@media(max-width:650px){.dice-execution .mono-master-fields{grid-template-columns:1fr}}

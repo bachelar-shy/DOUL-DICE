@@ -29,8 +29,8 @@ async function current(c,p,k,id){return one(c,'SELECT '+cols+' FROM '+table+' WH
 async function replay(c,p,actor,operation,hash){const old=await one(c,'SELECT '+cols+',request_hash FROM '+table+' WHERE actor_id=$1 AND operation_id=$2',[actor,operation]);if(old){if(old.project_id!==p||old.request_hash!==hash)throw conflict();const {request_hash,...r}=old;return dto(r)}return null}
 async function append(c,p,k,id,rev,payload,actor,op,hash){return dto(await one(c,'INSERT INTO '+table+'(project_id,kind,record_id,revision,payload,actor_id,operation_id,request_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING '+cols,[p,k,id,rev,JSON.stringify(payload),actor,op,hash]))}
 const total=(rows,key)=>rows.some(r=>r[key]===null)?null:rows.reduce((n,r)=>n+BigInt(r[key]),0n).toString();
-export function createExecutionManagement(pool){
- const tx=fn=>withPgTransaction(pool,fn,{isolation:'SERIALIZABLE',maxAttempts:5}),write=fn=>writeConflict(tx,fn);
+export function createExecutionManagement(pool,{transaction=null}={}){
+ const tx=transaction??(fn=>withPgTransaction(pool,fn,{isolation:'SERIALIZABLE',maxAttempts:5})),write=async fn=>{try{return await writeConflict(tx,fn)}catch(e){if(e.code==='23514')throw fail(422,'Budget conflicts with declared fee plan');throw e}};
  return Object.freeze({
   parties:(actor,project)=>tx(async c=>{const p=await access(c,actor,project);return {items:await latest(c,p.id,'party'),can_write:p.role==='manager'&&!p.archived_at,scope:'project_only'}}),
   records:(actor,project,kind)=>tx(async c=>{if(!['budget','expense','import_preview'].includes(kind))throw bad();const p=await access(c,actor,project,{financial:true});return {items:await latest(c,p.id,kind),can_write:p.finance_write}}),
