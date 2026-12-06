@@ -26,13 +26,15 @@ export function mountProjectDecisionReview(root,{api,decisionId,advisoryId=null,
  const sameEvidence=(a,b)=>a.project_decision_revision===b.project_decision_revision&&a.project_revision===b.project_revision&&a.source_hash===b.source_hash&&a.project_id===b.project_id;
  async function freshRisk(risk){const latest=await api('GET','/project-work-advisories/'+encodeURIComponent(advisoryId)+'/risk-review');if(!sameEvidence(latest,risk)||latest.requires_review!==true||latest.may_mutate!==false)throw Error('Stale evidence');return latest}
  const taskCopy=locale==='ko'?{create:'검토 업무 등록',title:'업무 제목',category:'업무 분류',kind:'업무 유형',action:'실행',followup:'후속 확인',due:'기한(시간대 포함)',counterparty:'상대방',review:'기존 업무 후보를 확인했으며 새 업무 등록에 동의합니다.',confirm:'등록 확정',created:'업무 등록 완료',cancel:'취소'}:locale==='vi'?{create:'Tạo công việc đã xem xét',title:'Tiêu đề công việc',category:'Danh mục',kind:'Loại công việc',action:'Thực hiện',followup:'Theo dõi',due:'Hạn (kèm múi giờ)',counterparty:'Đối tác',review:'Đã xem xét công việc hiện có và đồng ý tạo công việc mới.',confirm:'Xác nhận tạo',created:'Đã tạo công việc',cancel:'Hủy'}:{create:'Create reviewed task',title:'Task title',category:'Task category',kind:'Task type',action:'Action',followup:'Follow-up',due:'Deadline (with time zone)',counterparty:'Counterparty',review:'I reviewed existing work candidates and confirm creation of a new task.',confirm:'Confirm task creation',created:'Task created',cancel:'Cancel'};
- function openTaskForm(risk,panel,err){
+ function openTaskForm(risk,panel,err,obligation=null){
   const eligible=taskCategories.filter(c=>c.project_id===risk.project_id);if(!eligible.length){err.textContent=t.error;return}
   const d=node('dialog'),form=node('form'),heading=node('h3',taskCopy.create);form.append(heading);
   function field(label,input){const l=node('label');input.setAttribute('aria-label',label);l.append(node('span',label),input);form.append(l,node('br'));return input}
   function select(label,values){const x=node('select');for(const [id,name] of values){const o=node('option',name);o.value=id;x.append(o)}return field(label,x)}
+  if(obligation)form.append(node('p',obligation.excerpt));
   const title=field(taskCopy.title,node('input'));title.required=true;title.maxLength=300;
   const category=select(taskCopy.category,eligible.map(x=>[x.id,x.name])),kind=select(taskCopy.kind,[['action',taskCopy.action],['followup',taskCopy.followup]]);
+  if(obligation){kind.value=obligation.disposition;kind.disabled=true}
   const due=field(taskCopy.due,node('input'));due.required=true;due.placeholder='2026-12-07T15:00:00+07:00';
   const counterparty=field(taskCopy.counterparty,node('input'));counterparty.maxLength=100;
   const acknowledge=node('input');acknowledge.type='checkbox';field(taskCopy.review,acknowledge);
@@ -40,9 +42,9 @@ export function mountProjectDecisionReview(root,{api,decisionId,advisoryId=null,
   acknowledge.onchange=()=>{save.disabled=!acknowledge.checked};form.append(error,cancel,save);d.append(form);root.append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();
   let operation=crypto.randomUUID(),submitted=false,payload=null;
   form.onsubmit=async e=>{e.preventDefault();if(!acknowledge.checked||save.disabled)return;
-   if(!submitted){payload={title:title.value,category:category.value,task_type:kind.value,due:due.value,actor:counterparty.value,decisionRevision:risk.project_decision_revision,confirm:true,acknowledgeExisting:true};submitted=true;for(const x of [title,category,kind,due,counterparty,acknowledge])x.disabled=true}
+   if(!submitted){payload={title:title.value,category:category.value,task_type:kind.value,due:due.value,actor:counterparty.value,decisionRevision:risk.project_decision_revision,confirm:true,acknowledgeExisting:true,...(obligation?{obligation:{id:obligation.id,revision:obligation.revision}}:{})};submitted=true;for(const x of [title,category,kind,due,counterparty,acknowledge])x.disabled=true}
    save.disabled=true;cancel.disabled=true;
-   try{const result=await api('POST','/project-work-advisories/'+encodeURIComponent(advisoryId)+'/confirmed-task',payload,{idempotencyKey:operation});d.close();panel.append(node('p',taskCopy.created));await onTaskCreated(result.created_task_id)}
+   try{const result=await api('POST','/project-work-advisories/'+encodeURIComponent(advisoryId)+'/confirmed-task',payload,{idempotencyKey:operation});d.close();panel.append(node('p',taskCopy.created));await onTaskCreated(result.created_task_id);if(obligation&&!disposed)await refresh()}
    catch{error.textContent=t.error;save.disabled=false;cancel.disabled=false}
   };
  }
@@ -63,7 +65,19 @@ export function mountProjectDecisionReview(root,{api,decisionId,advisoryId=null,
   source.addEventListener('select',()=>{if(pending||source.selectionStart===start&&source.selectionEnd===end)return;start=source.selectionStart;end=source.selectionEnd;display()});
   type.onchange=()=>{if(submitted&&submitted.disposition!==type.value){submitted=null;operation=crypto.randomUUID()}confirm.checked=false;save.disabled=true};confirm.onchange=()=>{save.disabled=!confirm.checked||end<=start||end-start>1000};
   function resetItem(){if(pending)return;current=null;operation=crypto.randomUUID();submitted=null;start=end=0;source.setSelectionRange(0,0);display();save.disabled=true}
-  function render(data){packet=data;source.value=data.source_text;list.replaceChildren();for(const item of data.items){const row=node('p');row.append(node('strong',o[item.disposition]+': '),node('span',item.excerpt),button(o.edit,()=>{if(pending)return;current=item;operation=crypto.randomUUID();submitted=null;start=item.start;end=item.end;source.setSelectionRange(start,end);type.value=item.disposition;display();save.disabled=true}));list.append(row)}resetItem()}
+  function render(data){packet=data;source.value=data.source_text;list.replaceChildren();for(const item of data.items){const row=node('p');row.append(node('strong',o[item.disposition]+': '),node('span',item.excerpt),button(o.edit,()=>{if(pending)return;current=item;operation=crypto.randomUUID();submitted=null;start=item.start;end=item.end;source.setSelectionRange(start,end);type.value=item.disposition;display();save.disabled=true}));if(item.task_handoff){
+   row.querySelector('button').disabled=true;
+   row.append(node('span',taskCopy.created))
+  }else if(enableConfirmedTask&&data.task_handoff_available&&['action','followup'].includes(item.disposition)){
+   row.append(button(taskCopy.create,async()=>{if(pending)return;try{
+    const latest=await api('GET','/project-work-advisories/'+encodeURIComponent(advisoryId)+'/obligations');
+    if(!valid())return;
+    const selected=latest.items.find(x=>x.id===item.id);if(!selected||selected.revision!==item.revision||selected.task_handoff||selected.disposition!==item.disposition)throw Error('Changed');
+    const risk=await api('GET','/project-work-advisories/'+encodeURIComponent(advisoryId)+'/risk-review');
+    if(!valid())return;if(risk.source_hash!==latest.source_hash||risk.project_decision_revision!==latest.decision_revision||risk.project_revision!==latest.project_revision)throw Error('Changed');
+    d.close();openTaskForm(risk,root,root.querySelector('p[role=alert]'),selected)
+   }catch{if(valid())err.textContent=t.error}}))
+  }list.append(row)}resetItem()}
   async function persist(){
    if(pending||!valid()||!packet||!confirm.checked||end<=start||end-start>1000)return;
    if(!submitted)submitted={obligationId:current?.id??crypto.randomUUID(),expectedRevision:current?.revision??0,start,end,disposition:type.value,sourceHash:packet.source_hash,decisionRevision:packet.decision_revision,projectRevision:packet.project_revision,confirm:true};

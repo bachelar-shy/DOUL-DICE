@@ -51,7 +51,7 @@ try{
  await external('calendar','calendar-recurrence-v1');await external('mail','mail-share-notes-v1');await external('mail','mail-draft-sources-v1');await external('mail','mail-attachments-v1');await external('mail','mail-attachment-encryption-v1');await q('CREATE EXTENSION btree_gist');await external('calendar','calendar-resources-reminders-v1');
  for(const f of ['calendar-recurrence-rule-updates-v1','calendar-resource-admin-v1','calendar-preferences-transfer-v1','calendar-approval-occurrence-v1'])await external('calendar',f);
  for(const f of ['mail-personal-organization-v1','mail-notification-retry-v1','mail-attachment-scan-v1','mail-auto-share-v1','mail-folders-smart-v1','mail-native-card-v1'])await external('mail',f);
- await schema('project-decision-schema-v1');await schema('project-decision-runtime-grants');await schema('project-work-advisories-v1');await schema('project-reviewed-task-handoff-v1');await schema('project-work-assessment-claims-v2');await schema('project-obligation-reviews-v1');
+ await schema('project-decision-schema-v1');await schema('project-decision-runtime-grants');await schema('project-work-advisories-v1');await schema('project-reviewed-task-handoff-v1');await schema('project-work-assessment-claims-v2');await schema('project-obligation-reviews-v1');await schema('project-obligation-task-handoffs-v1');
  await schema('tasks-runtime-grants');
  await schema('calendar-event-checkin-v1');await schema('phase2-core-card-read-grants-v1');
  await schema('ai-schema-v1');
@@ -485,6 +485,39 @@ try{
   await form.getByLabel('I reviewed existing work candidates and confirm creation of a new task.',{exact:true}).check();await form.getByRole('button',{name:'Confirm task creation',exact:true}).click();
   await page.waitForFunction(()=>!!window.__createdTask);const id=await page.evaluate(()=>window.__createdTask);assert.equal((await nativeTasks.detail(a,id)).task.title,'Browser confirmed task');
  });
+ {
+  const packet=await roleEngine.getObligationReviews(a,hAdvisory.id);assert.ok(packet.source_text.length>6);
+  const payload={obligationId:op(),expectedRevision:0,start:0,end:5,disposition:'action',sourceHash:packet.source_hash,decisionRevision:packet.decision_revision,projectRevision:packet.project_revision,confirm:true};
+  const reviewed=await roleEngine.saveObligationReview(a,hAdvisory.id,payload,op()),item=reviewed.items.find(x=>x.id===payload.obligationId);
+  const request={...handoffPayload,title:'Obligation-confirmed fixture',obligation:{id:item.id,revision:item.revision}};
+  await rejects(roleEngine.createConfirmedTask(a,hAdvisory.id,{...request,obligation:{id:item.id,revision:2}},op(),nativeTasks),409);
+  await rejects(roleEngine.createConfirmedTask(a,hAdvisory.id,{...request,task_type:'followup'},op(),nativeTasks),409);
+  const count=Number((await one('SELECT count(*) n FROM dice_tasks.items')).n);
+  const operation=op(),created=await roleEngine.createConfirmedTask(a,hAdvisory.id,request,operation,nativeTasks);
+  assert.equal((await roleEngine.createConfirmedTask(a,hAdvisory.id,request,operation,nativeTasks)).created_task_id,created.created_task_id);
+  await rejects(roleEngine.createConfirmedTask(a,hAdvisory.id,request,op(),nativeTasks),409);
+  await rejects(roleEngine.saveObligationReview(a,hAdvisory.id,{...payload,expectedRevision:1,disposition:'deferred'},op()),409);
+  assert.equal(Number((await one('SELECT count(*) n FROM dice_tasks.items')).n),count+1);
+  const link=await roleEngine.getTaskHandoff(a,created.created_task_id);assert.deepEqual(link.obligation,{id:item.id,revision:1});
+  assert.equal((await roleEngine.getObligationReviews(a,hAdvisory.id)).items[0].task_handoff.task_id,created.created_task_id);
+  await assert.rejects(runtimePool.query('DELETE FROM dice_project_decision.obligation_task_handoffs'),{code:'42501'});
+  const rest={...payload,obligationId:op(),start:5,end:Math.min(15,packet.source_text.length),disposition:'followup'};
+  await roleEngine.saveObligationReview(a,hAdvisory.id,rest,op());
+  await withDecisionBrowser({actor:a,service:roleEngine,decisionId:handoffRun.id,advisoryId:hAdvisory.id,projectNames:{[P]:'Alpha Factory'},nativeTasks,enableConfirmedTask:true,taskCategories:[{id:p1.category_id,name:'Alpha Factory',project_id:P}]},async(page,base)=>{
+   await page.goto(base);await page.getByRole('button',{name:'Review individual source passages',exact:true}).click();
+   const dlg=page.locator('dialog[data-obligation-review][open]');await dlg.getByRole('button',{name:'Create reviewed task',exact:true}).click();
+   const form=page.locator('dialog[open]');assert.equal(await form.getByLabel('Task type',{exact:true}).inputValue(),'followup');
+   await form.getByLabel('Task title',{exact:true}).fill('Browser obligation task');
+   await form.getByLabel('Counterparty',{exact:true}).fill('Fixture colleague');
+   await form.getByLabel('Deadline (with time zone)',{exact:true}).fill(due);
+   await form.getByLabel('I reviewed existing work candidates and confirm creation of a new task.',{exact:true}).check();
+   await form.getByRole('button',{name:'Confirm task creation',exact:true}).click();
+   await page.waitForFunction(()=>!!window.__createdTask);
+   assert.equal((await nativeTasks.detail(a,await page.evaluate(()=>window.__createdTask))).task.title,'Browser obligation task');
+  });
+  assert.equal((await roleEngine.getObligationReviews(a,hAdvisory.id)).items.filter(x=>x.task_handoff?.task_id).length,2);
+  pass('D-W2-04 exact reviewed obligation to native private Task with one-per-item receipt, review freeze and Chrome follow-up')
+ }
  await roleEngine.review(a,handoffRun.id,{expected_revision:2,outcome:'unassigned',selected_projects:[]},op());
  await rejects(roleEngine.createConfirmedTask(a,hAdvisory.id,handoffPayload,op(),nativeTasks),409);
  await rejects(roleEngine.getObligationReviews(a,hAdvisory.id),409);
