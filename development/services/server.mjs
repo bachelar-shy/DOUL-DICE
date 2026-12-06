@@ -62,7 +62,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
   const syncChatList=['v019','v020','v021','v022','v023','v024'].includes(uiVersion);
   const fixturePasswords=mode==='fixture'&&['v020','v021','v022','v023','v024'].includes(uiVersion);
   const selectedWeb=uiVersion==='v014'?web:fileURLToPath(new URL('../apps/web/index-'+(syncChatList?'v018':uiVersion)+'.html',import.meta.url));
-  if(releaseVersion!==null&&(typeof releaseVersion!=='string'||!/^\d+\.\d+\.\d+$/.test(releaseVersion)))throw Error('Invalid release version');
+  if(releaseVersion!==null&&(typeof releaseVersion!=='string'||!/^\d+\.\d+\.\d+(?:-beta\.\d+)?$/.test(releaseVersion)))throw Error('Invalid release version');
   const release=releaseVersion??(meetingService?'0.0.25':uiVersion==='v024'?'0.0.24':uiVersion==='v023'?'0.0.23':uiVersion==='v022'?'0.0.22':extendedProfiles?'0.0.21':uiVersion==='v020'?'0.0.20':uiVersion==='v019'?'0.0.19':uiVersion==='v018'?'0.0.18':uiVersion==='v017'?'0.0.17':uiVersion==='v016'?'0.0.16':uiVersion==='v015'?'0.0.15':'0.0.14');
   if(!['fixture','pilot'].includes(mode))throw new Error('Invalid mode');
   if(taskPreview&&(mode!=='fixture'||postgresCore||postgresWorkspace||!['v018','v019','v020','v021','v022','v023','v024'].includes(uiVersion)))throw Error('Tasks preview is isolated SQLite fixture only');

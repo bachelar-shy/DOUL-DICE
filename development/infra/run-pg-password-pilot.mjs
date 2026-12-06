@@ -11,6 +11,8 @@ import {createLiveKitMedia} from '../services/meeting-media.mjs';
 import {createRecordingReader} from '../services/recording-reader.mjs';
 import {createPostgresTasks} from '../services/tasks/postgres-tasks.mjs';
 import {createDoulAI} from '../services/ai/runtime.mjs';
+import {createPhase2Runtime} from '../services/phase2/runtime.mjs';
+import {createAttachmentCipher} from '../services/mail/attachment-crypto.mjs';
 import {openNativeOidcRegistry} from '../services/task-integration/native-oidc-registry.mjs';
 import {createNativeOidcProvider} from '../services/task-integration/native-oidc-routes.mjs';
 import {openDesktopRelease} from '../services/desktop-release.mjs';
@@ -50,10 +52,19 @@ try{
   const opt=cfg.desktopRelease;
   desktopRelease=await openDesktopRelease({root:opt.root,publicKey:opt.publicKey,minSequence:opt.minSequence});
  }catch{console.warn('Desktop release unavailable; DICE remains active')}
- const nativeTasks=cfg.nativeTasks===true?createPostgresTasks(pool,{recurrenceScheduler:cfg.tasksRecurrence===true,draftProvider:ai?.provider??null,aiStatus:ai?.status??null,projectLinks:cfg.projectLinks===true}):null;
+ let integrated=null;
+ if(cfg.phase2===true){
+  if(cfg.nativeTasks!==true||cfg.domainAdmin!==true||cfg.projectLinks!==true)throw Error('Phase 2 requires common native project host');
+  if(typeof cfg.phase2AttachmentKeyFile!=='string')throw Error('Private Phase 2 attachment key required');
+  const ks=await stat(cfg.phase2AttachmentKeyFile);if(!ks.isFile()||(ks.mode&0o077))throw Error('Private Phase 2 attachment key required');
+  const key=await readFile(cfg.phase2AttachmentKeyFile);if(key.length!==32)throw Error('Invalid attachment key');
+  integrated=createPhase2Runtime(pool,{attachmentCipher:createAttachmentCipher({activeKeyId:'phase2-web-key-v1',resolveKey:async id=>id==='phase2-web-key-v1'?Buffer.from(key):null})});
+ }
+ const nativeTasks=cfg.nativeTasks===true?createPostgresTasks(pool,{recurrenceScheduler:cfg.tasksRecurrence===true,draftProvider:ai?.provider??null,aiStatus:ai?.status??null,projectLinks:cfg.projectLinks===true,...(integrated?{projectAdapters:integrated.projectAdapters}:{})}):null;
+ const phase2=integrated?integrated.mount(nativeTasks):null;
  if(nativeTasks&&!await nativeTasks.ready())throw Error('Native Tasks migration not ready');
  const ready=(await pool.query("SELECT to_regclass('dice_governance') IS NOT NULL AS ready")).rows[0].ready;
- svc=createDice({releaseVersion:ready?(nativeTasks?'0.0.29':'0.0.26'):null,nativeTasks,nativeOidc,desktopRelease,meetingService:meetings,database:cfg.identity,mode:'pilot',port:cfg.port,uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:cfg.domainAdmin===true});
+ svc=createDice({releaseVersion:phase2?'0.1.0-beta.1':ready?(nativeTasks?'0.0.29':'0.0.26'):null,phase2,nativeTasks,nativeOidc,desktopRelease,meetingService:meetings,database:cfg.identity,mode:'pilot',port:cfg.port,uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:cfg.domainAdmin===true});
  const base=await svc.start();
  console.log(JSON.stringify({status:'ready',base,mode:'existing-password-pilot',backend:'postgres',identity:'local-password-verifier'}));
  for(const s of ['SIGINT','SIGTERM'])process.once(s,async()=>{await stop();process.exit(0)});
