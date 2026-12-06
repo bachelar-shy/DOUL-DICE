@@ -120,7 +120,22 @@ export async function checkWorker1TaskPreferences(page){
  assert.equal(await badge.innerText(),expected>99?'99+':String(expected));
  await open();await tab('tasks');assert.equal(await preference.inputValue(),'due_today_or_overdue');
  await preference.selectOption('hidden');assert.equal(await badge.isVisible(),false);
- await preference.selectOption(initial);await page.keyboard.press('Escape');await d.waitFor({state:'hidden'});
+ await preference.selectOption(initial);
+ // Use the disposable server's fixed Vietnam time, not an artificial task.
+ const now=await page.evaluate(()=>taskView.now);
+ await page.clock.setFixedTime(new Date(now));
+ const daily=d.locator('#task-daily-reminder'),time=d.locator('#task-daily-time');
+ await daily.check();await time.fill('09:00');await page.keyboard.press('Escape');await d.waitFor({state:'hidden'});
+ await page.locator('#tasks-refresh').click();
+ const toast=page.locator('#toast:not(.hidden)');
+ await toast.getByText(/Tasks due today or overdue:/).waitFor();
+ await toast.waitFor({state:'hidden'});await page.locator('#tasks-refresh').click();
+ await page.waitForFunction(()=>!taskBusy&&document.querySelector('#tasks-main').getAttribute('aria-busy')!=='true');
+ assert.equal(await toast.count(),0);
+ await open();await tab('tasks');assert.equal(await daily.isChecked(),true);assert.equal(await time.inputValue(),'09:00');await daily.uncheck();
+ await page.keyboard.press('Escape');await d.waitFor({state:'hidden'});
+ await page.clock.setFixedTime(new Date());
+ console.log('PASS worker1 daily in-app task reminder, actual server aggregate, same-day duplicate suppression and saved time');
  console.log('PASS worker1 task badge independent of filter and reload, shortcut inventory and actual restore, filter editor cancel');
 }
 

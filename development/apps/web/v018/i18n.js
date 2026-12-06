@@ -1,6 +1,17 @@
 // All visible interface labels (not user messages) use this local dictionary.
 // Language/theme preferences belong to this browser; no third-party translation.
 const translations={
+ "Show message details":["\uba54\uc2dc\uc9c0 \uc0c1\uc138 \ud45c\uc2dc", "Hi\u1ec7n chi ti\u1ebft tin nh\u1eafn"],
+ "Unread notification display":["\uc77d\uc9c0 \uc54a\uc740 \uc54c\ub9bc \ud45c\uc2dc", "Hi\u1ec3n th\u1ecb th\u00f4ng b\u00e1o ch\u01b0a \u0111\u1ecdc"],
+ "Gray number":["\ud68c\uc0c9 \uc22b\uc790", "S\u1ed1 m\u00e0u x\u00e1m"],
+ "Red dot":["\ube68\uac04 \uc810", "Ch\u1ea5m \u0111\u1ecf"],
+ "Hide":["\uc228\uae30\uae30", "\u1ea8n"],
+ "Notification appearance in this browser only.":["\uc774 \ube0c\ub77c\uc6b0\uc800\uc758 \uc54c\ub9bc \ud45c\uc2dc \ubc29\uc2dd\ub9cc \ubcc0\uacbd\ud569\ub2c8\ub2e4.", "Ch\u1ec9 thay \u0111\u1ed5i c\u00e1ch hi\u1ec3n th\u1ecb th\u00f4ng b\u00e1o trong tr\u00ecnh duy\u1ec7t n\u00e0y."],
+ "You have received a message.":["\uba54\uc2dc\uc9c0\ub97c \ubc1b\uc558\uc2b5\ub2c8\ub2e4.", "B\u1ea1n \u0111\u00e3 nh\u1eadn \u0111\u01b0\u1ee3c tin nh\u1eafn."],
+ "Could not save preference":["\uc124\uc815\uc744 \uc800\uc7a5\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4.", "Kh\u00f4ng th\u1ec3 l\u01b0u t\u00f9y ch\u1ecdn."],
+
+ "My Groups":["\ub0b4 \uadf8\ub8f9","Nh\u00f3m c\u1ee7a t\u00f4i"],
+ "No groups found":["\uadf8\ub8f9\uc774 \uc5c6\uc2b5\ub2c8\ub2e4","Kh\u00f4ng t\u00ecm th\u1ea5y nh\u00f3m"],
  "Reassign task":["\ub2f4\ub2f9\uc790 \uc7ac\uc9c0\uc815", "Giao l\u1ea1i c\u00f4ng vi\u1ec7c"],
  "Check deadline":["\ud655\uc778\uae30\ud55c", "H\u1ea1n ki\u1ec3m tra"],
  "Previous execution and tracking history will be preserved.":["\uae30\uc874 \uc2e4\ud589 \ubc0f \ud655\uc778\uc5c5\ubb34 \uc774\ub825\uc774 \ubcf4\uc874\ub429\ub2c8\ub2e4.", "L\u1ecbch s\u1eed th\u1ef1c hi\u1ec7n v\u00e0 theo d\u00f5i tr\u01b0\u1edbc \u0111\u00e2y s\u1ebd \u0111\u01b0\u1ee3c gi\u1eef l\u1ea1i."],

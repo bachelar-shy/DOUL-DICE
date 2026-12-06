@@ -124,3 +124,11 @@
 #app[data-chat-window]{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 #app[data-chat-window]>.rail,#app[data-chat-window]>.sidebar,#app[data-chat-window]>.pane-divider,#app[data-chat-window]>#feed-column,#app[data-chat-window]>#feed-divider,#app[data-chat-window] #back{display:none}
 #app[data-chat-window]>.chat{grid-column:1;margin:0;border-radius:0}
+
+/* Keep the product identity without displacing the account/search controls. */
+.rail-top .dice-rail-brand{min-width:0;min-height:0;flex:1;padding:0;justify-content:center}
+.rail-top .dice-rail-brand img{width:76px;max-width:100%;max-height:30px;object-fit:contain}
+.rail-top #nav-create{flex:none}
+
+#inbox-count:not(.inbox-count-dot){background:var(--muted);color:var(--surface)}
+#inbox-count.inbox-count-dot{display:inline-block;min-width:8px;width:8px;height:8px;padding:0;background:#d94848;border-radius:50%;margin-left:auto}#inbox-count.inbox-count-dot.hidden{display:none}

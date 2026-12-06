@@ -66,6 +66,7 @@ async function loadTaskView({background=false}={}){
   const data=await api('/api/tasks/view?'+taskViewQuery());
   if(epoch!==taskEpoch)return;
   if(background&&(taskBusy||taskEditing())){taskRefreshDeferred();return}
+  window.diceObserveTaskReminder?.(data);
   if(background&&taskView?.task_revision===data.task_revision){taskRefreshClear();return}
   taskView=data;window.diceRefreshTaskBadge?.();taskRefreshClear();$('tasks-error').textContent='';
   if(background&&$('app').dataset.nav!=='tasks')renderTaskSourceCards();else renderTaskView();

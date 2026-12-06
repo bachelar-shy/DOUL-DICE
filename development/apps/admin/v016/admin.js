@@ -1,5 +1,10 @@
 // Admin UI localization; same preference key as the messenger. User data stays literal.
 const adminTranslations=Object.freeze({
+ "Search roles":["\uc5ed\ud560 \uac80\uc0c9", "T\u00ecm vai tr\u00f2"],
+ "Role details":["\uc5ed\ud560 \uc0c1\uc138", "Chi ti\u1ebft vai tr\u00f2"],
+ "View role details":["\uc5ed\ud560 \uc0c1\uc138 \ubcf4\uae30", "Xem chi ti\u1ebft vai tr\u00f2"],
+ "No matching roles":["\uc77c\uce58\ud558\ub294 \uc5ed\ud560 \uc5c6\uc74c", "Kh\u00f4ng t\u00ecm th\u1ea5y vai tr\u00f2"],
+
  "Work management":["\uc5c5\ubb34 \uad00\ub9ac","Qu\u1ea3n l\u00fd c\u00f4ng vi\u1ec7c"],
  "Collapse navigation":["\ud0d0\uc0c9 \uba54\ub274 \uc811\uae30", "Thu g\u1ecdn \u0111i\u1ec1u h\u01b0\u1edbng"],
  "Expand navigation":["\ud0d0\uc0c9 \uba54\ub274 \ud3bc\uce58\uae30", "M\u1edf r\u1ed9ng \u0111i\u1ec1u h\u01b0\u1edbng"],
@@ -1853,11 +1858,21 @@ function roleEditor(c,r=null){
 }
 function renderRoles(content,c){
  content.append(make('p',tr('Custom roles grant only explicitly scoped administrative actions. Built-in roles are protected.'),'note'),btn('New role',()=>roleEditor(c),'primary'));
- const search=make('input');search.type='search';search.placeholder=tr('Search name or account ID');const result=make('div');content.append(search,result);
+ const search=make('input');search.type='search';search.placeholder=tr('Search name or account ID');search.setAttribute('aria-label',tr('Search roles'));const result=make('div'),details=make('section',null,'admin-section role-details');details.hidden=true;content.append(search,details,result);
  const dep=id=>c.departments.find(x=>x.id===id)?.name||id;
  const person=id=>c.people.find(x=>x.id===id)?.name||id;
- const render=()=>{result.replaceChildren(table(['Role name','Parent role','Permission actions','Department scope','Role members','Account status','Actions'],c.roles.filter(r=>r.name.toLowerCase().includes(search.value.trim().toLowerCase())).map(r=>[
- r.name,c.roles.find(p=>p.id===r.parent_id)?.name||tr('Root role'),r.permissions.map(tr).join(' / '),r.scope_roots.map(dep).join(', '),r.member_ids.map(person).join(', ')||'—',tr(r.valid?'Role valid':'Role invalid'),actions(r.manageable?btn('Edit role',()=>roleEditor(c,r)):null,r.manageable&&!r.member_ids.length&&!c.roles.some(x=>x.parent_id===r.id)?btn('Delete empty role',()=>change('/api/admin/custom-roles',{action:'delete',id:r.id,revision:r.revision},tr('Delete {name}?',{name:r.name}))):null)
+ const detail=r=>{
+  details.replaceChildren(make('h2',r.name+' · '+tr('Role details')),btn('Close',()=>{details.hidden=true;details.replaceChildren();search.focus()}),
+   table(['Field','Value'],[['Role name',r.name],['Account ID',r.id],['Parent role',c.roles.find(p=>p.id===r.parent_id)?.name||tr('Root role')],['Account status',tr(r.valid?'Role valid':'Role invalid')]]),
+   make('h3',tr('Permission actions')),table(['Permission actions'],r.permissions.map(x=>[tr(x)])),
+   make('h3',tr('Department scope')),table(['Department'],r.scope_roots.map(x=>[dep(x)])),
+   make('h3',tr('Role members')),table(['Employee','Account ID'],r.member_ids.map(x=>[person(x),x])));
+  details.hidden=false;details.scrollIntoView({block:'nearest'});details.tabIndex=-1;details.focus({preventScroll:true})
+ };
+ const render=()=>{const q=foldFeatureSearch(search.value.trim()),rows=c.roles.filter(r=>[r.id,r.name,...r.member_ids,...r.member_ids.map(person)].some(x=>foldFeatureSearch(String(x)).includes(q)));
+  details.hidden=true;details.replaceChildren();result.replaceChildren();if(!rows.length){result.append(make('p',tr('No matching roles'),'note'));return}
+  result.append(table(['Role name','Parent role','Permission actions','Department scope','Role members','Account status','Actions'],rows.map(r=>[
+ r.name,c.roles.find(p=>p.id===r.parent_id)?.name||tr('Root role'),r.permissions.map(tr).join(' / '),r.scope_roots.map(dep).join(', '),r.member_ids.map(person).join(', ')||'—',tr(r.valid?'Role valid':'Role invalid'),actions(btn('View role details',()=>detail(r)),r.manageable?btn('Edit role',()=>roleEditor(c,r)):null,r.manageable&&!r.member_ids.length&&!c.roles.some(x=>x.parent_id===r.id)?btn('Delete empty role',()=>change('/api/admin/custom-roles',{action:'delete',id:r.id,revision:r.revision},tr('Delete {name}?',{name:r.name}))):null)
  ])))};search.oninput=render;render()
 }
 function renderScopedDirectory(content,c){

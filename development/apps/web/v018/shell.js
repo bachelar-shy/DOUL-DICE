@@ -206,7 +206,7 @@ function renderDirectoryUI(){
  const q=fold($('contact-filter').value.trim()),allMembers=d.section==='members',starred=d.section==='starred';
  const flat=allMembers||starred;
  const tabs=$('directory-navigation');tabs.replaceChildren();
- const sections=[['organization','Organization','group'],['members','All members','member']];
+ const sections=[['organization','Organization','group'],['members','All members','member'],['groups','My Groups','group']];
  if(d.starredContactsAvailable)sections.push(['starred','Starred Contacts','star']);
  for(const [view,label,symbol] of sections){
   const button=directoryButton('','directory-tab');button.dataset.directoryTarget='tab:'+view;button.append(icon(symbol),textNode('span','',t(label)));
@@ -218,7 +218,7 @@ function renderDirectoryUI(){
  }
  const crumb=$('directory-breadcrumb');crumb.replaceChildren();
  const title=$('directory-title');
- title.textContent=q?t('Search results'):starred?t('Starred Contacts'):allMembers?t('All members'):current?.name||t('Organization');
+ title.textContent=q?t('Search results'):d.section==='groups'?t('My Groups'):starred?t('Starred Contacts'):allMembers?t('All members'):current?.name||t('Organization');
  if(!q&&!flat&&current){
   const trail=[{id:null,name:t('Organization')},...directoryParentTrail(byId,current)];
   for(const [i,parent] of trail.slice(0,-1).entries()){
@@ -235,6 +235,20 @@ function renderDirectoryUI(){
  if(!d.ready){
   if(d.request)container.append(textNode('p','note directory-empty',t('Loading contacts…')));
   return;
+ }
+ // My Groups is a separate native Contacts view. Reuse the existing
+ // authorized room list; do not discover or query unjoined rooms.
+ if(d.section==='groups'){
+  const groups=rooms.filter(r=>r.kind==='group'&&(!q||fold(r.name).includes(q)));
+  if(!groups.length)container.append(textNode('p','note directory-empty',t('No groups found')));
+  for(const g of groups){
+   const row=directoryButton('','directory-department');row.dataset.directoryTarget='group:'+g.id;
+   row.append(icon('group'),textNode('span','directory-person-name',g.name),icon('chevron'));
+   row.setAttribute('aria-label',t('Open {name}',{name:g.name}));
+   row.onclick=async()=>{try{await refreshRooms();const current=rooms.find(r=>r.id===g.id&&r.kind==='group');if(!current){renderDirectoryUI();return}choose(current)}catch(e){$('contacts-error').textContent=t(e.message)}};
+   container.append(row)
+  }
+  return
  }
  const parentId=current?.id??null;
  const departments=flat?[]:d.departments.filter(p=>q?fold(p.name).includes(q):p.parent_id===parentId);

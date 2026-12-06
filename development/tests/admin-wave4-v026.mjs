@@ -174,7 +174,19 @@ try{
   const ctx=await browser.newContext({locale:{en:'en-US',ko:'ko-KR',vi:'vi-VN'}[lang],viewport:{width:1440,height:900}});
   const page=await ctx.newPage();page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));
   await page.goto(X+'/admin');await page.locator('#pilot').waitFor();await page.locator('#username').fill('admin-test');await page.locator('#password').fill(password);await page.locator('#pilot button[type=submit]').click();await page.locator('#console').waitFor();
-  await page.locator('[data-org-page=roles]').click();await page.getByText('QA Delegator',{exact:true}).first().waitFor();await page.screenshot({path:join(out,'roles-'+lang+'.png')});
+  await page.locator('[data-org-page=roles]').click();await page.getByText('QA Delegator',{exact:true}).first().waitFor();
+  if(lang==='en'){
+   const search=page.getByRole('searchbox',{name:'Search roles'});await search.fill('qa-manager');
+   const row=page.locator('#content tbody tr').filter({hasText:'QA Delegator'});await row.waitFor();
+   assert.equal(await page.locator('#content tbody tr').filter({hasText:'QA Child Role'}).count(),0);
+   await row.getByRole('button',{name:'View role details',exact:true}).click();
+   const detail=page.locator('.role-details:not([hidden])');await detail.getByRole('heading',{name:'QA Delegator · Role details',exact:true}).waitFor();
+   assert.ok(await detail.getByText('qa-manager',{exact:true}).count()>0);
+   await detail.getByRole('button',{name:'Close',exact:true}).click();
+   await search.fill('fixture unknown role');await page.getByText('No matching roles',{exact:true}).waitFor();
+   await search.fill('');pass('worker1_role_search_and_read_only_details')
+  }
+await page.screenshot({path:join(out,'roles-'+lang+'.png')});
   await page.locator('[data-org-page=scoped]').click();await page.getByText('qa-designer',{exact:true}).waitFor();
   await page.locator('[data-org-page=governance]').click();await page.locator('input[name=session_seconds]').waitFor();await page.screenshot({path:join(out,'governance-'+lang+'.png')});
   await page.locator('[data-org-page=resources]').click();await page.locator('#content .metrics').waitFor();await page.screenshot({path:join(out,'resources-'+lang+'.png')});
