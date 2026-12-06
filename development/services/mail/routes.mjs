@@ -26,6 +26,10 @@ export async function mailRoute(s,{actor,method,url,body,idempotencyKey:k}){
  m=p.match(/^\/mail\/shares\/([^/]+)(?:\/(revoke))?$/);if(m){if(method==='GET'&&!m[2])return s.getSharedMail(actor,m[1]);if(method==='POST'&&m[2])return s.revokeShare(actor,m[1],await body(),k)}
  m=p.match(/^\/mail\/chat-cards\/([^/]+)$/);if(m&&method==='GET')return s.getChatCard(actor,decodeURIComponent(m[1]));
  m=p.match(/^\/mail\/notifications\/([^/]+)$/);if(m&&method==='GET')return s.getNotification(actor,m[1]);
+ let upload=p.match(/^\/mail\/drafts\/([^/]+)\/uploads\/([^/]+)$/);if(upload&&method==='GET')return s.getDraftUpload(actor,upload[1],upload[2]);
+ upload=p.match(/^\/mail\/accounts\/([^/]+)\/draft-content-capabilities$/);if(upload&&method==='GET')return s.draftContentCapabilities(actor,upload[1]);
+ let imp=p.match(/^\/mail\/accounts\/([^/]+)\/(import-capabilities|import-mbox)$/);if(imp){if(imp[2]==='import-capabilities'&&method==='GET')return s.importCapabilities(actor,imp[1]);if(imp[2]==='import-mbox'&&method==='POST')return s.importMbox(actor,imp[1],await body(),k)}
+ imp=p.match(/^\/mail\/messages\/([^/]+)\/share-capabilities$/);if(imp&&method==='GET')return s.shareCapabilities(actor,imp[1]);
  if(p==='/mail/drafts'&&method==='POST')return s.createDraft(actor,await body(),k);
  m=p.match(/^\/mail\/drafts\/([^/]+)(?:\/(send|discard))?$/);if(m){if(!m[2]&&method==='GET')return s.getDraft(actor,m[1]);if(!m[2]&&method==='PATCH')return s.updateDraft(actor,m[1],await body(),k);if(m[2]==='discard'&&method==='POST')return s.discardDraft(actor,m[1],await body(),k);if(m[2]==='send'&&method==='POST')throw fail(503,'External delivery unavailable; fixture queue is not a send API')}
  m=p.match(/^\/mail\/send-jobs\/([^/]+)(?:\/(cancel))?$/);if(m){if(!m[2]&&method==='GET')return s.getJob(actor,m[1]);if(m[2]&&method==='POST')return s.cancelJob(actor,m[1],await body(),k)}

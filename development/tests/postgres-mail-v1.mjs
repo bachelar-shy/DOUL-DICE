@@ -642,6 +642,114 @@ try{
  });
  assert.equal((await nativeMail.getDraft(a,uiDiscard.id)).state,'cancelled');
  pass('J-W2-07 Chrome explicit advanced search, filter reset and confirmed discard of saved draft');
+ await pool.query(await readFile(new URL('../infra/postgres/mail-draft-format-uploads-v1.sql',import.meta.url),'utf8'));
+ const local=createPostgresMail(rolePool,{publishCard:publishTypedMailCard,attachmentCipher,attachmentScanner,authorizeDraftUpload:async(c,actor,mailbox)=>actor===a&&mailbox===mb});
+ const bodyText='Reviewed body <img onerror=alert(1)>',formatRanges=[{start:0,end:8,styles:['bold','underline']}],upload={name:'local-fixture.txt',mediaType:'text/plain',base64:Buffer.from('synthetic local attachment').toString('base64')};
+ const formatted={...draftInput,envelope:{to:['review@example.test'],subject:'Formatted upload fixture'},bodyText,formatRanges,newUploads:[upload]};
+ await rejects(nativeMail.createDraft(a,formatted,randomUUID()),503);
+ const malicious={...formatted,formatRanges:[{start:0,end:3,styles:['script']}]};await rejects(local.createDraft(a,malicious,randomUUID()),400);
+ const blockedUpload=createPostgresMail(rolePool,{attachmentCipher,attachmentScanner:async()=>({verdict:'quarantined',engineVersion:'fixture-quarantine'}),authorizeDraftUpload:async()=>true});
+ await rejects(blockedUpload.createDraft(a,formatted,randomUUID()),422);
+ const key=randomUUID(),rich=await local.createDraft(a,formatted,key);
+ assert.equal(rich.bodyText,bodyText);assert.deepEqual(rich.formatRanges,formatRanges);assert.equal(rich.uploads.length,1);assert.equal(rich.uploadAvailable,true);
+ assert.equal((await local.createDraft(a,formatted,key)).id,rich.id);
+ const id=rich.uploads[0].id;
+ assert.equal((await local.getDraftUpload(a,rich.id,id)).base64,upload.base64);
+ await rejects(local.getDraftUpload(f,rich.id,id),404);await rejects(nativeMail.getDraftUpload(a,rich.id,id),404);
+ await rejects(local.queueDraft(a,rich.id,{expectedRevision:1,confirmRecipientHash:rich.recipientHash},randomUUID()),422);
+ await rejects(local.updateDraft(a,rich.id,{...draftInput,expectedRevision:1,bodyText:'changed'},randomUUID()),400);
+ const plain=await local.updateDraft(a,rich.id,{...draftInput,expectedRevision:1,bodyText,formatRanges:[],retainUploadIds:[]},randomUUID());
+ assert.deepEqual(plain.formatRanges,[]);assert.deepEqual(plain.uploads,[]);await rejects(local.getDraftUpload(a,rich.id,id),404);
+ assert.equal((await pool.query('SELECT count(*)::int n FROM dice_mail.draft_uploads WHERE id=$1 AND encrypted_bytes<>$2',[id,Buffer.from(upload.base64,'base64')])).rows[0].n,1);
+ await assert.rejects(rolePool.query('DELETE FROM dice_mail.draft_uploads'),{code:'42501'});
+ pass('J-W2-08 bounded safe formatting and explicit encrypted scanned local draft files, no delivery, exact revision and ACL');
+ await withModuleBrowser({actor:a,route:x=>mailRoute(local,x)},async(page,base)=>{
+  await page.goto(base+'?reference');
+  await page.getByRole('button',{name:'Compose',exact:true}).click();
+  const editor=page.locator('.dm-native-compose[open]');await editor.getByLabel('To',{exact:true}).fill('review@example.test');
+  await editor.getByLabel('Subject',{exact:true}).fill('Browser formatted fixture');
+  const body=editor.getByLabel('Message',{exact:true});await body.fill('Test bold <img src=x onerror=alert(1)>');
+  await body.evaluate(el=>{el.focus();el.setSelectionRange(0,9)});
+  await editor.getByRole('button',{name:'Bold',exact:true}).click();
+  await editor.getByLabel('Add files',{exact:true}).setInputFiles({name:'browser-fixture.txt',mimeType:'text/plain',buffer:Buffer.from('Synthetic file')});
+  await editor.getByText('browser-fixture.txt',{exact:true}).waitFor();
+  await editor.getByRole('button',{name:'Preview',exact:true}).click();
+  const preview=editor.getByRole('region',{name:'Draft preview',exact:true});await preview.waitFor();
+  assert.equal(await preview.locator('.dm-format-bold').innerText(),'Test bold');assert.equal(await preview.locator('img').count(),0);
+  if(process.env.DICE_WORKER2_CAPTURE_DIR)await page.screenshot({path:process.env.DICE_WORKER2_CAPTURE_DIR+'/mail-format-upload-review.png'});
+  await editor.getByRole('button',{name:'Save draft',exact:true}).click();await editor.waitFor({state:'hidden'});
+  await page.getByLabel('Search mail',{exact:true}).fill('Browser formatted fixture');
+  await page.locator('.dm-row').filter({hasText:'Browser formatted fixture'}).click();await editor.waitFor();
+  await editor.getByRole('button',{name:'Convert to plain text',exact:true}).click();let confirm=page.locator('dialog[open]').last();await confirm.getByRole('button',{name:'Cancel',exact:true}).click();await editor.getByRole('button',{name:'Preview',exact:true}).click();assert.equal(await editor.locator('.dm-format-bold').count(),1);await editor.getByRole('button',{name:'Back to draft',exact:true}).click();
+  await editor.getByRole('button',{name:'Convert to plain text',exact:true}).click();confirm=page.locator('dialog[open]').last();await confirm.getByRole('button',{name:'Confirm plain text',exact:true}).click();await editor.getByRole('button',{name:'Preview',exact:true}).click();
+  assert.equal(await editor.locator('.dm-format-bold').count(),0);
+  await editor.getByRole('button',{name:'Save draft',exact:true}).click();await editor.waitFor({state:'hidden'});
+ });
+ const verified=(await local.listDrafts(a,mb)).drafts.find(x=>x.envelope.subject==='Browser formatted fixture');assert.ok(verified);assert.deepEqual(verified.formatRanges,[]);assert.equal(verified.uploads.length,1);
+ pass('J-W2-09 Chrome passage format, safe text preview, file upload and lossless plain-text conversion');
+ const importMail=createPostgresMail(rolePool,{publishCard:publishTypedMailCard,attachmentCipher,attachmentScanner,authorizeMailboxImport:async(c,actor,id)=>actor===a&&id===mb});
+ const makeArchive=(id,subject='Imported fixture',body='Review archive body')=>['From sender@example.test Sun Dec  6 12:00:00 2026','From: sender@example.test','To: owner@example.test','Date: Sun, 06 Dec 2026 12:00:00 +0700','Message-ID: <'+id+'@example.test>','Subject: '+subject,'Content-Type: text/plain; charset=UTF-8','',''+body,''].join('\n');
+ const archive=makeArchive('archive-fixture-1'),importKey=randomUUID(),np=(await pool.query('SELECT count(*)::int n FROM dice_mail.bot_notifications')).rows[0].n;
+ assert.equal((await nativeMail.importCapabilities(a,mb)).mboxPlainImport,false);
+ await rejects(nativeMail.importMbox(a,mb,{archive,confirm:true},randomUUID()),403);
+ await rejects(importMail.importMbox(f,mb,{archive,confirm:true},randomUUID()),404);
+ const imported=await importMail.importMbox(a,mb,{archive,confirm:true},importKey);assert.equal(imported.imported,1);
+ assert.deepEqual(await importMail.importMbox(a,mb,{archive,confirm:true},importKey),imported);
+ assert.equal((await importMail.importMbox(a,mb,{archive,confirm:true},randomUUID())).existing,1);
+ assert.equal((await importMail.getMessage(a,imported.items[0].id)).folder,'archive');
+ assert.equal((await pool.query('SELECT count(*)::int n FROM dice_mail.bot_notifications')).rows[0].n,np);
+ await rejects(importMail.importMbox(a,mb,{archive:makeArchive('archive-fixture-2')+makeArchive('archive-fixture-1','Changed original'),confirm:true},randomUUID()),409);
+ assert.equal((await importMail.listMessages(a,mb,{folder:'archive',query:'Imported fixture'})).messages.filter(x=>x.subject==='Imported fixture').length,1);
+ await rejects(importMail.importMbox(a,mb,{archive:archive.replace('text/plain','text/html'),confirm:true},randomUUID()),422);
+ await withModuleBrowser({actor:a,route:x=>mailRoute(importMail,x)},async(page,base)=>{
+  await page.goto(base+'?settings');await page.getByLabel('MBOX archive',{exact:true}).setInputFiles({name:'fixture.mbox',mimeType:'application/mbox',buffer:Buffer.from(makeArchive('archive-browser','Browser imported archive'))});
+  await page.getByLabel('I reviewed this archive and destination',{exact:true}).check();await page.getByRole('button',{name:'Import into Archive',exact:true}).click();await page.getByText('Imported: 1 / Existing: 0',{exact:true}).waitFor();
+ });
+ pass('J-W2-10 approved fixture plain MBOX archive import, dedup, atomic conflict rollback, no notifications, browser settings');
+ // Core native group creation is injected into the same transaction, with a
+ // privileged fixture pool only for this test of the composed core adapter.
+ const composed=createPostgresMail(pool,{publishCard:publishTypedMailCard,attachmentCipher,attachmentScanner,createShareGroup:core.createMeetingGroupInTransaction});
+ const roomCount=async()=>Number((await pool.query('SELECT count(*) n FROM public.rooms')).rows[0].n);
+ const groupData={sourceVersion:1,newGroup:{name:'New shared mail fixture',memberIds:[f],confirmAudience:true},confirmScope:true,attachmentIds:[],note:'Reviewed'};
+ const beforeGroup=await roomCount();
+ const brokenGroup=createPostgresMail(pool,{publishCard:async()=>{throw Object.assign(Error('Fixture failure'),{status:503})},createShareGroup:core.createMeetingGroupInTransaction});
+ await rejects(brokenGroup.shareMail(a,received.id,groupData,randomUUID()),503);assert.equal(await roomCount(),beforeGroup);
+ const groupOp=randomUUID(),newShare=await composed.shareMail(a,received.id,groupData,groupOp);
+ assert.equal(await roomCount(),beforeGroup+1);assert.deepEqual(await composed.shareMail(a,received.id,groupData,groupOp),newShare);
+ assert.equal(await roomCount(),beforeGroup+1);await rejects(composed.shareMail(a,received.id,{...groupData,newGroup:{...groupData.newGroup,memberIds:[b]}},groupOp),409);
+ const st=newShare.targets[0];assert.deepEqual((await pool.query('SELECT user_id FROM public.members WHERE room_id=$1 ORDER BY user_id',[st.roomId])).rows.map(x=>x.user_id),[a,f].sort());
+ assert.equal((await composed.getSharedMail(f,st.targetId)).sourceVersion,1);await rejects(composed.getSharedMail(b,st.targetId),404);await rejects(composed.getMessage(f,received.id),404);
+ const directoryRoute=x=>x.url.pathname.endsWith('/test-share-directory')?{people:[{id:f,name:'Fixture reviewer'}]}:mailRoute(composed,x);
+ await withModuleBrowser({actor:a,route:directoryRoute},async(page,base)=>{
+  await page.goto(base+'?new-group');await page.getByLabel('Search mail',{exact:true}).fill('Browser fixture mail');await page.locator('.dm-row').filter({hasText:'Browser fixture mail'}).click();
+  await page.getByRole('button',{name:'Share to chat',exact:true}).click();const dialog=page.locator('dialog[open]');
+  await dialog.getByRole('button',{name:'Create new chat',exact:true}).click();await dialog.getByLabel('New chat name',{exact:true}).fill('Browser new chat fixture');await dialog.getByLabel('Fixture reviewer',{exact:true}).check();await dialog.getByLabel('I reviewed the selected people',{exact:true}).check();await dialog.getByRole('button',{name:'Share to chat',exact:true}).click();
+  await page.waitForFunction(()=>!!window.__lastShare?.targets?.length);
+ });
+ pass('J-W2-11 native new group and typed card in one transaction, exact audience, replay, failed publication rollback, browser confirmation');
+ await withModuleBrowser({actor:a,route:x=>mailRoute(nativeMail,x)},async(page,base)=>{
+  await page.goto(base+'?reference');await page.getByLabel('Search mail',{exact:true}).fill('Browser fixture mail');await page.locator('.dm-row').filter({hasText:'Browser fixture mail'}).click();await page.getByText('<img src=x onerror=alert(1)> plain text',{exact:true}).waitFor();
+  await page.evaluate(()=>window.__mailModule.setConnectivity(false));await page.getByText('Offline - mail hidden until reauthorized',{exact:true}).waitFor();assert.equal(await page.locator('.dm-row').count(),0);assert.equal(await page.getByText('<img src=x onerror=alert(1)> plain text',{exact:true}).count(),0);
+  await page.evaluate(()=>window.__mailModule.setConnectivity(true));await page.getByLabel('Search mail',{exact:true}).fill('Browser fixture mail');await page.locator('.dm-row').filter({hasText:'Browser fixture mail'}).waitFor();
+ });
+ pass('J-W2-12 connectivity loss clears mail list and reader, online re-fetches authorized data');
+ await withModuleBrowser({actor:a,route:x=>mailRoute(nativeMail,x)},async(page,base)=>{
+  const matrix=[];
+  for(const locale of ['en','ko','vi'])for(const dark of [0,1]){
+   await page.goto(base+'?notification='+notification+'&locale='+locale+'&dark='+dark);await page.locator('.dm-card-title').waitFor();
+   for(const width of [605,476,300,276,235]){
+    await page.locator('#cards').evaluate((x,w)=>x.style.width=w+'px',width);
+    const m=await page.locator('.dm-card').evaluate(c=>({width:c.getBoundingClientRect().width,previewHeight:c.querySelector('.dm-card-preview').getBoundingClientRect().height,actions:getComputedStyle(c.querySelector('.dm-card-actions')).flexDirection,scrollWidth:c.scrollWidth,clientWidth:c.clientWidth}));
+    assert.ok(m.width<=width+1&&m.width>=width-1);assert.ok(m.previewHeight<=90);assert.equal(m.actions,width<=300?'column':'row');assert.ok(m.scrollWidth<=m.clientWidth+1);
+    matrix.push({locale,dark,availableColumn:width,...m});
+   }
+  }
+  if(process.env.DICE_WORKER2_CAPTURE_DIR){const {writeFile}=await import('node:fs/promises');await writeFile(process.env.DICE_WORKER2_CAPTURE_DIR+'/mail-card-responsive-matrix.json',JSON.stringify(matrix,null,2));await page.screenshot({path:process.env.DICE_WORKER2_CAPTURE_DIR+'/mail-assistant-narrow-vi-dark.png'})}
+ });
+ pass('J-W2-13 actual Chromium mail assistant responsive column matrix, KR/VI/EN and light/dark');
+
+
+
 
  }
  console.log('MAIL_FIXTURE_OK')

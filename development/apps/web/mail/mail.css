@@ -25,3 +25,9 @@
 .dm-native-compose .dm-draft-foot{position:sticky;bottom:-16px;background:var(--surface,#fff);padding:8px 0;z-index:2;margin-top:auto;border-top:1px solid var(--line,#e9e9e9)}
 .dm-list-heading{min-width:0}.dm-list-heading>button[aria-pressed=true]{color:var(--accent,#3370ff);border-color:var(--accent,#3370ff)}
 .dm-native-shell .dm-list-heading{flex-wrap:wrap;align-content:center}.dm-list-heading>button{font-size:12px;white-space:nowrap}
+.dm-format-toolbar{display:flex;gap:4px;flex-wrap:wrap}.dm-format-status{font-size:12px;margin:0;color:var(--muted,#555)}.dm-format-bold{font-weight:700}.dm-format-italic{font-style:italic}.dm-format-underline{text-decoration:underline}
+
+/* REA measured long-body preview budget; intrinsic height for short text. */
+.dm-card-preview{line-height:18px;max-height:90px;-webkit-line-clamp:5}
+.dm-card[data-kind=assistant]{width:min(100%,605px)}
+.dm-card .dm-card-more{min-width:34px}

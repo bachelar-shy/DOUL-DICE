@@ -36,11 +36,11 @@ export function renderMailCard(value,{locale='en',onOpen,onShare,onMore}={}){
  const inner=node('div',undefined,'dm-card-inner'),preview=node('p',value.preview??'','dm-card-preview'),meta=node('div',undefined,'dm-card-meta');
  meta.append(node('span',t.from+': '+(value.sender??'')),node('time',stamp(value.receivedAt,locale)));
  inner.append(preview,meta);card.append(title,inner);if(value.note)card.append(node('p',value.note,'dm-card-note'));if(value.attachments?.length)card.append(attachmentList(value.attachments,{locale}));
- if(onShare||onMore){const actions=node('div',undefined,'dm-card-actions');if(onShare)actions.append(button(t.share,()=>onShare(value)));if(onMore)actions.append(button('…',()=>onMore(value),'dm-card-more'));card.append(actions)}
+ if(onShare||onMore){const actions=node('div',undefined,'dm-card-actions');if(onShare)actions.append(button(t.share,()=>onShare(value)));if(onMore){const more=button('…',()=>onMore(value),'dm-card-more');more.setAttribute('aria-label',t.more);actions.append(more)}card.append(actions)}
  return card
 }
 // Up to ten explicitly selected eligible targets. No inferred recipient mapping.
-export function openMailSharePicker(root,{message,api,targets,locale='en',onShared=()=>{}}){
+export function openMailSharePicker(root,{message,api,targets,locale='en',onShared=()=>{},loadDirectory=null}){
  const t=labels[locale]??labels.en;
  const copy=locale==='ko'?{target:'공유 대상',selected:'선택된 대상',search:'채팅방 검색',scope:'선택한 채팅방에 이메일을 공유합니다.',note:'메시지 남기기',retry:'공유 결과를 확인할 수 없습니다. 동일한 요청을 다시 시도하세요.'}:locale==='vi'?{target:'Người nhận',selected:'Đã chọn',search:'Tìm cuộc trò chuyện',scope:'Chia sẻ thư vào các cuộc trò chuyện đã chọn.',note:'Để lại tin nhắn',retry:'Không xác nhận được kết quả. Thử lại cùng yêu cầu.'}:{target:'Share to',selected:'Selected chats',search:'Search chats',scope:'Share the email with the selected chats.',note:'Leave a message',retry:'Could not confirm the result. Retry the same request.'};
  const d=node('dialog',undefined,'dm-share-picker'),h=node('h3',t.share),search=node('input'),columns=node('div',undefined,'dm-share-columns'),list=node('div',undefined,'dm-share-list'),selected=node('div',undefined,'dm-share-selected'),preview=node('p',message.subject,'dm-share-subject'),footer=node('footer'),error=node('p',undefined,'dm-error'),note=node('textarea');
@@ -48,10 +48,11 @@ export function openMailSharePicker(root,{message,api,targets,locale='en',onShar
  note.placeholder=copy.note;note.setAttribute('aria-label',copy.note);note.maxLength=2000;note.rows=2;
  const chosen=new Map(),attachmentIds=new Set(),attach=node('section',undefined,'dm-attachments');
  if(message.attachments?.length){attach.append(node('h4',attachmentLabel(locale)));for(const a of message.attachments){const l=node('label',undefined,'dm-share-option'),cb=node('input');cb.type='checkbox';cb.disabled=!!a.scanState&&a.scanState!=='clean';cb.onchange=()=>{if(cb.checked)attachmentIds.add(a.id);else attachmentIds.delete(a.id)};l.append(cb,node('span',a.name));attach.append(l)}}
- let busy=false,submitted=false,operationId=crypto.randomUUID(),payload=null;
+ let busy=false,submitted=false,operationId=crypto.randomUUID(),payload=null,newGroup=false,people=[],groupName=node('input'),confirmAudience=node('input');
+ const tr=(en,ko,vi)=>locale==='ko'?ko:locale==='vi'?vi:en;groupName.maxLength=100;groupName.placeholder=tr('New chat name','새 채팅방 이름','Tên cuộc trò chuyện mới');groupName.setAttribute('aria-label',groupName.placeholder);confirmAudience.type='checkbox';const confirmLabel=node('label');confirmLabel.append(confirmAudience,node('span',tr('I reviewed the selected people','선택한 구성원을 확인했습니다','Đã kiểm tra người nhận')));const groupFields=node('div');groupFields.append(groupName,confirmLabel);groupFields.hidden=true;let toggle=null;
  const send=button(t.share,async()=>{
-  if(!chosen.size||busy)return;
-  if(!submitted){payload={sourceVersion:message.sourceVersion,targets:[...chosen.values()].map(x=>({roomId:x.id,membershipEpoch:x.membershipEpoch})),note:note.value,attachmentIds:[...attachmentIds],confirmScope:true};submitted=true}
+  if(!chosen.size||busy||newGroup&&(!groupName.value.trim()||!confirmAudience.checked))return;
+  if(!submitted){payload={sourceVersion:message.sourceVersion,...(newGroup?{newGroup:{name:groupName.value.trim(),memberIds:[...chosen.keys()],confirmAudience:true}}:{targets:[...chosen.values()].map(x=>({roomId:x.id,membershipEpoch:x.membershipEpoch}))}),note:note.value,attachmentIds:[...attachmentIds],confirmScope:true};submitted=true}
   busy=true;cancel.disabled=true;error.textContent='';draw();
   try{const result=await api('POST','/mail/messages/'+message.id+'/shares',payload,{idempotencyKey:operationId});d.close();onShared(result)}
   catch{busy=false;cancel.disabled=false;error.textContent=copy.retry;draw()}
@@ -59,16 +60,17 @@ export function openMailSharePicker(root,{message,api,targets,locale='en',onShar
  const cancel=button(t.cancel,()=>d.close());
  function draw(){
   list.replaceChildren(node('h4',copy.target));
-  for(const v of targets.filter(x=>x.name.toLocaleLowerCase().includes(search.value.toLocaleLowerCase()))){
-   const l=node('label',undefined,'dm-share-option'),input=node('input');input.type='checkbox';input.checked=chosen.has(v.id);input.disabled=submitted||!input.checked&&chosen.size>=10;
-   input.onchange=()=>{if(input.checked&&chosen.size<10)chosen.set(v.id,v);else if(!input.checked)chosen.delete(v.id);draw()};
+  const max=newGroup?20:10;for(const v of (newGroup?people:targets).filter(x=>x.name.toLocaleLowerCase().includes(search.value.toLocaleLowerCase()))){
+   const l=node('label',undefined,'dm-share-option'),input=node('input');input.type='checkbox';input.checked=chosen.has(v.id);input.disabled=submitted||!input.checked&&chosen.size>=max;
+   input.onchange=()=>{if(input.checked&&chosen.size<max)chosen.set(v.id,v);else if(!input.checked)chosen.delete(v.id);draw()};
    l.append(input,node('span',v.name));list.append(l)
   }
-  selected.replaceChildren(node('h4',copy.selected+' ('+chosen.size+'/10)'));
+  selected.replaceChildren(node('h4',copy.selected+' ('+chosen.size+'/'+max+')'));
   for(const v of chosen.values()){const b=button(v.name+' ×',()=>{if(!submitted){chosen.delete(v.id);draw()}});b.disabled=submitted;selected.append(b)}
-  note.disabled=submitted;for(const cb of attach.querySelectorAll('input'))if(submitted)cb.disabled=true;send.disabled=!chosen.size||busy
+  note.disabled=submitted;groupName.disabled=confirmAudience.disabled=submitted;if(toggle)toggle.disabled=submitted;for(const cb of attach.querySelectorAll('input'))if(submitted)cb.disabled=true;send.disabled=!chosen.size||busy||newGroup&&(!groupName.value.trim()||!confirmAudience.checked)
  }
- search.oninput=draw;columns.append(list,selected);footer.append(cancel,send);d.append(h,search,columns,preview,node('p',copy.scope,'dm-hint'),attach,note,error,footer);root.append(d);d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();draw();return d
+ search.oninput=draw;groupName.oninput=confirmAudience.onchange=draw;columns.append(list,selected);footer.append(cancel,send);d.append(h,search,groupFields,columns,preview,node('p',copy.scope,'dm-hint'),attach,note,error,footer);
+ if(typeof loadDirectory==='function')void (async()=>{try{const caps=await api('GET','/mail/messages/'+message.id+'/share-capabilities');if(!caps.newGroup||!d.open||submitted)return;const catalog=await loadDirectory();if(!d.open||submitted)return;people=(catalog.people??[]).filter(p=>p.id&&p.name);toggle=button(tr('Create new chat','새 채팅방 생성','Tạo cuộc trò chuyện mới'),()=>{if(submitted)return;newGroup=!newGroup;chosen.clear();groupFields.hidden=!newGroup;confirmAudience.checked=false;toggle.textContent=newGroup?tr('Existing chats','기존 채팅방','Cuộc trò chuyện hiện có'):tr('Create new chat','새 채팅방 생성','Tạo cuộc trò chuyện mới');search.value='';draw()});d.insertBefore(toggle,search)}catch{}})();root.append(d);d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();draw();return d
 }
 // Host mounts this viewer from an existing shared-card click. Always refetch the
 // target DTO, do not open the private mailbox or authorize reply from a card.
@@ -111,11 +113,13 @@ export async function mountChatMailCard(root,{api,chatMessageId,locale='en',onOp
  })();
  return state.pending
 }
-export function mountMail(root,{api,locale='en',onShare=null,eligibleChatTargets=[],initialMessageId=null,loadProjects=null,onCreateProjectTask=null,onCreateProjectEvent=null,viewOptions={},onOpenSettings=null}){
+export function mountMail(root,{api:requestApi,locale='en',onShare=null,eligibleChatTargets=[],initialMessageId=null,loadProjects=null,onCreateProjectTask=null,onCreateProjectEvent=null,viewOptions={},onOpenSettings=null}){
  const t=labels[locale]??labels.en;
  const w2=(en,ko,vi)=>locale==='ko'?ko:locale==='vi'?vi:en;
  const replyLabels=locale==='ko'?{reply:'회신',reply_all:'전체 회신',forward:'전달',choose:'발신 계정 선택'}:locale==='vi'?{reply:'Trả lời',reply_all:'Trả lời tất cả',forward:'Chuyển tiếp',choose:'Chọn người gửi'}:{reply:'Reply',reply_all:'Reply all',forward:'Forward',choose:'Choose sender'};
  root.replaceChildren();root.classList.add('dice-mail-module');let mailbox='',folder='inbox',query='',selected=null,accounts=[],generation=0,detailGeneration=0,disposed=false,options=normalizeMailViewOptions(viewOptions),activeMail=null,listCursor=null,renderedRows=[];
+ let connected=navigator.onLine!==false,connectionEpoch=0;
+ async function api(...args){const e=connectionEpoch;if(!connected||disposed)throw Error('Offline');const result=await requestApi(...args);if(!connected||disposed||e!==connectionEpoch)throw Error('Stale connection');return result}
  const applyStyle=()=>{root.dataset.mailLayout=options.layout;root.dataset.mailDensity=options.density};applyStyle();
  const head=node('header',undefined,'dm-header'),heading=node('h2',t.mail),accountSelect=node('select'),search=node('input'),compose=button(t.compose,()=>void openDraft(),'dm-primary');
  accountSelect.setAttribute('aria-label',t.mail);search.type='search';search.placeholder=t.search;search.setAttribute('aria-label',t.search);head.append(heading,accountSelect,search,compose);
@@ -274,7 +278,13 @@ export function mountMail(root,{api,locale='en',onShare=null,eligibleChatTargets
    if(JSON.stringify(m)!==JSON.stringify(activeMail)){for(const d of root.querySelectorAll('dialog[open][data-mail-source]'))d.close();drawMail(m)}
   }catch{if(!disposed&&seq===detailGeneration&&selected===id)invalidateReader()}
  }
- async function refresh(){const seq=++generation;status.textContent=t.loading;try{
+ function setConnectivity(online){const next=online===true;if(next===connected)return;connected=next;connectionEpoch++;generation++;detailGeneration++;
+  if(!connected){invalidateReader();accounts=[];renderedRows=[];listCursor=null;smartPref=null;accountSelect.replaceChildren();compose.disabled=true;list.replaceChildren();search.value='';query='';advanced={from:'',subject:'',since:'',before:'',hasAttachments:'any'};labelFilter=null;customFolderId=null;smartBucket=null;for(const b of nav.querySelectorAll('.dm-personal-label,.dm-custom-folder,.dm-smart-bucket'))b.remove();status.textContent=w2('Offline - mail hidden until reauthorized','연결 끊김 - 재인증 전까지 메일 숨김','Ngoại tuyến - ẩn thư cho đến khi xác thực lại')}
+  else void refresh()
+ }
+ const wentOffline=()=>setConnectivity(false),wentOnline=()=>setConnectivity(true);
+ window.addEventListener('offline',wentOffline);window.addEventListener('online',wentOnline);
+ async function refresh(){if(!connected||disposed)return;const seq=++generation;status.textContent=t.loading;try{
   const result=await api('GET','/mail/accounts');if(disposed||seq!==generation)return;accounts=result.mailboxes;if(!accounts.some(a=>a.id===mailbox)){if(mailbox)invalidateReader();mailbox=accounts[0]?.id??'';activeMail=null;selected=null;detailGeneration++;reader.textContent=mailbox?t.choose:t.noAccount}
   accountSelect.replaceChildren();for(const m of accounts){const o=node('option',m.address);o.value=m.id;accountSelect.append(o)}accountSelect.value=mailbox;compose.disabled=!mailbox;updateAdvanced();for(const [f,b] of Object.entries(navButtons))b.setAttribute('aria-pressed',String(folder===f));list.replaceChildren();
   if(!mailbox){renderedRows=[];listCursor=null;for(const b of nav.querySelectorAll('.dm-personal-label,.dm-custom-folder,.dm-smart-bucket'))b.remove();status.textContent=t.noAccount;return}
@@ -347,7 +357,7 @@ export function mountMail(root,{api,locale='en',onShare=null,eligibleChatTargets
  async function openDraft(id){
   try{
    const chosen=mailbox,senders=(await api('GET','/mail/accounts/'+chosen+'/senders')).senders;
-   const current=id?await api('GET','/mail/drafts/'+id):null;if(disposed||mailbox!==chosen)return;
+   const current=id?await api('GET','/mail/drafts/'+id):null,cap=current??await api('GET','/mail/accounts/'+chosen+'/draft-content-capabilities').catch(()=>({contentReady:false,uploadAvailable:false}));if(disposed||!connected||mailbox!==chosen)return;
    if(!senders.length){status.textContent=t.invalid;return}
    const editable=!current||current.state==='editing',dialog=node('dialog',undefined,'dm-compose'),form=node('form'),h=node('h3',t.compose),sender=node('select'),error=node('p',undefined,'dm-error');error.setAttribute('role','alert');
    dialog.dataset.draftMailbox=chosen;if(current){dialog.dataset.draftId=current.id;dialog.dataset.draftRevision=String(current.revision)}sender.dataset.draftSender='true';
@@ -357,6 +367,39 @@ export function mountMail(root,{api,locale='en',onShare=null,eligibleChatTargets
    form.append(h);field(t.from,sender);const to=input('text',current?.envelope.to.join(', ')),cc=input('text',current?.envelope.cc.join(', ')),bcc=input('text',current?.envelope.bcc.join(', ')),subject=input('text',current?.envelope.subject);field(t.to,to);field(t.cc,cc);field(t.bcc,bcc);field(t.subject,subject);const body=node('textarea');body.value=current?.bodyText??'';field(t.body,body);
    subject.maxLength=998;body.maxLength=100000;
    const tools=node('div',undefined,'dm-compose-actions');form.append(tools);
+   let ranges=(current?.formatRanges??[]).map(r=>({...r,styles:[...r.styles]})),formattedText=body.value;
+   const formatStatus=node('p',undefined,'dm-format-status');formatStatus.setAttribute('role','status');
+   function syncFormat(){if(body.value!==formattedText){if(ranges.length)formatStatus.textContent=w2('Formatting cleared after text change.','본문 변경으로 기존 서식이 해제되었습니다.','Đã bỏ định dạng khi đổi nội dung.');ranges=[];formattedText=body.value}}
+   body.addEventListener('input',syncFormat);
+   if(editable&&cap.contentReady){
+    const bar=node('div',undefined,'dm-format-toolbar');bar.setAttribute('aria-label',w2('Draft text formatting','초안 텍스트 서식','Định dạng bản nháp'));
+    const add=(style,label)=>bar.append(button(label,()=>{syncFormat();const a=body.selectionStart,b=body.selectionEnd;if(b<=a){formatStatus.textContent=w2('Select text first.','본문 구절을 먼저 선택하세요.','Chọn văn bản trước.');return}
+     const exact=ranges.find(r=>r.start===a&&r.end===b);
+     if(exact){if(!exact.styles.includes(style))exact.styles.push(style)}
+     else{if(ranges.length>=200||ranges.some(r=>a<r.end&&b>r.start)){formatStatus.textContent=w2('Select a non-overlapping passage or clear formatting first.','겹치지 않는 구절을 선택하거나 기존 서식을 해제하세요.','Chọn đoạn không chồng lấn hoặc bỏ định dạng.');return}ranges.push({start:a,end:b,styles:[style]});ranges.sort((x,y)=>x.start-y.start)}
+     formatStatus.textContent=w2('Format applied. Use Preview to review.','서식 적용됨. 미리보기에서 확인하세요.','Đã định dạng. Kiểm tra trong xem trước.');body.focus();body.setSelectionRange(a,b)
+    }));
+    add('bold',w2('Bold','굵게','Đậm'));add('italic',w2('Italic','기울임','Nghiêng'));add('underline',w2('Underline','밑줄','Gạch chân'));
+    bar.append(button(w2('Convert to plain text','일반 텍스트로 변환','Chuyển sang văn bản thuần'),()=>{
+     if(!ranges.length)return;
+     const {d:confirmDialog,panel,err}=projectDialog(w2('Review formatting removal','서식 제거 확인','Xác nhận bỏ định dạng'));
+     panel.append(node('p',w2('Bold, italic and underline formatting will be removed. Text and attachments will be kept. Cancel to keep formatting.','굵게, 기울임, 밑줄 서식이 제거됩니다. 본문과 첨부파일은 유지됩니다. 취소하면 서식을 유지합니다.','Định dạng đậm, nghiêng, gạch chân sẽ bị bỏ. Giữ văn bản và tệp đính kèm. Hủy để giữ định dạng.')));
+     panel.append(button(t.cancel,()=>confirmDialog.close()),button(w2('Confirm plain text','일반 텍스트 전환 확정','Xác nhận văn bản thuần'),()=>{ranges=[];formattedText=body.value;formatStatus.textContent=w2('Plain text; no content removed.','본문을 유지하고 서식만 해제했습니다.','Giữ nội dung, bỏ định dạng.');confirmDialog.close()},'dm-primary'))
+    }));form.insertBefore(bar,tools);form.insertBefore(formatStatus,tools)
+   }
+   const keptUploads=new Set((current?.uploads??[]).map(x=>x.id));let newUploads=[],uploadBusy=false;
+   if(current?.uploads?.length||editable&&cap.uploadAvailable){
+    const files=node('fieldset',undefined,'dm-draft-attachments'),list=node('div');files.append(node('legend',w2('Draft files','초안 첨부파일','Tệp bản nháp')),list);
+    const draw=()=>{list.replaceChildren();for(const a of current?.uploads??[]){const l=node('label'),cb=node('input');cb.type='checkbox';cb.checked=keptUploads.has(a.id);cb.disabled=!editable;cb.onchange=()=>cb.checked?keptUploads.add(a.id):keptUploads.delete(a.id);l.append(cb,node('span',a.name+' · '+Math.ceil(a.size/1024)+' KB'));list.append(l)}
+     for(const [i,f] of newUploads.entries()){const row=node('div');row.append(node('span',f.name),button(w2('Remove','제외','Xóa'),()=>{newUploads.splice(i,1);draw()}));list.append(row)}};
+    if(editable&&cap.uploadAvailable){const chooser=node('input');chooser.type='file';chooser.multiple=true;chooser.setAttribute('aria-label',w2('Add files','파일 추가','Thêm tệp'));
+     chooser.onchange=async()=>{if(uploadBusy)return;uploadBusy=true;chooser.disabled=true;try{
+      const added=[...chooser.files];if(added.length+newUploads.length+keptUploads.size+selectedFiles.size>10||added.some(f=>f.size<1||f.size>1048576)||added.reduce((n,f)=>n+f.size,0)+newUploads.reduce((n,f)=>n+f.size,0)>2097152)throw Error('Limit');
+      const packed=[];for(const f of added){const bytes=new Uint8Array(await f.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));packed.push({name:f.name,mediaType:f.type==='text/plain'?'text/plain':'application/octet-stream',base64:btoa(binary),size:f.size})}if(dialog.open&&!disposed){newUploads.push(...packed);draw()}
+     }catch{if(dialog.open)error.textContent=t.invalid}finally{uploadBusy=false;chooser.disabled=false;chooser.value=''}};files.append(chooser)}
+    files.append(node('p',w2('Encrypted, scan-gated draft files. No external sending.','암호화 및 검사 승인 후 초안에 저장합니다. 외부 발송은 지원하지 않습니다.','Lưu mã hóa sau khi kiểm tra; chưa gửi ngoài.')));form.append(files);draw()
+   }
+
    if(editable)for(const k of ['contact','template','signature']){const b=button(personalCopy[k],async()=>{try{const r=await api('GET','/mail/accounts/'+chosen+'/personal/'+k);if(!dialog.open)return;for(const old of tools.querySelectorAll('select'))old.remove();const sel=node('select');sel.setAttribute('aria-label',personalCopy[k]);const empty=node('option',personalCopy.apply);empty.value='';sel.append(empty);for(const e of r.entries){const o=node('option',e.value.name);o.value=e.id;sel.append(o)}sel.onchange=()=>{const item=r.entries.find(x=>x.id===sel.value);if(!item)return;if(k==='contact')to.value=[to.value,item.value.address].filter(Boolean).join(', ');if(k==='signature')body.value+='\n'+item.value.bodyText;if(k==='template'){subject.value=item.value.subject;body.value=item.value.bodyText}sel.remove()};tools.append(sel)}catch{error.textContent=t.invalid}});tools.append(b)}
    const selectedFiles=new Set((current?.attachments??[]).map(a=>a.id));
    if(current?.reviewReady&&current.sourceAttachments?.length){
@@ -369,12 +412,17 @@ export function mountMail(root,{api,locale='en',onShare=null,eligibleChatTargets
    function payload(){
     const envelope={to:split(to.value),cc:split(cc.value),bcc:split(bcc.value),subject:subject.value},addresses=[...envelope.to,...envelope.cc,...envelope.bcc];
     if(!sender.value||addresses.length>100||new Set(addresses.map(x=>x.toLowerCase())).size!==addresses.length||addresses.some(x=>x.length>254||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x)||/[<>;,]/.test(x))||/[\r\n]/.test(envelope.subject))throw Error('Invalid envelope');
-    return {mailboxId:chosen,senderIdentityId:sender.value,envelope,bodyText:body.value,...(current?.reviewReady?{attachmentIds:[...selectedFiles].sort()}:{}),...(current?{expectedRevision:current.revision}:{})}
+    if(uploadBusy)throw Error('Files still loading');syncFormat();
+    return {mailboxId:chosen,senderIdentityId:sender.value,envelope,bodyText:body.value,...(cap.contentReady?{formatRanges:ranges,retainUploadIds:[...keptUploads].sort(),newUploads:newUploads.map(({size,...f})=>f)}:{}),...(current?.reviewReady?{attachmentIds:[...selectedFiles].sort()}:{}),...(current?{expectedRevision:current.revision}:{})}
    }
    const preview=node('section',undefined,'dm-draft-preview');preview.hidden=true;preview.setAttribute('aria-label',w2('Draft preview','초안 미리보기','Xem trước bản nháp'));
    const showPreview=button(w2('Preview','미리보기','Xem trước'),()=>{try{const data=payload();error.textContent='';preview.replaceChildren(button(w2('Back to draft','초안으로 돌아가기','Quay lại bản nháp'),()=>{preview.hidden=true;delete form.dataset.draftMode;dialog.scrollTop=0},'dm-preview-back'),node('h4',w2('Draft preview - no send','초안 미리보기 - 발송하지 않음','Xem trước - không gửi')),node('p',t.from+': '+(senders.find(x=>x.id===data.senderIdentityId)?.address??'')));
     for(const k of ['to','cc','bcc'])preview.append(node('p',t[k]+': '+(data.envelope[k].join(', ')||'—')));
-    preview.append(node('h4',data.envelope.subject||'—'),node('p',data.bodyText,'dm-body'));
+    const rendered=node('p',undefined,'dm-body');let last=0;
+    for(const r of data.formatRanges??[]){rendered.append(document.createTextNode(data.bodyText.slice(last,r.start)));const span=node('span',data.bodyText.slice(r.start,r.end));for(const style of r.styles)span.classList.add('dm-format-'+style);rendered.append(span);last=r.end}
+    rendered.append(document.createTextNode(data.bodyText.slice(last)));preview.append(node('h4',data.envelope.subject||'—'),rendered);
+    for(const f of current?.uploads??[])if(keptUploads.has(f.id))preview.append(node('p',f.name));
+    for(const f of newUploads)preview.append(node('p',f.name));
     for(const a of current?.sourceAttachments??[])if(selectedFiles.has(a.id))preview.append(node('p',a.name));
     preview.hidden=false;form.dataset.draftMode='preview';dialog.scrollTop=0
    }catch{preview.hidden=true;error.textContent=t.invalid}});tools.append(showPreview);form.append(preview);
@@ -403,7 +451,7 @@ export function mountMail(root,{api,locale='en',onShare=null,eligibleChatTargets
    }
   }catch{status.textContent=t.error}
  }
- void (async()=>{await refresh();if(!initialMessageId||disposed)return;try{const v=await api('GET','/mail/messages/'+encodeURIComponent(initialMessageId));if(disposed||!accounts.some(x=>x.id===v.mailboxId))return;mailbox=v.mailboxId;accountSelect.value=mailbox;folder=v.folder;selected=null;await refresh();if(!disposed)await openMail(v.id)}catch{if(!disposed)status.textContent=t.unavailable}})();return {refresh,applyPreferences(p){options=normalizeMailViewOptions({...options,...p});applyStyle();if(activeMail&&activeMail.id===selected)drawMail(activeMail);void refresh()},revalidate:refresh,dispose(){disposed=true;generation++;detailGeneration++;root.replaceChildren();root.classList.remove('dice-mail-module','dm-native-shell');delete root.dataset.mailLayout;delete root.dataset.mailDensity;delete root.dataset.mailReader}}
+ void (async()=>{await refresh();if(!initialMessageId||disposed)return;try{const v=await api('GET','/mail/messages/'+encodeURIComponent(initialMessageId));if(disposed||!accounts.some(x=>x.id===v.mailboxId))return;mailbox=v.mailboxId;accountSelect.value=mailbox;folder=v.folder;selected=null;await refresh();if(!disposed)await openMail(v.id)}catch{if(!disposed)status.textContent=t.unavailable}})();return {refresh,setConnectivity,applyPreferences(p){options=normalizeMailViewOptions({...options,...p});applyStyle();if(activeMail&&activeMail.id===selected)drawMail(activeMail);void refresh()},revalidate:refresh,dispose(){disposed=true;connectionEpoch++;generation++;detailGeneration++;window.removeEventListener('offline',wentOffline);window.removeEventListener('online',wentOnline);root.replaceChildren();root.classList.remove('dice-mail-module','dm-native-shell');delete root.dataset.mailLayout;delete root.dataset.mailDensity;delete root.dataset.mailReader}}
 }
 
 export function normalizeMailViewOptions(raw={}){
@@ -449,9 +497,17 @@ export async function mountMailSettings(root,{api,locale='en',initialOptions={},
     for(const [kind,label] of kinds){const line=settingsNode('div',undefined,'ds-row');line.append(settingsNode('span',label),sb(sl('Manage','관리','Quản lý'),()=>void personalSettings(accountPanel,path,kind,label,seq,p)));accountPanel.append(line)}
     const folders=settingsNode('div',undefined,'ds-row');folders.append(settingsNode('span',sl('Folders','폴더','Thư mục')),sb(sl('Manage','관리','Quản lý'),()=>void folderSettings(accountPanel,path,seq,p)));accountPanel.append(folders);
     const auto=settingsNode('div',undefined,'ds-row');auto.append(settingsNode('span',sl('Auto-share','자동 공유','Chia sẻ tự động')),sb(sl('Manage','관리','Quản lý'),()=>void autoShareSettings(accountPanel,path,seq,p)));accountPanel.append(auto);
+    heading(accountPanel,sl('Offline content','오프라인 메일 내용','Nội dung ngoại tuyến'));note(accountPanel,sl('Mail content is not stored in a persistent browser cache. When connection is lost, the mail view is cleared and access is checked again on reconnect.','메일 내용은 브라우저에 영구 캐시하지 않습니다. 연결이 끊기면 내용을 지우고 재연결 시 권한을 다시 확인합니다.','Không lưu nội dung thư trong bộ nhớ đệm lâu dài. Khi mất kết nối, ẩn thư và kiểm tra lại quyền khi kết nối.'));
+    try{const caps=await call('GET',path+'/import-capabilities');if(!activeSetting(seq,p)||gen!==request)return;
+     if(caps.mboxPlainImport){heading(accountPanel,sl('Plain-text MBOX import (approved fixture)','일반 텍스트 MBOX 가져오기 (승인된 시험)','Nhập MBOX văn bản (thử nghiệm đã duyệt)'));note(accountPanel,sl('Up to 2 MiB and 50 plain messages, Archive only. No outgoing mail or notifications. PST, HTML and multipart are unavailable.','최대 2 MiB, 일반 메일 50개, 보관함만 지원. 발송 및 알림 없음. PST·HTML·멀티파트 미지원.','Tối đa 2 MiB và 50 thư văn bản, chỉ lưu trữ. Không gửi hay thông báo. Chưa hỗ trợ PST, HTML hoặc multipart.'));
+      const file=settingsNode('input');file.type='file';file.accept='.mbox,.mbx';sr(accountPanel,sl('MBOX archive','MBOX 파일','Tệp MBOX'),file);
+      const confirm=si(accountPanel,sl('I reviewed this archive and destination','파일과 대상 메일함을 확인했습니다','Đã kiểm tra tệp và hộp thư đích'),false,'checkbox'),msg=result(accountPanel);let key=null,payload=null;
+      const go=sb(sl('Import into Archive','보관함으로 가져오기','Nhập vào Lưu trữ'),async()=>{if(!confirm.checked||!file.files.length||go.disabled)return;go.disabled=true;try{const selected=file.files[0];if(selected.size>2097152)throw Error('Too large');if(!payload){payload={archive:new TextDecoder('utf-8',{fatal:true}).decode(await selected.arrayBuffer()),confirm:true};key=crypto.randomUUID()}if(!activeSetting(seq,p)||gen!==request)return;file.disabled=confirm.disabled=true;const r=await call('POST',path+'/import-mbox',payload,{idempotencyKey:key});if(!activeSetting(seq,p)||gen!==request)return;msg.textContent=sl('Imported: ','가져온 메일: ','Đã nhập: ')+r.imported+' / '+sl('Existing: ','기존: ','Đã có: ')+r.existing;file.value='';confirm.checked=false;file.disabled=confirm.disabled=false;payload=null;key=null;onRefresh()}catch{msg.textContent=errText()}finally{go.disabled=false}});accountPanel.append(go)
+     }
+    }catch{/* older host or disallowed import */}
    }catch{if(activeSetting(seq,p)&&gen===request)accountPanel.textContent=errText()}}
   choose.onchange=()=>void loadAccount();await loadAccount();
-  pending(p,sl('Link/unlink provider accounts, import/cache, default text style, external images, auto-reply, automatic Cc/Bcc, undo send, blocked/trusted senders.','외부 계정 연결·해제, 가져오기·캐시, 기본 글꼴, 외부 이미지, 자동 회신, 자동 참조·숨은 참조, 보내기 취소, 차단·신뢰 발신자.','Liên kết/bỏ liên kết, nhập/bộ nhớ đệm, kiểu chữ, hình ảnh ngoài, trả lời tự động, Cc/Bcc, hoàn tác gửi, chặn/tin cậy người gửi.'));
+  pending(p,sl('Link/unlink provider accounts, PST/multipart import, encrypted offline storage, default text style, external images, auto-reply, automatic Cc/Bcc, undo send, blocked/trusted senders.','외부 계정 연결·해제, 가져오기·캐시, 기본 글꼴, 외부 이미지, 자동 회신, 자동 참조·숨은 참조, 보내기 취소, 차단·신뢰 발신자.','Liên kết/bỏ liên kết, nhập/bộ nhớ đệm, kiểu chữ, hình ảnh ngoài, trả lời tự động, Cc/Bcc, hoàn tác gửi, chặn/tin cậy người gửi.'));
  }
  function managerPanel(parent,label){parent.querySelector('.ds-manager')?.remove();const x=settingsNode('section',undefined,'ds-manager');const h=settingsNode('div',undefined,'ds-manager-head');h.append(settingsNode('h3',label),sb(sl('Close','닫기','Đóng'),()=>x.remove()));x.append(h);parent.append(x);x.scrollIntoView({block:'nearest'});return x}
  async function personalSettings(parent,path,kind,label,seq,p){const out=managerPanel(parent,label),url=path+'/personal/'+kind;const nameLabel=sl('Name','이름','Tên');let entries=[];
