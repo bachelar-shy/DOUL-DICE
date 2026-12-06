@@ -1,5 +1,6 @@
 // Project-local declared revision register. No file access, issuance or contract approval.
 import {withPgTransaction} from '../postgres-workspace.mjs';
+import {accessV6,validateTemplateReview} from './configuration.mjs';
 import {accessV4,uuid,actorId,ver,hex,str,exact,digest,invalidate,bad,missing,conflict,fail,one,page,readLimit,writeConflict} from './v4-common.mjs';
 const dCols='id,project_id,phase_id,code,title,discipline,registered_by,registered_at';
 const rCols='id,project_id,deliverable_id,revision_no,revision_label,declared_sha256,note,registered_by,registered_at';
@@ -75,15 +76,18 @@ export function createExecutionDeliverables(pool){
    })
   },
   review:async(actor,project,id,rid,raw,operation)=>{
-   exact(raw,['expected_decision_no','outcome','checklist','note']);
+   const templated=raw!==null&&typeof raw==='object'&&Object.hasOwn(raw,'template_version_id');
+   exact(raw,['expected_decision_no','outcome','checklist','note',...(templated?['template_version_id']:[])]);
    if(!['pass','rework','reject'].includes(raw.outcome))throw bad();
-   const d=uuid(id),v=uuid(rid),input={expected_decision_no:ver(raw.expected_decision_no,0),outcome:raw.outcome,checklist:checkItems(raw.checklist,raw.outcome),note:str(raw.note,500)},op=uuid(operation);
+   const d=uuid(id),v=uuid(rid),input={expected_decision_no:ver(raw.expected_decision_no,0),outcome:raw.outcome,checklist:checkItems(raw.checklist,raw.outcome),note:str(raw.note,500),...(templated?{template_version_id:uuid(raw.template_version_id)}:{})},op=uuid(operation);
    return write(async c=>{
-    const p=await accessV4(c,actor,project,{write:true,manager:true});await deliverable(c,p.id,d);await revision(c,p.id,d,v);
+    const p=templated?await accessV6(c,actor,project,true):await accessV4(c,actor,project,{write:true,manager:true});const doc=await deliverable(c,p.id,d);await revision(c,p.id,d,v);
     const current=await latestRevision(c,p.id,d);if(current.id!==v)throw conflict();
     const fp=digest({project:p.id,deliverable:d,revision:v,input}),old=await replay(c,'deliverable_reviews','reviewer_id',actor,op,p.id,fp);if(old)return qDto(old);
     const q=await latestReview(c,p.id,v);if(Number(q?.decision_no??0)!==input.expected_decision_no)throw conflict();
+    if(templated)await validateTemplateReview(c,p.id,input.template_version_id,input.checklist,doc.discipline);
     const r=await one(c,'INSERT INTO dice_project_execution.deliverable_reviews(project_id,deliverable_id,revision_id,decision_no,outcome,checklist,note,reviewer_id,operation_id,request_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING '+qCols,[p.id,d,v,input.expected_decision_no+1,input.outcome,JSON.stringify(input.checklist),input.note,actor,op,fp]);
+    if(templated)await c.query('INSERT INTO dice_project_execution.qa_review_template_refs(project_id,deliverable_id,revision_id,review_id,template_version_id) VALUES($1,$2,$3,$4,$5)',[p.id,d,v,r.id,input.template_version_id]);
     await invalidate(c,p.id);return qDto(r)
    })
   },

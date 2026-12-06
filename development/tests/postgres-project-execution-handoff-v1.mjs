@@ -14,6 +14,8 @@ import {createExecutionDeliverables} from '../services/project-execution/deliver
 import {createExecutionIssues} from '../services/project-execution/issues.mjs';
 import {checkExecutionK3} from './project-execution-k3-check.mjs';
 import {checkExecutionK4} from './project-execution-k4-check.mjs';
+import {checkExecutionConfiguration} from './project-execution-configuration-check.mjs';
+import {createExecutionConfiguration} from '../services/project-execution/configuration.mjs';
 import {createExecutionPeople} from '../services/project-execution/people.mjs';
 import {createExecutionFileRefs} from '../services/project-execution/file-refs.mjs';
 
@@ -69,8 +71,9 @@ export async function checkExecutionHandoffs({pool,runtimePool,registry,nativeTa
  assert.equal((await base.get(actor,mailProject,confirmed.version)).snapshot.project_id,mailProject);
  assert.equal((await l.list(actor,mailProject,node.id)).items[0].id,link.id);
  const k4=await checkExecutionK4({pool,runtimePool,schema,manager:actor,member,outsider,admin:nonmemberAdmin,disabled,P,Q,phase:pPhase.id,otherPhase:qPhase.id,k3});
+ const config=await checkExecutionConfiguration({pool,runtimePool,schema,manager:actor,member,outsider,admin:nonmemberAdmin,P,Q,k3});
  assert.equal((await base.get(actor,mailProject,confirmed.version)).snapshot.project_id,mailProject);
- return {project:P,member,outsider,packet:k3.packet.id,manifestHash:k3.packet.manifest_hash,issue:k3.issue.id,deliverable:k3.deliverable.id,workRecord:k4.record.id,fileRevision:k4.source.revision,fileRef:k4.source.refId,range:k4.range};
+ return {project:P,member,outsider,packet:k3.packet.id,manifestHash:k3.packet.manifest_hash,issue:k3.issue.id,deliverable:k3.deliverable.id,workRecord:k4.record.id,fileRevision:k4.source.revision,fileRef:k4.source.refId,range:k4.range,profileRevision:2,templateVersion:config.template.id,templateReview:config.review.id};
 }
 export async function checkRestoredK3(runtimePool,fixture){
  const d=createExecutionDeliverables(runtimePool),i=createExecutionIssues(runtimePool);
@@ -90,6 +93,12 @@ export async function checkRestoredK3(runtimePool,fixture){
  await assert.rejects(people.list(fixture.outsider,fixture.project,fixture.range),{status:403});
  await assert.rejects(runtimePool.query('DELETE FROM dice_project_execution.work_versions'),{code:'42501'});
  console.log('PASS KX03 restored approved work history and retained but inaccessible native file ref; restricted role');
+ const configuration=createExecutionConfiguration(runtimePool);
+ assert.equal((await configuration.profile(fixture.member,fixture.project)).profile.revision,fixture.profileRevision);
+ assert.equal((await configuration.reviewTemplate(fixture.member,fixture.project,fixture.templateReview)).template_version.id,fixture.templateVersion);
+ await assert.rejects(configuration.profile(fixture.outsider,fixture.project),{status:403});
+ await assert.rejects(runtimePool.query('DELETE FROM dice_project_execution.qa_template_versions'),{code:'42501'});
+ console.log('PASS KX04 restored profile and original QA template version, immutable reference and scoped ACL');
 }
 
 async function run(){

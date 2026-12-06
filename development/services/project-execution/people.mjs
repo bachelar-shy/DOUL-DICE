@@ -7,7 +7,7 @@ const dto=(r,v)=>({id:r.id,project_id:r.project_id,phase_id:r.phase_id,person_id
 const positive=v=>{if(!Number.isInteger(v)||v<1||v>1440)throw bad();return v};
 async function access(c,actor,project,write=false){
  const p=await accessV4(c,actor,project,{write});
- if((await c.query('SELECT version FROM dice_project_execution.schema_version ORDER BY version')).rows.map(x=>Number(x.version)).join(',')!=='1,2,3,4,5')throw fail(503,'People and time unavailable');
+ if(!['1,2,3,4,5','1,2,3,4,5,6'].includes((await c.query('SELECT version FROM dice_project_execution.schema_version ORDER BY version')).rows.map(x=>Number(x.version)).join(',')))throw fail(503,'People and time unavailable');
  return p
 }
 async function active(c,p,id){if(!await one(c,'SELECT 1 FROM dice_tasks.project_members m JOIN public.employee_profiles e ON e.user_id=m.user_id WHERE m.project_id=$1 AND m.user_id=$2 AND e.enabled=1',[p,id]))throw missing()}

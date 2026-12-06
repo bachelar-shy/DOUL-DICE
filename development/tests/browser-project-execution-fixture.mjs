@@ -84,6 +84,13 @@ export async function checkExecutionBrowser({pool,manager,member,outsider,P,Q,ph
   await dlg.getByLabel('Name',{exact:true}).fill('Browser plan phase');
   await dlg.getByRole('button',{name:'Save',exact:true}).click();await page.getByText('Browser plan phase',{exact:true}).waitFor();
   await capture(page,'en-plan-light-1280x800');
+  await page.getByRole('row').filter({hasText:'Browser plan phase'}).getByRole('button',{name:'Edit',exact:true}).click();
+  await dlg.getByLabel('Forecast finish',{exact:true}).fill('2027-01-12');await dlg.getByLabel('Reason',{exact:true}).fill('Browser date revision');await dlg.getByRole('button',{name:'Save',exact:true}).click();await page.getByRole('row').filter({hasText:'Browser plan phase'}).getByText('2027-01-12',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Add plan item',exact:true}).click();await dlg.getByLabel('Phase',{exact:true}).selectOption({label:'Browser plan phase'});await dlg.getByLabel('Type',{exact:true}).selectOption('milestone');await dlg.getByLabel('Name',{exact:true}).fill('Browser milestone');await dlg.getByLabel('Forecast finish',{exact:true}).fill('2027-01-12');await dlg.getByRole('button',{name:'Save',exact:true}).click();await page.getByRole('row').filter({hasText:'Browser milestone'}).getByText('2027-01-12',{exact:true}).waitFor();
+  await page.getByRole('row').filter({hasText:'Browser milestone'}).getByRole('button',{name:'Edit',exact:true}).click();await dlg.getByLabel('Forecast finish',{exact:true}).fill('2027-01-13');await dlg.getByLabel('Reason',{exact:true}).fill('Fixture forecast change');await dlg.getByRole('button',{name:'Save',exact:true}).click();await page.getByRole('row').filter({hasText:'Browser milestone'}).getByText('2027-01-13',{exact:true}).waitFor();
+  await capture(page,'en-plan-edit-light-1280x800');
+  await page.getByRole('button',{name:'Profile',exact:true}).click();await page.getByRole('button',{name:'Edit profile',exact:true}).click();await dlg.getByLabel('Project type',{exact:true}).fill('Browser factory profile');await dlg.getByLabel('Location',{exact:true}).fill('Synthetic project location');await dlg.getByLabel('Service scope',{exact:true}).fill('Design coordination');await dlg.getByLabel('Reason',{exact:true}).fill('Fixture profile');await dlg.getByRole('button',{name:'Save',exact:true}).click();await page.getByText('Browser factory profile',{exact:true}).waitFor();
+  await capture(page,'en-profile-light-1280x800');
   await page.getByRole('button',{name:'Deliverables',exact:true}).click();
   await page.getByRole('button',{name:'Register deliverable',exact:true}).click();
   await dlg.getByLabel('Code',{exact:true}).fill('BROWSER-001');await dlg.getByLabel('Name',{exact:true}).fill('Browser drawing register');await dlg.getByLabel('Discipline',{exact:true}).fill('Architecture');
@@ -93,6 +100,10 @@ export async function checkExecutionBrowser({pool,manager,member,outsider,P,Q,ph
   await dlg.getByLabel('Revision',{exact:true}).fill('P01');await dlg.getByLabel('Note',{exact:true}).fill('Fixture metadata only');
   await dlg.getByRole('button',{name:'Save',exact:true}).click();await doc.getByText('P01',{exact:true}).waitFor();
   await capture(page,'en-deliverables-light-1280x800');
+  await page.getByRole('button',{name:'Create checklist',exact:true}).click();await dlg.getByLabel('Name',{exact:true}).fill('Browser QA checklist');await dlg.getByLabel('Discipline',{exact:true}).fill('Architecture');await dlg.getByLabel('Code',{exact:true}).fill('UI-01');await dlg.getByLabel('Check item',{exact:true}).fill('Drawing index');await dlg.getByLabel('Reason',{exact:true}).fill('Fixture checklist');await dlg.getByRole('button',{name:'Save',exact:true}).click();
+  await page.getByRole('row').filter({hasText:'Browser QA checklist'}).getByRole('button',{name:'Edit checklist',exact:true}).click();await dlg.getByRole('button',{name:'Add check item',exact:true}).click();await dlg.getByLabel('Code',{exact:true}).nth(1).fill('UI-02');await dlg.getByLabel('Check item',{exact:true}).nth(1).fill('Coordination');await dlg.getByLabel('Required',{exact:true}).nth(1).uncheck();await dlg.getByLabel('Reason',{exact:true}).fill('Fixture checklist revision');await dlg.getByRole('button',{name:'Save',exact:true}).click();await page.getByRole('row').filter({hasText:'Browser QA checklist'}).getByText('2',{exact:true}).waitFor();
+  await doc.getByRole('button',{name:'Record internal review',exact:true}).click();await dlg.getByLabel('Checklist template',{exact:true}).selectOption({label:'Browser QA checklist · Version 2'});await dlg.getByLabel('Result',{exact:true}).nth(0).selectOption('pass');await dlg.getByLabel('Result',{exact:true}).nth(1).selectOption('not_applicable');await dlg.getByLabel('Note',{exact:true}).nth(1).fill('Fixture exception');await dlg.getByLabel('Note',{exact:true}).nth(2).fill('Internal record only');await capture(page,'en-qa-review-light-1280x800');await dlg.getByRole('button',{name:'Save',exact:true}).click();await doc.getByText('Passed',{exact:true}).waitFor();
+  await capture(page,'en-qa-template-light-1280x800');
   await doc.getByRole('button',{name:'Source evidence',exact:true}).click();
   await dlg.getByText('No records',{exact:true}).waitFor();
   assert.ok(await dlg.getByText('Internal records only; external release unavailable.',{exact:true}).isVisible());
@@ -115,5 +126,6 @@ export async function checkExecutionBrowser({pool,manager,member,outsider,P,Q,ph
  });
  const people=createExecutionPeople(pool),records=await people.list(member,P,{startDate:'2026-12-09',endDateExclusive:'2026-12-10'});
  assert.equal(records.items.length,1);assert.equal(records.items[0].state,'approved');assert.equal(records.items[0].minutes,120);
- console.log('PASS K26 real Chrome fixture, KR/EN/VI project workspace, light/dark common tokens and mobile overflow, self-entry/submit/approve, phase/deliverable/revision/issue registration and native ACL')
+ console.log('PASS K26 real Chrome fixture, KR/EN/VI project workspace, light/dark common tokens and mobile overflow, self-entry/submit/approve, phase/deliverable/revision/issue registration and native ACL');
+ console.log('PASS K29 Chrome actual profile, phase and milestone edit, reusable checklist creation/version and internal review')
 }

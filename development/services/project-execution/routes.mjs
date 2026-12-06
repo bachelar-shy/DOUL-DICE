@@ -8,9 +8,11 @@ import {createExecutionDeliverables,executionDeliverableRoute} from './deliverab
 import {createExecutionIssues,executionIssueRoute} from './issues.mjs';
 import {createExecutionPeople,executionPeopleRoute} from './people.mjs';
 import {createExecutionFileRefs,executionFileRefRoute} from './file-refs.mjs';
+import {createExecutionConfiguration,executionConfigurationRoute} from './configuration.mjs';
 import {actorId,missing,uuid,bad} from './v3-common.mjs';
 export function createExecutionRoutes(pool){
  const routes=[
+  [/^(profile|qa-templates|qa-template-versions|qa-review-templates)(?:\/|$)/,executionConfigurationRoute,createExecutionConfiguration(pool)],
   [/^phases(?:\/|$)/,executionPhaseRoute,createExecutionPhases(pool)],
   [/^plan-nodes\/[^/]+\/tasks(?:\/|$)/,executionTaskLinkRoute,createExecutionTaskLinks(pool)],
   [/^(plan-nodes|milestones)(?:\/|$)/,executionPlanRoute,createExecutionPlan(pool)],

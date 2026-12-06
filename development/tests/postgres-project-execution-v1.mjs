@@ -14,6 +14,7 @@ import {createPostgresTasks} from '../services/tasks/postgres-tasks.mjs';
 import {checkExecutionK3} from './project-execution-k3-check.mjs';
 import {checkExecutionK4} from './project-execution-k4-check.mjs';
 import {checkExecutionBrowser} from './browser-project-execution-fixture.mjs';
+import {checkExecutionConfiguration} from './project-execution-configuration-check.mjs';
 const run=promisify(execFile),{Pool}=createRequire(import.meta.url)('pg');
 const name='dice-execution-qa-'+randomBytes(6).toString('hex');
 const password=randomBytes(24).toString('hex'),runtimePassword=randomBytes(24).toString('hex');
@@ -263,6 +264,7 @@ try{
  // Fixture-only existing native ACL/attachment capabilities; no production grant changes.
  await q('GRANT SELECT ON public.rooms,public.members,public.member_epochs,public.messages,public.message_edits,public.message_visibility,public.message_recalls,public.group_policies,public.message_attachments,public.attachment_parts,public.attachment_inventory TO dice_runtime; GRANT UPDATE(id) ON public.rooms TO dice_runtime; GRANT UPDATE(user_id) ON public.members TO dice_runtime; GRANT UPDATE(epoch) ON public.member_epochs TO dice_runtime');
  const k4=await checkExecutionK4({pool,runtimePool,schema,manager,member,outsider,admin,disabled,P,Q,phase:first.id,otherPhase:third.id,k3});
+ const k6=await checkExecutionConfiguration({pool,runtimePool,schema,manager,member,admin,outsider,P,Q,k3});
  await checkExecutionBrowser({pool:runtimePool,manager,member,outsider,P,Q,phase:first.id});
  assert.equal((await baselines.get(member,P,1)).version,1);
  const current=await registry.get(creator,P);
@@ -272,6 +274,8 @@ try{
  await rejects(service.update(manager,P,first.id,{...edit,expected_revision:2},op()),403);
  // A replay must reauthorize and fail after archive or member revocation.
  await rejects(service.create(manager,P,initial,createId),403);
+ assert.equal((await k6.configuration.profile(member,P)).profile.revision,2);
+ await rejects(k6.configuration.saveProfile(manager,P,k6.body,k6.key),403);
  assert.equal((await plan.list(member,P)).items.length,6);
  assert.equal((await baselines.get(member,P,1)).version,1);
  assert.deepEqual(await links.list(member,P,pkg.id),{items:[],next_cursor:null});
@@ -296,7 +300,8 @@ try{
  await rejects(baselines.confirm(manager,P,confirmInput,baselineOp),403);await rejects(links.change(manager,P,pkg.id,priv,linkInput,linkOp),403);
  await rejects(k3.d.list(manager,P),403);await rejects(k3.issues.list(manager,P),403);await rejects(k3.d.getPacket(manager,P,k3.packet.id),403);
  await rejects(k4.people.list(manager,P,k4.range),403);await rejects(k4.files.list(manager,P,k4.source.revision),403);
- console.log('K execution fixture: 26 grouped scenarios passed (synthetic PostgreSQL only).');
+ await rejects(k6.configuration.profile(manager,P),403);await rejects(k6.configuration.templateVersion(manager,P,k6.template.id),403);
+ console.log('K execution fixture: 29 grouped scenarios passed (synthetic PostgreSQL and browser only).');
 }finally{
  if(runtimePool)await runtimePool.end();
  if(pool)await pool.end();

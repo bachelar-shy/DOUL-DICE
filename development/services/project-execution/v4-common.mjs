@@ -9,7 +9,7 @@ export async function accessV4(c,actor,project,{write=false,manager=false}={}){
  const {rows:[r]}=await c.query("SELECT to_regclass('dice_project_execution.schema_version') IS NOT NULL AS ready");
  if(!r?.ready)throw unavailable();
  const v=(await c.query('SELECT version FROM dice_project_execution.schema_version ORDER BY version')).rows.map(x=>Number(x.version)).join(',');
- if(!['1,2,3,4','1,2,3,4,5'].includes(v))throw unavailable();
+ if(!['1,2,3,4','1,2,3,4,5','1,2,3,4,5,6'].includes(v))throw unavailable();
  return p
 }
 export const one=async(c,s,args=[])=> (await c.query(s,args)).rows[0];
