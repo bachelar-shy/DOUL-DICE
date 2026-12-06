@@ -1,5 +1,5 @@
 // DICE-native Tasks; pilot API and legacy isolated fixture are mutually exclusive.
-let taskQueryTimer=null,nativeDraftEnabled=false,nativeTasksEnabled=false,tasksPreviewEnabled=false,taskView=null,taskSelected=null,taskFilter='all',taskSource=[],taskProposal=null,taskDraftId=null,taskBusy=false,taskEpoch=0,taskDeferred=false,taskSyncTimer=null;
+let taskQueryTimer=null,nativeDraftEnabled=false,nativeTasksEnabled=false,tasksPreviewEnabled=false,taskView=null,taskSelected=null,taskFilter='all',taskSource=[],taskProposal=null,taskDraftId=null,taskBusy=false,taskEpoch=0,taskDeferred=false,taskSyncTimer=null,taskPresentation='list';
 const taskLabel=s=>t(({active:'Active',overdue:'Overdue',hold:'On hold',done:'Completed tasks',late_done:'Completed tasks',soon:'Due soon'})[s]||s);
 const taskAssignmentLabel=state=>t(({pending:'Pending acceptance',accepted:'Accepted',proposed:'Deadline proposed',cancelled:'Cancelled task request',declined:'Declined task request'})[state]||state);
 const taskDate=value=>value?new Intl.DateTimeFormat(uiLanguage(),{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date(value)):'—';
@@ -28,12 +28,45 @@ function refreshTaskQuery({debounce=false}={}){
  taskActivePage=taskArchivePage=taskDeletedPage=1;clearTimeout(taskQueryTimer);
  if(debounce)taskQueryTimer=setTimeout(()=>void loadTaskView(),250);else void loadTaskView()
 }
+function taskBoardColumn(row){return row.status==='done'?'done':row.status==='hold'?'hold':row.display_status==='overdue'?'overdue':'active'}
+function taskBoardMoveAction(row,target,rendering=false){
+ if(!row||!taskView||(!rendering&&(taskBusy||taskEditing()))||row.user!==taskView.me.id||!row.revision||row.deleted_at||row.project_archived||row.source_restricted||row.summary_only||target===taskBoardColumn(row))return null;
+ const assignment=taskView.assignments?.[row.id];
+ if(!row.requester_check&&['cancelled','declined'].includes(assignment?.state))return null;
+ const canComplete=row.requester_check||!assignment||row.status==='done'||(assignment.assignee===taskView.me.id?assignment.state==='accepted':assignment.action_status==='done');
+ if(target==='hold'&&row.status!=='done')return 'hold';
+ if(target==='done'&&canComplete&&row.status!=='done')return 'done';
+ if(target==='active'&&row.status==='done'&&canComplete)return 'reopen';
+ if(target==='active'&&row.status==='hold')return 'resume';
+ if(target==='active'&&row.display_status==='overdue'&&!assignment&&row.task_type!=='followup')return 'extend';
+ return null
+}
+function moveTaskBoard(row,target){
+ const action=taskBoardMoveAction(row,target);if(!action)return;
+ if(['hold','done','extend'].includes(action)){openTaskLifecycle(row,action);return}
+ const label=action==='resume'?'Resume task':'Reopen task';taskDialog(label,[],async()=>{await taskMutate(action,taskEditData(row))},{label,note:row.title})
+}
 function renderTaskView(){
  if(!taskView)return;
  const filters=$('tasks-filters');filters.replaceChildren();for(const [key,label] of [['all','My tasks'],['assigned-to','Assigned to me'],['assigned-by','Assigned by me'],['today','Today'],['upcoming','Upcoming'],['calendar','Calendar'],['completed','Completed tasks'],['deleted','Deleted tasks']])taskFilterButton(label,key,filters);
  const projects=$('tasks-projects'),projectTitle=textNode('h3','task-project-heading',t('Projects'));if(nativeTasksEnabled&&window.dicePhase2Capabilities?.projects&&window.diceOpenProjectRegistration){const b=document.createElement('button');b.type='button';b.className='task-project-add';const label=window.diceProjectRegistrationLabel();b.setAttribute('aria-label',label);b.title=label;b.append(icon('plus-circle'));b.onclick=window.diceOpenProjectRegistration;projectTitle.append(b)}projects.replaceChildren(projectTitle);renderTaskProjects(projects);renderTaskSavedControls(filters);
- const list=$('tasks-list');list.replaceChildren();renderTaskListTools();const rows=taskRows();renderTaskCalendar(rows);if(!rows.length)list.append(textNode('p','note',t('No tasks')));
- for(const row of rows){const b=document.createElement('button');b.type='button';b.className='task-row'+(taskCompact?' task-compact':'');b.dataset.taskId=row.id;b.setAttribute('aria-pressed',String(taskSelected===row.id));const content=document.createElement('div');content.append(textNode('strong','',row.source_restricted?t(row.title):row.title),textNode('span','note',`${row.category_name} · ${row.user_name}`),textNode('span',row.display_status==='overdue'?'task-overdue note':'note',taskDate(row.due)+' · '+taskLabel(row.display_status)));b.append(icon(row.status==='done'?'select':'clock'),content);b.onclick=()=>{taskSelected=row.id;renderTaskView()};list.append(b)}
+ const list=$('tasks-list'),focusedTask=document.activeElement?.closest('.task-row')?.dataset.taskId,scrollTop=list.scrollTop;list.replaceChildren();renderTaskListTools();const rows=taskRows();renderTaskCalendar(rows);const board=taskPresentation==='board'&&taskFilter!=='calendar',groups=new Map();
+ list.dataset.presentation=board?'board':'list';
+ let draggedTask=null;
+ const clearDrag=()=>{draggedTask=null;for(const {section} of groups.values())delete section.dataset.dropAllowed};
+ const currentTask=()=>draggedTask&&taskRows().find(r=>r.id===draggedTask.id&&r.revision===draggedTask.revision);
+ if(board){for(const [key,label] of [['overdue','Overdue'],['active','Active'],['hold','On hold'],['done','Completed tasks']]){const section=document.createElement('section');section.className='task-board-column';section.dataset.status=key;const heading=textNode('h3','task-board-heading',t(label));section.append(heading);groups.set(key,{section,heading,count:0,label});list.append(section);
+ section.addEventListener('dragover',e=>{if(taskBoardMoveAction(currentTask(),key)){e.preventDefault();e.dataTransfer.dropEffect='move';section.dataset.dropAllowed='true'}});
+ section.addEventListener('dragleave',e=>{if(!section.contains(e.relatedTarget))delete section.dataset.dropAllowed});
+ section.addEventListener('drop',e=>{const row=currentTask(),action=taskBoardMoveAction(row,key);clearDrag();if(!action)return;e.preventDefault();moveTaskBoard(row,key)})}}
+ if(!board&&!rows.length)list.append(textNode('p','note',t('No tasks')));
+ for(const row of rows){const b=document.createElement('button');b.type='button';b.className='task-row'+(taskCompact?' task-compact':'');b.dataset.taskId=row.id;b.setAttribute('aria-pressed',String(taskSelected===row.id));const content=document.createElement('div');content.append(textNode('strong','',row.source_restricted?t(row.title):row.title),textNode('span','note',`${row.category_name} · ${row.user_name}`),textNode('span',row.display_status==='overdue'?'task-overdue note':'note',taskDate(row.due)+' · '+taskLabel(row.display_status)));if(!row.source_restricted&&!row.summary_only&&row.user===taskView.me.id&&row.subtasks?.length){const done=row.subtasks.filter(s=>s.done).length,total=row.subtasks.length,p=textNode('span','task-subtask-progress',done+'/'+total+' '+t('Subtasks')),meter=document.createElement('progress');meter.max=total;meter.value=done;meter.setAttribute('aria-label',t('Subtasks')+' '+done+'/'+total);p.prepend(meter);content.append(p)}
+ b.append(icon(row.status==='done'?'select':'clock'),content);b.onclick=()=>{taskSelected=row.id;renderTaskView()};
+ if(board){const key=taskBoardColumn(row),g=groups.get(key),targets=['active','hold','done'].filter(k=>taskBoardMoveAction(row,k,true));
+ if(targets.length){b.draggable=true;b.addEventListener('dragstart',e=>{if(!targets.some(k=>taskBoardMoveAction(row,k))){e.preventDefault();return}draggedTask={id:row.id,revision:row.revision};e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',row.id)});b.addEventListener('dragend',clearDrag)}
+ g.section.append(b);g.count++}else list.append(b)}
+ if(board)for(const g of groups.values()){g.heading.textContent=t(g.label)+' ('+g.count+')';if(!g.count)g.section.append(textNode('p','note',t('No tasks')))}
+ list.scrollTop=scrollTop;if(focusedTask)[...list.querySelectorAll('.task-row')].find(b=>b.dataset.taskId===focusedTask)?.focus({preventScroll:true});
  const selected=rows.find(x=>x.id===taskSelected);renderTaskDetail(selected);renderTaskPaging();renderTaskSourceCards();
 }
 function renderTaskDetail(row){

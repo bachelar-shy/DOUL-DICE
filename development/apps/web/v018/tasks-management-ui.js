@@ -35,7 +35,7 @@ function openTaskLifecycle(row,action){
  if(action==='recheck')fields.push(taskField('Result',{name:'outcome',value:'waiting',options:[['waiting','Waiting'],['delayed','Delayed']]}));
  if(action==='extend'||action==='hold'||(action==='done'&&row.task_type!=='followup'))fields.push(taskField('Reason',{name:'reason',value:taskReasonValues[0],options:taskReasonValues.map((v,i)=>[v,taskReasonLabels[i]])}));
  fields.push(taskField('Note',{name:'note',type:'textarea',maxLength:500}));
- taskDialog(title,fields,async values=>{if(values.reason===taskReasonValues[5]&&!values.note?.trim())throw Error('Reason');const d={...taskEditData(row),...values};if(values.custom)d.preset='custom';await taskMutate(action,d)});
+ taskDialog(title,fields,async values=>{if(values.reason===taskReasonValues[5]&&!values.note?.trim())throw Error('Reason');const d={...taskEditData(row),...values};if(values.custom)d.preset='custom';await taskMutate(action,d)},{note:row.title});
 }
 function openTaskDelete(row){
  taskDialog('Confirm task deletion',[taskField('Delete reason',{name:'note',type:'textarea',required:true,maxLength:500})],async ({note})=>{
@@ -136,6 +136,10 @@ function renderTaskListTools(){
  sort.querySelector('select').onchange=e=>{taskSort=e.target.value;refreshTaskQuery()};
  const compact=taskField('Compact',{name:'task-compact',type:'checkbox',value:taskCompact});compact.querySelector('input').onchange=e=>{taskCompact=e.target.checked;renderTaskView()};
  tools.append(kind,sort,compact);
+ const labels=({ko:{list:'목록',board:'보드'},vi:{list:'Danh sách',board:'Bảng'},en:{list:'List',board:'Board'}})[uiLanguage()]??{list:'List',board:'Board'};
+ const views=document.createElement('div');views.className='task-view-switch';views.setAttribute('role','group');views.setAttribute('aria-label',uiLanguage()==='ko'?'보기 방식':uiLanguage()==='vi'?'Kiểu xem':'Task view');
+ for(const key of ['list','board']){const b=textNode('button','subtle-button',labels[key]);b.type='button';b.setAttribute('aria-pressed',String((taskFilter==='calendar'?'list':taskPresentation)===key));b.disabled=taskFilter==='calendar';b.onclick=()=>{taskPresentation=key;renderTaskView();views.isConnected||[...$('tasks-list-tools').querySelectorAll('.task-view-switch button')].find(x=>x.getAttribute('aria-pressed')==='true')?.focus({preventScroll:true})};views.append(b)}
+ tools.append(views);
  if(['all','today','upcoming','calendar'].includes(taskFilter))tools.append(taskButton('Save filter',()=>taskDialog('Save filter',[taskField('Filter name',{name:'name',required:true,maxLength:60})],async ({name})=>{await taskMutate('filter_save',{name,mode:taskFilter,kind:taskKindFilter,sort:taskSort,compact:taskCompact,query:$('tasks-search').value.trim().slice(0,100)})})));
 }
 function renderTaskCalendar(rows){

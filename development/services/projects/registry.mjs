@@ -47,7 +47,7 @@ export async function listMemberProjects(c,actor){
  return rows.map(projectDto)
 }
 // The same atomic creator is used by both direct creation and approved requests.
-async function createCanonicalProject(c,actor,code,name,members){
+export async function createCanonicalProject(c,actor,code,name,members){
  admin(await account(c,actor));
  const ids=[...new Set([actor,...members])].sort();for(const id of ids)await account(c,id);
  const {rows:[p]}=await c.query('INSERT INTO dice_tasks.projects(code,name,created_by) VALUES($1,$2,$3) ON CONFLICT(code) DO NOTHING RETURNING *',[code,name,actor]);if(!p)throw conflict();

@@ -1,5 +1,6 @@
 // Admin UI localization; same preference key as the messenger. User data stays literal.
 const adminTranslations=Object.freeze({
+ ...{"Review a contract":["\uacc4\uc57d\uc11c \uac80\ud1a0","Xem x\u00e9t h\u1ee3p \u0111\u1ed3ng"],"Create the project, then review its contract with finance permission.":["\ud504\ub85c\uc81d\ud2b8 \ub4f1\ub85d \ud6c4 \uc7ac\ubb34 \uad8c\ud55c\uc744 \ud1b5\ud574 \uacc4\uc57d\uc11c\ub97c \uac80\ud1a0\ud569\ub2c8\ub2e4.","T\u1ea1o d\u1ef1 \u00e1n, sau \u0111\u00f3 xem x\u00e9t h\u1ee3p \u0111\u1ed3ng khi c\u00f3 quy\u1ec1n t\u00e0i ch\u00ednh."],"Select a template during registration.":["\ub4f1\ub85d \ub2e8\uacc4\uc5d0\uc11c \ud15c\ud50c\ub9bf\uc744 \uc120\ud0dd\ud569\ub2c8\ub2e4.","Ch\u1ecdn m\u1eabu khi \u0111\u0103ng k\u00fd."],"Project color":["\ud504\ub85c\uc81d\ud2b8 \uc0c9\uc0c1","M\u00e0u d\u1ef1 \u00e1n"],"Start date":["\ucc29\uc218\uc77c","Ng\u00e0y b\u1eaft \u0111\u1ea7u"],"Project category":["\ud504\ub85c\uc81d\ud2b8 \ubd84\ub958","Ph\u00e2n lo\u1ea1i d\u1ef1 \u00e1n"],"Billable":["\uccad\uad6c \uac00\ub2a5","C\u00f3 th\u1ec3 t\u00ednh ph\u00ed"],"Client contact":["\ubc1c\uc8fc\ucc98 \ub2f4\ub2f9\uc790","Li\u00ean h\u1ec7 kh\u00e1ch h\u00e0ng"],"Client":["\ubc1c\uc8fc\ucc98","Kh\u00e1ch h\u00e0ng"],"Project template":["\ud504\ub85c\uc81d\ud2b8 \ud15c\ud50c\ub9bf","M\u1eabu d\u1ef1 \u00e1n"],"Unspecified":["\ubbf8\uc9c0\uc815","Ch\u01b0a x\u00e1c \u0111\u1ecbnh"],"Non-billable":["\ube44\uccad\uad6c","Kh\u00f4ng t\u00ednh ph\u00ed"],"Blue":["\ud30c\ub780\uc0c9","Xanh lam"],"Green":["\ub179\uc0c9","Xanh l\u00e1"],"Purple":["\ubcf4\ub77c\uc0c9","T\u00edm"],"Orange":["\uc8fc\ud669\uc0c9","Cam"],"Gray":["\ud68c\uc0c9","X\u00e1m"],"Fees and contract import require a separate project finance grant after registration.":["\uc6a9\uc5ed\ube44 \ubc0f \uacc4\uc57d\uc11c \uac00\uc838\uc624\uae30\ub294 \ub4f1\ub85d \ud6c4 \ubcc4\ub3c4\uc758 \ud504\ub85c\uc81d\ud2b8 \uc7ac\ubb34 \uad8c\ud55c\uc774 \ud544\uc694\ud569\ub2c8\ub2e4.","Ph\u00ed v\u00e0 nh\u1eadp h\u1ee3p \u0111\u1ed3ng c\u1ea7n quy\u1ec1n t\u00e0i ch\u00ednh ri\u00eang sau khi \u0111\u0103ng k\u00fd."],"Project intake unavailable":["\ud504\ub85c\uc81d\ud2b8 \ub4f1\ub85d \uc815\ubcf4\ub97c \uc870\ud68c\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4.","Kh\u00f4ng truy c\u1eadp \u0111\u01b0\u1ee3c d\u1eef li\u1ec7u \u0111\u0103ng k\u00fd d\u1ef1 \u00e1n."]},
  ...{"Management access":["\uc7ac\ubb34\u00b7\uc778\ub825 \uc870\ud68c \uad8c\ud55c","Quy\u1ec1n t\u00e0i ch\u00ednh v\u00e0 nh\u00e2n l\u1ef1c"],"Finance access":["\ud504\ub85c\uc81d\ud2b8 \uc7ac\ubb34 \uad8c\ud55c","Quy\u1ec1n t\u00e0i ch\u00ednh d\u1ef1 \u00e1n"],"Workforce access":["\uc804\uc0ac \uc778\ub825 \uc870\ud68c \uad8c\ud55c","Quy\u1ec1n xem nh\u00e2n l\u1ef1c"],"Grant finance access":["\uc7ac\ubb34 \uad8c\ud55c \ubd80\uc5ec","C\u1ea5p quy\u1ec1n t\u00e0i ch\u00ednh"],"Grant workforce access":["\uc778\ub825 \uc870\ud68c \uad8c\ud55c \ubd80\uc5ec","C\u1ea5p quy\u1ec1n xem nh\u00e2n l\u1ef1c"],"Revoke access":["\uad8c\ud55c \ud68c\uc218","Thu h\u1ed3i quy\u1ec1n"],"Grantee":["\uad8c\ud55c \ub300\uc0c1\uc790","Ng\u01b0\u1eddi \u0111\u01b0\u1ee3c c\u1ea5p quy\u1ec1n"],"Planner":["\uc778\ub825 \uacc4\ud68d \ub2f4\ub2f9\uc790","Ng\u01b0\u1eddi l\u1eadp k\u1ebf ho\u1ea1ch"],"Person whose aggregate is visible":["\uacf5\uc218 \uc9d1\uacc4 \uc870\ud68c \ub300\uc0c1","Ng\u01b0\u1eddi c\u00f3 gi\u1edd t\u1ed5ng h\u1ee3p \u0111\u01b0\u1ee3c xem"],"Finance reader":["\uc7ac\ubb34 \uc870\ud68c","\u0110\u1ecdc t\u00e0i ch\u00ednh"],"Finance drafter":["\uc7ac\ubb34 \uae30\ub85d \uc791\uc131","Nh\u1eadp t\u00e0i ch\u00ednh"],"Explicit grant only. Administrators cannot grant themselves access. Workforce grants expose aggregates, not other project identities.":["\uba85\uc2dc\uc801\uc73c\ub85c \ubd80\uc5ec\ub41c \uad8c\ud55c\ub9cc \uc801\uc6a9\ud569\ub2c8\ub2e4. \uad00\ub9ac\uc790\ub294 \uc790\uc2e0\uc5d0\uac8c \uad8c\ud55c\uc744 \ubd80\uc5ec\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4. \uc778\ub825 \uad8c\ud55c\uc740 \uc9d1\uacc4\ub9cc \uc870\ud68c\ud558\uba70 \ud0c0 \ud504\ub85c\uc81d\ud2b8 \uc815\ubcf4\ub294 \uacf5\uac1c\ud558\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4.","Ch\u1ec9 c\u1ea5p quy\u1ec1n r\u00f5 r\u00e0ng. Qu\u1ea3n tr\u1ecb vi\u00ean kh\u00f4ng t\u1ef1 c\u1ea5p quy\u1ec1n. Quy\u1ec1n nh\u00e2n l\u1ef1c ch\u1ec9 xem t\u1ed5ng h\u1ee3p, kh\u00f4ng th\u1ea5y d\u1ef1 \u00e1n kh\u00e1c."],"Delegation history":["\uad8c\ud55c \ubcc0\uacbd \uc774\ub825","L\u1ecbch s\u1eed c\u1ea5p quy\u1ec1n"],"Grant or change":["\ubd80\uc5ec \ub610\ub294 \ubcc0\uacbd","C\u1ea5p ho\u1eb7c \u0111\u1ed5i"],"No grants":["\uad8c\ud55c \ubd80\uc5ec \ub0b4\uc5ed \uc5c6\uc74c","Ch\u01b0a c\u1ea5p quy\u1ec1n"],"Existing grants are not changed automatically.":["\uae30\uc874 \uad8c\ud55c\uc740 \uc790\ub3d9 \ubcc0\uacbd\ud558\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4.","Kh\u00f4ng t\u1ef1 thay \u0111\u1ed5i quy\u1ec1n hi\u1ec7n c\u00f3."]},
 
  ...{"Choose how to create the project":["\ud504\ub85c\uc81d\ud2b8 \uc0dd\uc131 \ubc29\ubc95 \uc120\ud0dd","Ch\u1ecdn c\u00e1ch t\u1ea1o d\u1ef1 \u00e1n"],"Step 1 of 2":["1/2 \ub2e8\uacc4","B\u01b0\u1edbc 1/2"],"Step 2 of 2":["2/2 \ub2e8\uacc4","B\u01b0\u1edbc 2/2"],"Use a template":["\ud15c\ud50c\ub9bf \uc0ac\uc6a9","D\u00f9ng m\u1eabu"],"Select a template after registration.":["\ub4f1\ub85d \ud6c4 \uc218\ud589 \ub2e8\uacc4 \ud15c\ud50c\ub9bf\uc744 \uc120\ud0dd\ud569\ub2c8\ub2e4.","Ch\u1ecdn m\u1eabu giai \u0111o\u1ea1n sau khi \u0111\u0103ng k\u00fd."],"Manually create project":["\uc9c1\uc811 \ud504\ub85c\uc81d\ud2b8 \uc0dd\uc131","T\u1ea1o d\u1ef1 \u00e1n th\u1ee7 c\u00f4ng"],"Create the project and configure phases manually.":["\ud504\ub85c\uc81d\ud2b8\ub97c \ub4f1\ub85d\ud558\uace0 \uc218\ud589 \ub2e8\uacc4\ub97c \uc9c1\uc811 \uc124\uc815\ud569\ub2c8\ub2e4.","\u0110\u0103ng k\u00fd v\u00e0 thi\u1ebft l\u1eadp giai \u0111o\u1ea1n th\u1ee7 c\u00f4ng."],"Contract-based generation is not available yet.":["\uacc4\uc57d\uc11c \uae30\ubc18 \uc790\ub3d9 \uc0dd\uc131\uc740 \uc544\uc9c1 \uc0ac\uc6a9\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4.","Ch\u01b0a h\u1ed7 tr\u1ee3 t\u1ea1o t\u1ef1 \u0111\u1ed9ng t\u1eeb h\u1ee3p \u0111\u1ed3ng."],"Only supported registration fields are shown. Client, category, start date and fee intake require further development.":["\ud604\uc7ac \ub4f1\ub85d \uac00\ub2a5\ud55c \ud56d\ubaa9\ub9cc \ud45c\uc2dc\ud569\ub2c8\ub2e4. \uace0\uac1d\u00b7\ubd84\ub958\u00b7\ucc29\uc218\uc77c\u00b7\uc6a9\uc5ed\ube44 \uc785\ub825\uc740 \ucd94\uac00 \uac1c\ubc1c\uc774 \ud544\uc694\ud569\ub2c8\ub2e4.","Ch\u1ec9 hi\u1ec3n th\u1ecb tr\u01b0\u1eddng \u0111\u00e3 h\u1ed7 tr\u1ee3. Kh\u00e1ch h\u00e0ng, ph\u00e2n lo\u1ea1i, ng\u00e0y b\u1eaft \u0111\u1ea7u v\u00e0 ph\u00ed c\u1ea7n ph\u00e1t tri\u1ec3n th\u00eam."],"Open created project":["\uc0dd\uc131\ub41c \ud504\ub85c\uc81d\ud2b8 \uc5f4\uae30","M\u1edf d\u1ef1 \u00e1n \u0111\u00e3 t\u1ea1o"],"Project created.":["\ud504\ub85c\uc81d\ud2b8\ub97c \uc0dd\uc131\ud588\uc2b5\ub2c8\ub2e4.","\u0110\u00e3 t\u1ea1o d\u1ef1 \u00e1n."],"Create":["\uc0dd\uc131","T\u1ea1o"],"Next":["\ub2e4\uc74c","Ti\u1ebfp theo"],"Back":["\uc774\uc804","Quay l\u1ea1i"]},
@@ -1294,7 +1295,7 @@ function changeLanguage(value,save=false){
 }
 function flushLanguage(){if(pendingLanguage!==null&&!busy&&!document.querySelector('dialog[open]'))changeLanguage(pendingLanguage)}
 const $=id=>document.getElementById(id);
-let registrationEnabled=false,projectManagementEnabled=false;let token='',identity=null,auth=null,mode='fixture',page='',departments=[],busy=false,pageEpoch=0,employeeFilters={query:'',status:'all',department:'all',activity:'all',role:'all'},notice='';
+let registrationEnabled=false,projectManagementEnabled=false,projectIntakeEnabled=false;let token='',identity=null,auth=null,mode='fixture',page='',departments=[],busy=false,pageEpoch=0,employeeFilters={query:'',status:'all',department:'all',activity:'all',role:'all'},notice='';
 const titles={system:'Overview',employees:'Employees & roles',departments:'Departments',sessions:'Sessions',audit:'Audit log',messenger:'Messenger policies',orggroups:'User groups',orgunits:'Units',orgfields:'Field settings',capacity:'Group capacity exceptions',invitations:'Invitations',roles:'Administrator roles',scoped:'Scoped employees',governance:'Security policies',roomrules:'Room message rules',meetings:'Meeting management',resources:'Resources and reports',taskprojects:'Projects'};
 const required={system:'system',employees:'directory',departments:'org',sessions:'sessions',audit:'audit',messenger:'messenger_policy',orggroups:'org_extension',orgunits:'org_extension',orgfields:'org_extension',capacity:'org_group_policy',invitations:'invitations',roles:'role_admin',scoped:'scoped_directory',governance:'governance',roomrules:'governance',meetings:'meeting_admin',resources:'resource_admin',taskprojects:'tasks_admin'};
 const has=cap=>auth?.capabilities.includes(cap);
@@ -1635,7 +1636,7 @@ $('csv-file').onchange=async()=>{
    const pw=make('input');pw.type='password';pw.required=true;pw.minLength=12;pw.maxLength=128;pw.autocomplete='new-password';pw.dataset.importId=r.id;pw.setAttribute('aria-label',tr('Initial password')+' · '+r.id);
    return [r.id,r.name,deptName(r.department_id),r.job_title,pw]
   });
-  $('csv-preview').append(table(['Account ID','Display name','Department','Job title','Initial password'],tableRows));$('csv-submit').disabled=false
+  const summary=make('p',tr('Selected {n} employees',{n:importRows.length}),'note csv-import-summary');summary.setAttribute('role','status');$('csv-preview').append(summary,table(['Account ID','Display name','Department','Job title','Initial password'],tableRows));$('csv-submit').disabled=false
  }catch(e){if(epoch===importEpoch)showError('csv-error',e)}
 };
 $('csv-import-form').onsubmit=async e=>{
@@ -1654,7 +1655,7 @@ function closeDetails(){for(const id of ['employee-detail','department-detail'])
 function setDetailRows(el,values){el.replaceChildren();for(const [key,val] of values){const item=make('div',null,'detail-field');item.append(make('dt',tr(key)),make('dd',String(val??'—')));el.append(item)}}
 function openEmployeeDetails(p,updatedAt,list=[p],trigger=null){
  detailState={list,id:p.id,updatedAt,tab:'basic'};detailTrigger=trigger||document.activeElement;
- paintEmployeeDetail();const dialog=$('employee-detail');if(!dialog.open)dialog.show();$('employee-detail-close').focus();void loadEmployeeRecord()
+ paintEmployeeDetail();const dialog=$('employee-detail');if(!dialog.open)dialog.show();dialog.scrollTop=0;$('employee-detail-close').focus();void loadEmployeeRecord()
 }
 function paintEmployeeDetail(){
  if(!detailState)return;const {list,id,updatedAt,tab}=detailState,index=list.findIndex(x=>x.id===id),p=list[index];if(!p){$('employee-detail').close();return}
@@ -1673,7 +1674,10 @@ function paintEmployeeDetail(){
  const summary=$('employee-detail-summary'),avatar=make('span',Array.from(p.name||p.id)[0]?.toUpperCase(),'employee-avatar'),text=make('div');
  text.append(make('strong',p.name),make('small',p.id),statusBadge(state,statusText[state]));summary.replaceChildren(avatar,text);
  const menu=$('employee-more-actions'),more=$('employee-more'),buttons=employeeActionButtons(p);
- if(detailState.record)buttons.push(btn('Edit employee record',()=>editStaffRecord(detailState.record)));menu.replaceChildren(...buttons);menu.hidden=true;more.hidden=!buttons.length;more.setAttribute('aria-expanded','false');
+ const sameMenuEmployee=menu.dataset.employeeId===p.id,wasOpen=sameMenuEmployee&&!menu.hidden,menuHadFocus=menu.contains(document.activeElement),focusedLabel=menuHadFocus?document.activeElement.textContent:null;
+ if(detailState.record)buttons.push(btn('Edit employee record',()=>editStaffRecord(detailState.record)));
+ menu.replaceChildren(...buttons);menu.dataset.employeeId=p.id;menu.hidden=!wasOpen||!buttons.length;more.hidden=!buttons.length;more.setAttribute('aria-expanded',String(!menu.hidden));
+ if(menuHadFocus&&wasOpen){const replacement=buttons.find(b=>b.textContent===focusedLabel);if(!menu.hidden&&replacement)replacement.focus({preventScroll:true});else if(!more.hidden)more.focus({preventScroll:true});else $('employee-detail-close').focus({preventScroll:true})}
  for(const b of buttons){const invoke=b.onclick;b.onclick=()=>{menu.hidden=true;more.setAttribute('aria-expanded','false');invoke()}}
 
  const tabRows=tab==='job'?values.slice(2,4):tab==='access'?values.slice(4):tab==='custom'?[]:values.slice(0,6);
@@ -1689,10 +1693,19 @@ function paintEmployeeDetail(){
  for(const b of $('employee-detail-tabs').querySelectorAll('button')){b.setAttribute('aria-selected',String(b.dataset.detailTab===tab));b.classList.toggle('active',b.dataset.detailTab===tab);b.tabIndex=b.dataset.detailTab===tab?0:-1}
  $('employee-detail-panel').setAttribute('aria-labelledby','employee-tab-'+tab)
 }
-function stepDetail(n){if(!detailState)return;const i=detailState.list.findIndex(x=>x.id===detailState.id)+n;if(i>=0&&i<detailState.list.length){detailState.id=detailState.list[i].id;detailState.record=null;paintEmployeeDetail();void loadEmployeeRecord()}}
+function stepDetail(n){if(!detailState)return;const i=detailState.list.findIndex(x=>x.id===detailState.id)+n;if(i>=0&&i<detailState.list.length){detailState.id=detailState.list[i].id;detailState.record=null;detailState.recordError='';detailState.recordLoading=false;paintEmployeeDetail();$('employee-detail').scrollTop=0;const control=$(n<0?'employee-prev':'employee-next');if(control.disabled)$(n<0?'employee-next':'employee-prev').focus({preventScroll:true});void loadEmployeeRecord()}}
 $('employee-prev').onclick=()=>stepDetail(-1);$('employee-next').onclick=()=>stepDetail(1);
 for(const b of $('employee-detail-tabs').querySelectorAll('button'))b.onclick=()=>{if(detailState){detailState.tab=b.dataset.detailTab;paintEmployeeDetail()}};
-$('employee-more').onclick=()=>{const menu=$('employee-more-actions');menu.hidden=!menu.hidden;$('employee-more').setAttribute('aria-expanded',String(!menu.hidden));if(!menu.hidden)menu.querySelector('button')?.focus()};
+function closeEmployeeMore({restoreFocus=false}={}){
+ const menu=$('employee-more-actions'),more=$('employee-more');menu.hidden=true;more.setAttribute('aria-expanded','false');if(restoreFocus&&!more.hidden)more.focus({preventScroll:true})
+}
+$('employee-more').onclick=()=>{const menu=$('employee-more-actions');if(!menu.hidden){closeEmployeeMore({restoreFocus:true});return}menu.hidden=false;$('employee-more').setAttribute('aria-expanded','true');menu.querySelector('button')?.focus()};
+$('employee-more-actions').onkeydown=e=>{
+ const buttons=[...$('employee-more-actions').querySelectorAll('button:not(:disabled)')],i=buttons.indexOf(document.activeElement);if(i<0||!buttons.length)return;
+ const next=e.key==='ArrowDown'?(i+1)%buttons.length:e.key==='ArrowUp'?(i+buttons.length-1)%buttons.length:e.key==='Home'?0:e.key==='End'?buttons.length-1:-1;
+ if(next>=0){e.preventDefault();buttons[next].focus()}
+};
+$('employee-detail').addEventListener('pointerdown',e=>{if(!$('employee-more-actions').hidden&&!e.target.closest('.drawer-options'))closeEmployeeMore()});
 $('employee-detail-tabs').onkeydown=e=>{
  const tabs=[...$('employee-detail-tabs').querySelectorAll('button')],index=tabs.indexOf(document.activeElement);if(index<0)return;
  const next=e.key==='ArrowRight'?(index+1)%tabs.length:e.key==='ArrowLeft'?(index+tabs.length-1)%tabs.length:e.key==='Home'?0:e.key==='End'?tabs.length-1:-1;
@@ -1700,9 +1713,9 @@ $('employee-detail-tabs').onkeydown=e=>{
 };
 
 $('employee-detail-close').onclick=()=>$('employee-detail').close();
-$('employee-detail').addEventListener('close',()=>{if($('employee-detail').open)return;detailState=null;$('employee-detail-fields').replaceChildren();$('employee-detail-actions').replaceChildren();$('employee-more-actions').replaceChildren();$('employee-more-actions').hidden=true;if(detailTrigger?.isConnected)detailTrigger.focus();detailTrigger=null});
+$('employee-detail').addEventListener('close',()=>{if($('employee-detail').open)return;const originId=detailTrigger?.dataset.employeeId;detailState=null;$('employee-detail-fields').replaceChildren();$('employee-detail-actions').replaceChildren();$('employee-more-actions').replaceChildren();delete $('employee-more-actions').dataset.employeeId;closeEmployeeMore();const replacement=originId?[...document.querySelectorAll('.employee-detail-link')].find(b=>b.dataset.employeeId===originId):null;const target=detailTrigger?.isConnected?detailTrigger:replacement;if(target)target.focus({preventScroll:true});detailTrigger=null});
 $('department-detail-close').onclick=()=>$('department-detail').close();
-for(const id of ['employee-detail','department-detail'])$(id).addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();$(id).close()}});
+for(const id of ['employee-detail','department-detail'])$(id).addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();if(id==='employee-detail'&&!$('employee-more-actions').hidden){closeEmployeeMore({restoreFocus:true});return}$(id).close()}});
 function openDepartmentDetail(d,people,ds){
  const children=new Set([d.id]);for(let i=0;i<ds.length;i++){let grew=false;for(const x of ds)if(children.has(x.parent_id)&&!children.has(x.id)){children.add(x.id);grew=true}if(!grew)break}
  setDetailRows($('department-detail-fields'),[['Department name',d.name],['Department ID',d.id],['Parent department',ds.find(p=>p.id===d.parent_id)?.name||tr('Root')],['Direct members',people.filter(p=>memberships(p).includes(d.id)).length],['Members in subtree',people.filter(p=>memberships(p).some(id=>children.has(id))).length],['Subdepartments',ds.filter(x=>x.parent_id===d.id).length]]);
@@ -1739,38 +1752,41 @@ function employeeManager(content,e){
   const chosen=rows.filter(p=>selected.has(p.id)).map(p=>({id:p.id,expected_department_id:p.department_id??null}));
   if(!chosen.length)return;
   fields([{name:'department_id',label:'Department',options:[['',tr('Select destination department')],['__unassigned__',tr('Unassigned')],...depOptions().slice(1)],value:'',required:true}],v=>api('/api/admin/employees',{action:'batch-department',members:chosen,department_id:v.department_id==='__unassigned__'?null:v.department_id}),tr('Change department for {n} employees',{n:chosen.length}))
- });selection.append(selectionCount,batchMove);selection.hidden=!canBatch;
+ });const clearSelection=btn('Clear selection',()=>{selected.clear();syncSelection()});selectionCount.setAttribute('role','status');selection.append(selectionCount,batchMove,clearSelection);selection.hidden=!canBatch;
  const eligible=p=>canBatch&&(p.id===identity.id||p.role==='member'||auth.role==='super_admin');
  let rowChecks=[],headerCheck=null,visibleEligible=[];
  function syncSelection(){
-  selectionCount.textContent=tr('Selected {n} employees',{n:selected.size});batchMove.disabled=selected.size===0;
+  selectionCount.textContent=tr('Selected {n} employees',{n:selected.size});batchMove.disabled=clearSelection.disabled=selected.size===0;
   for(const [p,c] of rowChecks){c.checked=selected.has(p.id);c.disabled=!c.checked&&selected.size>=100}
   if(headerCheck){const n=visibleEligible.filter(p=>selected.has(p.id)).length;headerCheck.checked=n>0&&n===visibleEligible.length;headerCheck.indeterminate=n>0&&n<visibleEligible.length;headerCheck.disabled=!visibleEligible.length||(!headerCheck.checked&&selected.size+visibleEligible.filter(p=>!selected.has(p.id)).length>100)}
  }
  const workspace=make('div',null,'employee-workspace'),tree=make('section',null,'employee-departments'),treeHeading=make('h3',tr('Browse departments')),treeBody=make('div',null,'employee-department-list');
  tree.append(treeHeading,treeBody);workspace.append(tree,result);
- const treeButtons=[];
+ const treeButtons=[],treeRows=[],collapsedDepartments=new Set();
  const childSet=id=>{
   const ids=new Set([id]);for(let i=0;i<departments.length;i++){let grew=false;for(const d of departments)if(ids.has(d.parent_id)&&!ids.has(d.id)){ids.add(d.id);grew=true}if(!grew)break}return ids
  };
- const addTreeButton=(id,label,depth,n)=>{
-  const b=btn('',()=>{employeeFilters.department=id;filterDepartment.value=id;render()},'employee-department-button');
-  b.dataset.department=id;b.style.paddingInlineStart=(10+Math.min(depth,8)*12)+'px';
-  b.append(make('span',label),make('small',String(n)));treeBody.append(b);treeButtons.push(b)
+ const addTreeButton=(id,label,depth,n,ancestors=[])=>{
+  const row=make('div',null,'employee-department-row'),b=btn('',()=>{employeeFilters.department=id;filterDepartment.value=id;render()},'employee-department-button');
+  b.dataset.department=id;row.style.paddingInlineStart=(Math.min(depth,8)*12)+'px';
+  const children=departments.some(d=>d.parent_id===id),toggle=children?btn('',()=>{collapsedDepartments.has(id)?collapsedDepartments.delete(id):collapsedDepartments.add(id);syncTree()},'employee-tree-toggle'):make('span',null,'employee-tree-spacer');
+  if(children){toggle.dataset.departmentToggle=id;toggle.setAttribute('aria-label',tr('Department')+' / '+label)}
+  b.append(make('span',label),make('small',String(n)));row.append(toggle,b);treeBody.append(row);treeButtons.push(b);treeRows.push({id,ancestors,row,toggle:children?toggle:null});
  };
+ function syncTree(){for(const r of treeRows){r.row.hidden=r.ancestors.some(id=>collapsedDepartments.has(id));if(r.toggle){const open=!collapsedDepartments.has(r.id);r.toggle.textContent=open?'⌄':'›';r.toggle.setAttribute('aria-expanded',String(open))}}}
  addTreeButton('all',tr('All departments'),0,rows.length);
  const treeSeen=new Set();
- function addDepartmentBranch(parent,depth){
+ function addDepartmentBranch(parent,depth,ancestors=[]){
   if(depth>32)return;
   for(const d of departments.filter(d=>d.parent_id===parent)){
    if(treeSeen.has(d.id))continue;treeSeen.add(d.id);const ids=childSet(d.id);
-   addTreeButton(d.id,d.name,depth,rows.filter(p=>memberships(p).some(id=>ids.has(id))).length);addDepartmentBranch(d.id,depth+1)
+   addTreeButton(d.id,d.name,depth,rows.filter(p=>memberships(p).some(id=>ids.has(id))).length,ancestors);addDepartmentBranch(d.id,depth+1,[...ancestors,d.id])
   }
  }
  addDepartmentBranch(null,1);
  addTreeButton('unassigned',tr('Unassigned'),0,rows.filter(p=>!memberships(p).length).length);
- tree.setAttribute('aria-label',tr('Department filter'));
- content.append(top,overview,tool,counter,selection);
+ tree.setAttribute('aria-label',tr('Department filter'));syncTree();
+ const meta=make('div',null,'employee-meta');meta.append(overview,counter,selection);content.append(top,tool,meta);
  if(mode==='fixture')content.append(make('p',tr('Synthetic accounts only. Account registration is available in authenticated password mode.'),'note'));
  if(e.pending_registrations?.length){
   const pending=make('section',null,'pending-registration');pending.append(make('h3',tr('Incomplete registrations')),make('p',tr('These registrations were interrupted before the domain account was committed. Retry the listed account ID; staged passwords cannot be used.'),'note'));
@@ -1792,7 +1808,7 @@ function employeeManager(content,e){
   if(!visible.length){syncSelection();const empty=make('div',null,'employee-empty');empty.append(make('h3',tr('No matching employees')),make('p',tr('Try a different search or clear the filters.'),'note'));result.replaceChildren(empty);return}
   const employeeTable=table(['Employee','Department','Job title','Role','Account status','Sign-in status','Actions'],visible.map(p=>{
 
-   const user=make('div',null,'employee-identity'),avatar=make('span',Array.from(p.name||p.id)[0]?.toUpperCase(),'employee-avatar'),name=make('div');const detailBtn=btn('Details',()=>openEmployeeDetails(p,updatedAt,visible,detailBtn),'employee-detail-link');name.append(make('strong',p.name),make('small',p.id),detailBtn);
+   const user=make('div',null,'employee-identity'),avatar=make('span',Array.from(p.name||p.id)[0]?.toUpperCase(),'employee-avatar'),name=make('div');const detailBtn=btn('Details',()=>openEmployeeDetails(p,updatedAt,visible,detailBtn),'employee-detail-link');detailBtn.dataset.employeeId=p.id;name.append(make('strong',p.name),make('small',p.id),detailBtn);
    if(canBatch){const c=make('input');c.type='checkbox';c.className='member-check';c.setAttribute('aria-label',tr('Select {name}',{name:p.name}));c.disabled=!eligible(p);c.onchange=()=>{if(c.checked&&selected.size<100)selected.add(p.id);else selected.delete(p.id);syncSelection()};if(eligible(p))rowChecks.push([p,c]);user.append(c)}
    user.append(avatar,name);
    const state=employeeState(p),activity=Object.hasOwn(p,'active_sessions')?make('div',null,'employee-activity'):make('span','—');
@@ -1962,22 +1978,36 @@ function renderRegistrationRequests(content){
  }
  void load();
 }
-function createProjectWizard(people){
+async function createProjectWizard(people){
+ const epoch=pageEpoch;let options=null;if(projectIntakeEnabled){try{options=await api("/api/admin/projects/intake?locale="+encodeURIComponent(uiLanguage()));if(page!=="taskprojects"||epoch!==pageEpoch||$("edit").open)return}catch{notice=tr("Project intake unavailable");$("feedback").textContent=notice;$("feedback").hidden=false;return}}
  const d=$('edit'),form=$('edit-form'),body=$('edit-fields'),submit=form.querySelector('button[type=submit]'),cancel=$('edit-cancel');
- let step=1,method='manual',busy=false,draft={code:'',name:'',members:[]};
+ let step=1,method='manual',busy=false,draft={code:'',name:'',members:[],project_type:'',color:'',start_date:'',billable:'',client_id:'',contact_id:'',preferred_template:''},requestKey=crypto.randomUUID(),lastPayload=null;
  const labelSubmit=key=>{submit.dataset.i18n=key;submit.textContent=tr(key)};
  const choice=(value,title,description)=>{const l=make('label',null,'mono-intake-option'),i=make('input');i.type='radio';i.name='creation_method';i.value=value;i.checked=method===value;i.onchange=()=>{if(i.checked)method=value};const text=make('span');text.append(make('strong',tr(title)),make('small',tr(description)));l.append(i,text);return l};
- function capture(){const fd=new FormData(form);draft={code:String(fd.get('code')??''),name:String(fd.get('name')??''),members:fd.getAll('members')}}
+ function capture(){const fd=new FormData(form);draft={...draft,code:String(fd.get('code')??''),name:String(fd.get('name')??''),members:fd.getAll('members')};if(options)for(const k of ['project_type','color','start_date','billable','client_id','contact_id','preferred_template'])draft[k]=String(fd.get(k)??'')}
  function draw(){
   body.replaceChildren();$('edit-title').textContent=tr('Create project');showError('edit-error','');body.append(make('p',tr(step===1?'Step 1 of 2':'Step 2 of 2'),'mono-intake-step'));
-  if(step===1){body.append(make('p',tr('Choose how to create the project')),choice('template','Use a template','Select a template after registration.'),choice('manual','Manually create project','Create the project and configure phases manually.'),make('p',tr(projectManagementEnabled?'Contract import is available after registration and an explicit finance grant.':'Contract-based generation is not available yet.'),'note'));labelSubmit('Next');return}
+  if(step===1){body.append(make('p',tr('Choose how to create the project')),choice('template','Use a template',options?'Select a template during registration.':'Select a template after registration.'),choice('manual','Manually create project','Create the project and configure phases manually.'),...(options?[choice('contract_review','Review a contract','Create the project, then review its contract with finance permission.')]:[make('p',tr(projectManagementEnabled?'Contract import is available after registration and an explicit finance grant.':'Contract-based generation is not available yet.'),'note')]));labelSubmit('Next');return}
   for(const [name,title,max] of [['name','Project name',150],['code','Project code',80]]){const l=make('label',tr(title)),i=make('input');i.name=name;i.maxLength=max;i.required=true;i.value=draft[name];i.setAttribute('aria-label',tr(title));l.append(i);body.append(l)}
-  const l=make('label',tr('Project members')),members=make('select');members.name='members';members.multiple=true;members.size=Math.min(7,Math.max(3,people.length));members.setAttribute('aria-label',tr('Project members'));for(const x of people.filter(x=>x.enabled)){const o=new Option(x.name,x.id);o.selected=draft.members.includes(x.id);members.append(o)}l.append(members);body.append(l,make('p',tr('Only supported registration fields are shown. Client, category, start date and fee intake require further development.'),'note'),btn('Back',()=>{capture();step=1;draw()}));labelSubmit('Create')
+  if(options){
+   function field(name,title,control){const l=make('label',tr(title));control.name=name;control.setAttribute('aria-label',tr(title));l.append(control);body.append(l);return control}
+   function choose(name,title,rows,required=false){const x=make('select');for(const [v,label] of rows)x.append(new Option(label,v));x.value=draft[name]??'';if(x.selectedIndex<0)x.selectedIndex=0;x.required=required;return field(name,title,x)}
+   const unset=['',tr('Unspecified')];
+   choose('color','Project color',[unset,['#2563EB',tr('Blue')],['#16A34A',tr('Green')],['#7C3AED',tr('Purple')],['#EA580C',tr('Orange')],['#64748B',tr('Gray')]]);
+   const type=make('input');type.maxLength=100;type.value=draft.project_type;field('project_type','Project category',type);
+   const date=make('input');date.type='date';date.min='1900-01-01';date.max='9999-12-31';date.value=draft.start_date;field('start_date','Start date',date);
+   choose('billable','Billable',[unset,['true',tr('Billable')],['false',tr('Non-billable')]]);
+   const client=choose('client_id','Client',[unset,...options.clients.map(x=>[x.id,x.code+' / '+x.name])]),contact=choose('contact_id','Client contact',[unset]);
+   function drawContacts(){const previous=contact.value||draft.contact_id;contact.replaceChildren(new Option(tr('Unspecified'),''),...options.contacts.filter(x=>x.party_id===client.value).map(x=>new Option(x.name,x.id)));if([...contact.options].some(x=>x.value===previous))contact.value=previous;else contact.value='';contact.disabled=!client.value}
+   client.onchange=drawContacts;drawContacts();
+   if(method==='template')choose('preferred_template','Project template',[unset,...options.templates.map(t=>[t.key,t.name])],true);
+  }
+  const l=make('label',tr('Project members')),members=make('select');members.name='members';members.multiple=true;members.size=Math.min(7,Math.max(3,people.length));members.setAttribute('aria-label',tr('Project members'));for(const x of people.filter(x=>x.enabled)){const o=new Option(x.name,x.id);o.selected=draft.members.includes(x.id);members.append(o)}l.append(members);body.append(l,make('p',tr(options?'Fees and contract import require a separate project finance grant after registration.':'Only supported registration fields are shown. Client, category, start date and fee intake require further development.'),'note'),btn('Back',()=>{capture();step=1;draw()}));labelSubmit('Create')
  }
  function cancelGuard(e){if(busy)e.preventDefault()}
  d.addEventListener('cancel',cancelGuard);d.addEventListener('close',()=>{d.removeEventListener('cancel',cancelGuard);submit.disabled=cancel.disabled=false;labelSubmit('Save')},{once:true});
  form.onsubmit=async e=>{e.preventDefault();if(busy)return;if(step===1){step=2;draw();return}capture();busy=true;submit.disabled=cancel.disabled=true;
-  try{const r=await api(projectAdminPath(),draft);if(!/^[a-f0-9-]{36}$/i.test(r.project_id??''))throw Error('Request failed');const next=r.project_id,kind=method;d.close();notice=tr('Project created.');await openPage('taskprojects');if(page==='taskprojects'){const link=make('a',tr('Open created project'));link.href='/?dice_project='+encodeURIComponent(next)+'&project_start='+encodeURIComponent(kind);$('feedback').append(document.createTextNode(' '),link);$('feedback').hidden=false}}
+  try{let payload={code:draft.code,name:draft.name,members:draft.members};if(options){payload={...payload,creation_method:method,preferred_template:method==='template'?draft.preferred_template:null,project_type:draft.project_type.trim()||null,color:draft.color||null,start_date:draft.start_date||null,billable:draft.billable===''?null:draft.billable==='true',client_id:draft.client_id||null,contact_id:draft.contact_id||null};const encoded=JSON.stringify(payload);if(lastPayload!==encoded){requestKey=crypto.randomUUID();lastPayload=encoded}payload.operation_id=requestKey}const r=await api(options?'/api/admin/projects/intake':projectAdminPath(),payload);if(!/^[a-f0-9-]{36}$/i.test(r.project_id??''))throw Error('Request failed');const next=r.project_id,kind=method;d.close();notice=tr('Project created.');await openPage('taskprojects');if(page==='taskprojects'){const link=make('a',tr('Open created project'));link.href='/?dice_project='+encodeURIComponent(next)+'&project_start='+encodeURIComponent(kind);$('feedback').append(document.createTextNode(' '),link);$('feedback').hidden=false}}
   catch(e){showError('edit-error',e)}finally{busy=false;submit.disabled=cancel.disabled=false}
  };
  draw();d.showModal()
@@ -2080,4 +2110,4 @@ window.addEventListener('storage',e=>{if(e.key===languageKey||e.key===null)chang
 window.addEventListener('languagechange',()=>{if(adminLanguage==='system')changeLanguage('system')});
 for(const d of document.querySelectorAll('dialog'))d.addEventListener('close',flushLanguage);
 applyAdminLabels();
-api('/api/info').then(info=>{mode=info.mode;registrationEnabled=info.project_execution===true;projectManagementEnabled=info.project_execution_capabilities?.management===true;$('fixture').hidden=mode!=='fixture';$('pilot').hidden=mode!=='pilot';applyAdminLabels();return restoreAdminSession()}).catch(e=>showError('login-error',e)).finally(finishAdminStartup)
+api('/api/info').then(info=>{mode=info.mode;registrationEnabled=info.project_execution===true;projectManagementEnabled=info.project_execution_capabilities?.management===true;projectIntakeEnabled=info.project_execution_capabilities?.intake===true;$('fixture').hidden=mode!=='fixture';$('pilot').hidden=mode!=='pilot';applyAdminLabels();return restoreAdminSession()}).catch(e=>showError('login-error',e)).finally(finishAdminStartup)

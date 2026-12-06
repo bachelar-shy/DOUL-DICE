@@ -80,6 +80,44 @@ try{
   await page.goto(base+'?locale=vi');await page.getByRole('button',{name:'Tạo sự kiện',exact:true}).waitFor();
  });
  pass('I11 Chrome calendar create/edit, week/month, persisted refresh and KR/VI/EN theme sample');
+ const initialCal=await s.createCalendar(a,{name:'Fixture initial recurrence',zone:'Asia/Bangkok'},randomUUID());
+ const repeatInput={title:'Initial recurring fixture',visibility:'private',time:timed,repeatRule:{frequency:'daily',count:3}},initialOp=randomUUID();
+ const initial=await Promise.all([s.createEvent(a,initialCal.id,repeatInput,initialOp),s.createEvent(a,initialCal.id,repeatInput,initialOp)]);
+ assert.equal(initial[0].id,initial[1].id);
+ assert.equal((await s.recurrence.get(a,initial[0].id)).rule.count,3);
+ await rejects(s.createEvent(a,initialCal.id,{...repeatInput,repeatRule:{frequency:'daily',count:4}},initialOp),409);
+ await rejects(s.createEvent(a,initialCal.id,{...repeatInput,repeatRule:{frequency:'daily'}},randomUUID()),400);
+ await rejects(s.createEvent(a,initialCal.id,{...repeatInput,reminderMinutes:15},randomUUID()),422);
+ await rejects(s.createEvent(f,initialCal.id,repeatInput,randomUUID()),404);
+ const initialRows=(await s.listEvents(a,{...range,endDateExclusive:'2026-12-10',calendarIds:[initialCal.id]})).events;
+ assert.equal(initialRows.length,3);assert.ok(initialRows.every(e=>e.id===initial[0].id&&e.seriesRevision===1));
+ assert.equal((await pool.query('SELECT count(*)::int n FROM dice_calendar.events WHERE calendar_id=$1',[initialCal.id])).rows[0].n,1);
+ assert.equal((await pool.query('SELECT count(*)::int n FROM dice_calendar.recurrence_history WHERE event_id=$1',[initial[0].id])).rows[0].n,1);
+ assert.equal((await pool.query('SELECT count(*)::int n FROM dice_calendar.command_receipts WHERE actor_id=$1 AND operation_id=$2',[a,initialOp])).rows[0].n,1);
+ await rejects(s.getEvent(f,initial[0].id),404);
+ pass('INITIAL_REPEAT atomic native event and finite rule, rollback, replay, private authorization and immutable history');
+ const ordinalCal=await s.createCalendar(a,{name:'Fixture ordinal recurrence',zone:'Asia/Bangkok'},randomUUID()),ordinal=await s.createEvent(a,ordinalCal.id,{title:'First Sunday',time:timed,repeatRule:{frequency:'monthly',monthlyMode:'ordinal_weekday',count:4}},randomUUID());
+ const ordinalRule=(await s.recurrence.get(a,ordinal.id)).rule;assert.equal(ordinalRule.monthlyMode,'ordinal_weekday');
+ const ordinalRange={...range,endDateExclusive:'2027-01-07',calendarIds:[ordinalCal.id]};
+ assert.deepEqual((await s.listEvents(a,ordinalRange)).events.map(e=>e.occurrenceKey),['2026-12-06','2027-01-03']);
+ const revised=await s.recurrence.update(a,ordinal.id,{expectedEventRevision:1,expectedSeriesRevision:1,rule:{...ordinalRule,count:3}},randomUUID());assert.equal(revised.rule.monthlyMode,'ordinal_weekday');
+ const o=await s.listEvents(a,{...ordinalRange,startDate:'2027-02-01',endDateExclusive:'2027-03-01'});assert.equal(o.events[0].occurrenceKey,'2027-02-07');assert.equal(o.events[0].id,ordinal.id);
+ pass('MONTHLY_ORDINAL persisted initial rule and update across months, canonical occurrence identity');
+ const foreverCal=await s.createCalendar(a,{name:'Fixture no-end recurrence',zone:'Asia/Bangkok'},randomUUID()),forever=await s.createEvent(a,foreverCal.id,{title:'No end private fixture',visibility:'private',time:timed,repeatRule:{frequency:'daily',forever:true}},randomUUID());
+ const far={...range,startDate:'2046-12-06',endDateExclusive:'2046-12-09',calendarIds:[foreverCal.id]};
+ assert.equal((await s.recurrence.get(a,forever.id)).rule.forever,true);
+ assert.deepEqual((await s.listEvents(a,far)).events.map(e=>e.occurrenceKey),['2046-12-06','2046-12-07','2046-12-08']);
+ assert.equal((await s.listEvents(f,far)).events.length,0);
+ const farKey='2046-12-07';
+ await s.recurrence.exception(a,forever.id,farKey,{state:'cancelled',expectedEventRevision:1,expectedSeriesRevision:1,expectedRevision:0},randomUUID());
+ assert.deepEqual((await s.listEvents(a,far)).events.map(e=>e.occurrenceKey),['2046-12-06','2046-12-08']);
+ await rejects(s.recurrence.update(a,forever.id,{expectedEventRevision:1,expectedSeriesRevision:1,rule:{frequency:'daily',count:4}},randomUUID()),422);
+ await s.recurrence.exception(a,forever.id,farKey,{state:'original',expectedEventRevision:1,expectedSeriesRevision:1,expectedRevision:1},randomUUID());
+ assert.equal((await s.listEvents(a,far)).events.length,3);
+ assert.equal((await pool.query('SELECT count(*)::int n FROM dice_calendar.events WHERE calendar_id=$1',[foreverCal.id])).rows[0].n,1);
+ pass('NO_END distant window, private scope, far occurrence exception and no orphaned history or clones');
+
+
  const repeatCal=await s.createCalendar(a,{name:'Fixture recurring',zone:'Asia/Bangkok'},randomUUID());
  const baseEvent=await s.createEvent(a,repeatCal.id,{title:'Fixture recurrence',time:timed},randomUUID());
  const createRule={expectedRevision:1,rule:{frequency:'daily',count:4}},seriesOp=randomUUID();
@@ -527,12 +565,29 @@ try{
  for(let i=0;i<6;i++)await s.createEvent(a,denseCal.id,{title:'Dense fixture '+i,time:denseTime},randomUUID());
  await withModuleBrowser({actor:a,route:x=>calendarRoute(s,x)},async(page,base)=>{
   await page.goto(base+'?reference&actor='+a);
-  const overflow=page.locator('.dc-day[data-date="2026-12-06"] .dc-overflow-events').filter({hasText:'(6)'});await overflow.waitFor();
-  for(const w of [1000,1400,1788]){await page.setViewportSize({width:w,height:850});assert.ok((await overflow.boundingBox()).width>70)}
+  const overflow=page.locator('.dc-day[data-date="2026-12-06"] .dc-overflow-events[data-start-minute="960"][data-end-minute="1020"]');await overflow.waitFor();assert.equal(await overflow.count(),1);assert.match(await overflow.getAttribute('aria-label'),/16:00–17:00/);
+  for(const w of [1000,1400,1788]){
+   await page.setViewportSize({width:w,height:850});
+   // ResizeObserver can replace the entire week grid between locator reads.
+   // Verify the intended time group in one DOM snapshot, after it is visible.
+   await page.waitForFunction(()=>{const b=document.querySelector('.dc-day[data-date="2026-12-06"] .dc-overflow-events[data-start-minute="960"][data-end-minute="1020"]');return !!b&&b.getBoundingClientRect().width>70&&b.getBoundingClientRect().height>0});
+  }
   await overflow.click();const list=page.locator('.dc-dense-dialog[open]');await list.waitFor();
   assert.equal(await list.getByRole('button',{name:/Dense fixture/}).count(),6);
   await list.getByRole('button',{name:/Dense fixture 3/}).click();await page.locator('.dc-event-detail[open]').getByRole('heading',{name:'Dense fixture 3',exact:true}).waitFor();
   if(process.env.DICE_WORKER2_CAPTURE_DIR)await page.screenshot({path:process.env.DICE_WORKER2_CAPTURE_DIR+'/calendar-dense-detail.png'});
+  await page.locator('.dc-event-detail[open]').getByRole('button',{name:'Close',exact:true}).click();
+  await page.locator('.dc-grid').evaluate(e=>e.scrollTop=600);
+  await page.getByRole('button',{name:'Month',exact:true}).click();
+  const grid=page.locator('.dc-grid[data-mode=month]'),cell=grid.locator('.dc-day[data-date="2026-12-06"]');await cell.locator('.dc-month-more').waitFor();
+  assert.equal(await grid.evaluate(e=>e.scrollTop),0);
+  assert.ok(await cell.locator(':scope > .dc-event').count()<=3);
+  await cell.locator('.dc-month-more').click();const monthly=page.locator('.dc-month-detail[open]');await monthly.waitFor();
+  assert.equal(await monthly.getByRole('button',{name:/Dense fixture/}).count(),6);
+  await monthly.getByRole('button',{name:/Dense fixture 5/}).click();await page.locator('.dc-event-detail[open]').getByRole('heading',{name:'Dense fixture 5',exact:true}).waitFor();
+  await page.locator('.dc-event-detail[open]').getByRole('button',{name:'Close',exact:true}).click();
+  if(process.env.DICE_WORKER2_CAPTURE_DIR)await page.screenshot({path:process.env.DICE_WORKER2_CAPTURE_DIR+'/calendar-month-overflow-fixed.png'});
+  console.log('PASS CAL_MONTH_PARITY month starts at first row, bounded cells and full accessible list');
  });
  pass('I-W2-05 Chrome distinct read/edit, guest roles/removal and dense event inspection at three widths');
  const colleagueCalendar=await s.createCalendar(b,{name:'Authorized colleague calendar',zone:'Asia/Bangkok'},randomUUID());
@@ -660,6 +715,17 @@ try{
  await s.recurrence.exception(a,guarded.id,'2026-12-09',{state:'cancelled',expectedEventRevision:1,expectedSeriesRevision:1,expectedRevision:0},randomUUID());
  await rejects(s.splitSeries(a,guarded.id,splitInput,randomUUID()),422);
  pass('I-W2-11 atomic series split, stable past occurrences, new consent and immutable boundary, future history guard');
+ const foreverSplitCal=await s.createCalendar(a,{name:'No end split calendar',zone:'Asia/Bangkok'},randomUUID());
+ const foreverSplit=await s.createEvent(a,foreverSplitCal.id,{title:'No end split',time:timed,repeatRule:{frequency:'daily',forever:true}},randomUUID());
+ const fk=randomUUID(),fs=await s.splitSeries(a,foreverSplit.id,splitInput,fk);
+ assert.deepEqual(await s.splitSeries(a,foreverSplit.id,splitInput,fk),fs);
+ assert.equal((await s.recurrence.get(a,foreverSplit.id)).rule.until,'2026-12-07');
+ assert.equal((await s.recurrence.get(a,fs.nextEventId)).rule.forever,true);
+ assert.ok((await s.listEvents(a,{...far,calendarIds:[foreverSplitCal.id]})).events.every(e=>e.id===fs.nextEventId));
+ assert.equal((await s.occurrence.get(a,fs.nextEventId,'2046-12-07')).occurrenceKey,'2046-12-07');
+ await rejects(s.recurrence.update(a,foreverSplit.id,{expectedEventRevision:1,expectedSeriesRevision:2,rule:{frequency:'daily',forever:true}},randomUUID()),422);
+ pass('NO_END_SPLIT indefinite continuation, immutable boundary, distant detail and idempotency');
+
  // Exercise the actual host-mode action without changing the shared shell.
  await withModuleBrowser({actor:a,route:routeGuest},async(page,base)=>{
   const uiSeries=await s.createEvent(a,splitCal.id,{title:'Browser split fixture',time:{...timed,startsAt:'2026-12-05T22:00:00+07:00',endsAt:'2026-12-05T23:00:00+07:00'}},randomUUID());

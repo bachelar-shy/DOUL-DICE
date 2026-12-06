@@ -22,8 +22,14 @@ export async function checkManagement({pool,runtimePool,schema,registry,creator,
  await rejects(service.save(member,P,'party',partyId,{expected_revision:0,value:party},op()),403);
  await service.save(manager,P,'party',partyId,{expected_revision:0,value:party},op());
  assert.equal((await service.parties(member,P)).items.find(r=>r.record_id===partyId).payload.name,party.name);await rejects(service.parties(outsider,P),403);
+ await rejects(service.performance(member,P),403);await rejects(service.performance(admin,P),403);await rejects(service.performance(outsider,P),403);
+ const performance=await service.performance(manager,P);assert.ok(performance.points.length>0);assert.equal(performance.planned_time_series_available,false);
  const summary=await service.summary(manager,P);assert.equal(summary.phases.find(r=>r.id===phase).budget_minor,'300000000');assert.equal(summary.totals.reported_expense_minor,'200000');
  assert.equal(summary.contracts.find(c=>c.contract_code==='V8-LEDGER').net_invoiced_minor,'460');assert.equal(summary.contracts.find(c=>c.contract_code==='V8-LEDGER').allocated_cash_minor,'230');
+ const last=performance.points.at(-1);assert.equal(last.logged_minutes,summary.phases.reduce((n,r)=>n+BigInt(r.approved_minutes),0n).toString());
+ if(summary.totals.logged_value_minor!=null)assert.equal(last.logged_minor,summary.totals.logged_value_minor);
+ console.log('PASS PERFORMANCE_DB finance scope, cumulative approved minutes and existing total reconciliation');
+
  const out=await service.export(manager,P);assert.match(out.csv,/Fixture receipt/);assert.match(out.csv,/V8-LEDGER/);assert.equal(out.status,'review_export_not_posted');
  await rejects(service.export(member,P),403);
  const off=createExecutionRoutes(runtimePool);await rejects(off({actor:manager,method:'GET',url:new URL('http://fixture/api/projects/'+P+'/execution/management/summary')}),404);
@@ -43,6 +49,8 @@ export async function checkManagement({pool,runtimePool,schema,registry,creator,
  await rejects(service.apply(manager,R,preview.record_id,raw,op()),409);
  assert.equal((await createExecutionPhases(runtimePool).list(manager,R)).items.length,2);
  const report=await service.summary(manager,R);assert.equal(report.coverage.budgeted,1);assert.equal(report.totals.budget_minor,null);
+ const incompleteCurve=await service.performance(manager,R);assert.equal(incompleteCurve.fee_scenario.available,false);assert.equal(incompleteCurve.fee_scenario.status,'incomplete_budget');assert.ok(incompleteCurve.points.every(x=>x.scenario_fee_minor===null));
+
  console.log('PASS MG02 contract source preview, explicit confirmation, exact source, atomic phase and fee creation, replay and duplicate denial');
  const grants=createManagementAccess(runtimePool),grant={kind:'finance',project_id:R,grantee_id:manager,subject_id:null,expected:'drafter',capability:'reader',reason:'Fixture downgrade',operation_id:op()};
  await rejects(grants.list(manager),403);await rejects(grants.change(manager,grant),403);await rejects(grants.change(admin,{...grant,grantee_id:admin}),403);

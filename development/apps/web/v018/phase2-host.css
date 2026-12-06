@@ -67,3 +67,44 @@
 #tasks-projects .task-project-add{height:26px;width:26px;padding:4px;justify-content:center;flex:none;border:0}
 #tasks-projects .task-project-add .icon{height:16px;width:16px}
 .dice-execution .execution-add-project{color:var(--accent-ink,var(--accent));border-color:var(--line)}
+
+/* Project mode: two project navigation rails, one compact DICE app bar. */
+@media(min-width:681px){
+ #app[data-nav=projects]:has(#phase2-workspace.execution-monograph){grid-template-columns:minmax(0,1fr)!important;grid-template-rows:48px minmax(0,1fr)}
+ #app[data-nav=projects]:has(#phase2-workspace.execution-monograph)>.rail{grid-column:1/-1;grid-row:1;flex-direction:row;align-items:center;gap:12px;padding:4px 12px;border-bottom:1px solid var(--line);overflow:visible}
+ #app[data-nav=projects]:has(#phase2-workspace.execution-monograph)>.rail>.rail-top{height:38px;flex:0 0 146px}
+ #app[data-nav=projects]:has(#phase2-workspace.execution-monograph)>.rail>.rail-search{width:auto;flex:0 0 128px}
+ #app[data-nav=projects]:has(#phase2-workspace.execution-monograph)>.rail>.rail-menu{flex:1;min-width:0;flex-direction:row;align-items:center;gap:3px;margin:0;overflow:auto hidden}
+ #app[data-nav=projects]:has(#phase2-workspace.execution-monograph)>.rail>.rail-menu button{width:auto;flex:0 0 auto;min-width:0;padding:4px 8px}
+ #app[data-nav=projects]:has(#phase2-workspace.execution-monograph)>.rail>.rail-menu #mtg-open{width:auto}
+ #app[data-nav=projects]:has(#phase2-workspace.execution-monograph)>#nav-divider{display:none}
+ #app[data-nav=projects]:has(#phase2-workspace.execution-monograph)>#phase2-main{grid-column:1/-1;grid-row:2;margin:0;border-radius:0}
+}
+
+
+@media(min-width:681px) and (max-width:1050px){
+ #app[data-nav=projects]:has(#phase2-workspace.execution-monograph)>.rail{gap:6px;padding:4px 8px}
+ #app[data-nav=projects]:has(#phase2-workspace.execution-monograph)>.rail>.rail-top{flex:0 0 124px}
+ #app[data-nav=projects]:has(#phase2-workspace.execution-monograph)>.rail>.rail-search{flex:0 0 36px;min-width:36px;padding:6px}
+ #app[data-nav=projects]:has(#phase2-workspace.execution-monograph)>.rail>.rail-search :is(span,kbd){display:none}
+ #app[data-nav=projects]:has(#phase2-workspace.execution-monograph)>.rail>.rail-menu{gap:3px;scrollbar-width:thin}
+ #app[data-nav=projects]:has(#phase2-workspace.execution-monograph)>.rail>.rail-menu button{min-width:34px;padding:5px 7px;justify-content:center;gap:3px}
+ #app[data-nav=projects]:has(#phase2-workspace.execution-monograph)>.rail>.rail-menu button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+}
+@media(min-width:681px) and (max-width:850px){
+ #app[data-nav=projects]:has(#phase2-workspace.execution-monograph)>.rail>.rail-menu button:has(.icon) span:not(:has(.icon)):not([id$="-badge"]){display:none}
+ #app[data-nav=projects]:has(#phase2-workspace.execution-monograph)>.rail>.rail-menu button:has(.icon){min-width:34px}
+}
+/* Calendar/Mail content begins at the observed 180px rail edge on desktop. */
+@media(min-width:681px){#app:is([data-nav=calendar],[data-nav=mail]) #phase2-main{margin-left:-6px}}
+/* Compact feed at the 1000px reference width, without persisting a preference. */
+@media(min-width:1000px) and (max-width:1100px){
+ .shell[data-nav=messages]:not([data-feed=hidden]){--dice-feed-span:48px}
+ .shell[data-nav=messages]:not([data-feed=hidden]) #feed-list{padding:3px 4px}
+ .shell[data-nav=messages]:not([data-feed=hidden]) #feed-list .feed-filter{justify-content:center;position:relative;padding:6px}
+ .shell[data-nav=messages]:not([data-feed=hidden]) #feed-list .feed-label,.shell[data-nav=messages]:not([data-feed=hidden]) .feed-heading>span{display:none}
+ .shell[data-nav=messages]:not([data-feed=hidden]) .feed-heading{justify-content:center;padding:5px}
+ .shell[data-nav=messages]:not([data-feed=hidden]) #feed-list .feed-unread{position:absolute;right:1px;top:0;background:var(--danger);color:white;border-radius:9px;padding:0 3px;font-size:9px;line-height:13px;min-width:13px}
+}
+@media(min-width:1101px) and (max-width:1250px){.timeline:not(.selecting) .message-content:has(>.dice-native-mail-card){width:min(300px,100%)}}
+@media(min-width:1000px) and (max-width:1100px){.timeline:not(.selecting) .message-content:has(>.dice-native-mail-card){width:min(259px,100%)}}

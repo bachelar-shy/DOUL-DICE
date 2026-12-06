@@ -203,7 +203,14 @@ try{
   service=createPostgresTasks(runtimePool,{clock:()=>now,draftProvider:provider,projectLinks:true,projectAdapters:phase2Fixture.projectAdapters});
  }
 
- let projectExecution=null;if(phase2Fixture){for(let v=1;v<=8;v++)await pool.query(await readFile(new URL('../infra/postgres/project-execution-schema-v'+v+'.sql',import.meta.url),'utf8'));await pool.query(await readFile(new URL('../infra/postgres/project-setup-receipts-v1.sql',import.meta.url),'utf8'));await pool.query(await readFile(new URL('../infra/postgres/project-management-schema-v1.sql',import.meta.url),'utf8'));await pool.query(await readFile(new URL('../infra/postgres/project-master-data-v1.sql',import.meta.url),'utf8'));const {createProjectExecutionHost}=await import('../services/project-execution/host.mjs');projectExecution=createProjectExecutionHost(runtimePool,{financeMode:'internal_records',workforceMode:'self_declared',managementMode:'internal_review',masterMode:'internal_review'});assert.equal(await projectExecution.ready(),true);await assert.rejects(runtimePool.query('UPDATE dice_project_execution.schema_version SET version=8'),{code:'42501'});}
+ let projectExecution=null;if(phase2Fixture){for(let v=1;v<=8;v++)await pool.query(await readFile(new URL('../infra/postgres/project-execution-schema-v'+v+'.sql',import.meta.url),'utf8'));await pool.query(await readFile(new URL('../infra/postgres/project-setup-receipts-v1.sql',import.meta.url),'utf8'));await pool.query(await readFile(new URL('../infra/postgres/project-management-schema-v1.sql',import.meta.url),'utf8'));await pool.query(await readFile(new URL('../infra/postgres/project-master-data-v1.sql',import.meta.url),'utf8'));await pool.query(await readFile(new URL('../infra/postgres/project-phase-team-plan-v1.sql',import.meta.url),'utf8'));await pool.query(await readFile(new URL('../infra/postgres/project-intake-v1.sql',import.meta.url),'utf8'));await pool.query(await readFile(new URL('../infra/postgres/project-work-activity-v1.sql',import.meta.url),'utf8'));await pool.query(await readFile(new URL('../infra/postgres/project-execution-workflow-v1.sql',import.meta.url),'utf8'));
+ const {createMasterData}=await import('../services/project-execution/master-data.mjs'),master=createMasterData(runtimePool),fixtureRole=randomUUID();
+ await master.saveRole(a,fixtureRole,{expected_revision:0,value:{code:'FIXTURE-TEAM-PLAN',display_name:'Fixture plan architect',active:true,reason:'Synthetic team fee test'}},randomUUID());
+ await master.saveRate(a,fixtureRole,{effective_from:'2025-01-01',currency:'VND',scale:0,billing_minor:'600000',reason:'Synthetic team fee test'},randomUUID());
+ await master.assignRole(a,{person_id:b,effective_from:'2025-01-01',role_id:fixtureRole,reason:'Synthetic team fee test'},randomUUID());
+ await pool.query("INSERT INTO public.departments(id,name,parent_id) VALUES('fixture-design-parent','Fixture design',NULL),('fixture-design-child','Fixture architecture','fixture-design-parent')");
+ await pool.query("UPDATE public.employee_profiles SET department_id='fixture-design-child' WHERE user_id=$1",[b]);
+ const {createProjectExecutionHost}=await import('../services/project-execution/host.mjs');projectExecution=createProjectExecutionHost(runtimePool,{financeMode:'internal_records',workforceMode:'self_declared',managementMode:'internal_review',masterMode:'internal_review',intakeMode:'internal_review'});assert.equal(await projectExecution.ready(),true);await assert.rejects(runtimePool.query('UPDATE dice_project_execution.schema_version SET version=8'),{code:'42501'});}
  const documents=createDocumentRepository(runtimePool);
  svc=createDice({database,mode:'pilot',uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:true,nativeTasks:service,documentService:documents,projectExecution,...(phase2Fixture?{phase2:phase2Fixture.phase2}:{})});
  const base=await svc.start();
@@ -213,7 +220,7 @@ try{
  };
  const login=async user=>(await request('/api/auth/login',null,200,{user,password:pw})).token;
  const tokenA=await login(a),tokenB=await login(b),tokenD=await login(d);
- if(phase2Fixture){const {checkRegistration}=await import('./lead-project-registration-check.mjs');await checkRegistration({request,pool,runtimePool,member:b,tokenA,tokenB,tokenD,pass});const {checkProjectSetup}=await import('./lead-project-setup-check.mjs');await checkProjectSetup({service,base,request,pool,runtimePool,actor:a,member:b,tokenA,tokenB,tokenD,pass})}
+ if(phase2Fixture){const {checkRegistration}=await import('./lead-project-registration-check.mjs');await checkRegistration({request,pool,runtimePool,member:b,tokenA,tokenB,tokenD,pass});const {checkProjectSetup}=await import('./lead-project-setup-check.mjs');const {projectId:copyProject}=await checkProjectSetup({service,base,request,pool,runtimePool,actor:a,member:b,tokenA,tokenB,tokenD,pass});phase2Fixture.createTeamCopyDestination=async()=>{const res=await fetch(base+'/api/projects/'+copyProject+'/execution/phases',{method:'POST',headers:{Authorization:'Bearer '+tokenA,'Content-Type':'application/json','Idempotency-Key':randomUUID()},body:JSON.stringify({name:'Team copy destination',state:'planned',forecast_start:'2026-12-01',forecast_finish:'2026-12-31'})});assert.equal(res.status,200,await res.text())}}
  assert.equal((await request('/api/info')).tasks_native_api,true);
  assert.equal((await request('/api/info')).documents_v1,true);
  const docProject=await service.createProject(a,{code:'DOC-FIXTURE',name:'Document fixture',members:[b]});
@@ -222,7 +229,7 @@ try{
 
  if(phase2Fixture){
   assert.equal((await request('/api/info')).phase2.mail,true);
-  assert.equal((await request('/api/info')).project_execution,true);const kp='/api/projects/'+phase2Fixture.projectId+'/execution/';await request(kp+'phases',null,401);await request(kp+'phases',tokenD,403);const kcreate=await fetch(base+kp+'phases',{method:'POST',headers:{Authorization:'Bearer '+tokenA,'Content-Type':'application/json','Idempotency-Key':randomUUID()},body:JSON.stringify({name:'Lead integrated phase'})});assert.equal(kcreate.status,200,await kcreate.text());assert.ok((await request(kp+'phases',tokenB)).items.some(x=>x.name==='Lead integrated phase'));const kdenied=await fetch(base+kp+'phases',{method:'POST',headers:{Authorization:'Bearer '+tokenB,'Content-Type':'application/json','Idempotency-Key':randomUUID()},body:JSON.stringify({name:'Denied member change'})});assert.equal(kdenied.status,403);assert.deepEqual((await request('/api/info')).project_execution_capabilities,{finance_records:true,workforce_declarations:true,management:true,master_data:true});pass('LEAD_K canonical project membership, restricted runtime create/read');const {checkV020Policy}=await import('./lead-v020-policy-check.mjs');phase2Fixture.v020Policy=await checkV020Policy({base,pool,project:phase2Fixture.projectId,actor:a,member:b,other:d,tokenA,tokenB,tokenD});
+  assert.equal((await request('/api/info')).project_execution,true);const kp='/api/projects/'+phase2Fixture.projectId+'/execution/';await request(kp+'phases',null,401);await request(kp+'phases',tokenD,403);const kcreate=await fetch(base+kp+'phases',{method:'POST',headers:{Authorization:'Bearer '+tokenA,'Content-Type':'application/json','Idempotency-Key':randomUUID()},body:JSON.stringify({name:'Lead integrated phase'})});assert.equal(kcreate.status,200,await kcreate.text());assert.ok((await request(kp+'phases',tokenB)).items.some(x=>x.name==='Lead integrated phase'));const kdenied=await fetch(base+kp+'phases',{method:'POST',headers:{Authorization:'Bearer '+tokenB,'Content-Type':'application/json','Idempotency-Key':randomUUID()},body:JSON.stringify({name:'Denied member change'})});assert.equal(kdenied.status,403);assert.deepEqual((await request('/api/info')).project_execution_capabilities,{finance_records:true,workforce_declarations:true,management:true,master_data:true,intake:true});pass('LEAD_K canonical project membership, restricted runtime create/read');const {checkV020Policy}=await import('./lead-v020-policy-check.mjs');phase2Fixture.v020Policy=await checkV020Policy({base,pool,project:phase2Fixture.projectId,actor:a,member:b,other:d,tokenA,tokenB,tokenD});
   await request('/api/phase2/v1/mail/accounts',null,401);
   assert.ok((await request('/api/phase2/v1/calendars',tokenB)).calendars.some(x=>x.id===phase2Fixture.calendarId));
   await request('/api/phase2/v1/mail/messages/'+phase2Fixture.sourceId,tokenB,404);
@@ -438,6 +445,24 @@ try{
   for(const t of ['schema_version','documents','versions']){
    const sql="SELECT count(*)::int AS n,md5(COALESCE(string_agg(to_jsonb(t)::text,'|' ORDER BY to_jsonb(t)::text),'')) AS digest FROM dice_documents."+t+" t";
    assert.deepEqual((await restored.query(sql)).rows,(await pool.query(sql)).rows,t)
+  }
+  if(phase2Fixture){
+   for(const t of ['schema_version','phases','work_records','work_versions','workforce_day_versions','management_versions','project_intake_versions','phase_team_plan_versions','project_party_versions','project_fee_versions','phase_fee_versions','phase_order_versions']){
+    const sql="SELECT count(*)::int n,md5(COALESCE(string_agg(to_jsonb(t)::text,'|' ORDER BY to_jsonb(t)::text),'')) digest FROM dice_project_execution."+t+" t";
+    assert.deepEqual((await restored.query(sql)).rows,(await pool.query(sql)).rows,t)
+   }
+   const {createUtilizationReport}=await import('../services/project-execution/utilization.mjs');
+   const args=[b,phase2Fixture.projectId,'2026-11',2];const before=await createUtilizationReport(pool).read(...args);
+   // The later authenticated Monograph timesheet flow approves an additional
+   // 150 minutes. Verify that independent fixture record, then include it only
+   // when its date belongs to the report period (the browser uses local today).
+   const extra=(await pool.query(`SELECT r.work_date::text AS day,v.minutes,v.state FROM dice_project_execution.work_records r
+    JOIN LATERAL (SELECT minutes,state,note FROM dice_project_execution.work_versions WHERE project_id=r.project_id AND record_id=r.id ORDER BY revision DESC LIMIT 1) v ON true
+    WHERE r.person_id=$1 AND r.kind='actual' AND v.note='Monograph workflow browser fixture'`,[b])).rows;
+   assert.equal(extra.length,1);assert.equal(extra[0].state,'approved');assert.equal(extra[0].minutes,150);
+   const expected=1080+(extra[0].day>='2026-11-01'&&extra[0].day<'2027-01-01'?150:0);
+   assert.equal(before.totals.approved_minutes,expected);assert.deepEqual(await createUtilizationReport(restored).read(...args),before);
+   console.log('PASS PROJECT_RESTORE exact project, staffing, fee, intake and utilization data digests')
   }
   const restoredDocuments=createDocumentRepository(restored);
   assert.equal((await restoredDocuments.readVersion(documentProof.member,documentProof.id,1)).content_base64,documentProof.original);

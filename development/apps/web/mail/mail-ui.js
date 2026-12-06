@@ -7,6 +7,25 @@ const labels={
 };
 const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
 const button=(s,fn,cls)=>{const b=node('button',s,cls);b.type='button';b.addEventListener('click',fn);return b};
+// Compact reader controls. The original geometry is observed; these accessible
+// independent SVG glyphs intentionally do not reproduce the vendor's assets.
+const readerGlyphs={
+ read:'M3 6h18v12H3z M3 6l9 7 9-7',unread:'M3 11l9-7 9 7v9H3z M3 11l9 6 9-6',star:'M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z',
+ move:'M3 6h7l2 2h9v11H3z M12 11v5 M9 13.5h6',thread:'M4 5h16v11H9l-5 4z M8 9h8 M8 12h5',
+ share:'M12 3v12 M7 8l5-5 5 5 M4 12v8h16v-8',link:'M10 7l2-2a4 4 0 0 1 6 6l-3 3 M14 17l-2 2a4 4 0 0 1-6-6l3-3 M9 15l6-6',
+ label:'M3 5h8l10 10-6 6L3 9z M7 8h.1',folder:'M3 6h7l2 2h9v11H3z M10 13h6 M14 10l3 3-3 3',
+ classify:'M4 5h16 M7 12h10 M10 19h4 M5 3v4 M14 10v4 M12 17v4',
+ reply:'M9 5l-6 6 6 6 M3 11h10c5 0 8 3 8 7',reply_all:'M7 5l-6 6 6 6 M12 5l-6 6 6 6 M6 11h7c5 0 8 3 8 7',
+ forward:'M15 5l6 6-6 6 M21 11H11c-5 0-8 3-8 7'};
+function readerIcon(key){
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');
+ for(const [k,v] of Object.entries({viewBox:'0 0 24 24',width:'17',height:'17',fill:'none',stroke:'currentColor','stroke-width':'1.65','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',focusable:'false'}))svg.setAttribute(k,v);
+ p.setAttribute('d',readerGlyphs[key]??readerGlyphs.thread);svg.append(p);return svg
+}
+function iconAction(key,label,fn,{pressed}={}){
+ const b=button('',fn,'dm-reader-icon');b.title=label;b.setAttribute('aria-label',label);b.dataset.readerAction=key;b.append(readerIcon(key));
+ if(pressed!==undefined)b.setAttribute('aria-pressed',String(pressed));return b
+}
 const stamp=(value,locale)=>{if(!value||!Number.isFinite(Date.parse(value)))return '';return new Intl.DateTimeFormat(locale==='ko'?'ko-KR':locale==='vi'?'vi-VN':'en-US',{dateStyle:'short',timeStyle:'short'}).format(new Date(value))};
 const attachmentLabel=locale=>locale==='ko'?'첨부파일':locale==='vi'?'Tệp đính kèm':'Attachments';
 function attachmentList(items,{locale,api,path}){
@@ -113,11 +132,11 @@ export async function mountChatMailCard(root,{api,chatMessageId,locale='en',onOp
  })();
  return state.pending
 }
-export function mountMail(root,{api:requestApi,locale='en',onShare=null,eligibleChatTargets=[],initialMessageId=null,loadProjects=null,onCreateProjectTask=null,onCreateProjectEvent=null,viewOptions={},onOpenSettings=null}){
+export function mountMail(root,{api:requestApi,locale='en',onShare=null,eligibleChatTargets=[],initialMessageId=null,loadProjects=null,onCreateProjectTask=null,onCreateProjectEvent=null,viewOptions={},onOpenSettings=null,onOpenDraftWindow=null,composeOnly=false,initialMailboxId=null,initialDraftId=null,onDraftSaved=null,onDraftClosed=null}){
  const t=labels[locale]??labels.en;
  const w2=(en,ko,vi)=>locale==='ko'?ko:locale==='vi'?vi:en;
  const replyLabels=locale==='ko'?{reply:'회신',reply_all:'전체 회신',forward:'전달',choose:'발신 계정 선택'}:locale==='vi'?{reply:'Trả lời',reply_all:'Trả lời tất cả',forward:'Chuyển tiếp',choose:'Chọn người gửi'}:{reply:'Reply',reply_all:'Reply all',forward:'Forward',choose:'Choose sender'};
- root.replaceChildren();root.classList.add('dice-mail-module');let mailbox='',folder='inbox',query='',selected=null,accounts=[],generation=0,detailGeneration=0,disposed=false,options=normalizeMailViewOptions(viewOptions),activeMail=null,listCursor=null,renderedRows=[];
+ root.replaceChildren();root.classList.add('dice-mail-module');let mailbox=composeOnly?(initialMailboxId??''):'',folder='inbox',query='',selected=null,accounts=[],generation=0,detailGeneration=0,disposed=false,options=normalizeMailViewOptions(viewOptions),activeMail=null,listCursor=null,renderedRows=[];
  let connected=navigator.onLine!==false,connectionEpoch=0;
  async function api(...args){const e=connectionEpoch;if(!connected||disposed)throw Error('Offline');const result=await requestApi(...args);if(!connected||disposed||e!==connectionEpoch)throw Error('Stale connection');return result}
  const applyStyle=()=>{root.dataset.mailLayout=options.layout;root.dataset.mailDensity=options.density};applyStyle();
@@ -253,6 +272,10 @@ export function mountMail(root,{api:requestApi,locale='en',onShare=null,eligible
  const grid=node('div',undefined,'dm-layout'),nav=node('nav',undefined,'dm-folders'),list=node('section',undefined,'dm-list'),reader=node('section',t.choose,'dm-reader'),status=node('div',undefined,'dm-status');
  status.setAttribute('role','status');const navButtons={};for(const f of ['inbox','sent','drafts','archive','trash','spam','all']){const b=button(t[f],()=>{folder=f;root.dataset.mailReader='false';labelFilter=null;customFolderId=null;smartBucket=null;selected=null;detailGeneration++;reader.textContent=t.choose;void refresh()});navButtons[f]=b;nav.append(b)}
  if(onOpenSettings){nav.prepend(accountSelect,compose);nav.classList.add('dm-native-folders');head.classList.add('dm-native-header');reader.classList.add('dm-native-reader');const listHeading=node('div',undefined,'dm-list-heading');listHeading.append(search,smartSelect.closest('label')??smartSelect,advancedButton);grid.append(nav,listHeading,list,reader);root.classList.add('dm-native-shell')}else{head.append(advancedButton);grid.append(nav,list,reader)}root.append(head,status,grid);
+ if(onOpenDraftWindow&&!composeOnly){
+  const pop=button(w2('Compose in new window','새 창에서 작성','Soạn trong cửa sổ mới'),()=>{if(!mailbox||!onOpenDraftWindow(mailbox,null))status.textContent=w2('Allow pop-ups to open the composer.','작성창 팝업을 허용하세요.','Cho phép cửa sổ bật lên.')},'dm-compose-popout');
+  nav.insertBefore(pop,compose.nextSibling)
+ }if(composeOnly)root.classList.add('dm-compose-only');
  accountSelect.onchange=()=>{root.dataset.mailReader='false';advanced={from:'',subject:'',since:'',before:'',hasAttachments:'any'};mailbox=accountSelect.value;labelFilter=null;customFolderId=null;smartBucket=null;smartPref=null;selected=null;detailGeneration++;reader.textContent=t.choose;void refresh()};search.oninput=()=>{query=search.value;void refresh()};
  // Clear native data on a failed current authorization, including sensitive
  // module-owned dialogs. Do not depend on an old list entry for authority.
@@ -308,15 +331,18 @@ export function mountMail(root,{api:requestApi,locale='en',onShare=null,eligible
  }catch{if(seq===generation&&!disposed){status.textContent=t.error;renderedRows=[];listCursor=null;list.replaceChildren();if(mailbox)invalidateReader()}}}
  function drawMail(m){
   activeMail=m;reader.replaceChildren();const actions=node('div',undefined,'dm-reader-actions');
-  actions.append(button(m.isRead?t.unread:t.read,()=>void change(m,{read:!m.isRead})),button(m.isStarred?t.unstar:t.star,()=>void change(m,{starred:!m.isStarred})));
-  const moveActions=node('details',undefined,'dm-reader-more'),summary=node('summary',w2('Move mail','메일 이동','Chuyển thư'));moveActions.append(summary);
+  actions.setAttribute('role','group');actions.setAttribute('aria-label',t.details);actions.append(iconAction(m.isRead?'unread':'read',m.isRead?t.unread:t.read,()=>void change(m,{read:!m.isRead})),iconAction('star',m.isStarred?t.unstar:t.star,()=>void change(m,{starred:!m.isStarred}),{pressed:m.isStarred}));
+  const moveActions=node('details',undefined,'dm-reader-more'),summary=node('summary',undefined,'dm-reader-icon'),moveLabel=w2('Move mail','메일 이동','Chuyển thư'),moveMenu=node('div',undefined,'dm-reader-menu');
+  summary.title=moveLabel;summary.setAttribute('aria-label',moveLabel);summary.append(readerIcon('move'));moveActions.append(summary,moveMenu);
+  moveActions.addEventListener('keydown',e=>{if(e.key==='Escape'&&moveActions.open){e.preventDefault();e.stopPropagation();moveActions.open=false;summary.focus()}});
+  moveActions.addEventListener('focusout',e=>{if(e.relatedTarget&&!moveActions.contains(e.relatedTarget))moveActions.open=false});
   for(const dest of (['trash','spam','archive'].includes(m.folder)?['inbox',...['archive','trash','spam'].filter(x=>x!==m.folder)]:['archive','trash','spam'])){
-   moveActions.append(button(t[dest],()=>{moveActions.open=false;if(['trash','spam'].includes(dest)){const {d,panel,err}=projectDialog(w2('Confirm mail move','메일 이동 확인','Xác nhận chuyển thư'));d.dataset.mailSource=m.id;panel.append(node('p',m.subject),node('p',t[dest]));const confirm=button(w2('Confirm move','이동 확인','Xác nhận'),async()=>{confirm.disabled=true;try{await moveFolder(m,dest);d.close()}catch{err.textContent=t.invalid;confirm.disabled=false}});panel.append(confirm)}else void moveFolder(m,dest).catch(()=>{status.textContent=t.invalid})}))
+   moveMenu.append(button(t[dest],()=>{moveActions.open=false;if(['trash','spam'].includes(dest)){const {d,panel,err}=projectDialog(w2('Confirm mail move','메일 이동 확인','Xác nhận chuyển thư'));d.dataset.mailSource=m.id;panel.append(node('p',m.subject),node('p',t[dest]));const confirm=button(w2('Confirm move','이동 확인','Xác nhận'),async()=>{confirm.disabled=true;try{await moveFolder(m,dest);d.close()}catch{err.textContent=t.invalid;confirm.disabled=false}});panel.append(confirm)}else void moveFolder(m,dest).catch(()=>{status.textContent=t.invalid})}))
   }actions.append(moveActions);
 
-  if(m.threadId)actions.append(button(listCopy.thread,()=>void openThread(m)));if(onShare)actions.append(button(t.share,()=>onShare(m)));if(typeof loadProjects==='function')actions.append(button(projectCopy.links,()=>void manageProjectLinks(m)));
-  actions.append(button(personalCopy.label,()=>void assignLabels(m)));if(!['trash','spam'].includes(m.folder))actions.append(button(organize.move,()=>void moveToFolder(m)));if(smartPref?.enabled&&m.folder==='inbox')actions.append(button(organize.classify,()=>void classifyMail(m)));
-  for(const kind of ['reply','reply_all','forward'])actions.append(button(replyLabels[kind],()=>void beginReply(m,kind)));
+  if(m.threadId)actions.append(iconAction('thread',listCopy.thread,()=>void openThread(m)));if(onShare)actions.append(iconAction('share',t.share,()=>onShare(m)));if(typeof loadProjects==='function')actions.append(iconAction('link',projectCopy.links,()=>void manageProjectLinks(m)));
+  actions.append(iconAction('label',personalCopy.label,()=>void assignLabels(m)));if(!['trash','spam'].includes(m.folder))actions.append(iconAction('folder',organize.move,()=>void moveToFolder(m)));if(smartPref?.enabled&&m.folder==='inbox')actions.append(iconAction('classify',organize.classify,()=>void classifyMail(m)));
+  const replies=node('div',undefined,'dm-reader-replies');for(const kind of ['reply','reply_all','forward'])replies.append(iconAction(kind,replyLabels[kind],()=>void beginReply(m,kind)));actions.append(replies);
   const h=node('h2',m.subject),metadata=node('div',undefined,'dm-mail-meta');metadata.append(node('div',t.from+': '+m.sender),node('time',stamp(m.receivedAt,locale)));
   for(const kind of ['to','cc','bcc']){const vals=m.recipients.filter(x=>x.kind===kind).map(x=>x.address);if(vals.length)metadata.append(node('div',t[kind]+': '+vals.join(', ')))}
   if(onOpenSettings){const back=button(locale==='ko'?'목록으로':locale==='vi'?'Quay lại danh sách':'Back to list',()=>{root.dataset.mailReader='false'},'dm-reader-back');reader.append(back,h,metadata,actions)}else reader.append(actions,h,metadata);
@@ -358,33 +384,37 @@ export function mountMail(root,{api:requestApi,locale='en',onShare=null,eligible
   try{
    const chosen=mailbox,senders=(await api('GET','/mail/accounts/'+chosen+'/senders')).senders;
    const current=id?await api('GET','/mail/drafts/'+id):null,cap=current??await api('GET','/mail/accounts/'+chosen+'/draft-content-capabilities').catch(()=>({contentReady:false,uploadAvailable:false}));if(disposed||!connected||mailbox!==chosen)return;
-   if(!senders.length){status.textContent=t.invalid;return}
+   if(!senders.length||composeOnly&&chosen!==initialMailboxId||current&&current.mailboxId!==chosen){status.textContent=t.invalid;return}
    const editable=!current||current.state==='editing',dialog=node('dialog',undefined,'dm-compose'),form=node('form'),h=node('h3',t.compose),sender=node('select'),error=node('p',undefined,'dm-error');error.setAttribute('role','alert');
    dialog.dataset.draftMailbox=chosen;if(current){dialog.dataset.draftId=current.id;dialog.dataset.draftRevision=String(current.revision)}sender.dataset.draftSender='true';
    for(const v of senders){const o=node('option',v.address);o.value=v.id;sender.append(o)}if(current)sender.value=current.senderIdentityId;sender.disabled=!editable||!!current&&!current.reviewReady;
    const field=(label,input)=>{const l=node('label',undefined,'dm-field');l.append(node('span',label),input);input.setAttribute('aria-label',label);form.append(l)};
    const input=(type,value='')=>{const x=node('input');x.type=type;x.value=value;return x};
-   form.append(h);field(t.from,sender);const to=input('text',current?.envelope.to.join(', ')),cc=input('text',current?.envelope.cc.join(', ')),bcc=input('text',current?.envelope.bcc.join(', ')),subject=input('text',current?.envelope.subject);field(t.to,to);field(t.cc,cc);field(t.bcc,bcc);field(t.subject,subject);const body=node('textarea');body.value=current?.bodyText??'';field(t.body,body);
+   const heading=node('header',undefined,'dm-compose-windowbar'),expandLabel=w2('Expand editor','작성창 확대','Mở rộng cửa sổ soạn'),restoreLabel=w2('Restore editor','작성창 원래 크기','Khôi phục cửa sổ soạn');
+   heading.append(h);if(onOpenSettings){const expand=button(expandLabel,()=>{const enlarged=dialog.dataset.expanded==='true';dialog.dataset.expanded=String(!enlarged);expand.textContent=enlarged?expandLabel:restoreLabel;expand.setAttribute('aria-pressed',String(!enlarged))},'dm-compose-expand');expand.setAttribute('aria-pressed','false');heading.append(expand)}
+   if(onOpenDraftWindow&&current&&editable){const openSaved=button(w2('Open saved draft in new window','저장된 초안을 새 창에서 열기','Mở bản nháp đã lưu trong cửa sổ mới'),()=>{if(!dialog.open)return;if(!confirm(w2('Open the saved revision? Unsaved changes in this editor will not be transferred.','저장된 버전을 열겠습니까? 이 편집기의 미저장 변경은 이동되지 않습니다.','Mở phiên bản đã lưu? Thay đổi chưa lưu sẽ không được chuyển.')))return;if(onOpenDraftWindow(chosen,current.id))dialog.close();else error.textContent=w2('Allow pop-ups to open the composer.','작성창 팝업을 허용하세요.','Cho phép cửa sổ bật lên.')});heading.append(openSaved)}
+   form.append(heading);field(t.from,sender);const to=input('text',current?.envelope.to.join(', ')),cc=input('text',current?.envelope.cc.join(', ')),bcc=input('text',current?.envelope.bcc.join(', ')),subject=input('text',current?.envelope.subject);field(t.to,to);field(t.cc,cc);field(t.bcc,bcc);field(t.subject,subject);const body=node('textarea');body.value=current?.bodyText??'';field(t.body,body);h.id='dm-draft-title-'+crypto.randomUUID();dialog.setAttribute('aria-labelledby',h.id);
    subject.maxLength=998;body.maxLength=100000;
    const tools=node('div',undefined,'dm-compose-actions');form.append(tools);
    let ranges=(current?.formatRanges??[]).map(r=>({...r,styles:[...r.styles]})),formattedText=body.value;
-   const formatStatus=node('p',undefined,'dm-format-status');formatStatus.setAttribute('role','status');
-   function syncFormat(){if(body.value!==formattedText){if(ranges.length)formatStatus.textContent=w2('Formatting cleared after text change.','본문 변경으로 기존 서식이 해제되었습니다.','Đã bỏ định dạng khi đổi nội dung.');ranges=[];formattedText=body.value}}
-   body.addEventListener('input',syncFormat);
+   const formatStatus=node('p',undefined,'dm-format-status');formatStatus.setAttribute('role','status');let paintFormat=()=>{};
+   function syncFormat(){if(body.value!==formattedText){if(ranges.length)formatStatus.textContent=w2('Formatting cleared after text change.','본문 변경으로 기존 서식이 해제되었습니다.','Đã bỏ định dạng khi đổi nội dung.');ranges=[];formattedText=body.value}paintFormat()}
+   body.addEventListener('input',syncFormat);body.addEventListener('select',()=>paintFormat());body.addEventListener('keyup',()=>paintFormat());
    if(editable&&cap.contentReady){
-    const bar=node('div',undefined,'dm-format-toolbar');bar.setAttribute('aria-label',w2('Draft text formatting','초안 텍스트 서식','Định dạng bản nháp'));
-    const add=(style,label)=>bar.append(button(label,()=>{syncFormat();const a=body.selectionStart,b=body.selectionEnd;if(b<=a){formatStatus.textContent=w2('Select text first.','본문 구절을 먼저 선택하세요.','Chọn văn bản trước.');return}
+    const bar=node('div',undefined,'dm-format-toolbar');bar.setAttribute('role','group');bar.setAttribute('aria-label',w2('Draft text formatting','초안 텍스트 서식','Định dạng bản nháp'));
+    const formatButtons=new Map();paintFormat=()=>{const a=body.selectionStart,b=body.selectionEnd,exact=ranges.find(r=>r.start===a&&r.end===b);for(const [style,control] of formatButtons)control.setAttribute('aria-pressed',String(!!exact?.styles.includes(style)))};
+    const add=(style,label)=>{const control=button(label,()=>{syncFormat();const a=body.selectionStart,b=body.selectionEnd;if(b<=a){formatStatus.textContent=w2('Select text first.','본문 구절을 먼저 선택하세요.','Chọn văn bản trước.');return}
      const exact=ranges.find(r=>r.start===a&&r.end===b);
-     if(exact){if(!exact.styles.includes(style))exact.styles.push(style)}
+     if(exact){if(exact.styles.includes(style)){exact.styles=exact.styles.filter(s=>s!==style);if(!exact.styles.length)ranges=ranges.filter(r=>r!==exact)}else exact.styles.push(style)}
      else{if(ranges.length>=200||ranges.some(r=>a<r.end&&b>r.start)){formatStatus.textContent=w2('Select a non-overlapping passage or clear formatting first.','겹치지 않는 구절을 선택하거나 기존 서식을 해제하세요.','Chọn đoạn không chồng lấn hoặc bỏ định dạng.');return}ranges.push({start:a,end:b,styles:[style]});ranges.sort((x,y)=>x.start-y.start)}
-     formatStatus.textContent=w2('Format applied. Use Preview to review.','서식 적용됨. 미리보기에서 확인하세요.','Đã định dạng. Kiểm tra trong xem trước.');body.focus();body.setSelectionRange(a,b)
-    }));
+     formatStatus.textContent=w2('Format applied. Use Preview to review.','서식 적용됨. 미리보기에서 확인하세요.','Đã định dạng. Kiểm tra trong xem trước.');body.focus();body.setSelectionRange(a,b);paintFormat()
+    });control.setAttribute('aria-pressed','false');formatButtons.set(style,control);bar.append(control)};
     add('bold',w2('Bold','굵게','Đậm'));add('italic',w2('Italic','기울임','Nghiêng'));add('underline',w2('Underline','밑줄','Gạch chân'));
     bar.append(button(w2('Convert to plain text','일반 텍스트로 변환','Chuyển sang văn bản thuần'),()=>{
      if(!ranges.length)return;
      const {d:confirmDialog,panel,err}=projectDialog(w2('Review formatting removal','서식 제거 확인','Xác nhận bỏ định dạng'));
      panel.append(node('p',w2('Bold, italic and underline formatting will be removed. Text and attachments will be kept. Cancel to keep formatting.','굵게, 기울임, 밑줄 서식이 제거됩니다. 본문과 첨부파일은 유지됩니다. 취소하면 서식을 유지합니다.','Định dạng đậm, nghiêng, gạch chân sẽ bị bỏ. Giữ văn bản và tệp đính kèm. Hủy để giữ định dạng.')));
-     panel.append(button(t.cancel,()=>confirmDialog.close()),button(w2('Confirm plain text','일반 텍스트 전환 확정','Xác nhận văn bản thuần'),()=>{ranges=[];formattedText=body.value;formatStatus.textContent=w2('Plain text; no content removed.','본문을 유지하고 서식만 해제했습니다.','Giữ nội dung, bỏ định dạng.');confirmDialog.close()},'dm-primary'))
+     panel.append(button(t.cancel,()=>confirmDialog.close()),button(w2('Confirm plain text','일반 텍스트 전환 확정','Xác nhận văn bản thuần'),()=>{ranges=[];formattedText=body.value;paintFormat();formatStatus.textContent=w2('Plain text; no content removed.','본문을 유지하고 서식만 해제했습니다.','Giữ nội dung, bỏ định dạng.');confirmDialog.close()},'dm-primary'))
     }));form.insertBefore(bar,tools);form.insertBefore(formatStatus,tools)
    }
    const keptUploads=new Set((current?.uploads??[]).map(x=>x.id));let newUploads=[],uploadBusy=false;
@@ -438,7 +468,7 @@ export function mountMail(root,{api:requestApi,locale='en',onShare=null,eligible
     });foot.append(discard)
    }
    if(editable)foot.append(save);else for(const i of form.querySelectorAll('input,textarea,select'))i.disabled=true;
-   form.append(node('p',t.fixture,'dm-hint'),error,foot);dialog.append(form);root.append(dialog);dialog.addEventListener('cancel',ev=>{if(cancel.disabled)ev.preventDefault()});dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
+   form.append(node('p',t.fixture,'dm-hint'),error,foot);dialog.append(form);root.append(dialog);dialog.addEventListener('cancel',ev=>{if(cancel.disabled)ev.preventDefault()});dialog.addEventListener('close',()=>{dialog.remove();if(composeOnly)onDraftClosed?.()},{once:true});dialog.showModal();
    let lastPayload=null,lastOperation=null;
    form.onsubmit=async e=>{
     e.preventDefault();if(!editable||save.disabled)return;save.disabled=true;cancel.disabled=true;error.textContent='';
@@ -446,12 +476,12 @@ export function mountMail(root,{api:requestApi,locale='en',onShare=null,eligible
      const data=payload(),key=JSON.stringify(data);
      if(key!==lastPayload){lastPayload=key;lastOperation=crypto.randomUUID()}
      const result=current?await api('PATCH','/mail/drafts/'+current.id,data,{idempotencyKey:lastOperation}):await api('POST','/mail/drafts',data,{idempotencyKey:lastOperation});
-     if(disposed||!dialog.open)return;dialog.close();folder='drafts';activeMail=null;selected=null;detailGeneration++;reader.textContent=t.draftSaved;void refresh()
+     if(disposed||!dialog.open)return;if(composeOnly)onDraftSaved?.();dialog.close();folder='drafts';activeMail=null;selected=null;detailGeneration++;reader.textContent=t.draftSaved;void refresh()
     }catch{if(dialog.open){error.textContent=t.invalid;save.disabled=false;cancel.disabled=false}}
    }
   }catch{status.textContent=t.error}
  }
- void (async()=>{await refresh();if(!initialMessageId||disposed)return;try{const v=await api('GET','/mail/messages/'+encodeURIComponent(initialMessageId));if(disposed||!accounts.some(x=>x.id===v.mailboxId))return;mailbox=v.mailboxId;accountSelect.value=mailbox;folder=v.folder;selected=null;await refresh();if(!disposed)await openMail(v.id)}catch{if(!disposed)status.textContent=t.unavailable}})();return {refresh,setConnectivity,applyPreferences(p){options=normalizeMailViewOptions({...options,...p});applyStyle();if(activeMail&&activeMail.id===selected)drawMail(activeMail);void refresh()},revalidate:refresh,dispose(){disposed=true;connectionEpoch++;generation++;detailGeneration++;window.removeEventListener('offline',wentOffline);window.removeEventListener('online',wentOnline);root.replaceChildren();root.classList.remove('dice-mail-module','dm-native-shell');delete root.dataset.mailLayout;delete root.dataset.mailDensity;delete root.dataset.mailReader}}
+ void (async()=>{await refresh();if(composeOnly){if(disposed)return;if(mailbox!==initialMailboxId||!accounts.some(a=>a.id===initialMailboxId)){status.textContent=t.unavailable;return}await openDraft(initialDraftId??undefined);return}if(!initialMessageId||disposed)return;try{const v=await api('GET','/mail/messages/'+encodeURIComponent(initialMessageId));if(disposed||!accounts.some(x=>x.id===v.mailboxId))return;mailbox=v.mailboxId;accountSelect.value=mailbox;folder=v.folder;selected=null;await refresh();if(!disposed)await openMail(v.id)}catch{if(!disposed)status.textContent=t.unavailable}})();return {refresh,setConnectivity,applyPreferences(p){options=normalizeMailViewOptions({...options,...p});applyStyle();if(activeMail&&activeMail.id===selected)drawMail(activeMail);void refresh()},revalidate:refresh,dispose(){disposed=true;connectionEpoch++;generation++;detailGeneration++;window.removeEventListener('offline',wentOffline);window.removeEventListener('online',wentOnline);root.replaceChildren();root.classList.remove('dice-mail-module','dm-native-shell','dm-compose-only');delete root.dataset.mailLayout;delete root.dataset.mailDensity;delete root.dataset.mailReader}}
 }
 
 export function normalizeMailViewOptions(raw={}){

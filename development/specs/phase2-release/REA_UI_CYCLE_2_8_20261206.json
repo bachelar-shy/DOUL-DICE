@@ -1,0 +1,239 @@
+{
+  "date": "2026-12-06",
+  "baseline_commit": "5b228f552d39a1a6e3aa9dc6d0207f91b794d6b6",
+  "branch": "feature/projects-monograph-intake",
+  "release_gate": "hold",
+  "source_matched_verified": 0,
+  "source_required_states": 218,
+  "functional_candidate_tests": {
+    "unit": 180,
+    "project_execution_grouped": 50,
+    "integrated_grouped": 44,
+    "additional_browser_scripts": 4
+  },
+  "evidence": [
+    {
+      "path": ".data/rea-ux-cycle-2-8/unit.log",
+      "sha256": "bfc6f72af342420e0a9de283ff92d18e5de606d31ca1f6bdcfc5e352720c1cc0"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/db-performance.log",
+      "sha256": "4dcbd73cc560f7d10e416783b2ab2afcf505a9b8ba18b676fe5f9cdf656e3767"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/host-confirmed.log",
+      "sha256": "0249854b051de5202e8c9ed23a1c8e38a1f896cbb48472f709b250be1ff8536b"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/component-gate.json",
+      "sha256": "9f5d23070ff09636200c789e2e16e4696fa367b2926555685e2320d7e0d265e7"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/release-gate.json",
+      "sha256": "9f5d23070ff09636200c789e2e16e4696fa367b2926555685e2320d7e0d265e7"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/release-gate.exit",
+      "sha256": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/final-visual-review.jpg",
+      "sha256": "42f3cc2bb46e474356cb7b9f5338986ec07fba12ff45ab48ebd15df7441a297c"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/captures-confirmed/beta3-calendar.jpg",
+      "sha256": "2741e5e368e3183b87229206df2e6a2c4c6bb114d00f1c4a01624ba8d78bfcb3"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/captures-confirmed/beta3-settings.jpg",
+      "sha256": "5fd792f0c2d9de315180bae51aa28501e1f5427b6e1775f1ee51a5840b529b0b"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/captures-confirmed/calendar-drag-preview.png",
+      "sha256": "741e4303f5c66188470f451178aacf690a10772750f10b449f6800e6f6fc4483"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/captures-confirmed/calendar-readable-1000.png",
+      "sha256": "a62e8472e808b7b8ba09d5e24df421bcad9756150e77e32d49ed4fa212a9f8c0"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/captures-confirmed/intake-details.png",
+      "sha256": "6ed9fa088684310c7dfcd130e5c65d32481cb4ca795d9457a7f13185dec5819f"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/captures-confirmed/master-contacts.png",
+      "sha256": "06d85e62934ec830dc2deffce81deb0bf38982854b2472a3c9c473b49db7fc9c"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/captures-confirmed/master-fee-plan.png",
+      "sha256": "af3603e281f722ccad81efd3fde30c0f281c285aee924d1c324eb572b1841706"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/captures-confirmed/master-rates.png",
+      "sha256": "2839de85ce4a9af213077eaad4c207fdb61e8cd89da97a417d52e5baf928696e"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/captures-confirmed/mono-budget-profit.png",
+      "sha256": "397ecaa66a667f2f29555d9332af35e65799d837d27b92cfbef946136f2e5d31"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/captures-confirmed/mono-firm-estimates.png",
+      "sha256": "c402e395f153f97ecf0595049077e8483bfe7d9d96a9919707ae8f26d03414ac"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/captures-confirmed/mono-intake-step1.png",
+      "sha256": "f903a5a677cbabd4dede3ccd0ce1a6ccf58eb82111e1df7b3a7dc4cbeac733f1"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/captures-confirmed/mono-intake-step2.png",
+      "sha256": "49d8a4015f49057268d27a9ce02303f66e6d0c878f4b4ff014fb8963d2299ca4"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/captures-confirmed/mono-intake-template-handoff.png",
+      "sha256": "ed41ba0ffb0bbbc309fac781f6c7c76f18da3221472bbdb7e0d10aa40aeada5e"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/captures-confirmed/mono-money-gantt.png",
+      "sha256": "0f3f206763c6438c43ade6662b6a3e5cde54e4644255d7946602757d55b6e767"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/captures-confirmed/mono-portfolio.png",
+      "sha256": "9b18eddf45c4d63fb29adf45867f58c107b7a95ca4cb6474e6350e38489729d5"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/captures-confirmed/mono-project-profit.png",
+      "sha256": "6b68b8da925d669aac03f095eb1c1d5b0b6bbb67d24b43287cd015ea4b8eea8a"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/captures-confirmed/mono-review.png",
+      "sha256": "b9ec7bdd2d1fd871e9e7fb7e124171fec0662564e25be7614179e10b7601666c"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/captures-confirmed/mono-staffing-entry.png",
+      "sha256": "143052f4a21a88ae9232eefbb4b2c18a3f74975eeb7643dcd6746b286e1846f0"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/captures-confirmed/mono-staffing.png",
+      "sha256": "45b98324b891a3ab67205fb92aa8e41128bb0669218a8e1c98fdb58787818d7d"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/captures-confirmed/mono-time-entry.png",
+      "sha256": "997c2eba83a37c736aadcaaada01c10a8315460e15aaad8c8954c27cf99b6abd"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/captures-confirmed/mono-timesheet-prefilled.png",
+      "sha256": "9537b83d70ea4c3e820193001d0b3201ee76f2f3bc61f958ee292c1dcd5fa656"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/captures-confirmed/mono-timesheet.png",
+      "sha256": "be71a43a012aa68c44de6ed6064ffef52eb9ea49be301835b4e6ec8cc89195fa"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/captures-confirmed/performance-fee.png",
+      "sha256": "6b68b8da925d669aac03f095eb1c1d5b0b6bbb67d24b43287cd015ea4b8eea8a"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/captures-confirmed/performance-hours.png",
+      "sha256": "a31d0613d2fdc591e6ac6254dc93d02002b63a733186eb1ee0f1ef5a086bb94b"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/messenger/files.png",
+      "sha256": "8d88751553ec286d4cfad8ab34d9dd3463a80ada5f47a69c7bb9e72b0d74ca3a"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/messenger/hover.png",
+      "sha256": "f7d12f470fe237ac708a4561602e6ce01dc6b08a946507a02a688253168d4142"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/messenger/reaction-picker.png",
+      "sha256": "147d1bb7d7907eb0d7294e52eeba83c3b038ac72c9aad10ac5db3a01a9892e77"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/messenger/translated.png",
+      "sha256": "2960c402418ca279a8db20e4cc38425ecaebd36f45aff5cced04cfb4c820d93f"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/browser-message-parity-v015.log",
+      "sha256": "d05287974055e1e48de2e80c5132b3933ee0f2422c893089fc2e5a68ce223d2f"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/browser-read-receipts-v021.log",
+      "sha256": "b4dd84c9d33bf56ee51c7b1ff221f788adcc05250e312c6765f6442426107579"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/browser-starred-contacts.log",
+      "sha256": "32ebcff2a14e75f6a20b067f7a2779b6c3ee2f5b2757a3aebfa0da197f02519c"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/browser-thread-links-v022.log",
+      "sha256": "7a59794da18bf183a32d12e2b4f7e40c4a560f807ba86f94b74b0d40dcc53714"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/browser-message-parity-v015.result",
+      "sha256": "49356a433ea9c8def070fcce095fa76b2dd442f2eeace2b6d636aa738b84b307"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/browser-read-receipts-v021.result",
+      "sha256": "d18f06678d2cc4404bd86c4e7fb244a2a686ad7bb0ef0cc1b3b15e14f542299e"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/browser-starred-contacts.result",
+      "sha256": "6a741b382c7a085b3653099f465bbda47280d1380e6e8469823c74007c647dc2"
+    },
+    {
+      "path": ".data/rea-ux-cycle-2-8/browser-thread-links-v022.result",
+      "sha256": "4f7b9045261a779dfcb2118d37d796d72eca440f2160abd0be09239ed39bed46"
+    },
+    {
+      "path": "specs/phase2-release/REA_UI_COMPONENT_CONTRACT_20261206.json",
+      "sha256": "f6291fdc2e3cf950af82278ae974aedda418ca1e10ac120d96804fa85822d574"
+    },
+    {
+      "path": "specs/phase2-release/REA_UI_REVALIDATION_20261206.json",
+      "sha256": "cad0c9d44c863fb5610e0aa647a2ce4f0a68e4ae30b159b1345b31230d29e911"
+    },
+    {
+      "path": "specs/phase2-release/REA_UI_CYCLE_2_8_20261206.md",
+      "sha256": "6aaea7a384469c97a95dc7ca5402d05b8e4c57a92e20aea9465121d886ad2efe"
+    }
+  ],
+  "working_snapshot": {
+    "development/apps/admin/v016/admin.css": "b934d2b9b6142ec94dcf8d7c50dec5f300366e44965fe0aa566627dcaa929ec9",
+    "development/apps/admin/v016/admin.js": "b60a78f7ab15337eefea9101739ed74a344deaab22ce6124315b24baa34e977d",
+    "development/apps/web/calendar/calendar-ui.js": "9dd35912ba95685c3abfa19abfd54bdc6a7c84b6d3377e3785a4d761a6c18e13",
+    "development/apps/web/calendar/calendar.css": "2910278637c07607dd4f0c3d4084e458751be74408765a4722adff69a7fbbaa5",
+    "development/apps/web/project-execution/management-ui.js": "59d8048c642f876435f565b1ad8837d7bd8ed5c11314d7c93c1ece15bd400e93",
+    "development/apps/web/project-execution/master-data-ui.js": "de7321d920beb9673cb33b6c0ed5ee87fae6817c5a7a0193b4a844e3dc293285",
+    "development/apps/web/project-execution/rea-workflows.js": "e01de5fb48b8c91c8e0c655bed8af8c064efe29cb5f5ea39390df9e91556db51",
+    "development/apps/web/project-execution/workspace.css": "364ca926e1df639ffdbe08f849daa1780edb7b2afe04e3d4f7708b99c23b43c1",
+    "development/apps/web/project-execution/workspace.js": "eab8e6da27b9d6822a1777a9c813f0907cb5060857089bce211cf43a16390da2",
+    "development/apps/web/v018/core.js": "75130f61d7419127d4d8ebbe813cf84740236d9224ecf5ce3e248e88e7e5f02d",
+    "development/apps/web/v018/phase2-host.css": "efd7197cc8b668f300b063d4727ff07460560a5772b30996b794c8bbcc6d7cdc",
+    "development/apps/web/v018/phase2-host.js": "081d0f416902e89f0a4febd696385f83f437af848e25bc648a6d9e899088b2af",
+    "development/infra/postgres/project-intake-v1.sql": "2768474a2639ba8ceaa1127194129b72be3f5de9a069a4d8598c0b0d35fba278",
+    "development/infra/run-pg-password-pilot.mjs": "6aeb1f9756dd2fe101c8af5a6d4b3d640a67c6e728f1feeaaae3cb16de6d8111",
+    "development/services/project-execution/host.mjs": "fddf77ec9322a5804bc150340da1c61e8f9c2b31a86792287baa1c51aa313f01",
+    "development/services/project-execution/intake.mjs": "bec29ab9e686904d4de2242087a5c9bcd05129239297680a580219ea83eef145",
+    "development/services/project-execution/management-math.mjs": "f2b91f1a54fe4893442ab8598b04177e4080efcbccb2d91c0f4fb7110870d21b",
+    "development/services/project-execution/management.mjs": "48b4da51665143c755854c247042b482a3e972e5a998d6ee9ea5dbb432284cd5",
+    "development/services/project-execution/master-data.mjs": "9bd7f4feae440c67061301ec9d81fbcc8df0f766d57a40be8ac29fef36c065b6",
+    "development/services/project-execution/routes.mjs": "9037b3f02c90548cba5a5ea13e4184c99e4161d68ebe2bfd60ed787539b52d01",
+    "development/services/project-execution/setup.mjs": "9f8c45a64d49753687fd36d3eebe6455582ffef7fc677ab36001396b426b0277",
+    "development/services/projects/registry.mjs": "5268e0534de74f7873c1a53d63f9fb97f623f7713d2db090d67ab4ca65f3967d",
+    "development/services/server.mjs": "49e0459f47cf652a945b991020d4052c7b24f95c584a2e65ae81d76ec4682614",
+    "development/specs/phase2-release/REA_UI_COMPONENT_CONTRACT_20261206.json": "f6291fdc2e3cf950af82278ae974aedda418ca1e10ac120d96804fa85822d574",
+    "development/specs/phase2-release/REA_UI_CYCLE_2_8_20261206.md": "6aaea7a384469c97a95dc7ca5402d05b8e4c57a92e20aea9465121d886ad2efe",
+    "development/specs/phase2-release/REA_UI_REVALIDATION_20261206.json": "cad0c9d44c863fb5610e0aa647a2ce4f0a68e4ae30b159b1345b31230d29e911",
+    "development/specs/project-execution/MONOGRAPH_INTAKE_P1_20261206.md": "a9b78e8b61042868b9fb191cd7222b9aef6d84a6500475556448288310300b20",
+    "development/tests/lead-project-rea-browser.mjs": "f9710269f612d2f43d2130406441b49721b6407c3b1073d752f9e510aa4db083",
+    "development/tests/lead-project-registration-check.mjs": "ab1811a4b419c6ef561ba72d4976fbeec2a28810c9cb1f15e5355c475469c51d",
+    "development/tests/phase2-calendar-reference-browser.mjs": "7effec07016f1178a48bbb2da6dc56db7bf93b2fb409023c51837d4364be8dcb",
+    "development/tests/postgres-project-execution-v1.mjs": "e7caac4f8ea977125c719e589a2e60d2aaa07d336d7f376ff37aa2e485d6c598",
+    "development/tests/postgres-tasks-v1.mjs": "e43ca3c97f8e342fd5c08faef453b2f30237d607b0ec4d27c8a4a0f3e710228d",
+    "development/tests/project-intake-check.mjs": "9b07eb8635e429071bacfdde710e2e8c080058fb3259ad9087c0e4ade1c9444c",
+    "development/tests/project-management-db-check.mjs": "38c7056e0edfa3b2f25a1d4e3f9ae502d317e058573e1e8582b3e5a0ac8007ca",
+    "development/tests/project-management.test.mjs": "f97b0de95c475b5ee763ca15a1c5b673a7d76ec3165be112620d8cf7f6792e73",
+    "development/tests/rea-ui-component-gate.mjs": "a276a937f381ba256052da5f9b5abfb5e4ccbf55c577b9375a85eae64658c361",
+    "development/tests/worker1-common-ui-browser.mjs": "737d2f0baddff2bc0e0d94d452cfc2abf9980fefaec90c336fa4b820a8acc570"
+  }
+}

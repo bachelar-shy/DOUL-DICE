@@ -43,7 +43,7 @@ export function createExecutionSetup(pool){
    const tpl=setupTemplates(d.locale).find(x=>x.key===d.template),transaction=fn=>fn(c),opts={transaction};
    const config=createExecutionConfiguration(pool,opts),phases=createExecutionPhases(pool,opts),plan=createExecutionPlan(pool,opts),docs=createExecutionDeliverables(pool,opts);
    const why='Initial project setup / '+tpl.key+' / v1';
-   const profile=await config.saveProfile(actor,p.id,{expected_revision:d.expected_profile_revision,project_type:tpl.name,location_label:d.location,service_scope:d.scope,note:d.note,reason:why},childOperation(op,'profile'));
+   const profile=await config.saveProfile(actor,p.id,{expected_revision:d.expected_profile_revision,project_type:state.profile?.project_type??tpl.name,location_label:d.location,service_scope:d.scope,note:d.note,reason:why},childOperation(op,'profile'));
    const result={project_id:p.id,template:tpl.key,profile_revision:profile.revision,phases:0,plan_items:0,deliverables:0,qa_templates:0,phase_order:[]};
    const disciplines=new Set();
    for(const phase of d.phases){

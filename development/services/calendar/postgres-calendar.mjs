@@ -48,7 +48,7 @@ async function command(c,actor,op,action,payload,work,replay){
  if(old){if(old.fingerprint!==fp)throw conflict();return replay(old.result)}
  const r=await work(op);await c.query('INSERT INTO dice_calendar.command_receipts(actor_id,operation_id,fingerprint,result) VALUES($1,$2,$3,$4)',[actor,op,fp,JSON.stringify(r.ref)]);return r.value
 }
-function eventInput(data){object(data);if(data.recurrence!=null||data.resources?.length||data.meeting!=null||data.notifyGuests===true)throw fail(422,'Feature not available in this increment');return {title:string(data.title,300),description:string(data.description??'',10000,0),location:string(data.location??'',500,0),visibility:choice(data.visibility??'default',['default','private']),availability:choice(data.availability??'busy',['busy','free']),...time(data.time)}}
+function eventInput(data){object(data);if(data.recurrence!=null||data.repeatRule!=null||data.resources?.length||data.meeting!=null||data.notifyGuests===true)throw fail(422,'Feature not available in this increment');return {title:string(data.title,300),description:string(data.description??'',10000,0),location:string(data.location??'',500,0),visibility:choice(data.visibility??'default',['default','private']),availability:choice(data.availability??'busy',['busy','free']),...time(data.time)}}
 function attendees(raw){if(raw===undefined)return [];if(!Array.isArray(raw)||raw.length>50)throw bad();const v=raw.map(x=>({userId:string(object(x).userId,200),role:choice(x.role??'required',['required','optional'])}));if(new Set(v.map(x=>x.userId)).size!==v.length)throw bad();return v}
 const values=x=>[x.title,x.description,x.location,x.visibility,x.availability,x.all_day,x.zone,x.starts_at,x.ends_at,x.start_date,x.end_date];
 export function createPostgresCalendar(pool,{authorizeResourceAdmin=null}={}){
@@ -100,7 +100,8 @@ export function createPostgresCalendar(pool,{authorizeResourceAdmin=null}={}){
  }
  const createEvent=(actor,id,data,op,guard=null)=>tx(c=>command(c,actor,op,guard?'event.reviewed_create':'event.create',guard?[id,data,guard.fingerprint]:[id,data],async key=>{
    const {r,p}=await calendar(c,id,actor,true);if(!['edit','manage'].includes(p))throw denied();if(guard)await guard.before(c,{calendar:r,permission:p});
-   const d=eventInput(data),a=attendees(data.attendees);for(const g of a){if(g.userId===actor)throw bad();await account(c,g.userId);if(r.project_id)await project(c,r.project_id,g.userId)}
+   object(data);if(data.repeatRule!=null&&(guard||data.reminderMinutes!=null))throw fail(422,'Initial recurrence requires direct creation without personal reminder');
+   const d=eventInput({...data,repeatRule:undefined}),a=attendees(data.attendees);for(const g of a){if(g.userId===actor)throw bad();await account(c,g.userId);if(r.project_id)await project(c,r.project_id,g.userId)}
    const e=await one(c,'INSERT INTO dice_calendar.events(calendar_id,organizer_id,created_by,title,description,location,visibility,availability,all_day,zone,starts_at,ends_at,start_date,end_date) VALUES($1,$2,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *,start_date::text AS start_date,end_date::text AS end_date',[id,actor,...values(d)]);
    for(const g of a)await c.query('INSERT INTO dice_calendar.attendees(event_id,user_id,role) VALUES($1,$2,$3)',[e.id,g.userId,g.role]);
    // Explicit personal reminder only; no external notifications or attendee defaults.
@@ -109,7 +110,7 @@ export function createPostgresCalendar(pool,{authorizeResourceAdmin=null}={}){
     if(!(await one(c,"SELECT to_regclass('dice_calendar.reminders') IS NOT NULL AS ok")).ok)throw fail(503,'Reminders unavailable');
     await c.query('INSERT INTO dice_calendar.reminders(event_id,user_id,minutes_before) VALUES($1,$2,$3)',[e.id,actor,data.reminderMinutes])
    }
-   await record(c,actor,key,r,e,'event.created',{after:eventDto(e),attendees:a});const value=await eventDetail(c,e.id,actor);if(guard)await guard.after(c,{event:value,replayed:false});return {ref:{id:e.id},value}
+   await record(c,actor,key,r,e,'event.created',{after:eventDto(e),attendees:a});if(data.repeatRule!=null)await recurrence.createInitial(c,actor,e.id,data.repeatRule,key);const value=await eventDetail(c,e.id,actor);if(guard)await guard.after(c,{event:value,replayed:false});return {ref:{id:e.id},value}
   },async ref=>{const value=await eventDetail(c,ref.id,actor);if(guard){const {r,p}=await calendar(c,value.calendarId,actor,true);await guard.before(c,{calendar:r,permission:p});await guard.after(c,{event:value,replayed:true})}return value}));
  return {
   recurrence,

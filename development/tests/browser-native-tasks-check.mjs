@@ -66,6 +66,34 @@ export async function checkNativeTaskBrowser({base,actor,credential,adminActor,a
   await p.getByRole('heading',{name:'Native browser task',exact:true}).waitFor();
   await p.getByRole('button',{name:'Edit task',exact:true}).click();await p.locator('#task-manage-form [name=title]').fill('Native browser edit');
   await p.locator('#task-manage-submit').click();await p.getByRole('heading',{name:'Native browser edit',exact:true}).waitFor();
+  await p.getByLabel('Add subtask',{exact:true}).fill('UI fixture subtask');await p.getByRole('button',{name:'Add subtask',exact:true}).click();
+  const progress=p.locator('.task-row').filter({hasText:'Native browser edit'}).locator('progress');await progress.waitFor();assert.equal(await progress.evaluate(e=>e.value),0);assert.equal(await progress.evaluate(e=>e.max),1);
+  await p.locator('.task-subtask').filter({hasText:'UI fixture subtask'}).getByRole('checkbox').check();await p.waitForFunction(()=>document.querySelector('.task-row progress')?.value===1);if(process.env.DICE_REA_CAPTURE_DIR)await p.screenshot({path:process.env.DICE_REA_CAPTURE_DIR+'/task-subtask-progress.png'});console.log('PASS TASK_PROGRESS actual subtask progress');
+  await p.locator('.task-view-switch').getByRole('button',{name:'Board',exact:true}).click();const board=p.locator('#tasks-list[data-presentation=board]');await board.waitFor();
+  assert.equal(await board.locator('.task-board-column').count(),4);
+  const cards=board.locator('.task-row');assert.ok(await cards.count()>0);assert.equal(new Set(await cards.evaluateAll(xs=>xs.map(x=>x.dataset.taskId))).size,await cards.count());
+  await cards.filter({hasText:'Native browser edit'}).click();await p.getByRole('heading',{name:'Native browser edit',exact:true}).waitFor();
+  await p.locator('#tasks-search').fill('Native browser edit');await p.waitForFunction(()=>taskRows().length===1&&taskRows()[0].title==='Native browser edit');
+  const card=cards.filter({hasText:'Native browser edit'}),hold=board.locator('.task-board-column[data-status=hold]'),active=board.locator('.task-board-column[data-status=active]');
+  assert.equal(await card.getAttribute('draggable'),'true');
+  await card.dragTo(hold.locator('.task-board-heading'));await p.locator('#task-manage-dialog[open]').waitFor();
+  assert.equal(await p.locator('#task-manage-title').innerText(),'Hold task');await p.locator('#task-manage-fields').getByText('Native browser edit',{exact:true}).waitFor();
+  const expectedId=await card.getAttribute('data-task-id');
+  await p.locator('#task-manage-form [name=note]').fill('Synthetic drag hold');
+  const heldResponse=p.waitForResponse(r=>r.url().endsWith('/api/tasks/action')&&r.request().method()==='POST',{timeout:15000});
+  await p.locator('#task-manage-submit').click();const response=await heldResponse;
+  const request=response.request().postDataJSON(),result=await response.json();
+  console.log('TASK_DRAG_MUTATION '+JSON.stringify({action:request.action,matched:request.data.id===expectedId,status:response.status(),revision:result.revision}));
+  assert.equal(request.action,'hold');assert.equal(request.data.id,expectedId);assert.equal(response.status(),200);
+  await p.locator('#task-manage-dialog').waitFor({state:'hidden'});
+  const persisted=await p.evaluate(async id=>{const d=await api('/api/tasks/detail?id='+encodeURIComponent(id));return {status:d.item?.status??d.task?.status??d.status,keys:Object.keys(d)}},expectedId);console.log('TASK_DRAG_PERSISTED '+JSON.stringify(persisted));
+  await p.waitForFunction(()=>!taskBusy);const stateAfterHold=await p.evaluate(()=>({row:taskRows().find(x=>x.title==='Native browser edit')?.status,board:document.querySelector('#tasks-list')?.dataset.presentation,error:document.getElementById('tasks-error').textContent,columns:[...document.querySelectorAll('.task-board-column')].map(x=>[x.dataset.status,[...x.querySelectorAll('.task-row strong')].map(y=>y.textContent)])}));assert.equal(stateAfterHold.row,'hold',JSON.stringify(stateAfterHold));
+  await hold.locator('.task-row').filter({hasText:'Native browser edit'}).waitFor();
+  await hold.locator('.task-row').filter({hasText:'Native browser edit'}).dragTo(active.locator('.task-board-heading'));await p.locator('#task-manage-dialog[open]').waitFor();await p.locator('#task-manage-submit').click();await p.locator('#task-manage-dialog').waitFor({state:'hidden'});await p.waitForFunction(()=>!taskBusy&&taskRows().find(x=>x.title==='Native browser edit')?.status==='active');await board.locator('.task-board-column:is([data-status=active],[data-status=overdue]) .task-row').filter({hasText:'Native browser edit'}).waitFor();
+  await p.locator('#tasks-search').fill('');await p.waitForFunction(()=>taskRows().length>1);
+  console.log('PASS TASK_BOARD_DRAG lifecycle hold and resume through persisted task commands');
+  if(process.env.DICE_REA_CAPTURE_DIR)await p.screenshot({path:process.env.DICE_REA_CAPTURE_DIR+'/tasks-board.png'});
+  await p.locator('.task-view-switch').getByRole('button',{name:'List',exact:true}).click();await p.locator('#tasks-list[data-presentation=list]').waitFor();assert.equal(await p.locator('.task-row').filter({hasText:'Native browser edit'}).getAttribute('aria-pressed'),'true');console.log('PASS TASK_BOARD same authorized tasks, grouping, selection and list return');
   await p.getByRole('button',{name:'Complete task',exact:true}).click();await p.waitForFunction(()=>!taskBusy);
   await p.getByRole('button',{name:'Completed tasks',exact:true}).click();await p.locator('.task-row').filter({hasText:'Native browser edit'}).click();
   await p.getByRole('button',{name:'Reopen task',exact:true}).waitFor();
@@ -81,7 +109,7 @@ export async function checkNativeTaskBrowser({base,actor,credential,adminActor,a
   await p.getByRole('heading',{name:'Source file versions',exact:true}).waitFor();
   await p.getByRole('button',{name:'fixture-drawing.txt',exact:true}).waitFor();
   const {checkWorker1TaskPreferences}=await import('./worker1-common-ui-browser.mjs');await checkWorker1TaskPreferences(p);
-  if(phase2Fixture){const {checkPhase2Workspace}=await import('./phase2-existing-host-fixture.mjs');await checkPhase2Workspace(p,phase2Fixture);const {checkRegistrationBrowser}=await import('./lead-project-registration-check.mjs');const registrationAdmin=await newPage();try{await checkRegistrationBrowser({memberPage:p,adminPage:registrationAdmin,base,adminActor,adminCredential});const {checkProjectSetupBrowser}=await import('./lead-project-setup-check.mjs');await checkProjectSetupBrowser({memberPage:p,adminPage:registrationAdmin,base,adminActor,adminCredential});const {checkReaWorkflowsBrowser}=await import('./lead-project-rea-browser.mjs');await checkReaWorkflowsBrowser({memberPage:p,adminPage:registrationAdmin,base,adminActor,adminCredential})}finally{await registrationAdmin.close()}}
+  if(phase2Fixture){const {checkPhase2Workspace}=await import('./phase2-existing-host-fixture.mjs');await checkPhase2Workspace(p,phase2Fixture);const {checkRegistrationBrowser}=await import('./lead-project-registration-check.mjs');const registrationAdmin=await newPage();try{await checkRegistrationBrowser({memberPage:p,adminPage:registrationAdmin,base,adminActor,adminCredential});const {checkProjectSetupBrowser}=await import('./lead-project-setup-check.mjs');await checkProjectSetupBrowser({memberPage:p,adminPage:registrationAdmin,base,adminActor,adminCredential});const {checkReaWorkflowsBrowser}=await import('./lead-project-rea-browser.mjs');await checkReaWorkflowsBrowser({memberPage:p,adminPage:registrationAdmin,base,adminActor,adminCredential,createTeamCopyDestination:phase2Fixture.createTeamCopyDestination})}finally{await registrationAdmin.close()}}
   else{const {checkStandaloneSettings}=await import('./worker1-common-ui-browser.mjs');await checkStandaloneSettings(p)}
   // Revoke the actual fixture token without using the browser sign-out handler.
   // A revoked session must never be restored even if tab storage still has it.

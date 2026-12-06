@@ -24,14 +24,14 @@ function grid(parent,headers,rows,cls=''){
  const body=el('tbody');for(const row of rows){const tr=el('tr');row.forEach((v,i)=>{const td=el(i?'td':'th');if(!i)td.scope='row';td.append(v instanceof Node?v:document.createTextNode(v??'—'));tr.append(td)});body.append(tr)}tb.append(body);wrap.append(tb);parent.append(wrap);return wrap
 }
 export const reaLabels=locale=>({... (labels[locale]??labels.en),...(monoLabels[locale]??monoLabels.en)});
-export function createReaWorkflows({api,actorId,locale,localDate,enableManagement=false,shellNavigation=false,openProject,openTemplate,enableMaster=false,openDetail,getProjects,getProject,refresh,openDialog,closeDialog,isValid,state}){
- const t=reaLabels(locale);state.month??=monthPeriod(localDate).start;state.week??=monday(localDate);state.timeWeek??=monday(localDate);state.timelineStart??=addDays(monday(localDate),-14);state.timelineScale??='week';state.timelineSort??='az';state.timelineFilter??='active';state.timelineQuery??='';state.portfolioView??='gantt';state.timeAdded??={};state.staffExpanded??={};state.reviewState??='submitted';state.portfolioScope??='all';state.portfolioFilter??='all';state.reviewResult??='';
+export function createReaWorkflows({api,actorId,locale,localDate,enableManagement=false,shellNavigation=false,openProject,openTemplate,enableMaster=false,enableIntake=false,openDetail,getProjects,getProject,refresh,openDialog,closeDialog,isValid,state}){
+ const t=reaLabels(locale);state.month??=monthPeriod(localDate).start;state.week??=monday(localDate);state.timeWeek??=monday(localDate);state.timelineStart??=addDays(monday(localDate),-14);state.timelineScale??=shellNavigation?'day':'week';state.timelineSort??='az';state.timelineFilter??='active';state.timelineQuery??='';state.portfolioView??='gantt';state.timeAdded??={};state.staffExpanded??={};state.reviewState??='submitted';state.portfolioScope??='all';state.portfolioFilter??='all';state.reviewResult??='';
  const active=()=>getProjects().filter(p=>!p.archived_at);
  const authorized=()=>active().filter(p=>p.role==='manager');
  async function pages(p,suffix,max=2000){
   let cursor=null,items=[];do{const r=await api('GET',path(p,suffix)+(suffix.includes('?')?'&':'?')+'limit=50'+(cursor?'&after='+encodeURIComponent(cursor):''));
    items.push(...r.items);cursor=r.next_cursor;if(items.length>max||cursor&&items.length>=max)throw Error(t.limit);
-  }while(cursor);return items
+  }while(cursor);if(suffix==='phases'){const order=await api('GET',path(p,'phases/order')).catch(()=>null);if(order){const ranks=new Map(order.phase_ids.map((id,i)=>[id,i]));items.sort((a,b)=>(ranks.get(a.id)??999)-(ranks.get(b.id)??999))}}return items
  }
  async function mapProjects(list,fn){const out=[];for(let i=0;i<list.length;i+=4){if(!isValid())break;out.push(...await Promise.all(list.slice(i,i+4).map(async p=>{try{return {p,value:await fn(p)}}catch{return {p,value:null}}})))}return out}
  function toolbar(parent,title,kind='month'){
@@ -48,19 +48,23 @@ export function createReaWorkflows({api,actorId,locale,localDate,enableManagemen
  }
  function durationField(body,value=null){const x=input('text',value==null?'':hoursText(value));x.placeholder='2:30 / 2.5';x.setAttribute('inputmode','decimal');return field(body,t.hoursDecimal,x,true)}
  const minutes=x=>{const n=parseHours(x.value);if(n===null)throw Error(t.durationInvalid);return n};
- const patch=(p,r,state,reason,op,changes={})=>api('PATCH',path(p,'work-records/'+r.id),{expected_revision:r.revision,minutes:changes.minutes??r.minutes,note:changes.note??r.note,state,reason},{idempotencyKey:op});
- function editRecord(p,phaseList,date,record=null,person=null,weekDays=null,preferredPhase=null){
+ const activityLabels=({en:{activity:'Activity',category:'Work category',project:'Project work',overhead:'Overhead (non-billable project only)',unknown:'Not classified',help:'Multiple activities can be recorded in a phase and day. Overhead uses an explicitly non-billable project and the same submission/approval process.'},ko:{activity:'업무 활동',category:'공수 분류',project:'프로젝트 공수',overhead:'간접 공수 (비청구 프로젝트만)',unknown:'미분류',help:'한 단계와 일자에 여러 활동을 등록할 수 있습니다. 간접 공수는 명시적 비청구 프로젝트에서 동일한 제출·승인 절차를 따릅니다.'},vi:{activity:'Hoạt động',category:'Loại giờ công',project:'Giờ dự án',overhead:'Chi phí chung (chỉ dự án không tính phí)',unknown:'Chưa phân loại',help:'Có thể ghi nhiều hoạt động trong cùng giai đoạn và ngày. Giờ chung cần dự án không tính phí và cùng quy trình phê duyệt.'}})[locale]??{activity:'Activity',category:'Work category',project:'Project work',overhead:'Overhead (non-billable project only)',unknown:'Not classified',help:'Overhead requires an explicitly non-billable project.'};
+ const activitySummary=r=>[r.activity,r.work_category==='overhead'?activityLabels.overhead:null].filter(Boolean).join(' · ');
+ const patch=(p,r,state,reason,op,changes={})=>api('PATCH',path(p,'work-records/'+r.id),{expected_revision:r.revision,minutes:changes.minutes??r.minutes,note:changes.note??r.note,state,reason,...(Object.hasOwn(changes,'activity')?{activity:changes.activity,work_category:changes.work_category}:{})},{idempotencyKey:op});
+ function editRecord(p,phaseList,date,record=null,person=null,weekDays=null,preferredPhase=null,additional=false,overheadOnly=false){
   const allocation=person!==null,editable=record===null||allocation&&record.state==='planned'||!allocation&&['draft','returned'].includes(record.state);
   if(!editable)return;const title=allocation?t.reserve:record?t.edit:t.add;
   dialog(title,body=>{
    body.append(el('strong',p.code+' · '+p.name));if(person)body.append(el('p',person.name));
    const dateField=weekDays?field(body,t.date,select(weekDays.map(d=>[d,d]),date),true):null;if(!dateField)body.append(el('p',date));
    const phaseField=record?null:field(body,t.phase,select(phaseList.map(x=>[x.id,x.name]),preferredPhase),true);if(record)body.append(el('p',phaseList.find(x=>x.id===record.phase_id)?.name??t.unknown));
-   const h=durationField(body,record?.minutes),note=field(body,t.description,el('textarea'));note.value=record?.note??'';note.maxLength=500;note.rows=2;return {dateField,phaseField,h,note}
+   const h=durationField(body,record?.minutes),note=field(body,t.description,el('textarea'));note.value=record?.note??'';note.maxLength=500;note.rows=2;
+   let activity=null,category=null;if(!allocation){activity=field(body,activityLabels.activity,input('text',record?.activity??''));activity.maxLength=120;activity.required=additional||overheadOnly;category=field(body,activityLabels.category,select([['',activityLabels.unknown],['project',activityLabels.project],['overhead',activityLabels.overhead]],overheadOnly?'overhead':record?.work_category??''));if(overheadOnly)category.disabled=true;body.append(el('p',activityLabels.help,'rea-help'))}
+   return {dateField,phaseField,h,note,activity,category}
   },allocation?t.reserve:t.save,async(v,op)=>{
-   const n=minutes(v.h),note=v.note.value;
-   if(record)await patch(p,record,allocation?'planned':'draft',allocation?t.reserve:t.edit,op,{minutes:n,note});
-   else await api('POST',path(p,'work-records'),{phase_id:v.phaseField.value,person_id:person?.person_id??actorId,work_date:v.dateField?.value??date,kind:allocation?'allocation':'actual',minutes:n,note,reason:allocation?t.reserve:t.add},{idempotencyKey:op})
+   const n=minutes(v.h),note=v.note.value,metadata=v.activity&&(v.activity.value.trim()||v.category.value||record?.activity!=null||record?.work_category!=null)?{activity:v.activity.value.trim()||null,work_category:v.category.value||null}:{};
+   if(record)await patch(p,record,allocation?'planned':'draft',allocation?t.reserve:t.edit,op,{minutes:n,note,...metadata});
+   else await api('POST',path(p,'work-records'),{phase_id:v.phaseField.value,person_id:person?.person_id??actorId,work_date:v.dateField?.value??date,kind:allocation?'allocation':'actual',minutes:n,note,reason:allocation?t.reserve:t.add,...metadata,...(additional?{additional_activity:true}:{})},{idempotencyKey:op})
   })
  }
  // MG-D01: weekly project/phase rows derived from planned allocation and actual work.
@@ -70,16 +74,25 @@ export function createReaWorkflows({api,actorId,locale,localDate,enableManagemen
   bar.append(picker,el('span',null,'rea-toolbar-spacer'),prev,weekLabel,next,btn(t.today,()=>{state.timeWeek=monday(localDate);refresh()}),submit);parent.append(bar,el('p',t.draftPrivate,'rea-help'));
   if(state.weekResult){parent.append(el('p',state.weekResult,'rea-result'));state.weekResult=''}
   const ps=active(),loading=el('p',t.loading);parent.append(loading);if(!ps.length){loading.textContent=t.noProjects;return}
-  const data=await mapProjects(ps,async p=>{const [work,phases]=await Promise.all([pages(p,'work-records?startDate='+start+'&endDateExclusive='+end),pages(p,'phases',200)]);return {work:work.filter(x=>x.person_id===actorId),phases}});
+  const data=await mapProjects(ps,async p=>{const [work,phases,intake]=await Promise.all([pages(p,'work-records?startDate='+start+'&endDateExclusive='+end),pages(p,'phases',200),enableIntake?api('GET',path(p,'intake')).catch(()=>null):null]);return {work:work.filter(x=>x.person_id===actorId),phases,nonbillable:intake?.intake?.billable===false}});
   if(!isValid())return;loading.remove();
   const ownActual=x=>x.value?.work.filter(r=>r.kind==='actual'&&r.state!=='void')??[],planned=x=>x.value?.work.filter(r=>r.kind==='allocation'&&r.state==='planned')??[];
   const eligible=p=>['planned','active'].includes(p.state),added=new Set(state.timeAdded[start]??[]),key=(p,id)=>p.id+'/'+id,choices=new Map(),rows=[];
   for(const x of data)if(x.value)for(const phase of x.value.phases)if(eligible(phase)){const id=key(x.p,phase.id);choices.set(id,{p:x.p,phase});const o=el('option',x.p.code+' / '+x.p.name+' / '+phase.name);o.value=id;picker.append(o)}
   picker.disabled=choices.size===0;picker.onchange=()=>{if(choices.has(picker.value)){added.add(picker.value);state.timeAdded[start]=[...added];refresh()}};
+  const oh=({en:{add:'Add overhead',title:'Overhead entry',context:'Internal non-billable phase',note:'Record administration, training or other indirect work using an authorized non-billable phase. It follows the normal time approval and daily limit; it is not a new commercial project.',none:'No accessible non-billable phase is configured.'},ko:{add:'간접 공수 등록',title:'간접 공수 등록',context:'비청구 내부 업무 단계',note:'관리·교육 등의 간접 업무를 조회 권한이 있는 비청구 단계에 기록합니다. 기존 승인과 일일 공수 제한을 적용하며 새 용역 프로젝트를 생성하지 않습니다.',none:'등록 가능한 비청구 단계가 없습니다.'},vi:{add:'Thêm giờ chung',title:'Ghi giờ chung',context:'Giai đoạn nội bộ không tính phí',note:'Ghi giờ quản trị hoặc đào tạo trong giai đoạn không tính phí được cấp quyền. Áp dụng quy trình duyệt và giới hạn ngày hiện hành.',none:'Không có giai đoạn không tính phí được cấp quyền.'}})[locale];
+  const overheadChoices=[...choices.entries()].filter(([id,v])=>data.some(x=>x.p.id===v.p.id&&x.value?.nonbillable));
+  if(enableIntake){const addOH=btn(oh.add,()=>{
+    if(!overheadChoices.length)return;const d=el('dialog',null,'rea-record-dialog'),body=el('div',null,'rea-record-body'),foot=el('div',null,'rea-record-footer');
+    d.append(el('h3',oh.title),body,foot);body.append(el('p',oh.note,'rea-help'));
+    const target=field(body,oh.context,select(overheadChoices.map(([id,v])=>[id,v.p.code+' / '+v.phase.name])),true),day=field(body,t.date,select(days.map(d=>[d,d]),days.includes(localDate)?localDate:days[0]),true);
+    foot.append(btn(t.cancel,closeDialog),btn(t.add,()=>{const v=choices.get(target.value);if(!v)return;const date=day.value;closeDialog();editRecord(v.p,[v.phase],date,null,null,null,v.phase.id,true,true)},'rea-primary'));d.addEventListener('cancel',e=>{e.preventDefault();closeDialog()});openDialog(d)
+   },'rea-overhead-add');addOH.disabled=!overheadChoices.length;addOH.title=overheadChoices.length?oh.note:oh.none;bar.insertBefore(addOH,bar.querySelector('.rea-toolbar-spacer'))}
+
   const dayHeaders=days.map(d=>{const x=el('div');x.append(el('span',new Intl.DateTimeFormat(locale,{weekday:'short',timeZone:'UTC'}).format(new Date(d+'T00:00:00Z'))),el('strong',d.slice(5)));if([0,6].includes(new Date(d+'T00:00:00Z').getUTCDay()))x.className='rea-weekend';return x});
   const known=data.every(x=>x.value!==null),pending=[];
   for(const x of data){
-   if(!x.value){rows.push([x.p.code+' / '+x.p.name,t.unavailable,...days.map(()=> '-'),'-']);continue}
+   if(!x.value){rows.push([x.p.code+' / '+x.p.name,t.unavailable,'-',...days.map(()=> '-'),'-']);continue}
    const actual=ownActual(x),alloc=planned(x);
    for(const phase of x.value.phases){
     const records=actual.filter(r=>r.phase_id===phase.id),reservations=alloc.filter(r=>r.phase_id===phase.id),id=key(x.p,phase.id);
@@ -87,43 +100,119 @@ export function createReaWorkflows({api,actorId,locale,localDate,enableManagemen
     const label=el('div',null,'mono-time-phase');label.append(btn(x.p.code+' / '+x.p.name,()=>openProject(x.p.id),'rea-link'),el('strong',phase.name));if(!eligible(phase))label.append(el('small',t.phaseNotAvailable));
     const cells=days.map(d=>{const rs=records.filter(r=>r.work_date===d),sum=sumKnown(rs.map(r=>r.minutes)),b=btn(sum==null?'+':hoursText(sum),()=>openCell(x.p,phase,d,rs),'rea-hour-cell');b.disabled=!eligible(phase)&&!rs.length;b.setAttribute('aria-label',x.p.code+' '+phase.name+' '+d+' '+t.add);
      if(rs.length){b.dataset.state=rs.every(r=>r.state==='approved')?'approved':rs.some(r=>r.state==='returned')?'returned':rs.some(r=>r.state==='draft')?'draft':'submitted';b.setAttribute('aria-description',hoursText(sum)+' / '+t[b.dataset.state])}return b});
-    rows.push([label,hoursText(sumKnown(reservations.map(r=>r.minutes))),...cells,hoursText(sumKnown(records.map(r=>r.minutes)))]);for(const r of records)if(['draft','returned'].includes(r.state))pending.push({p:x.p,r})
+    rows.push([label,[...new Set(records.map(activitySummary).filter(Boolean))].join(' / ')||activityLabels.unknown,hoursText(sumKnown(reservations.map(r=>r.minutes))),...cells,hoursText(sumKnown(records.map(r=>r.minutes)))]);for(const r of records)if(['draft','returned'].includes(r.state))pending.push({p:x.p,r})
    }
   }
   if(!known)parent.append(el('p',t.unknownCoverage,'rea-error'));if(!rows.length)parent.append(el('p',t.noPhaseRows,'rea-help'));
-  rows.push([t.total,known?hoursText(sumKnown(data.flatMap(x=>planned(x).map(r=>r.minutes)))):'-',...days.map(d=>known?hoursText(sumKnown(data.flatMap(x=>ownActual(x).filter(r=>r.work_date===d).map(r=>r.minutes)))):'-'),known?hoursText(sumKnown(data.flatMap(x=>ownActual(x).map(r=>r.minutes)))):'-']);
-  grid(parent,[t.project+' / '+t.phaseLabel,t.allocated,...dayHeaders,t.logged],rows,'rea-timesheet mono-timesheet');const legend=el('div',null,'rea-hours-legend');for(const k of ['draft','submitted','approved','returned']){const item=el('span',t[k]);item.dataset.state=k;legend.append(item)}parent.append(legend);submit.disabled=!known||!pending.length;
+  rows.push([t.total,'—',known?hoursText(sumKnown(data.flatMap(x=>planned(x).map(r=>r.minutes)))):'-',...days.map(d=>known?hoursText(sumKnown(data.flatMap(x=>ownActual(x).filter(r=>r.work_date===d).map(r=>r.minutes)))):'-'),known?hoursText(sumKnown(data.flatMap(x=>ownActual(x).map(r=>r.minutes)))):'-']);
+  grid(parent,[t.project+' / '+t.phaseLabel,activityLabels.activity,t.allocated,...dayHeaders,t.logged],rows,'rea-timesheet mono-timesheet');const legend=el('div',null,'rea-hours-legend');for(const k of ['draft','submitted','approved','returned']){const item=el('span',t[k]);item.dataset.state=k;legend.append(item)}parent.append(legend);submit.disabled=!known||!pending.length;
   function openCell(p,phase,date,records){
    if(!isValid()||document.querySelector('.rea-record-dialog[open]'))return;
    if(!records.length){if(eligible(phase))editRecord(p,[phase],date,null,null,null,phase.id);return}
    const d=el('dialog',null,'rea-record-dialog'),body=el('div',null,'rea-record-body');d.append(el('h3',p.code+' / '+phase.name+' / '+date),body);
-   for(const r of records){const row=el('div',null,'rea-entry');row.append(el('strong',hoursText(r.minutes)+' / '+t[r.state]));if(r.note)row.append(el('p',r.note));if(['draft','returned'].includes(r.state))row.append(btn(t.edit,()=>{closeDialog();editRecord(p,[phase],date,r)}),btn(t.submit,()=>{closeDialog();dialog(t.submit,b=>{b.append(el('p',p.code+' / '+date+' / '+hoursText(r.minutes)));return {}},t.submit,(_,op)=>patch(p,r,'submitted',t.submit,op))}));body.append(row)}
-   const foot=el('div',null,'rea-record-footer');if(eligible(phase))foot.append(btn(t.add,()=>{closeDialog();editRecord(p,[phase],date)}));foot.append(btn(t.close,closeDialog));d.append(foot);d.addEventListener('cancel',e=>{e.preventDefault();closeDialog()});openDialog(d)
+   for(const r of records){const row=el('div',null,'rea-entry');row.append(el('strong',hoursText(r.minutes)+' / '+t[r.state]));if(activitySummary(r))row.append(el('p',activitySummary(r)));if(r.note)row.append(el('p',r.note));if(['draft','returned'].includes(r.state))row.append(btn(t.edit,()=>{closeDialog();editRecord(p,[phase],date,r)}),btn(t.submit,()=>{closeDialog();dialog(t.submit,b=>{b.append(el('p',p.code+' / '+date+' / '+hoursText(r.minutes)));return {}},t.submit,(_,op)=>patch(p,r,'submitted',t.submit,op))}),btn(locale==='ko'?'기록 취소':locale==='vi'?'Hủy bản ghi':'Void entry',()=>{closeDialog();dialog(locale==='ko'?'기록 취소':locale==='vi'?'Hủy bản ghi':'Void entry',b=>{const reason=field(b,t.note,el('textarea'),true);reason.maxLength=500;return {reason}},t.confirm,(v,op)=>patch(p,r,'void',v.reason.value,op))}));body.append(row)}
+   const foot=el('div',null,'rea-record-footer');if(eligible(phase))foot.append(btn(locale==='ko'?'활동 추가':locale==='vi'?'Thêm hoạt động':'Add activity',()=>{closeDialog();editRecord(p,[phase],date,null,null,null,phase.id,true)}));foot.append(btn(t.close,closeDialog));d.append(foot);d.addEventListener('cancel',e=>{e.preventDefault();closeDialog()});openDialog(d)
   }
   function submitWeek(){if(!pending.length||!known)return;dialog(t.submitWeek,b=>{b.append(el('p',t.submitConfirm),el('p',t.entries+' '+pending.length));return {}},t.submitWeek,async()=>{
    let succeeded=0,failed=0;for(const x of pending){try{await patch(x.p,x.r,'submitted',t.submitWeek,crypto.randomUUID());succeeded++}catch{failed++}}state.weekResult=t.submitResult+' / '+t.success+' '+succeeded+' / '+t.errors+' '+failed
   })}
  }
+ // PRJ-G10: source staffing project cards, scoped to authorized managers.
+ const staffLabels=({en:{search:'Search staffing projects',all:'All managed projects',active:'With active phases',empty:'No active phases',count:'active phases',back:'All staffing projects',open:'Open staffing',unknown:'Phase count unavailable',none:'No matching staffing projects',scope:'Only projects you manage. Active phases are recorded as active, not inferred from dates.'},ko:{search:'인력 배치 프로젝트 검색',all:'전체 담당 프로젝트',active:'진행 중 단계 있음',empty:'진행 중 단계 없음',count:'진행 중 단계',back:'전체 인력 배치 프로젝트',open:'인력 배치 열기',unknown:'단계 조회 불가',none:'검색 결과 없음',scope:'담당 프로젝트만 표시합니다. 진행 중 단계는 등록된 상태를 기준으로 합니다.'},vi:{search:'Tìm dự án nhân lực',all:'Tất cả dự án quản lý',active:'Có giai đoạn đang hoạt động',empty:'Không có giai đoạn đang hoạt động',count:'giai đoạn đang hoạt động',back:'Tất cả dự án nhân lực',open:'Mở kế hoạch nhân lực',unknown:'Không có số liệu giai đoạn',none:'Không có dự án phù hợp',scope:'Chỉ hiển thị dự án bạn quản lý. Trạng thái giai đoạn dựa trên bản ghi.'}})[locale]??{search:'Search staffing projects',all:'All managed projects',active:'With active phases',empty:'No active phases',count:'active phases',back:'All staffing projects',open:'Open staffing',unknown:'Phase count unavailable',none:'No matching staffing projects',scope:'Only projects you manage. Active phases are recorded as active, not inferred from dates.'};
+ async function staffingCards(parent,ps){
+  const st=staffLabels,bar=el('div',null,'rea-toolbar mono-staff-project-toolbar'),q=input('search',state.staffQuery??''),f=select([['all',st.all],['active',st.active],['empty',st.empty]],state.staffFilter??'all'),status=el('p',t.loading),cards=el('div',null,'mono-staff-project-grid');
+  q.placeholder=st.search;q.setAttribute('aria-label',st.search);f.setAttribute('aria-label',st.all);status.setAttribute('role','status');
+  status.className='mono-staff-project-status';bar.append(f,q,status);parent.append(bar,el('p',st.scope,'rea-help mono-staff-project-scope'),cards);
+  const entries=await mapProjects(ps,async p=>{const phases=await pages(p,'phases',200),intake=enableIntake?await api('GET',path(p,'intake')).catch(()=>null):null;return {active:phases.filter(x=>x.state==='active').length,total:phases.length,color:intake?.intake?.color}});
+  if(!isValid())return;
+  function draw(){
+   cards.replaceChildren();const term=q.value.trim().toLocaleLowerCase(),filter=f.value;
+   const rows=entries.filter(({p,value:v})=>(!term||(p.code+' '+p.name).toLocaleLowerCase().includes(term))&&(filter==='all'||v!==null&&(filter==='active'?v.active>0:v.active===0)));
+   status.textContent=rows.length+' / '+entries.length+' '+t.projectList;
+   if(entries.some(x=>x.value===null))status.textContent+=' · '+st.unknown;
+   if(!rows.length){cards.append(el('p',st.none));return}
+   for(const {p,value:v} of rows){
+    const card=btn('',()=>{state.staffDetailId=p.id;openProject(p.id,'reservations')},'mono-staff-project-card');
+    card.dataset.projectId=p.id;card.setAttribute('aria-label',st.open+' '+p.code+' / '+p.name);
+    const top=el('span',null,'mono-staff-project-title'),swatch=el('span',null,'mono-staff-card-swatch'),name=el('strong',p.name),arrow=el('span','›','mono-staff-card-arrow');
+    arrow.setAttribute('aria-hidden','true');swatch.setAttribute('aria-hidden','true');
+    if(/^#[0-9A-F]{6}$/i.test(v?.color??''))swatch.style.background=v.color;
+    top.append(swatch,name);card.append(top,el('small',p.code+' · '+t.active,'mono-staff-card-status'),el('span',v===null?st.unknown:v.active+' '+st.count,'mono-staff-card-count'),arrow);
+    cards.append(card)
+   }
+  }
+  q.oninput=()=>{state.staffQuery=q.value;draw()};f.onchange=()=>{state.staffFilter=f.value;draw()};draw();if(state.staffFocusId){const id=state.staffFocusId;state.staffFocusId=null;const card=[...cards.querySelectorAll('.mono-staff-project-card')].find(x=>x.dataset.projectId===id);if(isValid())(card??q).focus({preventScroll:true})}
+ }
  // MG-D02: project-specific staffing; phases expand to the team.
  async function reservations(parent){
-  const p=getProject(),bar=toolbar(parent,t.reservations,'week');parent.append(el('p',t.phaseHelp+' '+t.reserveHelp,'rea-help'));const ps=authorized();if(!p||p.role!=='manager'||p.archived_at){parent.append(el('p',t.managerOnly));const s=select(ps.map(x=>[x.id,x.code+' / '+x.name]));if(ps.length)parent.append(s,btn(t.open,()=>openProject(s.value,'reservations')));return}
-  const picker=select(ps.map(x=>[x.id,x.code+' / '+x.name]),p.id);picker.setAttribute('aria-label',t.pick);picker.onchange=()=>openProject(picker.value,'reservations');bar.append(picker,btn(t.details,()=>openDetail('people')));
+  const p=getProject(),ps=authorized();
+  if(shellNavigation&&(!p||state.staffDetailId!==p.id||!ps.some(x=>x.id===p.id))){state.staffDetailId=null;return staffingCards(parent,ps)}
+  if(shellNavigation){const back=btn(staffLabels.back,()=>{state.staffFocusId=p.id;state.staffDetailId=null;refresh()},'rea-link mono-staff-back');parent.append(back)}
+  const bar=toolbar(parent,t.reservations,'week');parent.append(el('p',t.phaseHelp+' '+t.reserveHelp,'rea-help'));if(!p||p.role!=='manager'||p.archived_at){parent.append(el('p',t.managerOnly));const s=select(ps.map(x=>[x.id,x.code+' / '+x.name]));if(ps.length)parent.append(s,btn(t.open,()=>openProject(s.value,'reservations')));return}
+  const picker=select(ps.map(x=>[x.id,x.code+' / '+x.name]),p.id);picker.setAttribute('aria-label',t.pick);picker.onchange=()=>{if(shellNavigation)state.staffDetailId=picker.value;openProject(picker.value,'reservations')};bar.append(picker,btn(t.details,()=>openDetail('people')));
   const weeks=Array.from({length:4},(_,i)=>addDays(state.week,i*7));let values,phases,records,roster;
+  const planText=({en:{planned:'Team plan',scheduled:'Scheduled (all dates)',balance:'Remaining',stale:'Budget changed: review team plan',unknown:'Team plan unavailable',none:'No team plan'},ko:{planned:'팀 계획 공수',scheduled:'전체 예약 공수',balance:'잔여 공수',stale:'예산 변경: 팀 배분 재검토',unknown:'팀 계획 조회 불가',none:'팀 계획 없음'},vi:{planned:'Giờ kế hoạch nhóm',scheduled:'Đã bố trí (mọi ngày)',balance:'Còn lại',stale:'Ngân sách đã đổi: xem lại kế hoạch',unknown:'Không tải được kế hoạch nhóm',none:'Chưa có kế hoạch nhóm'}})[locale]??{planned:'Team plan',scheduled:'Scheduled (all dates)',balance:'Remaining',stale:'Budget changed: review team plan',unknown:'Team plan unavailable',none:'No team plan'};
+  const teamPromise=enableMaster?api('GET',path(p,'master-data/staffing-plan')).catch(()=>null):Promise.resolve(null);
   try{[values,phases,records,roster]=await Promise.all([Promise.all(weeks.map(d=>api('GET',path(p,'weekly-staffing?startDate='+d)))),pages(p,'phases',200),pages(p,'work-records?startDate='+weeks[0]+'&endDateExclusive='+addDays(weeks[3],7)),api('GET',path(p,'people'))])}catch{if(isValid())parent.append(el('p',t.failed));return}if(!isValid())return;
+  const team=await teamPromise;if(!isValid())return;
+  const planByPhase=new Map((team?.items??[]).map(x=>[x.phase_id,x]));
+  if(enableMaster)parent.append(el('p',team?planText.planned+' · '+planText.scheduled+' · '+planText.balance:planText.unknown,'rea-help'));
   const alloc=records.filter(r=>r.kind==='allocation'&&r.state==='planned'),people=roster.items,expanded=new Set(state.staffExpanded[p.id]??[]);if(!phases.length){parent.append(el('p',t.noPlan));return}
   const rows=[],inWeek=(r,w)=>r.work_date>=w&&r.work_date<addDays(w,7),eligible=(phase,date)=>['planned','active'].includes(phase.state)&&(!phase.forecast_start||date>=phase.forecast_start)&&(!phase.forecast_finish||date<=phase.forecast_finish);
+  const vizCopy=({en:{title:'Staffing timeline',forecast:'Forecast phase interval',reserved:'Recorded reservation',noDates:'No dated forecast',unknown:'No recorded reservation',week:'Week'},ko:{title:'인력 배치 타임라인',forecast:'단계 예상 일정',reserved:'등록된 배치 공수',noDates:'일정 미등록',unknown:'배치 기록 없음',week:'주'},vi:{title:'Tiến độ nhân lực',forecast:'Khoảng thời gian dự kiến',reserved:'Giờ đã bố trí',noDates:'Chưa có ngày dự kiến',unknown:'Chưa ghi nhận bố trí',week:'Tuần'}})[locale]??{title:'Staffing timeline',forecast:'Forecast phase interval',reserved:'Recorded reservation',noDates:'No dated forecast',unknown:'No recorded reservation',week:'Week'};
+  const visual=el('section',null,'mono-staff-timeline');visual.setAttribute('aria-label',vizCopy.title);
+  const visualHead=el('div',null,'mono-staff-timeline-head'),visualAxis=el('div',null,'mono-staff-axis');visualHead.append(el('strong',vizCopy.title),visualAxis);
+  for(const w of weeks)visualAxis.append(el('span',w.slice(5)));
+  visual.append(visualHead);
+  const moveLabel=locale==='ko'?'배치 날짜 이동':locale==='vi'?'Dời ngày bố trí':'Move allocation date';let draggedAllocation=null;
+  const moveAllocation=(r,phase,target)=>{
+   if(!isValid()||!eligible(phase,target)||r.work_date===target)return;
+   dialog(moveLabel,b=>{b.append(el('p',phase.name+' / '+r.work_date+' → '+target+' / '+hoursText(r.minutes)));const reason=field(b,t.note,el('textarea'),true);reason.maxLength=500;return {reason}},t.confirm,(v,op)=>api('POST',path(p,'work-records/'+r.id+'/move'),{expected_revision:r.revision,work_date:target,reason:v.reason.value},{idempotencyKey:op}))
+  };
+  const visualDates=Array.from({length:28},(_,i)=>addDays(weeks[0],i)),rangeStart=Date.parse(weeks[0]),rangeEnd=Date.parse(addDays(weeks[3],7)),fraction=d=>(Date.parse(d)-rangeStart)/(rangeEnd-rangeStart)*100;
+  function visualRow(phase,records,label,person=null){
+   const row=el('div',null,'mono-staff-timeline-row'),title=el('span',label,'mono-staff-timeline-name'),track=el('div',null,'mono-staff-timeline-track');
+   title.title=label;row.dataset.phaseId=phase.id;if(person){row.dataset.personId=person.id;title.classList.add('mono-staff-timeline-person')}
+   row.append(title,track);visual.append(row);
+   if(person){const targetDate=event=>{const rect=track.getBoundingClientRect();return visualDates[Math.max(0,Math.min(27,Math.floor((event.clientX-rect.x)/rect.width*28)))]};
+    track.ondragover=e=>{const r=draggedAllocation;if(r&&r.phase_id===phase.id&&r.person_id===person.id&&eligible(phase,targetDate(e))&&r.work_date!==targetDate(e)){e.preventDefault();track.dataset.dropAllowed='true';e.dataTransfer.dropEffect='move'}};
+    track.ondragleave=e=>{if(!track.contains(e.relatedTarget))delete track.dataset.dropAllowed};
+    track.ondrop=e=>{const r=draggedAllocation,date=targetDate(e);draggedAllocation=null;delete track.dataset.dropAllowed;if(r&&r.phase_id===phase.id&&r.person_id===person.id&&eligible(phase,date)){e.preventDefault();moveAllocation(r,phase,date)}}
+   }
+   for(let i=1;i<4;i++){const line=el('i',null,'mono-staff-weekline');line.style.left=i*25+'%';track.append(line)}
+   if(phase.forecast_start&&phase.forecast_finish){const start=Math.max(0,fraction(phase.forecast_start)),finish=Math.min(100,fraction(addDays(phase.forecast_finish,1)));if(finish>start){const band=el('span',null,'mono-staff-forecast');band.style.left=start+'%';band.style.width=finish-start+'%';band.title=vizCopy.forecast+' '+phase.forecast_start+' / '+phase.forecast_finish;track.append(band)}}
+   const totals=new Map();for(const r of records)totals.set(r.work_date,(totals.get(r.work_date)??0)+r.minutes);
+   for(const [i,date] of visualDates.entries()){
+    const n=totals.get(date);if(n==null)continue;
+    const text=label+' / '+date+' / '+hoursText(n),b=btn('',()=>{if(person){const rs=records.filter(r=>r.work_date===date);openAllocations(phase,person,rs,[])}else{expanded.add(phase.id);state.staffExpanded[p.id]=[...expanded];refresh()}},'mono-staff-day-block');
+    b.style.left=(i/28*100)+'%';b.style.width=(100/28)+'%';b.dataset.minutes=String(n);b.dataset.date=date;b.setAttribute('aria-label',text);b.title=text;if(person){const rs=records.filter(r=>r.work_date===date);if(rs.length===1&&rs[0].state==='planned'){b.draggable=true;b.ondragstart=e=>{draggedAllocation=rs[0];e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',rs[0].id)};b.ondragend=()=>{draggedAllocation=null;for(const x of visual.querySelectorAll('[data-drop-allowed]'))delete x.dataset.dropAllowed}}}track.append(b)
+   }
+   if(!records.length)track.append(el('small',phase.forecast_start&&phase.forecast_finish?vizCopy.unknown:vizCopy.noDates,'mono-staff-no-record'));
+  }
+  const key=el('div',null,'mono-staff-timeline-legend');key.append(el('span',vizCopy.forecast),el('span',vizCopy.reserved));visual.append(key);parent.append(visual);
   for(const phase of phases){
    const own=alloc.filter(r=>r.phase_id===phase.id),isOpen=expanded.has(phase.id),label=btn((isOpen?'v ':'> ')+phase.name,()=>{isOpen?expanded.delete(phase.id):expanded.add(phase.id);state.staffExpanded[p.id]=[...expanded];refresh()},'rea-link');label.setAttribute('aria-expanded',String(isOpen));label.setAttribute('aria-label',(isOpen?t.collapse:t.expand)+' '+phase.name);
-   rows.push([label,...weeks.map(w=>{const n=sumKnown(own.filter(r=>inWeek(r,w)).map(r=>r.minutes));return el('div',n==null?'-':hoursText(n),'mono-phase-allocation')})]);
+   const phasePlan=planByPhase.get(phase.id),phaseLabel=el('div',null,'mono-staff-plan-label');phaseLabel.append(label);
+   const summary=(v)=>{const d=el('div',null,'mono-staff-plan-summary');if(!v){d.append(el('small',planText.none));return d}if(v.stale){d.append(el('small',planText.stale));return d}
+    const planned=v.people.reduce((n,x)=>n+x.planned_minutes,0),scheduled=v.people.reduce((n,x)=>n+x.scheduled_minutes,0);
+    d.append(el('small',planText.planned+' '+hoursText(planned)),el('small',planText.scheduled+' '+hoursText(scheduled)),el('strong',planText.balance+' '+(scheduled>planned?'-':'')+hoursText(Math.abs(planned-scheduled))));
+    if(planned>0){const meter=el('span',null,'mono-staff-meter'),fill=el('span');fill.style.width=Math.min(100,scheduled/planned*100)+'%';meter.append(fill);d.append(meter)}if(scheduled>planned)d.dataset.excess='true';return d};
+   if(enableMaster&&team)phaseLabel.append(summary(phasePlan));
+   visualRow(phase,own,phase.name);
+   rows.push([phaseLabel,...weeks.map(w=>{const n=sumKnown(own.filter(r=>inWeek(r,w)).map(r=>r.minutes));return el('div',n==null?'-':hoursText(n),'mono-phase-allocation')})]);
    if(!isOpen)continue;
-   for(const person of people)rows.push([el('span',person.name,'mono-staff-person'),...weeks.map((w,i)=>{
+   for(const person of people){const personLabel=el('div',null,'mono-staff-plan-label');personLabel.append(el('span',person.name,'mono-staff-person'));const personPlan=phasePlan?.people.find(r=>r.person_id===person.id);
+   if(personPlan)personLabel.append(summary({stale:phasePlan.stale,people:[personPlan]}));
+   visualRow(phase,own.filter(r=>r.person_id===person.id),person.name,person);
+   rows.push([personLabel,...weeks.map((w,i)=>{
      const rs=own.filter(r=>r.person_id===person.id&&inWeek(r,w)),n=sumKnown(rs.map(r=>r.minutes)),ds=values[i].items.find(x=>x.person_id===person.id)?.days??[],known=ds.filter(d=>d.available_minutes!=null).length,cap=known===7?sumKnown(ds.map(d=>d.available_minutes)):null,allowedDates=Array.from({length:7},(_,j)=>addDays(w,j)).filter(d=>eligible(phase,d));
      const cell=btn('',()=>{if(rs.length)openAllocations(phase,person,rs,allowedDates);else if(allowedDates.length)editRecord(p,[phase],allowedDates[0],null,{person_id:person.id,name:person.name},allowedDates,phase.id)},'rea-reservation-cell');
-     cell.setAttribute('aria-label',person.name+' '+phase.name+' '+w+' '+t.reserve);cell.disabled=!rs.length&&!allowedDates.length;cell.append(el('strong',n==null?'+':hoursText(n)),el('small',t.capacity+' '+(cap==null?t.unknown+' ('+known+'/7)':hoursText(cap))));if(ds.some(x=>x.project_plan_excess_minutes>0)){cell.dataset.excess='true';cell.append(el('small',t.excess))}return cell
-    })])
+     cell.setAttribute('aria-label',person.name+' '+phase.name+' '+w+' '+t.reserve);cell.disabled=!rs.length&&!allowedDates.length;cell.append(el('strong',n==null?'+':hoursText(n)),el('small',t.capacity+' '+(cap==null?t.unknown+' ('+known+'/7)':hoursText(cap))));const knownCapacity=cap!=null&&cap>0,load=n==null||!knownCapacity?null:n/cap*100;
+     const meter=el('span',null,'mono-staff-meter');meter.dataset.known=String(load!==null);if(load!==null){const fill=el('span');fill.style.width=Math.min(100,Math.max(0,load))+'%';meter.append(fill);meter.setAttribute('aria-label',Math.round(load)+'% '+t.capacity)}cell.append(meter);if(ds.some(x=>x.project_plan_excess_minutes>0)||load>100){cell.dataset.excess='true';cell.append(el('small',t.excess))}return cell
+    })])}
   }
   grid(parent,[t.phaseLabel,...weeks.map(w=>t.weekOf+' '+w)],rows,'rea-reservations mono-staffing');
-  function openAllocations(phase,person,records,dates){const d=el('dialog',null,'rea-record-dialog'),body=el('div',null,'rea-record-body');d.append(el('h3',person.name+' / '+phase.name),body);for(const r of records){const row=el('div',null,'rea-entry');row.append(el('strong',r.work_date+' / '+hoursText(r.minutes)),btn(t.edit,()=>{closeDialog();editRecord(p,[phase],r.work_date,r,{person_id:person.id,name:person.name})}));body.append(row)}const f=el('div',null,'rea-record-footer');if(dates.length)f.append(btn(t.addAllocation,()=>{closeDialog();editRecord(p,[phase],dates[0],null,{person_id:person.id,name:person.name},dates,phase.id)}));f.append(btn(t.close,closeDialog));d.append(f);d.addEventListener('cancel',e=>{e.preventDefault();closeDialog()});openDialog(d)}
+  function openAllocations(phase,person,records,dates){const d=el('dialog',null,'rea-record-dialog'),body=el('div',null,'rea-record-body');d.append(el('h3',person.name+' / '+phase.name),body);for(const r of records){const row=el('div',null,'rea-entry');row.append(el('strong',r.work_date+' / '+hoursText(r.minutes)),btn(t.edit,()=>{closeDialog();editRecord(p,[phase],r.work_date,r,{person_id:person.id,name:person.name})}),btn(moveLabel,()=>{closeDialog();dialog(moveLabel,b=>{const date=field(b,t.date,input('date',r.work_date),true),reason=field(b,t.note,el('textarea'),true);reason.maxLength=500;return {date,reason}},t.confirm,(v,op)=>api('POST',path(p,'work-records/'+r.id+'/move'),{expected_revision:r.revision,work_date:v.date.value,reason:v.reason.value},{idempotencyKey:op}))}));body.append(row)}const f=el('div',null,'rea-record-footer');if(dates.length)f.append(btn(t.addAllocation,()=>{closeDialog();editRecord(p,[phase],dates[0],null,{person_id:person.id,name:person.name},dates,phase.id)}));f.append(btn(t.close,closeDialog));d.append(f);d.addEventListener('cancel',e=>{e.preventDefault();closeDialog()});openDialog(d)}
  }
  async function review(parent){
   const period=monthPeriod(state.month),bar=toolbar(parent,t.review);parent.append(el('p',t.reviewHelp,'rea-help'));
@@ -161,17 +250,17 @@ export function createReaWorkflows({api,actorId,locale,localDate,enableManagemen
    parent.append(cards);return
   }
   const q=input('search',state.timelineQuery),sort=select([['az',t.az],['za',t.za],['code',t.codeOrder]],state.timelineSort),filter=select([['active',t.active],['all',t.allProjects],['managed',t.managed],['attention',t.attentionOnly]],state.timelineFilter);
-  q.placeholder=t.search;q.setAttribute('aria-label',t.search);sort.setAttribute('aria-label',t.sort);filter.setAttribute('aria-label',t.status);controls.append(q,sort,filter);parent.append(controls);
+  q.placeholder=t.search;q.setAttribute('aria-label',t.search);sort.setAttribute('aria-label',t.sort);filter.setAttribute('aria-label',t.status);if(shellNavigation&&state.portfolioView==='gantt')controls.append(sort,filter);else controls.append(q,sort,filter);parent.append(controls);
   if(state.portfolioView==='archive')filter.hidden=true;
   const ps=getProjects().filter(p=>state.portfolioView==='archive'?!!p.archived_at:!p.archived_at||state.timelineFilter==='all'),loading=el('p',t.loading),out=el('div',null,'mono-project-output');parent.append(loading,out);
   q.oninput=()=>{state.timelineQuery=q.value;if(!loading.isConnected)filterRows()};sort.onchange=()=>{state.timelineSort=sort.value;if(!loading.isConnected)filterRows()};filter.onchange=()=>{state.timelineFilter=filter.value;refresh()};
-  const result=await mapProjects(ps,async p=>{const [plan,dashboard,work]=await Promise.all([api('GET',path(p,'baselines/preview')),api('GET',path(p,'dashboard?asOf='+localDate)),state.portfolioView==='tasks'?api('GET','/api/projects/'+encodeURIComponent(p.id)+'/overview?limit=20'):Promise.resolve(null)]);const financial=enableManagement?await api('GET',path(p,'management/summary')).catch(()=>null):null;return {plan:plan.snapshot,dashboard,work,financial}});
+  const result=await mapProjects(ps,async p=>{const [plan,dashboard,work]=await Promise.all([api('GET',path(p,'baselines/preview')),api('GET',path(p,'dashboard?asOf='+localDate)),state.portfolioView==='tasks'?api('GET','/api/projects/'+encodeURIComponent(p.id)+'/overview?limit=20'):Promise.resolve(null)]);const [financial,intake]=await Promise.all([enableManagement?api('GET',path(p,'management/summary')).catch(()=>null):null,enableIntake?api('GET',path(p,'intake')).catch(()=>null):null]);return {plan:plan.snapshot,dashboard,work,financial,intake:intake?.intake??null}});
   if(!isValid())return;loading.remove();
   const needs=x=>{const d=x.value?.dashboard;return d&&!!(d.milestones.past_forecast||d.issues_past_due||d.deliverables.rework||d.deliverables.reject)};
   filterRows();
   function filtered(){const term=state.timelineQuery.trim().toLocaleLowerCase();return result.filter(x=>(!term||(x.p.code+' '+x.p.name).toLocaleLowerCase().includes(term))&&(state.portfolioView==='archive'||state.timelineFilter==='all'||!x.p.archived_at)&&(state.portfolioView==='archive'||state.timelineFilter!=='managed'||x.p.role==='manager')&&(state.portfolioView==='archive'||state.timelineFilter!=='attention'||needs(x))).sort((a,b)=>state.timelineSort==='code'?a.p.code.localeCompare(b.p.code):state.timelineSort==='za'?b.p.name.localeCompare(a.p.name):a.p.name.localeCompare(b.p.name))}
   function filterRows(){
-   if(!isValid())return;out.replaceChildren();const rows=filtered();if(!rows.length){out.append(el('p',t.noProjects));return}
+   if(!isValid())return;const focusSearch=document.activeElement===q;out.replaceChildren();const rows=filtered();if(!rows.length){if(!q.isConnected){controls.prepend(q);if(focusSearch)q.focus()}out.append(el('p',t.noProjects));return}
    if(state.portfolioView==='milestones'){const data=rows.flatMap(x=>x.value?x.value.plan.nodes.filter(n=>n.kind==='milestone').map(n=>[btn(x.p.code+' / '+x.p.name,()=>openProject(x.p.id,'plan'),'rea-link'),n.name,n.forecast_finish??t.unknown,n.state]):[[x.p.name,t.unavailable,'-','-']]);if(!data.length){out.append(el('p',t.noMilestone));return}grid(out,[t.project,t.milestones,t.date,t.status],data,'rea-portfolio');return}
    if(state.portfolioView==='tasks'){grid(out,[t.project,t.tasks,t.date,t.status],rows.flatMap(x=>x.value?.work?.sections?.tasks?.available?(x.value.work.sections.tasks.items.length?x.value.work.sections.tasks.items.map(n=>[btn(x.p.code+' / '+x.p.name,()=>openProject(x.p.id,'work'),'rea-link'),n.title,n.due??'-',n.status]):[[btn(x.p.code+' / '+x.p.name,()=>openProject(x.p.id,'work'),'rea-link'),t.noTask,'-','-']]):[[x.p.name,t.unavailable,'-','-']]),'rea-portfolio');return}
    const bar=el('div',null,'rea-toolbar'),scale=select([['day',t.days],['week',t.weeks],['month',t.months]],state.timelineScale);scale.setAttribute('aria-label',t.scale);scale.onchange=()=>{state.timelineScale=scale.value;filterRows()};
@@ -181,21 +270,31 @@ export function createReaWorkflows({api,actorId,locale,localDate,enableManagemen
    const first=state.timelineScale==='month'?monthPeriod(state.timelineStart).start:state.timelineScale==='week'?monday(state.timelineStart):state.timelineStart;
    const boundaries=Array.from({length:count+1},(_,i)=>state.timelineScale==='month'?monthPeriod(first,i).start:addDays(first,i*(state.timelineScale==='day'?1:7)));
    const from=Date.parse(boundaries[0]),to=Date.parse(boundaries.at(-1)),span=to-from,position=date=>(Date.parse(date)-from)/span*100;
-   const wrap=el('div',null,'mono-gantt-wrap'),chart=el('div',null,'mono-gantt'),head=el('div',null,'mono-gantt-head'),axis=el('div',null,'mono-gantt-axis');head.append(el('strong',t.projectList),axis);chart.append(head);wrap.append(chart);out.append(wrap);
-   for(let i=0;i<count;i++){const cell=el('span',state.timelineScale==='month'?boundaries[i].slice(0,7):boundaries[i].slice(5));cell.style.left=position(boundaries[i])+'%';cell.style.width=(position(boundaries[i+1])-position(boundaries[i]))+'%';if(localDate>=boundaries[i]&&localDate<boundaries[i+1])cell.classList.add('mono-current');axis.append(cell)}
+   const wrap=el('div',null,'mono-gantt-wrap'),chart=el('div',null,'mono-gantt'),head=el('div',null,'mono-gantt-head'),axis=el('div',null,'mono-gantt-axis'),listHeader=el('div',null,'mono-list-header');
+   if(shellNavigation&&state.portfolioView==='gantt'){listHeader.append(q,el('strong',t.projectList.toLocaleUpperCase()+' ('+rows.length+')'));if(focusSearch)requestAnimationFrame(()=>{if(isValid()&&q.isConnected)q.focus()})}else listHeader.append(el('strong',t.projectList));
+   head.append(listHeader,axis);chart.append(head);wrap.append(chart);out.append(wrap);chart.dataset.scale=state.timelineScale;
+   const monthFormat=new Intl.DateTimeFormat(locale,{month:'short',year:'numeric',timeZone:'UTC'});
+   let band=0;while(band<count){let end=band+1;while(end<count&&boundaries[end].slice(0,7)===boundaries[band].slice(0,7))end++;const m=el('span',monthFormat.format(new Date(boundaries[band]+'T00:00:00Z')),'mono-month-band');m.style.left=position(boundaries[band])+'%';m.style.width=(position(boundaries[end])-position(boundaries[band]))+'%';axis.append(m);band=end}
+   const weekday=new Intl.DateTimeFormat(locale,{weekday:'narrow',timeZone:'UTC'});
+   for(let i=0;i<count;i++){const cell=el('span',state.timelineScale==='month'?boundaries[i].slice(5,7):state.timelineScale==='day'?weekday.format(new Date(boundaries[i]+'T00:00:00Z'))+' '+Number(boundaries[i].slice(8)):boundaries[i].slice(5)+'–'+addDays(boundaries[i+1],-1).slice(5),'mono-date-band');cell.style.left=position(boundaries[i])+'%';cell.style.width=(position(boundaries[i+1])-position(boundaries[i]))+'%';if(localDate>=boundaries[i]&&localDate<boundaries[i+1])cell.classList.add('mono-current');axis.append(cell)}
    for(const x of rows){
-    const row=el('div',null,'mono-gantt-row'),label=btn('',()=>openProject(x.p.id),'execution-project-row mono-project-label');label.dataset.projectId=x.p.id;label.setAttribute('aria-label',x.p.code+' / '+x.p.name);const name=el('div',null,'mono-code-name');name.append(el('span',x.p.code,'mono-project-code'),el('strong',x.p.name));label.append(name,el('small',(x.p.archived_at?t.archived:t.active)+' / '+(x.p.role==='manager'?t.managed:t.own)+(needs(x)?' / '+t.attention:'')));
+    const row=el('div',null,'mono-gantt-row'),label=btn('',()=>openProject(x.p.id),'execution-project-row mono-project-label');label.dataset.projectId=x.p.id;label.setAttribute('aria-label',x.p.code+' / '+x.p.name);label.title=x.p.code+' / '+x.p.name;const name=el('div',null,'mono-code-name');name.append(el('span',x.p.code,'mono-project-code'),el('strong',x.p.name));label.append(name,el('small',(x.p.archived_at?t.archived:t.active)+' / '+(x.p.role==='manager'?t.managed:t.own)+(needs(x)?' / '+t.attention:'')));
+    const code=name.firstElementChild,color=x.value?.intake?.color;if(/^#[0-9A-F]{6}$/i.test(color??'')){code.style.background=color;const rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16));code.style.color=(rgb[0]*299+rgb[1]*587+rgb[2]*114)/1000>145?'#142132':'#fff'}
+    const f=x.value?.financial,budget=f?.totals?.budget_minor,used=f?.totals?.logged_value_minor;
+    const rate=f?.coverage?.matching_currency&&f.coverage.phases>0&&f.coverage.budgeted===f.coverage.phases&&budget!=null&&BigInt(budget)>0n&&used!=null?Number(BigInt(used)*100n/BigInt(budget)):null;
+    const ring=el('span',rate==null?'\u2014':rate+'%','mono-fee-ring');ring.style.setProperty('--fee-fill',String(rate==null?0:Math.min(100,Math.max(0,rate)))+'%');ring.dataset.known=String(rate!==null);ring.title=rate==null?t.financeUnavailable:(locale==='ko'?'승인 공수 환산액 / 예산':locale==='vi'?'Giá trị giờ đã duyệt / ngân sách':'Approved time value / budget')+' '+rate+'%';ring.setAttribute('aria-label',ring.title);label.append(ring);
     const track=el('div',null,'mono-gantt-track');row.append(label,track);chart.append(row);
-    for(let i=0;i<count;i++){const line=el('span',null,'mono-gantt-line');line.style.left=position(boundaries[i])+'%';track.append(line)}
+    for(let i=0;i<count;i++){const line=el('span',null,'mono-gantt-line');line.style.left=position(boundaries[i])+'%';track.append(line);if(state.timelineScale==='day'&&[0,6].includes(new Date(boundaries[i]+'T00:00:00Z').getUTCDay())){const weekend=el('span',null,'mono-weekend');weekend.style.left=position(boundaries[i])+'%';weekend.style.width=(position(boundaries[i+1])-position(boundaries[i]))+'%';track.prepend(weekend)}}
+    if(localDate>boundaries[0]){const past=el('span',null,'mono-past-track');past.style.width=Math.min(100,Math.max(0,position(localDate)))+'%';track.prepend(past)}
     if(localDate>=boundaries[0]&&localDate<boundaries.at(-1)){const today=el('span',null,'mono-today-line');today.style.left=position(localDate)+'%';track.append(today)}
     if(!x.value){track.append(el('span',t.unavailable,'mono-empty-track'));continue}
     const phases=x.value.plan.phases.filter(p=>p.forecast_start&&p.forecast_finish).sort((a,b)=>a.forecast_start.localeCompare(b.forecast_start)),visible=phases.filter(p=>p.forecast_finish>=boundaries[0]&&p.forecast_start<boundaries.at(-1)),lanes=[];
     for(const phase of visible){const end=addDays(phase.forecast_finish,1);let lane=lanes.findIndex(v=>v<=phase.forecast_start);if(lane<0)lane=lanes.length;lanes[lane]=end;const left=Math.max(0,position(phase.forecast_start)),right=Math.min(100,position(end)),b=btn(phase.name,()=>openProject(x.p.id,'plan'),'mono-phase-bar');b.style.left=left+'%';b.style.width=Math.max(.35,right-left)+'%';b.style.top=(9+lane*22)+'px';b.dataset.phaseState=phase.state;b.title=phase.name+' / '+phase.forecast_start+' - '+phase.forecast_finish;b.setAttribute('aria-label',x.p.code+' '+phase.name+' '+t.phaseView);track.append(b);const money=x.value.financial?.phases.find(r=>r.id===phase.id);if(money?.fee_used_percent!=null){const meter=el('span',null,'mono-gantt-money');meter.style.left=left+'%';meter.style.top=(25+lane*22)+'px';meter.style.width=Math.max(.35,right-left)+'%';meter.setAttribute('aria-label','Money Gantt '+money.fee_used_percent+'%');meter.title='Money Gantt '+money.fee_used_percent+'%';const fill=el('span',null,money.fee_used_percent>100?'mono-money-over':'mono-money-fill');fill.style.width=Math.min(100,Math.max(0,money.fee_used_percent))+'%';meter.append(fill);track.append(meter)}}
-    row.style.minHeight=Math.max(49,lanes.length*22+23)+'px';
+    row.style.minHeight=Math.max(48,lanes.length*22+23)+'px';
     for(const n of x.value.plan.nodes.filter(n=>n.kind==='milestone'&&n.forecast_finish&&n.forecast_finish>=boundaries[0]&&n.forecast_finish<boundaries.at(-1))){const m=btn('*',()=>openProject(x.p.id,'plan'),'mono-milestone');m.style.left=position(n.forecast_finish)+'%';m.title=n.name+' / '+n.forecast_finish;m.setAttribute('aria-label',n.name+' '+n.forecast_finish);track.append(m)}
     if(!phases.length)track.append(el('span',t.noSchedule,'mono-empty-track'));else if(!visible.length)track.append(el('span',t.noDated,'mono-empty-track'))
    }
-   if(!enableManagement)out.append(el('p',t.financeUnavailable,'rea-help'));if(result.some(x=>!x.value))out.append(el('p',t.unknownCoverage,'rea-error'))
+   const filler=el('div',null,'mono-gantt-filler'),blank=el('div'),blankTrack=el('div',null,'mono-gantt-track');filler.append(blank,blankTrack);chart.append(filler);if(localDate>boundaries[0]){const past=el('span',null,'mono-past-track');past.style.width=Math.min(100,Math.max(0,position(localDate)))+'%';blankTrack.append(past)}if(localDate>=boundaries[0]&&localDate<boundaries.at(-1)){const now=el('span',null,'mono-today-line');now.style.left=position(localDate)+'%';blankTrack.append(now)}if(!enableManagement)out.append(el('p',t.financeUnavailable,'rea-help'));if(result.some(x=>!x.value))out.append(el('p',t.unknownCoverage,'rea-error'))
   }
  }
  const sh=shellLabels(locale);

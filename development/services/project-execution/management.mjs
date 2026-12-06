@@ -3,7 +3,7 @@ import {withPgTransaction} from '../postgres-workspace.mjs';
 import {accessV8} from './v8-common.mjs';
 import {createExecutionPhases} from './phases.mjs';
 import {actorId,uuid,ver,date,exact,digest,bad,missing,conflict,denied,unavailable,one,str,hex,writeConflict,fail} from './v4-common.mjs';
-import {phaseEstimate,csvRows,ratio} from './management-math.mjs';
+import {phaseEstimate,csvRows,ratio,cumulativePerformance} from './management-math.mjs';
 import {contractSource,extractContract} from './contract-intake.mjs';
 const schema='dice_project_execution',table=schema+'.management_versions',cols='project_id,kind,record_id,revision,payload,actor_id,recorded_at';
 const dto=r=>({...r,revision:Number(r.revision),recorded_at:new Date(r.recorded_at).toISOString()});
@@ -39,14 +39,14 @@ export function createExecutionManagement(pool,{transaction=null}={}){
    return write(async c=>{
     const p=await access(c,actor,project,{write:true,financial:kind!=='party',manager:kind==='party'}),hash=digest({project:p.id,kind,key,rev,payload}),old=await replay(c,p.id,actor,op,hash);if(old)return old;
     const previous=await current(c,p.id,kind,key);if(Number(previous?.revision??0)!==rev)throw conflict();
-    if(kind==='budget'){if(!await one(c,'SELECT id FROM '+schema+'.phases WHERE project_id=$1 AND id=$2',[p.id,key]))throw missing();const budgets=await latest(c,p.id,'budget');if(budgets.some(r=>r.record_id!==key&&!sameBasis(r.payload,payload)))throw fail(422,'Phase budget currency or scale mismatch')}
+    if(kind==='budget'){if(!await one(c,'SELECT id FROM '+schema+'.phases WHERE project_id=$1 AND id=$2 AND state<>\'retired\'',[p.id,key]))throw missing();const budgets=await latest(c,p.id,'budget');if(budgets.some(r=>r.record_id!==key&&!sameBasis(r.payload,payload)))throw fail(422,'Phase budget currency or scale mismatch')}
     if(kind==='expense'&&previous&&previous.payload.status==='void')throw conflict();
     return append(c,p.id,kind,key,rev+1,payload,actor,op,hash)
    })
   },
   summary:(actor,project)=>tx(async c=>{
    const p=await access(c,actor,project,{financial:true}),budgets=await latest(c,p.id,'budget'),expenses=await latest(c,p.id,'expense'),map=new Map(budgets.map(r=>[r.record_id,r.payload]));
-   const phases=(await c.query('SELECT id,name,forecast_start::text,forecast_finish::text,state FROM '+schema+'.phases WHERE project_id=$1 ORDER BY forecast_start NULLS LAST,name,id LIMIT 201',[p.id])).rows;if(phases.length>200)throw fail(422,'Phase bound exceeded');
+   const phases=(await c.query('SELECT id,name,forecast_start::text,forecast_finish::text,state FROM '+schema+'.phases WHERE project_id=$1 AND state<>\'retired\' ORDER BY forecast_start NULLS LAST,name,id LIMIT 201',[p.id])).rows;if(phases.length>200)throw fail(422,'Phase bound exceeded');
    const hours=(await c.query("SELECT r.phase_id,COALESCE(sum(v.minutes) FILTER(WHERE r.kind='actual' AND v.state='approved'),0)::int AS approved_minutes,COALESCE(sum(v.minutes) FILTER(WHERE r.kind='allocation' AND v.state='planned'),0)::int AS planned_minutes FROM "+schema+".work_records r JOIN LATERAL(SELECT minutes,state FROM "+schema+".work_versions w WHERE w.project_id=r.project_id AND w.record_id=r.id ORDER BY revision DESC LIMIT 1) v ON true WHERE r.project_id=$1 GROUP BY r.phase_id",[p.id])).rows;
    const rows=phases.map(ph=>({...ph,...phaseEstimate({budget:map.get(ph.id),...hours.find(r=>r.phase_id===ph.id)}),budget:map.get(ph.id)??null}));
    const basis=budgets[0]?.payload??null,active=expenses.filter(r=>r.payload.status==='reported'),consistent=basis!==null&&budgets.every(r=>sameBasis(r.payload,basis))&&active.every(r=>sameBasis(r.payload,basis));
@@ -59,6 +59,25 @@ export function createExecutionManagement(pool,{transaction=null}={}){
    const revenue=matchingContracts&&receivables.length&&receivables.every(x=>x.has_invoice)?total(receivables,'net_invoiced_minor'):null,consultant=matchingContracts&&payables.every(x=>x.has_invoice)?total(payables,'net_invoiced_minor'):null;
    const billedProfit=revenue===null||consultant===null||labor===null||expenseTotal===null?null:(BigInt(revenue)-BigInt(consultant)-BigInt(labor)-BigInt(expenseTotal)).toString();
    return {basis:basis?{currency:basis.currency,scale:basis.scale,tax_basis:'declared_net_budget_and_expenses'}:null,can_write:p.finance_write,phases:rows,contracts,expenses:active,totals:{budget_minor:fees,logged_value_minor:logged,estimated_labor_cost_minor:labor,reported_expense_minor:expenseTotal,reported_billed_revenue_minor:revenue,reported_payable_invoices_minor:consultant,estimated_billed_profit_minor:billedProfit,estimated_billed_margin_percent:ratio(billedProfit,revenue),estimated_contribution_minor:logged===null||labor===null||expenseTotal===null?null:(BigInt(logged)-BigInt(labor)-BigInt(expenseTotal)).toString()},status:'scenario_not_accounting_profit',coverage:{phases:phases.length,budgeted:budgets.length,matching_currency:consistent},note:'Approved recorded project time at declared current blended rates; expenses are reported net amounts. Missing inputs are unknown. No actual payroll, earned revenue, invoice issuance or payment authority.'}
+  }),
+  performance:(actor,project)=>tx(async c=>{
+   const p=await access(c,actor,project,{financial:true});
+   const budgets=await latest(c,p.id,'budget');
+   const phases=(await c.query('SELECT id,forecast_start::text,forecast_finish::text FROM '+schema+'.phases WHERE project_id=$1 AND state<>\'retired\' ORDER BY id LIMIT 201',[p.id])).rows;
+   if(phases.length>200)throw fail(422,'Phase bound exceeded');
+   const work=(await c.query("SELECT r.phase_id,to_char(r.work_date,'YYYY-MM') AS month,COALESCE(sum(v.minutes) FILTER(WHERE r.kind='actual' AND v.state='approved'),0)::text AS approved_minutes,COALESCE(sum(v.minutes) FILTER(WHERE r.kind='allocation' AND v.state='planned'),0)::text AS planned_minutes FROM "+schema+".work_records r JOIN LATERAL(SELECT minutes,state FROM "+schema+".work_versions w WHERE w.project_id=r.project_id AND w.record_id=r.id ORDER BY revision DESC LIMIT 1) v ON true WHERE r.project_id=$1 AND ((r.kind='actual' AND v.state='approved') OR (r.kind='allocation' AND v.state='planned')) GROUP BY r.phase_id,month ORDER BY month,r.phase_id LIMIT 24001",[p.id])).rows;
+   if(work.length>24000)throw fail(422,'Performance work bound exceeded');
+   const receivables=(await c.query("SELECT h.id,v.currency,v.amount_scale AS scale,v.tax_basis,EXISTS(SELECT 1 FROM "+schema+".finance_reports r WHERE r.project_id=h.project_id AND r.contract_id=h.id AND r.event_kind='invoice') AS has_invoice FROM "+schema+".contract_drafts h JOIN LATERAL(SELECT currency,amount_scale,tax_basis FROM "+schema+".contract_draft_versions v WHERE v.project_id=h.project_id AND v.contract_id=h.id ORDER BY revision DESC LIMIT 1) v ON true WHERE h.project_id=$1 AND h.direction='receivable' LIMIT 101",[p.id])).rows;
+   if(receivables.length>100)throw fail(422,'Performance contract bound exceeded');
+   const invoices=(await c.query("SELECT to_char(r.event_date,'YYYY-MM') AS month,v.currency,v.amount_scale AS scale,v.tax_basis,sum(CASE WHEN r.event_kind='credit' THEN -r.amount_minor ELSE r.amount_minor END)::text AS net_minor FROM "+schema+".finance_reports r JOIN "+schema+".contract_drafts h ON h.project_id=r.project_id AND h.id=r.contract_id JOIN "+schema+".contract_draft_versions v ON v.project_id=r.project_id AND v.contract_id=r.contract_id AND v.revision=r.contract_revision WHERE r.project_id=$1 AND h.direction='receivable' AND r.event_kind IN ('invoice','credit') GROUP BY month,v.currency,v.amount_scale,v.tax_basis ORDER BY month LIMIT 24001",[p.id])).rows;
+   if(invoices.length>24000)throw fail(422,'Performance invoice bound exceeded');
+   const basis=budgets[0]?.payload;
+   // Old deployments may not have either additive table yet. Do not report missing
+   // plans as zero, nor return person-level rates or historical identifiers.
+   const ready=await one(c,"SELECT to_regclass('dice_project_execution.phase_team_plan_versions') IS NOT NULL AS team, to_regclass('dice_project_execution.project_intake_versions') IS NOT NULL AS intake");
+   const teamPlans=ready.team?(await c.query('SELECT DISTINCT ON(phase_id) phase_id,budget_revision,items FROM '+schema+'.phase_team_plan_versions WHERE project_id=$1 ORDER BY phase_id,revision DESC LIMIT 201',[p.id])).rows:null;
+   const intake=ready.intake?await one(c,'SELECT billable FROM '+schema+'.project_intake_versions WHERE project_id=$1 ORDER BY revision DESC LIMIT 1',[p.id]):null;
+   return cumulativePerformance({phases,budgets,work,invoices,teamPlans,projectBillable:intake?.billable??null,invoiceCoverage:receivables.length>0&&receivables.every(r=>r.has_invoice&&basis&&r.currency===basis.currency&&r.scale===basis.scale&&r.tax_basis==='net')})
   }),
   preview:async(actor,project,raw,operation)=>{
    const op=uuid(operation);
@@ -95,7 +114,7 @@ export function createExecutionManagement(pool,{transaction=null}={}){
 }
 export async function executionManagementRoute(service,{actor,method,url,body,operationId}){
  actorId(actor);const m=url.pathname.match(/^\/api\/projects\/([^/]+)\/execution\/management\/([^/]+)(?:\/([^/]+))?(?:\/(apply))?$/);if(!m)throw missing();const [,p,k,id,a]=m;
- if(method==='GET'&&!id){if(k==='party')return service.parties(actor,p);if(k==='summary')return service.summary(actor,p);if(k==='export')return service.export(actor,p);if(['budget','expense','import_preview'].includes(k))return service.records(actor,p,k)}
+ if(method==='GET'&&!id){if(k==='party')return service.parties(actor,p);if(k==='summary')return service.summary(actor,p);if(k==='performance')return service.performance(actor,p);if(k==='export')return service.export(actor,p);if(['budget','expense','import_preview'].includes(k))return service.records(actor,p,k)}
  if(method==='POST'&&k==='import_preview'&&!id)return service.preview(actor,p,await body(),operationId);
  if(method==='POST'&&k==='import_preview'&&id&&a)return service.apply(actor,p,id,await body(),operationId);
  if(method==='POST'&&id&&!a&&['party','budget','expense'].includes(k))return service.save(actor,p,k,id,await body(),operationId);

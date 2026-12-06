@@ -40,7 +40,7 @@ async function access(c,actor,project,write=false){
 }
 async function relationships(c,p,id,phase,kind,d){
  if(kind==='milestone'&&d.forecast_start!==null)throw bad();
- if(!(await c.query('SELECT 1 FROM dice_project_execution.phases WHERE project_id=$1 AND id=$2',[p,phase])).rowCount)throw missing();
+ if(!(await c.query('SELECT 1 FROM dice_project_execution.phases WHERE project_id=$1 AND id=$2 AND state<>\'retired\'',[p,phase])).rowCount)throw missing();
  if(d.parent_id!==null){
   if(d.parent_id===id)throw invalid();
   const {rows:[parent]}=await c.query('SELECT kind FROM dice_project_execution.plan_nodes WHERE project_id=$1 AND phase_id=$2 AND id=$3',[p,phase,d.parent_id]);
@@ -76,7 +76,7 @@ async function page(c,actor,project,options={},milestones=false){
  const p=await access(c,actor,project),limit=options.limit??20,after=options.after==null?null:uuid(options.after);
  if(!Number.isSafeInteger(limit)||limit<1||limit>50)throw bad();
  const phase=options.phase_id==null?null:uuid(options.phase_id);
- if(phase&&!(await c.query('SELECT 1 FROM dice_project_execution.phases WHERE project_id=$1 AND id=$2',[p.id,phase])).rowCount)throw missing();
+ if(phase&&!(await c.query('SELECT 1 FROM dice_project_execution.phases WHERE project_id=$1 AND id=$2 AND state<>\'retired\'',[p.id,phase])).rowCount)throw missing();
  let start=null,end=null;
  if(milestones){start=date(options.startDate);end=date(options.endDateExclusive);if(!start||!end||end<=start||(Date.parse(end)-Date.parse(start))/86400000>366)throw bad()}
  const {rows}=await c.query('SELECT '+select+" FROM dice_project_execution.plan_nodes n WHERE n.project_id=$1 AND ($2::uuid IS NULL OR n.id>$2) AND ($3::uuid IS NULL OR n.phase_id=$3) AND ($4::date IS NULL OR (n.kind='milestone' AND n.forecast_finish>=$4 AND n.forecast_finish<$5::date)) ORDER BY n.id LIMIT $6",[p.id,after,phase,start,end,limit+1]);

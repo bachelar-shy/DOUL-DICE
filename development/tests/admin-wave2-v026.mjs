@@ -201,7 +201,7 @@ try{
    await csv('id,name,department_id,job_title\nqa-one,Duplicate,,x\n');
    await page.locator('#csv-error').getByText('Duplicate or existing account in CSV',{exact:true}).waitFor();assert.equal(await page.locator('#csv-submit').isDisabled(),true);
    await csv('id,name,department_id,job_title\nqa-csv-one,"QA, CSV",'+design.id+',Designer\nqa-csv-two,QA CSV Two,,Engineer\n');
-   await page.locator('#csv-preview tbody tr').nth(1).waitFor();assert.equal(await page.locator('#csv-preview tbody tr').count(),2);
+   await page.locator('#csv-preview tbody tr').nth(1).waitFor();assert.equal(await page.locator('#csv-preview tbody tr').count(),2);assert.equal(await page.locator('#csv-preview .csv-import-summary').innerText(),'Selected 2 employees');
    assert.equal((await rowExists('qa-csv-one')).pg,0);
    await page.screenshot({path:join(out,'csv-preview-en.png')});
    await page.locator('#csv-cancel').click();assert.equal((await rowExists('qa-csv-one')).pg,0);

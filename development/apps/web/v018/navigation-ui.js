@@ -128,8 +128,94 @@ function initDedicatedChatWindow(){
   event.ports[0].postMessage({accessToken:token});
  });
 }
+let dedicatedMailWindow=false;
+const mailDraftWindows=new Map();
+function openDedicatedMailDraftWindow(mailboxId,draftId=null){
+ const valid=id=>typeof id==='string'&&/^[a-f0-9-]{36}$/i.test(id);
+ if(dedicatedMailWindow||!person||!token||!valid(mailboxId)||draftId!==null&&!valid(draftId))return false;
+ for(const [id,v] of mailDraftWindows)if(v.popup.closed){v.port?.close();mailDraftWindows.delete(id)}
+ const key=mailboxId+'/'+(draftId??'new'),prior=mailDraftWindows.get(key);
+ if(prior){prior.popup.focus();return true}
+ const url=new URL('/',location.origin);url.searchParams.set('mail-compose-window','1');
+ const popup=window.open(url.href,'_blank','popup,width=778,height=700');
+ if(!popup)return false;
+ mailDraftWindows.set(key,{popup,mailboxId,draftId,actor:person.id,port:null});return true
+}
+function initDedicatedMailWindow(){
+ if(new URLSearchParams(location.search).get('mail-compose-window')==='1'){
+  dedicatedMailWindow=true;clearSavedWebSession();$('app').classList.add('hidden');$('login').classList.add('hidden');finishWebStartup();
+  document.body.dataset.dedicatedMailWindow='true';
+  const host=document.createElement('main');host.id='mail-dedicated-compose';host.textContent='Loading…';document.body.append(host);
+  const fail=()=>{host.replaceChildren(document.createTextNode('Mail unavailable.'));token='';};
+  if(!window.opener){fail();return}
+  const channel=new MessageChannel();let mounted=null,interval=null,accepted=false;
+  const timeout=setTimeout(()=>{channel.port1.close();fail()},8000);
+  const cleanup=()=>{clearTimeout(timeout);clearInterval(interval);mounted?.dispose?.();channel.port1.close();token='';};
+  window.addEventListener('pagehide',cleanup,{once:true});
+  channel.port1.onmessage=async e=>{
+   if(accepted)return;accepted=true;clearTimeout(timeout);
+   try{
+    const {accessToken,mailboxId,draftId,locale}=e.data??{},valid=id=>typeof id==='string'&&/^[a-f0-9-]{36}$/i.test(id);
+    if(!validAccessToken(accessToken)||!valid(mailboxId)||draftId!==null&&!valid(draftId))throw Error('Unavailable');
+    window.opener=null;await appInfo;token=accessToken;await api('/api/me');
+    const link=document.createElement('link');link.rel='stylesheet';link.href='/ui/phase2/mail/mail.css';document.head.append(link);
+    const m=await import('/ui/phase2/mail/mail-ui.js');document.title='DICE Mail';
+    mounted=m.mountMail(host,{api:(method,path,data,options={})=>api('/api/phase2/v1'+path,method,data,method==='GET'?{}:{idempotencyKey:options.idempotencyKey??crypto.randomUUID()}),locale:['ko','vi','en'].includes(locale)?locale:'en',onOpenSettings:()=>{},composeOnly:true,initialMailboxId:mailboxId,initialDraftId:draftId,onDraftSaved:()=>channel.port1.postMessage({type:'saved'}),onDraftClosed:()=>window.close()});
+    interval=setInterval(()=>{if(!token){mounted?.dispose?.();fail();clearInterval(interval);return}void mounted?.refresh?.()},15000)
+   }catch{cleanup();fail()}
+  };
+  window.opener.postMessage({type:'dice.mail-compose.request'},location.origin,[channel.port2]);return
+ }
+ window.addEventListener('message',event=>{
+  if(event.origin!==location.origin||event.data?.type!=='dice.mail-compose.request'||event.ports.length!==1||!token||!person)return;
+  const entry=[...mailDraftWindows.values()].find(v=>v.popup===event.source);
+  if(!entry||entry.port||entry.actor!==person.id)return;
+  const port=event.ports[0];entry.port=port;
+  port.onmessage=e=>{if(entry.actor===person?.id&&e.data?.type==='saved')document.dispatchEvent(new Event('dice-mail-draft-saved'))};
+  port.postMessage({accessToken:token,mailboxId:entry.mailboxId,draftId:entry.draftId,locale:uiLanguage()})
+ })
+}
+let dedicatedCalendarWindow=false,calendarEditorEntry=null;
+function openDedicatedCalendarWindow(){
+ if(dedicatedCalendarWindow||!person||!token)return false;
+ if(calendarEditorEntry?.popup&&!calendarEditorEntry.popup.closed){calendarEditorEntry.popup.focus();return true}
+ calendarEditorEntry?.port?.close();
+ const url=new URL('/',location.origin);url.searchParams.set('calendar-create-window','1');
+ const popup=window.open(url.href,'_blank','popup,width=960,height=680');if(!popup)return false;
+ calendarEditorEntry={popup,actor:person.id,port:null};return true
+}
+function initDedicatedCalendarWindow(){
+ if(new URLSearchParams(location.search).get('calendar-create-window')==='1'){
+  dedicatedCalendarWindow=true;clearSavedWebSession();$('app').classList.add('hidden');$('login').classList.add('hidden');finishWebStartup();
+  document.body.dataset.dedicatedCalendarWindow='true';
+  const host=document.createElement('main');host.id='calendar-dedicated-editor';host.textContent='Loading…';document.body.append(host);
+  const fail=()=>{host.replaceChildren(document.createTextNode('Calendar unavailable.'));token='';};
+  if(!window.opener){fail();return}
+  const channel=new MessageChannel();let mounted=null,accepted=false,interval=null;
+  const timeout=setTimeout(()=>{channel.port1.close();fail()},8000);
+  const cleanup=()=>{clearTimeout(timeout);clearInterval(interval);mounted?.dispose?.();channel.port1.close();token='';};
+  window.addEventListener('pagehide',cleanup,{once:true});
+  channel.port1.onmessage=async e=>{
+   if(accepted)return;accepted=true;clearTimeout(timeout);
+   try{
+    const {accessToken,actor,locale}=e.data??{};if(!validAccessToken(accessToken)||typeof actor!=='string'||!actor)throw Error('Unavailable');
+    window.opener=null;await appInfo;token=accessToken;await api('/api/me');const profile=(await api('/api/me/profile')).profile;if(profile.id!==actor)throw Error('Unavailable');
+    const link=document.createElement('link');link.rel='stylesheet';link.href='/ui/phase2/calendar/calendar.css';document.head.append(link);
+    const m=await import('/ui/phase2/calendar/calendar-ui.js');document.title='DICE Calendar';
+    mounted=m.mountCalendar(host,{api:(method,path,data,options={})=>api('/api/phase2/v1'+path,method,data,method==='GET'?{}:{idempotencyKey:options.idempotencyKey??crypto.randomUUID()}),locale:['ko','vi','en'].includes(locale)?locale:'en',actorId:actor,loadDirectory:()=>api('/api/directory','GET'),onOpenSettings:()=>{},editorOnly:true,onEditorSaved:()=>channel.port1.postMessage({type:'saved'}),onEditorClosed:()=>window.close()});
+    interval=setInterval(async()=>{try{if(!token)throw Error('Unavailable');await api('/api/me')}catch{mounted?.dispose?.();fail();clearInterval(interval)}},15000)
+   }catch{cleanup();fail()}
+  };
+  window.opener.postMessage({type:'dice.calendar-create.request'},location.origin,[channel.port2]);return
+ }
+ window.addEventListener('message',event=>{
+  const entry=calendarEditorEntry;if(event.origin!==location.origin||event.data?.type!=='dice.calendar-create.request'||event.ports.length!==1||!entry||entry.popup!==event.source||entry.port||!token||entry.actor!==person?.id)return;
+  const port=event.ports[0];entry.port=port;port.onmessage=e=>{if(entry.actor===person?.id&&e.data?.type==='saved')document.dispatchEvent(new Event('dice-calendar-editor-saved'))};
+  port.postMessage({accessToken:token,actor:person.id,locale:uiLanguage()})
+ })
+}
 function initNavigationUI(){
- initDedicatedChatWindow();
+ initDedicatedChatWindow();initDedicatedMailWindow();initDedicatedCalendarWindow();
  for(const [id,anchor] of [['profile-menu','rail-profile'],['create-menu','nav-create']]){
   $(anchor).setAttribute('aria-controls',id);
   $(id).addEventListener('keydown',e=>handleMenuKeyboard(e,$(id),()=>{closeNavigationPopovers();$(anchor).focus({preventScroll:true})}));

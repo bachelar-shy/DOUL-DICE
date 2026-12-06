@@ -31,3 +31,37 @@
 .dm-card-preview{line-height:18px;max-height:90px;-webkit-line-clamp:5}
 .dm-card[data-kind=assistant]{width:min(100%,605px)}
 .dm-card .dm-card-more{min-width:34px}
+
+/* MAIL-G01: reference-observed compact controls, independent accessible glyphs. */
+.dice-mail-module .dm-reader-actions{display:flex;align-items:center;gap:3px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line);margin:10px 0}
+.dice-mail-module .dm-reader-actions .dm-reader-icon{width:27px;height:27px;min-width:27px;min-height:27px;padding:0;display:grid;place-items:center;box-sizing:border-box;border:1px solid transparent;border-radius:4px;color:var(--ink);background:transparent;cursor:pointer}
+.dice-mail-module .dm-reader-actions .dm-reader-icon:hover,.dice-mail-module .dm-reader-actions .dm-reader-icon:focus-visible{background:var(--hover,var(--selected));border-color:var(--line)}
+.dice-mail-module .dm-reader-actions .dm-reader-icon[aria-pressed=true]{color:var(--accent);background:var(--selected)}
+.dice-mail-module .dm-reader-icon[data-reader-action=star][aria-pressed=true]{color:#b88718}
+.dice-mail-module .dm-reader-icon[data-reader-action=star][aria-pressed=true] svg{fill:currentColor}
+.dm-reader-replies{display:flex;align-items:center;gap:3px;margin-left:auto;border-left:1px solid var(--line);padding-left:5px}
+.dm-reader-more summary::-webkit-details-marker{display:none}
+.dm-reader-more:not([open]) .dm-reader-menu{display:none}
+.dm-reader-menu{position:absolute;z-index:8;top:calc(100% + 4px);left:0;min-width:132px;max-width:220px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:5px;box-shadow:0 6px 18px #0002}
+.dice-mail-module .dm-reader-menu button{white-space:normal;border-color:transparent;padding:7px 10px;text-align:left}
+@media(max-width:760px){.dice-mail-module .dm-reader-actions .dm-reader-icon{width:32px;height:32px;min-width:32px;min-height:32px}}
+
+
+.dm-format-toolbar button[aria-pressed=true]{background:var(--selected);border-color:var(--accent);color:var(--accent-ink,var(--accent))}
+.dm-format-toolbar button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* Compact workspace toolbar; keep Project mail and Settings visible. */
+.dm-native-shell .dm-header{height:36px;min-height:36px;padding:2px 14px;gap:6px;flex-wrap:nowrap}
+.dm-native-shell .dm-header h2{font-size:14px}
+.dm-native-shell .dm-header>button{min-height:26px;padding:3px 8px}
+.dm-compose-windowbar{display:flex;align-items:center;gap:12px;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid var(--line,#e9e9e9)}
+.dm-compose-windowbar h3{margin:0;flex:1}
+.dm-compose-windowbar .dm-compose-expand{flex:none;font-size:12px}
+dialog.dm-native-compose[data-expanded=true]{box-sizing:border-box;width:calc(100vw - 32px);max-width:none;height:calc(100dvh - 32px);max-height:none}
+@media(max-width:680px){dialog.dm-native-compose[data-expanded=true]{width:100vw;height:100dvh;margin:0;border-radius:0}}
+.dm-compose-popout{margin:4px 0 9px;font-size:12px;width:100%}
+body[data-dedicated-mail-window=true]{display:block;margin:0;background:var(--surface);height:100dvh;overflow:hidden}
+#mail-dedicated-compose{height:100dvh;width:100%;margin:0;box-sizing:border-box}
+.dm-compose-only>.dm-header,.dm-compose-only>.dm-layout{display:none!important}
+.dm-compose-only dialog.dm-native-compose[open]{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border-radius:0;border:0}
+.dm-compose-only .dm-compose-expand{display:none}
+.dm-compose-windowbar{flex-wrap:wrap}

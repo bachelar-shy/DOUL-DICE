@@ -1,0 +1,3461 @@
+{
+  "version": "2026-12-06.1",
+  "release_commit": "5b228f552d39a1a6e3aa9dc6d0207f91b794d6b6",
+  "release_version": "0.2.5",
+  "research_status": "reopened; first cross-module audit complete; original parity not certified",
+  "source_record": {
+    "path": "candidate:/specs/worker1/REA_RECONCILIATION.json",
+    "sha256": "41dae559f9acc05f39c24f44934e35018ae694d719cbffa74e04dc7622acd035"
+  },
+  "legacy_inventory": {
+    "admin_routes": [
+      {
+        "id": "ADMIN:ROUTE-001",
+        "source_prior_status": "functional_controls_observed",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-002",
+        "source_prior_status": "functional_controls_observed",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-003",
+        "source_prior_status": "redirected",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-004",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-005",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-006",
+        "source_prior_status": "functional_controls_observed",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-007",
+        "source_prior_status": "functional_controls_observed",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-008",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-009",
+        "source_prior_status": "functional_controls_observed",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-010",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-011",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-012",
+        "source_prior_status": "functional_controls_observed",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-013",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-014",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-015",
+        "source_prior_status": "route_only_sensitive",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-016",
+        "source_prior_status": "route_only_sensitive",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-017",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-018",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-019",
+        "source_prior_status": "route_only_sensitive",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-020",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-021",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-022",
+        "source_prior_status": "functional_controls_observed",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-023",
+        "source_prior_status": "functional_controls_observed",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-024",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-025",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-026",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-027",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-028",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-029",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-030",
+        "source_prior_status": "route_only_sensitive",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-031",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-032",
+        "source_prior_status": "redirected",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-033",
+        "source_prior_status": "route_only_sensitive",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-034",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-035",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-036",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-037",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-038",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-039",
+        "source_prior_status": "redirected",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-040",
+        "source_prior_status": "redirected",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-041",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-042",
+        "source_prior_status": "functional_controls_observed",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-043",
+        "source_prior_status": "redirected",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-044",
+        "source_prior_status": "functional_controls_observed",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-045",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-046",
+        "source_prior_status": "route_only_sensitive",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-047",
+        "source_prior_status": "shell_or_limited_controls",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-048",
+        "source_prior_status": "functional_controls_observed",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-049",
+        "source_prior_status": "entry_page_observed",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-050",
+        "source_prior_status": "entry_page_observed",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-051",
+        "source_prior_status": "entry_page_observed",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-052",
+        "source_prior_status": "entry_page_observed",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-053",
+        "source_prior_status": "entry_page_observed",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-054",
+        "source_prior_status": "entry_page_observed",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-055",
+        "source_prior_status": "entry_page_observed",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-056",
+        "source_prior_status": "entry_page_observed",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-057",
+        "source_prior_status": "entry_page_observed",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-058",
+        "source_prior_status": "entry_page_observed",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-059",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-060",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-061",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-062",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-063",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-064",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-065",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-066",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-067",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-068",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-069",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-070",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-071",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-072",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-073",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-074",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-075",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-076",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-077",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-078",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-079",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-080",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-081",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-082",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-083",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-084",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-085",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-086",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-087",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-088",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-089",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-090",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-091",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-092",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-093",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-094",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-095",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-096",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-097",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-098",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-099",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-100",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-101",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-102",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROUTE-103",
+        "source_prior_status": "submenu_discovered",
+        "review": "inventory_linked_route_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      }
+    ],
+    "admin_obligations": [
+      {
+        "id": "ADMIN:MEM04.01",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:MEM04.02",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:MEM04.03",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:MEM05.01",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:MEM05.02",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:MEM05.03",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:MEM05.04",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROLE01.01",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROLE01.02",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROLE01.03",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROLE01.04",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROLE01.05",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROLE01.06",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ORG02.01",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:MEM09.01",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:MEM10.01",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:MEM10.02",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:MEM10.03",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:MEM10.04",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:PROD02.01",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:PROD02.02",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:PROD02.03",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:PROD02.04",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:PROD02.05",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ORG01.01",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ORG01.02",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ORG01.03",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ORG01.04",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ORG01.05",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ORG01.06",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ORG01.07",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ORG01.08",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ORG02.02",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ORG01.09",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ORG03.01",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:MEM09.02",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:MEM09.03",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:MEM10.05",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:MEM10.06",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:SEC02.01",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ORG03.02",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ORG03.03",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ORG04.01",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:MEM12.01",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:MEM12.02",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:SEC01.01",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:SEC01.02",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:SEC01.03",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:SEC02.02",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:SEC02.03",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:SEC03.01",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:SEC03.02",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:SEC04.01",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:SEC05.01",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:SEC05.02",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:PROD03.01",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:PROD03.02",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:PROD03.03",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:PROD03.04",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:PROD03.05",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:RES01.01",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:RES01.02",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:SET01.01",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:MEM04.05",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:MEM04.06",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:MEM05.05",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROLE01.08",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROLE01.09",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:RES02.01",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:RES02.02",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:RES02.03",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:RES02.04",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:WORK01.01",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:WORK01.02",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:WORK01.03",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:RES02.05",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:PROD03.07",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:RES02.06",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:NAV01.01",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ORG03.04",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:MEM04.07",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:ROLE01.10",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:SEC02.04",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:PROD02.06",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:PROD02.07",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:PROD03.08",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "ADMIN:PROD03.09",
+        "source_prior_status": null,
+        "review": "parent_mapped_atomic_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      }
+    ],
+    "screens": [
+      {
+        "id": "SCREEN:CONTACT-01",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:CONTACT-02",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:CONTACT-03",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:CONTACT-04",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:CONTACT-05",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:CONTACT-06",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:CONTACT-07",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:CONTACT-08",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:CONTACT-09",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:CONTACT-10",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:CONTACT-11",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:CONTACT-12",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:CONTACT-13",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:NAV-01",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:NAV-02",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:NAV-03",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:NAV-04",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:NAV-05",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:NAV-06",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:SEARCH-01",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:SEARCH-02",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:SEARCH-03",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:SEARCH-04",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:SEARCH-05",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:PROFILE-01",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:PROFILE-02",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:PROFILE-03",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:PROFILE-04",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:SETTINGS-01",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:SETTINGS-02",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:SETTINGS-03",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:SETTINGS-04",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:SETTINGS-05",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:SETTINGS-06",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:GROUP-01",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:GROUP-02",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:GROUP-03",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:MSG-01",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:MSG-02",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:MSG-03",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:MSG-04",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:FAVORITE-01",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:FAVORITE-02",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:ADMIN-01",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SCREEN:PLATFORM-01",
+        "source_prior_status": null,
+        "review": "deferred_desktop",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      }
+    ],
+    "details": [
+      {
+        "id": "DETAIL:DETAIL-01",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "DETAIL:DETAIL-02",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "DETAIL:DETAIL-03",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "DETAIL:DETAIL-04",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "DETAIL:DETAIL-05",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "DETAIL:DETAIL-06",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "DETAIL:DETAIL-07",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "DETAIL:DETAIL-08",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "DETAIL:DETAIL-09",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "DETAIL:DETAIL-10",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "DETAIL:DETAIL-11",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "DETAIL:DETAIL-12",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "DETAIL:DETAIL-13",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "DETAIL:DETAIL-14",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "DETAIL:DETAIL-15",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "DETAIL:DETAIL-16",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "DETAIL:DETAIL-17",
+        "source_prior_status": null,
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      }
+    ],
+    "ah_contracts": [
+      {
+        "id": "AH:NAV01",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:NAV02",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:NAV03",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:NAV04",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:NAV05",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:NAV06",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:NAV07",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:NAV08",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:MSG01",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:MSG02",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:MSG03",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:MSG04",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:MSG05",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:MSG06",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:MSG07",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:MSG08",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:MSG09",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:MSG10",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:MSG11",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:REA01",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:REA02",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:REA03",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:TR01",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:TR02",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:TR03",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:TR04",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:FILE01",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:FILE02",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:FILE03",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:FILE04",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:FILE05",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:SCH01",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:SCH02",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:SCH03",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:SCH04",
+        "source_prior_status": "DEFER_MOBILE",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:SCH05",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:GRP01",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:GRP02",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:GRP03",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:GRP04",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:GRP05",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:GRP06",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:GRP07",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:GRP08",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:GRP09",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:GRP10",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:GRP11",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:GRP12",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:GRP13",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:GRP14",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:SEARCH01",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:SEARCH02",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:SEARCH03",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ADM01",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ADM02",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ADM03",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ADM04",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ADM05",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ADM06",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ADM07",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ADM08",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ADM09",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:PLAT01",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "platform_scope_deferred_or_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:PLAT02",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "platform_scope_deferred_or_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:PLAT03",
+        "source_prior_status": "DEFER_MOBILE",
+        "review": "platform_scope_deferred_or_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:PLAT04",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "platform_scope_deferred_or_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:CALL01",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:NAV09",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ACC01",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:MSG12",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:GRP15",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:GRP16",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:GRP17",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:BOT01",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:NAV10",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ADJ01",
+        "source_prior_status": "ADJACENT_REFERENCE_ONLY",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:FILE06",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ACC02",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ACC03",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ACC04",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ACC05",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ADM10",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ACC06",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:CONTACT01",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ACC07",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ACC08",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:CONTACT02",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:CONTACT03",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:PLAT05",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "platform_scope_deferred_or_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:NAV11",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:NAV12",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ADM11",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ADM12",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ADM13",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ADM14",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ADM15",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ADM16",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ADM17",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ADM18",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ADM19",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ADJ02",
+        "source_prior_status": "ADJACENT_REFERENCE_ONLY",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:GRP18",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:BOT02",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:OPS01",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:OPS02",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:MOB-DEFER",
+        "source_prior_status": "DEFER_MOBILE",
+        "review": "platform_scope_deferred_or_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ADM20",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:ADM21",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:OPS03",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "AH:REV01",
+        "source_prior_status": "OPEN_ORIGINAL_VERIFICATION",
+        "review": "source_mapped_case_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      }
+    ],
+    "settings_sections": [
+      {
+        "id": "SETTINGS:account",
+        "source_prior_status": null,
+        "review": "section_mapped_control_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SETTINGS:general",
+        "source_prior_status": null,
+        "review": "section_mapped_control_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SETTINGS:privacy",
+        "source_prior_status": null,
+        "review": "section_mapped_control_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SETTINGS:efficiency",
+        "source_prior_status": null,
+        "review": "section_mapped_control_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SETTINGS:notifications",
+        "source_prior_status": null,
+        "review": "section_mapped_control_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SETTINGS:shortcuts",
+        "source_prior_status": null,
+        "review": "section_mapped_control_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SETTINGS:calendar",
+        "source_prior_status": null,
+        "review": "section_mapped_control_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SETTINGS:email",
+        "source_prior_status": null,
+        "review": "section_mapped_control_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SETTINGS:video_meetings",
+        "source_prior_status": null,
+        "review": "section_mapped_control_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SETTINGS:tasks",
+        "source_prior_status": null,
+        "review": "section_mapped_control_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SETTINGS:diagnostics",
+        "source_prior_status": null,
+        "review": "section_mapped_control_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SETTINGS:internal_settings",
+        "source_prior_status": null,
+        "review": "section_mapped_control_replay_pending",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      },
+      {
+        "id": "SETTINGS:lab",
+        "source_prior_status": null,
+        "review": "scope_and_controls_unknown",
+        "prior_parity_verified": false,
+        "gate": "open_pending_matched_replay"
+      }
+    ]
+  },
+  "legacy_inventory_counts": {
+    "admin_routes": 103,
+    "admin_obligations": 87,
+    "screens": 45,
+    "details": 17,
+    "ah_contracts": 110,
+    "settings_sections": 13
+  },
+  "rea_imports": {
+    "calendar-import.json": {
+      "imported": 1,
+      "unknowns_added": 0,
+      "total": 1
+    },
+    "desktop-runtime-import.json": {
+      "imported": 1,
+      "unknowns_added": 0,
+      "total": 1
+    },
+    "mail-import.json": {
+      "imported": 1,
+      "unknowns_added": 0,
+      "total": 1
+    },
+    "native-admin-full-import.json": {
+      "imported": 1,
+      "unknowns_added": 0,
+      "total": 1
+    },
+    "native-import.json": {
+      "imported": 10,
+      "unknowns_added": 0,
+      "total": 10
+    }
+  },
+  "candidate_capture_count": 20,
+  "candidate_capture_record": {
+    "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/audit.json",
+    "sha256": "546fb5032f332a6d04acbea25fdd67ff8efdc2445312b369c32a74348a6e2c60"
+  },
+  "capture_files": [
+    {
+      "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/admin-detail.png",
+      "sha256": "7c82f2dc8c490923ac60a08e57cfe2ab2c576a9c95eecb4b4ca6c4e6f5bd22f1"
+    },
+    {
+      "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/admin-members.png",
+      "sha256": "94451a331ecedd387779990b6b17e2b26762e63b665970dfb206aef81bfe52b2"
+    },
+    {
+      "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/admin-product.png",
+      "sha256": "72676857b054daa6368cc22243fea8f58008e026dca931beedb28aacdef90324"
+    },
+    {
+      "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-1000.png",
+      "sha256": "171c362d7ae1f6f617b6cae37f7f1da0507cf16ed8ce8a3e433918529b412bc1"
+    },
+    {
+      "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-1400.png",
+      "sha256": "ad8d8c609b4f13edc52e181b04930cca9d457196a004cfa1d7665ab759ba0b70"
+    },
+    {
+      "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-day.png",
+      "sha256": "5c56405ffcad370d501984c6163e51f3f098bdcdf00387ef923c2c65e91b5d6e"
+    },
+    {
+      "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-editor.png",
+      "sha256": "6d1a3e31a5005d519ab66dbb75d1deddd0f15de70eceee58b598e91712d87f9f"
+    },
+    {
+      "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-month.png",
+      "sha256": "15d1fec50c3a01a1dae4db5031b36f34b7dcfaaeb1f6938566502513bdd83737"
+    },
+    {
+      "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-week.png",
+      "sha256": "841d3c637aa72a6b8dd5216095cfdef5a33f83196c45102b928ba678ecceacf8"
+    },
+    {
+      "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-wide.png",
+      "sha256": "841d3c637aa72a6b8dd5216095cfdef5a33f83196c45102b928ba678ecceacf8"
+    },
+    {
+      "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/contacts.png",
+      "sha256": "0fd330682b71c4069a6a51d70a3eec0b8d6469abd106cab5e11cc0cc35dd63f0"
+    },
+    {
+      "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/mail-1000.png",
+      "sha256": "d2fc3493a5456e4778d234ee9b5a0c3e2d4fd9d4086e18931da2d3287e21eb8d"
+    },
+    {
+      "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/mail-1400.png",
+      "sha256": "4f4cd6f0a486c9e0f7ce47fa848b210c7e93673fd7fcba605397fa89af9075ca"
+    },
+    {
+      "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/mail-compose.png",
+      "sha256": "8946b5cbe2c99eb0a98d3f108229af76a704d8b223fbd9eb6985e8901122ba06"
+    },
+    {
+      "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/mail-wide.png",
+      "sha256": "bee0d916cf0a68c94c511fb102bd59863b2f1dcc1b84c60c9f4ab0ec0c8475f7"
+    },
+    {
+      "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/meetings.png",
+      "sha256": "3246856ab3d85869b2cdb8d423bd415f8ace7077799f6f8b1ac79b56ccb449e9"
+    },
+    {
+      "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/messenger.png",
+      "sha256": "457221efc5dc1ca5f527719e02d6e57381c3a98ba031b8e71b054a131b7dfb30"
+    },
+    {
+      "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/projects-overview.png",
+      "sha256": "ccf16f4996363ad6a8ee6a2e406812f6175424663b4df3a43e59f6599adf4923"
+    },
+    {
+      "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/projects-portfolio.png",
+      "sha256": "9bb5511dd4d78c411e1a9e14a5237e376941646f9342180d18c582a6f1162701"
+    },
+    {
+      "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/tasks.png",
+      "sha256": "09df069b39f0eb61e0be808962592ccff5be978aff17a7e1ba442d1cce0946bd"
+    }
+  ],
+  "obligations": [
+    {
+      "id": "CAL-V01",
+      "module": "Calendar",
+      "priority": "P0",
+      "area": "Week/day/month grid and visual density",
+      "original": [
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-geometry.json",
+          "sha256": "71aefadf621650ab0c2f604e96ea2e85565ae2266b5e61b89f8c479137e83d0f"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-week.json",
+          "sha256": "a20c50a3af24dbc688d76fde30e5c30bdcfe42cdb2d8948b02001ed7228a6738"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-day.json",
+          "sha256": "7e073b51fe9eccdf4420b6d307839d809929ce9e39bffd03ac2821fb8a4f50dd"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-month.json",
+          "sha256": "a73ec0d4480f26baa8c0364bfc890b8a3bef14cdc6a9663a6f20263198a1e60e"
+        }
+      ],
+      "candidate": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-wide.png",
+          "sha256": "841d3c637aa72a6b8dd5216095cfdef5a33f83196c45102b928ba678ecceacf8"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-day.png",
+          "sha256": "5c56405ffcad370d501984c6163e51f3f098bdcdf00387ef923c2c65e91b5d6e"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-month.png",
+          "sha256": "15d1fec50c3a01a1dae4db5031b36f34b7dcfaaeb1f6938566502513bdd83737"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-week.png",
+          "sha256": "841d3c637aa72a6b8dd5216095cfdef5a33f83196c45102b928ba678ecceacf8"
+        }
+      ],
+      "finding": "Day/week/month implemented. At 1000px width an overlapping timed event is about 33.4px wide; sidebar retains 276px. Event titles truncate.",
+      "acceptance": "Matched populated week, day and month at three source widths; date headers, overlapping cards, all-day strips, time labels, scroll and now line. Compare geometry, color, text clipping and navigation.",
+      "original_parity": "open",
+      "implementation_status": "candidate_observed",
+      "authority": "analyst comparison; no matched complete source replay"
+    },
+    {
+      "id": "CAL-V02",
+      "module": "Calendar",
+      "priority": "P0",
+      "area": "Create/edit event with availability",
+      "original": [
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-create-geometry.json",
+          "sha256": "876cd2bd104ea7f1c9052c78987b50dc937c45b5c4300015e1c94190e5e42301"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-create-cancel.json",
+          "sha256": "40260e78604dd24edaba77b41f2106505fc84f5a310010ef18db4f05b1051c32"
+        }
+      ],
+      "candidate": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-editor.png",
+          "sha256": "6d1a3e31a5005d519ab66dbb75d1deddd0f15de70eceee58b598e91712d87f9f"
+        }
+      ],
+      "finding": "Source separate 960x680 window; candidate 960px modal with 569.4px form, 358.6px availability; not same window behavior.",
+      "acceptance": "Compare fields, defaults, right-side time grid, attendee changes, drag-to-create, edit/reschedule, cancel and reload; verify resize, keyboard and conflict.",
+      "original_parity": "open",
+      "implementation_status": "candidate_observed",
+      "authority": "analyst comparison; no matched complete source replay"
+    },
+    {
+      "id": "CAL-V03",
+      "module": "Calendar",
+      "priority": "P0",
+      "area": "Dragging, resize, recurrence, event state",
+      "original": [
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-scheduler.json",
+          "sha256": "5f8f4317c8d85fdd6b9a6c4649feb36a3165652a6d144f82ebc9a50e4b2edf57"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-day.json",
+          "sha256": "7e073b51fe9eccdf4420b6d307839d809929ce9e39bffd03ac2821fb8a4f50dd"
+        }
+      ],
+      "candidate": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-week.png",
+          "sha256": "841d3c637aa72a6b8dd5216095cfdef5a33f83196c45102b928ba678ecceacf8"
+        }
+      ],
+      "finding": "Original scheduler UI observed; current audit did not replay event mutation.",
+      "acceptance": "Original synthetic move/resize, overlapping/recurring event state, scope selection, cancel/conflict and persisted date; equivalent DICE sequence.",
+      "original_parity": "open",
+      "implementation_status": "candidate_observed",
+      "authority": "analyst comparison; no matched complete source replay"
+    },
+    {
+      "id": "CAL-V04",
+      "module": "Calendar",
+      "priority": "P1",
+      "area": "Room booking, scheduler, calendars, permissions",
+      "original": [
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-rooms.json",
+          "sha256": "c1fd3e1392c0fd0b1e6bdaee3a151f0c6ae94df32f5682e3b8a4bfa71ef5059d"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-scheduler.json",
+          "sha256": "5f8f4317c8d85fdd6b9a6c4649feb36a3165652a6d144f82ebc9a50e4b2edf57"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-create-controls.json",
+          "sha256": "5f8e40bd339f77d8271c0e574ab492345a3edad7bcb54a82aca098b87bf7ec1a"
+        }
+      ],
+      "candidate": [],
+      "finding": "Prior screen/control evidence only; no matched state replay in current audit.",
+      "acceptance": "Room availability and booking states, attendee restrictions, resource view, permission and cancellation.",
+      "original_parity": "open",
+      "implementation_status": "not_rechecked",
+      "authority": "analyst comparison; no matched complete source replay"
+    },
+    {
+      "id": "PRJ-V01",
+      "module": "Projects",
+      "priority": "P0",
+      "area": "Portfolio, Money Gantt and project navigation",
+      "original": [
+        {
+          "path": ".data/monograph-live-20261206-150841/09-projects-ready.json",
+          "sha256": "638c9ecef3cad6150ec8daf9ab3bc21f221fb5e5312aa81b9cc84585475fea07"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/09-projects-ready.png",
+          "sha256": "bc41f077716f541e121e86d42f832fa4a2e463e7ae17945fa3f11a610d42bac7"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/65-fixed-sample.json",
+          "sha256": "3760eef5b40ee8b595189a955ac78d70582a4c966ceabefc2fd417cbf61a7734"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/65-fixed-sample.png",
+          "sha256": "24a7052ac93f32a7ecbb9897030f03747114006e4dc182b5f06a72938b268850"
+        }
+      ],
+      "candidate": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/projects-portfolio.png",
+          "sha256": "9bb5511dd4d78c411e1a9e14a5237e376941646f9342180d18c582a6f1162701"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/projects-overview.png",
+          "sha256": "ccf16f4996363ad6a8ee6a2e406812f6175424663b4df3a43e59f6599adf4923"
+        }
+      ],
+      "finding": "Current app reserves 450px before main area (180+80+184 plus margins); Gantt panel 470px high on 847px viewport; primitive bars rather than complete source graphic states.",
+      "acceptance": "Matched populated projects, date-axis grouping, project colors, usage rings, phase blocks, tooltip, filter and scroll/zoom; compare same date/data.",
+      "original_parity": "open",
+      "implementation_status": "candidate_observed",
+      "authority": "analyst comparison; no matched complete source replay"
+    },
+    {
+      "id": "PRJ-V02",
+      "module": "Projects",
+      "priority": "P0",
+      "area": "Budget planner and editable phase graphics",
+      "original": [
+        {
+          "path": ".data/monograph-live-20261206-150841/68-fixed-sample-budget.json",
+          "sha256": "99504f5fe351d1d706e19a67943fbf8e0d69f5bcee640a2dfb32b4b604f86c13"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/68-fixed-sample-budget.png",
+          "sha256": "036baeeb1159e7b33389bfa6c095d095380d0b7d88f5baef6fb6c08ab568e9aa"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/113-phase-edit-form.json",
+          "sha256": "6487799fefca8da5414959234ca67fd0e08f40383fbc1cc912ddf775886c4b8e"
+        }
+      ],
+      "candidate": [],
+      "finding": "Prior source phase editor and assigned-team observation retained; current production uses old planner, candidate changes not accepted.",
+      "acceptance": "Compare fee tabs, phase cards, left index, inline edit, dates, linked phase, rate/team breakdown, allocation and save/cancel.",
+      "original_parity": "open",
+      "implementation_status": "not_rechecked",
+      "authority": "analyst comparison; no matched complete source replay"
+    },
+    {
+      "id": "PRJ-V03",
+      "module": "Projects",
+      "priority": "P0",
+      "area": "Performance and graphical financial analysis",
+      "original": [
+        {
+          "path": ".data/monograph-live-20261206-150841/70-fixed-sample-performance.json",
+          "sha256": "e4ef7b0e5d0d4c1d47e4b77fc7ccbaf532ea53a8ab7bc92e86ee30915f1e1371"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/70-fixed-sample-performance.png",
+          "sha256": "d755a3ab84e274ae2d0372e364397543a6231103965043cb735aa23263011972"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/47-utilization.png",
+          "sha256": "f136d6d952cf14f8378685b3ef17ab2942321f0176bc2e4a1e5182f02a60bd7c"
+        }
+      ],
+      "candidate": [],
+      "finding": "Exact current release financial chart states not independently captured in this audit; source demo charts observed.",
+      "acceptance": "Matched cumulative fee/time/cost series, axes, hover, legend, date range, units and missing finance ACL.",
+      "original_parity": "open",
+      "implementation_status": "not_rechecked",
+      "authority": "analyst comparison; no matched complete source replay"
+    },
+    {
+      "id": "PRJ-V04",
+      "module": "Projects",
+      "priority": "P0",
+      "area": "Staff allocations, Timesheet, utilization",
+      "original": [
+        {
+          "path": ".data/monograph-live-20261206-150841/17-staff-projects.png",
+          "sha256": "743a409d4caf85c16b69f7d4b70c6fd3277ed748dedca51af839b53371a537e4"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/21-time-ready.png",
+          "sha256": "5d507137331e35e302454ba01ea92d782067b77e65f236f5fef7dbc5c5cfe1da"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/47-utilization.png",
+          "sha256": "f136d6d952cf14f8378685b3ef17ab2942321f0176bc2e4a1e5182f02a60bd7c"
+        }
+      ],
+      "candidate": [],
+      "finding": "Source allocation/time/analysis screens available; no matched populated employee-week comparison.",
+      "acceptance": "Same week, staffing blocks, role/employee/phase, utilization, activity/overhead, edits and submission/review.",
+      "original_parity": "open",
+      "implementation_status": "not_rechecked",
+      "authority": "analyst comparison; no matched complete source replay"
+    },
+    {
+      "id": "PRJ-V05",
+      "module": "Projects",
+      "priority": "P0",
+      "area": "New project and end-to-end setup",
+      "original": [
+        {
+          "path": ".data/monograph-live-20261206-150841/77-new-project-menu.png",
+          "sha256": "6e14902d09c9c80b0edad28e458f35f9f3ed973b3c1e453ccab9cc29492a9413"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/88-create-manual-step2.png",
+          "sha256": "c39bd580e344bc9d46cc5183828b4e36bd36adba03c91dc21ceb1b181232c868"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/113-phase-edit-form.json",
+          "sha256": "6487799fefca8da5414959234ca67fd0e08f40383fbc1cc912ddf775886c4b8e"
+        }
+      ],
+      "candidate": [],
+      "finding": "Current production admin handoff; newer dev intake/UI changes remain unaccepted and not deployed.",
+      "acceptance": "Select method, register project, select client, template, set fee/phase, allocate staff and log hours; compare steps, focus, errors, cancel, permissions and visible result.",
+      "original_parity": "open",
+      "implementation_status": "not_rechecked",
+      "authority": "analyst comparison; no matched complete source replay"
+    },
+    {
+      "id": "ADM-V01",
+      "module": "Admin",
+      "priority": "P0",
+      "area": "Organization and product navigation",
+      "original": [
+        {
+          "path": "source:/.data/lark-admin-deep.2DYofQ/combined-admin-route-ledger.json",
+          "sha256": "8205672f67af241eea807df6d0463f0744908c3a61177ebf6089eecfee71f2a5"
+        },
+        {
+          "path": "source:/analysis/lark-admin-deep-audit-20261205.md",
+          "sha256": "55b6b569ba6c278dc63aea0d330fe35a64b509f41f5c61d121885dc4d2fb6725"
+        }
+      ],
+      "candidate": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/admin-members.png",
+          "sha256": "94451a331ecedd387779990b6b17e2b26762e63b665970dfb206aef81bfe52b2"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/admin-product.png",
+          "sha256": "72676857b054daa6368cc22243fea8f58008e026dca931beedb28aacdef90324"
+        }
+      ],
+      "finding": "Grouped mode switch and global search implemented; current org tree and table start y=352.1; original document describes different top layout. 103 source routes are not verified parity.",
+      "acceptance": "Compare all applicable groups/submenus, search, breadcrumb, collapsed and restricted administrator views at 1920/1440/1000. No purchase.",
+      "original_parity": "open",
+      "implementation_status": "candidate_observed",
+      "authority": "analyst comparison; no matched complete source replay"
+    },
+    {
+      "id": "ADM-V02",
+      "module": "Admin",
+      "priority": "P0",
+      "area": "Member list, department tree, right detail drawer",
+      "original": [
+        {
+          "path": "source:/.data/lark-admin-deep.2DYofQ/member-details-open-v2.json",
+          "sha256": "014f86a98d11e3b0e1880cf6bd83d5813fb287a0e4bc49160daa4d466ca2408b"
+        },
+        {
+          "path": "source:/analysis/lark-admin-deep-audit-20261205.md",
+          "sha256": "55b6b569ba6c278dc63aea0d330fe35a64b509f41f5c61d121885dc4d2fb6725"
+        }
+      ],
+      "candidate": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/admin-members.png",
+          "sha256": "94451a331ecedd387779990b6b17e2b26762e63b665970dfb206aef81bfe52b2"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/admin-detail.png",
+          "sha256": "7c82f2dc8c490923ac60a08e57cfe2ab2c576a9c95eecb4b4ca6c4e6f5bd22f1"
+        }
+      ],
+      "finding": "Original observed tree width 239px and table width 1356px; DICE 240 and 1372px; DICE drawer width 452px vs source supplied screenshot approx 438px (different viewport, not exact match). Table/drawer structure exists, dense layout and actual control states not certified.",
+      "acceptance": "Compare tree/search, column headers/row height, selection/filter states, detail tabs, next/previous, More menu, resizing and focus.",
+      "original_parity": "open",
+      "implementation_status": "candidate_observed",
+      "authority": "analyst comparison; no matched complete source replay"
+    },
+    {
+      "id": "ADM-V03",
+      "module": "Admin",
+      "priority": "P0",
+      "area": "Member add, invite, batch import and custom fields",
+      "original": [
+        {
+          "path": "source:/.data/lark-admin-deep.2DYofQ/overlay-review-v4/member.json",
+          "sha256": "1b8ec848d473731a90cabd1bb5cec08f8c2cd0c55dd5b2640ce9f3ce1c2596cc"
+        },
+        {
+          "path": "source:/.data/lark-admin-deep.2DYofQ/internal-admin-scope-v5/field.json",
+          "sha256": "ed3abc281bc426f64a2ad1226710712a485eb158904e47331e8c3e9ab4b45e91"
+        },
+        {
+          "path": "source:/analysis/lark-admin-no-purchase-scope-20261205-v7.md",
+          "sha256": "9726c9417157bccabd1467935d51284c8f164dde6cc90fb12e2cc69262d4e5af"
+        }
+      ],
+      "candidate": [],
+      "finding": "Source direct add and role forms encounter entitlement gate. Official visuals/documentation supplement but do not establish current live form.",
+      "acceptance": "Observe authorized form or label blocked by plan; compare independent registration validation, batch errors, invitation lifecycle, cancel and review. No purchases or real staff writes.",
+      "original_parity": "open",
+      "implementation_status": "not_rechecked",
+      "authority": "analyst comparison; no matched complete source replay"
+    },
+    {
+      "id": "ADM-V04",
+      "module": "Admin",
+      "priority": "P0",
+      "area": "Role editor, organization permissions and scopes",
+      "original": [
+        {
+          "path": "source:/.data/lark-admin-deep.2DYofQ/overlay-review-v4/role.json",
+          "sha256": "440146d2c566ef58d2d22fd5ca932ec92d760c108f9c3a51e9a1d6e6b0e4affe"
+        },
+        {
+          "path": "source:/.data/lark-admin-deep.2DYofQ/internal-admin-scope-v5/member-permissions.json",
+          "sha256": "536b2ffdfa6fcf85baec66aa683e29ad5da33356fc7114aee15996820f1b2008"
+        },
+        {
+          "path": "source:/analysis/lark-admin-final-integrated-verification-20261205-v8.md",
+          "sha256": "40e404b528c93eed182b5b2d3ff4b7bd05e3b73bb401455de8b07a91c602bd3a"
+        }
+      ],
+      "candidate": [],
+      "finding": "Role editor original blocked by plan gate; current role parity remains open.",
+      "acceptance": "Permission tree, role scopes, assignment wizard, protected admin, denial and audit; no real policy change.",
+      "original_parity": "open",
+      "implementation_status": "not_rechecked",
+      "authority": "analyst comparison; no matched complete source replay"
+    },
+    {
+      "id": "ADM-V05",
+      "module": "Admin",
+      "priority": "P1",
+      "area": "Department/group hierarchy, policies, application settings",
+      "original": [
+        {
+          "path": "source:/.data/lark-admin-deep.2DYofQ/internal-admin-scope-v5/department-detail-after.json",
+          "sha256": "53b6bb44abc3e23468981b970c79ce9431e7358d48aa489af8f8cece0f200738"
+        },
+        {
+          "path": "source:/.data/lark-admin-deep.2DYofQ/internal-admin-scope-v5/group-tabs-initial.json",
+          "sha256": "7c6100a75b7a5b1a6719057e94266a41371a75e1e2fd179aed0168d9220c34e7"
+        },
+        {
+          "path": "source:/analysis/lark-admin-final-integrated-verification-20261205-v8.md",
+          "sha256": "40e404b528c93eed182b5b2d3ff4b7bd05e3b73bb401455de8b07a91c602bd3a"
+        }
+      ],
+      "candidate": [],
+      "finding": "Source detail controls captured. Candidate not replayed in this audit.",
+      "acceptance": "Tree expand, department detail/group link, directory visibility, group membership, policy forms, settings save/cancel, scoped denied cases.",
+      "original_parity": "open",
+      "implementation_status": "not_rechecked",
+      "authority": "analyst comparison; no matched complete source replay"
+    },
+    {
+      "id": "MSG-V01",
+      "module": "Messenger",
+      "priority": "P0",
+      "area": "Chat list and conversation layout",
+      "original": [
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/baseline.json",
+          "sha256": "fbf14e0b5e17d5e844ba53948b04bb4514d85b2b8a3c807d2871b5ef38bae651"
+        },
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/resize-700.json",
+          "sha256": "e313348369fe447e3c729bec0afffefcf5f4bdba2f20a5104d799ebc5e246d34"
+        },
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/resize-900.json",
+          "sha256": "45b410d47be5b939f6022defd3997ca87e8e7e71048b69d63b02d4aef197b33f"
+        },
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/resize-1200.json",
+          "sha256": "b70c263e350f2bdd071d8bb8c6b53f9688517d8727903ad30dba0f0c73092289"
+        },
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/list-drag.json",
+          "sha256": "c4d319b43d0865dfe6ce554197bb11f26cbe7730a291c70951c33c8921353a0d"
+        }
+      ],
+      "candidate": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/messenger.png",
+          "sha256": "457221efc5dc1ca5f527719e02d6e57381c3a98ba031b8e71b054a131b7dfb30"
+        }
+      ],
+      "finding": "Current fixture shows three chat/list/filter columns and integrated card; original/candidate content differs.",
+      "acceptance": "Matched conversation and panel geometry, text density, resizing, unread states and keyboard shortcuts.",
+      "original_parity": "open",
+      "implementation_status": "candidate_observed",
+      "authority": "analyst comparison; no matched complete source replay"
+    },
+    {
+      "id": "MSG-V02",
+      "module": "Messenger",
+      "priority": "P0",
+      "area": "Hover toolbar, thread, reactions, read receipt, files",
+      "original": [
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/message-context-menu.json",
+          "sha256": "1905ef3317c08a8644b8053124318a23e52894068b9b7bfe96d79f976c73e69e"
+        },
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/thread-menu.json",
+          "sha256": "e3d0c7bc0ddf739ccfb362336823bf1f3ffb3df3335b1f94092a4e9f189d43cf"
+        },
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/thread-reply-open.json",
+          "sha256": "dc99f64255e0f62acee0cdf0d611982566cb8fc7dafbe73817fcb64b38b95ea9"
+        },
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/attachment-menu.json",
+          "sha256": "ddc84e91786f05097829e81c936c68f4e1700ba791b1fb8ede449ec3d2f40af6"
+        }
+      ],
+      "candidate": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/messenger.png",
+          "sha256": "457221efc5dc1ca5f527719e02d6e57381c3a98ba031b8e71b054a131b7dfb30"
+        }
+      ],
+      "finding": "Original hover toolbar captured previously; candidate card sample not matched interaction.",
+      "acceptance": "Same own/other messages, hover positions, reaction picker, reply/thread, read list, file previews, cancel/negative cases.",
+      "original_parity": "open",
+      "implementation_status": "candidate_observed",
+      "authority": "analyst comparison; no matched complete source replay"
+    },
+    {
+      "id": "MSG-V03",
+      "module": "Messenger",
+      "priority": "P1",
+      "area": "Composer, draft, formatting, search and groups",
+      "original": [
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/draft-roundtrip.json",
+          "sha256": "7fb2157f79b2537e7715f935cc2e19d0cf07f571dd2a50459613ca7d06805e1a"
+        },
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/formatting-open.json",
+          "sha256": "afee34acc68da75b3371664f262ce7f3b289c32cca25d81525a527aaa68f9be4"
+        },
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/global-search.json",
+          "sha256": "cf4d14e2c771f17df773e0942442fb74a66e07be49a2e10194526c4ee68dbd10"
+        },
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/new-group-form.json",
+          "sha256": "e80952ca52c143f1b326c126483c822f90798ee04ff8ec64ff2bb5e3f14d0410"
+        }
+      ],
+      "candidate": [],
+      "finding": "Earlier original interaction evidence; current matched tests not replayed.",
+      "acceptance": "Compare draft persistence, selection/formatting, attachment menu, mention/search and group creation.",
+      "original_parity": "open",
+      "implementation_status": "not_rechecked",
+      "authority": "analyst comparison; no matched complete source replay"
+    },
+    {
+      "id": "CON-V01",
+      "module": "Contacts",
+      "priority": "P0",
+      "area": "Directory tree, person card, profile and group navigation",
+      "original": [
+        {
+          "path": "source:/analysis/lark-surface-detail-20261203.md",
+          "sha256": "4d32d6ce1179ae844bc4abb7953ad3c68dfb55a67a8552e72f085b88c314c58d"
+        },
+        {
+          "path": "source:/analysis/lark-behavior-coverage.md",
+          "sha256": "87ec035519c74b6039665b2771d663e911f7d5cb53a09f4732353f6ee83b9d27"
+        }
+      ],
+      "candidate": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/contacts.png",
+          "sha256": "0fd330682b71c4069a6a51d70a3eec0b8d6469abd106cab5e11cc0cc35dd63f0"
+        }
+      ],
+      "finding": "Current synthetic directory list visible; hierarchy and profile hover not matched.",
+      "acceptance": "Nested department view, person profile card, contact/group navigation, search/filter, empty state and permissions.",
+      "original_parity": "open",
+      "implementation_status": "candidate_observed",
+      "authority": "analyst comparison; no matched complete source replay"
+    },
+    {
+      "id": "TASK-V01",
+      "module": "Tasks",
+      "priority": "P0",
+      "area": "Task list, project/group views and editing",
+      "original": [
+        {
+          "path": "source:/analysis/lark-functional-contracts-20261202.md",
+          "sha256": "fe5854c48888ff0089b3667ffd98f5335fee3b74d54658bc8538d9487c68c09b"
+        },
+        {
+          "path": "source:/analysis/lark-behavior-coverage.md",
+          "sha256": "87ec035519c74b6039665b2771d663e911f7d5cb53a09f4732353f6ee83b9d27"
+        }
+      ],
+      "candidate": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/tasks.png",
+          "sha256": "09df069b39f0eb61e0be808962592ccff5be978aff17a7e1ba442d1cce0946bd"
+        }
+      ],
+      "finding": "Current task row ~80px and large blank detail region in sample; no claim of original row geometry.",
+      "acceptance": "Matched list density, board/calendar if in scope, subtasks, drag/ordering, due-date, create and edit workflows.",
+      "original_parity": "open",
+      "implementation_status": "candidate_observed",
+      "authority": "analyst comparison; no matched complete source replay"
+    },
+    {
+      "id": "MAIL-V01",
+      "module": "Mail",
+      "priority": "P0",
+      "area": "Folder/list/reader composition",
+      "original": [
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/mail-wide-geometry.json",
+          "sha256": "41e8f55b0012a4a708bab003976ee1792bff4e2486f8689d843b371afff199b1"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/mail-width-1000.json",
+          "sha256": "c43123b8854c7f509c18d47c800ffbc7856644b541837bb26d833229964ff633"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/mail-width-1400.json",
+          "sha256": "5caa20bc955036db721bdd7ce51cd4ffa5d410f6bebe2c18af4dff6daff3bc49"
+        }
+      ],
+      "candidate": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/mail-wide.png",
+          "sha256": "bee0d916cf0a68c94c511fb102bd59863b2f1dcc1b84c60c9f4ab0ec0c8475f7"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/mail-1000.png",
+          "sha256": "d2fc3493a5456e4778d234ee9b5a0c3e2d4fd9d4086e18931da2d3287e21eb8d"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/mail-1400.png",
+          "sha256": "4f4cd6f0a486c9e0f7ce47fa848b210c7e93673fd7fcba605397fa89af9075ca"
+        }
+      ],
+      "finding": "Candidate reader 338px at 1000px viewport; buttons dominate header, row 88.1px. Source layout observed, full raster parity unknown.",
+      "acceptance": "Compare three panes at source widths, reading, threading, toolbar icons, folder navigation, search, filters and narrow mode.",
+      "original_parity": "open",
+      "implementation_status": "candidate_observed",
+      "authority": "analyst comparison; no matched complete source replay"
+    },
+    {
+      "id": "MAIL-V02",
+      "module": "Mail",
+      "priority": "P0",
+      "area": "Compose, draft and formatting workflow",
+      "original": [
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/mail-compose-geometry.json",
+          "sha256": "bbe6cddb94c63421cb04da8704caa3e6e6e9d061637028f0b5353a69f1a9d0e2"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/mail-compose-controls.json",
+          "sha256": "b42cf90ebad8324d285eed3e50abd67e9ac33122a693d4ae2ef3401a011a0aff"
+        }
+      ],
+      "candidate": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/mail-compose.png",
+          "sha256": "8946b5cbe2c99eb0a98d3f108229af76a704d8b223fbd9eb6985e8901122ba06"
+        }
+      ],
+      "finding": "Original separate 778x700 window; candidate 778x587.7 modal in 653px viewport. No equivalence inferred.",
+      "acceptance": "Fields, editor toolbar, attachments, signature, drafting, preview, cancellation and send review; never send real email.",
+      "original_parity": "open",
+      "implementation_status": "candidate_observed",
+      "authority": "analyst comparison; no matched complete source replay"
+    },
+    {
+      "id": "MAIL-V03",
+      "module": "Mail",
+      "priority": "P1",
+      "area": "Mail-to-chat card, assistant and shared reader",
+      "original": [
+        {
+          "path": "source:/.data/rea-evidence/phase2-mail-card-p0-20261206.ZkeJac/mail-assistant-responsive-requirements.md",
+          "sha256": "3541ee9647a694f08030987a546d8c2727e9d7fb02716402345fcc7220cc6497"
+        }
+      ],
+      "candidate": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/messenger.png",
+          "sha256": "457221efc5dc1ca5f527719e02d6e57381c3a98ba031b8e71b054a131b7dfb30"
+        }
+      ],
+      "finding": "Card sample observed; source responsive and read-state records exist, matched geometry/actions remain open.",
+      "acceptance": "Shared vs assistant cards, hover actions, detail window, translation, unread state, access revocation and responsive sizing.",
+      "original_parity": "open",
+      "implementation_status": "candidate_observed",
+      "authority": "analyst comparison; no matched complete source replay"
+    },
+    {
+      "id": "MTG-V01",
+      "module": "Meetings",
+      "priority": "P1",
+      "area": "Meetings center, call and participant graphics",
+      "original": [
+        {
+          "path": "source:/analysis/lark-meetings-web-research-20261205.md",
+          "sha256": "12c14737101883c58453281973cd99acd654da600fc432d72cf9f119ee043d38"
+        }
+      ],
+      "candidate": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/meetings.png",
+          "sha256": "3246856ab3d85869b2cdb8d423bd415f8ace7077799f6f8b1ac79b56ccb449e9"
+        }
+      ],
+      "finding": "Center rendered with actual DB service and deliberately disabled media adapter; call states not checked; source actual runtime not certified.",
+      "acceptance": "Source and candidate center, incoming/active call, tile/grid, sharing, device, recording and role states; authorized synthetic users only.",
+      "original_parity": "open",
+      "implementation_status": "candidate_observed",
+      "authority": "analyst comparison; no matched complete source replay"
+    }
+  ],
+  "limitations": [
+    "Original source archived captures differ in date, data and sometimes window type; no pixel match claim.",
+    "No new original-side authenticated interaction performed; no staff/vendor content mutation.",
+    "Meeting media adapter intentionally disabled; screenshots are center only.",
+    "Current development branch contains unvalidated prior Projects UI changes; production commit used for comparison.",
+    "Different inventories overlap; never sum their counts as distinct features.",
+    "Admin paid-gated forms remain blocked; no subscription purchase."
+  ]
+}

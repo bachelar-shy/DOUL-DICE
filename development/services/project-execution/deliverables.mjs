@@ -69,7 +69,7 @@ export function createExecutionDeliverables(pool,{transaction=null}={}){
    return write(async c=>{
     const p=await accessV4(c,actor,project,{write:true,manager:true}),fp=digest({project:p.id,input});
     const old=await replay(c,'deliverables','registered_by',actor,op,p.id,fp);if(old)return dDto(old);
-    if(input.phase_id&&!await one(c,'SELECT 1 FROM dice_project_execution.phases WHERE project_id=$1 AND id=$2',[p.id,input.phase_id]))throw missing();
+    if(input.phase_id&&!await one(c,'SELECT 1 FROM dice_project_execution.phases WHERE project_id=$1 AND id=$2 AND state<>\'retired\'',[p.id,input.phase_id]))throw missing();
     const r=await one(c,'INSERT INTO dice_project_execution.deliverables(project_id,phase_id,code,title,discipline,registered_by,operation_id,request_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING '+dCols,[p.id,input.phase_id,input.code,input.title,input.discipline,actor,op,fp]);
     await invalidate(c,p.id);return dDto(r)
    })

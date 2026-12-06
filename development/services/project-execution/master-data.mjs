@@ -6,6 +6,7 @@ import {withPgTransaction} from '../postgres-workspace.mjs';
 import {projectAccount} from '../projects/registry.mjs';
 import {accessV8} from './v8-common.mjs';
 import {createExecutionManagement} from './management.mjs';
+import {plannedTeamItem} from './team-plan-math.mjs';
 import {actorId,uuid,ver,date,exact,digest,bad,missing,conflict,denied,one,str,writeConflict,fail} from './v4-common.mjs';
 const S='dice_project_execution.';
 const bool=v=>{if(typeof v!=='boolean')throw bad();return v};
@@ -38,9 +39,46 @@ async function saveIdentity(c,actor,id,raw,op,{head,versions,foreign,values}){
  if(!h){if(expected!==0)throw conflict();await insert(c,head,{id,code:values.code,created_by:actor})}
  const {code,...v}=values;return insert(c,versions,{[foreign]:id,revision:expected+1,...v,actor_id:actor,operation_id:op,request_hash:hash})
 }
-export function createMasterData(pool){
- const tx=fn=>withPgTransaction(pool,fn,{isolation:'SERIALIZABLE',maxAttempts:5});
+export function createMasterData(pool,{transaction=null}={}){
+ const tx=transaction??(fn=>withPgTransaction(pool,fn,{isolation:'SERIALIZABLE',maxAttempts:5}));
  const write=async fn=>{try{return await writeConflict(tx,fn)}catch(e){if(['23514','23503'].includes(e.code))throw fail(422,'Master data constraints not satisfied');throw e}};
+ // The roster is scoped to the current project, and only finance drafters
+ // can obtain selectable current rates. All saved records retain a snapshot.
+ async function teamBasis(c,project,id){
+  const ph=await one(c,'SELECT id,name FROM '+S+'phases WHERE project_id=$1 AND id=$2 AND state<>\'retired\'',[project.id,id]);if(!ph)throw missing();
+  const b=await latest(c,'management_versions',"project_id=$1 AND kind='budget' AND record_id=$2",[project.id,id]);
+  if(!b)throw fail(422,'Declare phase budget first');
+  return {phase:ph,budget_revision:Number(b.revision),budget:b.payload}
+ }
+ async function teamCandidates(c,project,asOf,budget){
+  const candidates=await bounded(c,'SELECT u.id AS person_id,u.name,ar.role_id,rv.display_name AS role_name,rv.active AS role_active,rr.billing_minor::text,rr.currency,rr.scale,rr.effective_from::text AS rate_effective_from,ar.effective_from::text AS assignment_effective_from FROM dice_tasks.project_members m JOIN public.employee_profiles e ON e.user_id=m.user_id AND e.enabled=1 JOIN public.users u ON u.id=m.user_id LEFT JOIN LATERAL(SELECT role_id,effective_from FROM '+S+'firm_employee_roles WHERE person_id=u.id AND effective_from<=$2 ORDER BY effective_from DESC LIMIT 1) ar ON true LEFT JOIN LATERAL(SELECT display_name,active FROM '+S+'firm_role_versions WHERE role_id=ar.role_id ORDER BY revision DESC LIMIT 1) rv ON true LEFT JOIN LATERAL(SELECT billing_minor,currency,scale,effective_from FROM '+S+'firm_role_rates WHERE role_id=ar.role_id AND effective_from<=$2 ORDER BY effective_from DESC LIMIT 1) rr ON true WHERE m.project_id=$1 ORDER BY u.name,u.id LIMIT 202',[project.id,asOf]);
+  if(candidates.length>201)throw fail(422,'Team roster bound exceeded');
+  return candidates.map(x=>({...x,eligible:!!x.role_id&&x.role_active===true&&x.billing_minor!=null&&BigInt(x.billing_minor)>0n&&x.currency===budget.currency&&Number(x.scale)===budget.scale}))
+ }
+
+ // Copy calculation is deliberately independent: source-observed copy control,
+ // but no assumption about the original vendor's undocumented rounding.
+ async function copyPreview(c,project,targetId,sourceId,asOf,mode){
+  if(targetId===sourceId)throw bad('Choose another phase');
+  const [from,to]=await Promise.all([teamBasis(c,project,sourceId),teamBasis(c,project,targetId)]);
+  const source=await latest(c,'phase_team_plan_versions','project_id=$1 AND phase_id=$2',[project.id,sourceId]),target=await latest(c,'phase_team_plan_versions','project_id=$1 AND phase_id=$2',[project.id,targetId]);
+  if(!source?.items?.length||Number(source.budget_revision)!==from.budget_revision)throw fail(422,'Review the source team plan first');
+  const rates=new Map((await teamCandidates(c,project,asOf,to.budget)).map(r=>[r.person_id,r])),items=[];
+  let total=0n;
+  for(const v of source.items){
+   const r=rates.get(v.person_id);if(!r?.eligible)throw fail(422,'A copied member has no compatible positive rate');
+   let amount;
+   if(mode==='minutes')amount=v.planned_minutes;
+   else if(v.mode==='basis_points')amount=v.amount;
+   else {const budget=BigInt(from.budget.budget_minor);if(budget===0n)throw fail(422,'Source budget has no percentage basis');amount=Number((BigInt(v.budget_minor)*10000n+budget/2n)/budget)}
+   if(!Number.isSafeInteger(amount)||amount<=0)throw fail(422,'Copied amount rounds to zero');
+   let item;try{item=plannedTeamItem({person_id:v.person_id,mode,amount,rate:r.billing_minor,budget:to.budget.budget_minor})}catch{throw fail(422,'Copied allocation exceeds destination bounds')}
+   total+=BigInt(item.budget_minor);if(total>BigInt(to.budget.budget_minor))throw fail(422,'Copied allocations exceed destination budget');
+   items.push({...item,name:r.name,role_id:r.role_id,role_name:r.role_name,billing_minor:r.billing_minor,currency:r.currency,scale:r.scale,rate_effective_from:r.rate_effective_from,assignment_effective_from:r.assignment_effective_from});
+  }
+  const preview={project_id:project.id,source_phase_id:sourceId,source_phase_name:from.phase.name,source_revision:Number(source.revision),source_budget_revision:from.budget_revision,target_phase_id:targetId,target_phase_name:to.phase.name,target_revision:Number(target?.revision??0),target_budget_revision:to.budget_revision,target_existing_count:target?.items?.length??0,rate_as_of:asOf,mode,currency:to.budget.currency,scale:to.budget.scale,target_budget_minor:to.budget.budget_minor,allocated_minor:total.toString(),remaining_minor:(BigInt(to.budget.budget_minor)-total).toString(),items};
+  return {...preview,preview_hash:digest(preview)}
+ }
  return Object.freeze({
   parties:actor=>tx(async c=>{await admin(c,actor);return {parties:await currentParties(c),contacts:await currentContacts(c),scope:'organization_admin'}}),
   saveParty:(actor,id,raw,operation)=>{id=uuid(id);const op=uuid(operation);inputRevision(raw);const v=raw.value;exact(v,['code','display_name','party_type','is_client','is_consultant','active','note','reason']);
@@ -85,9 +123,65 @@ export function createMasterData(pool){
     if(values.contact_id){const contact=await one(c,'SELECT h.party_id,v.active FROM '+S+'firm_contacts h JOIN LATERAL(SELECT active FROM '+S+'firm_contact_versions WHERE contact_id=h.id ORDER BY revision DESC LIMIT 1)v ON true WHERE h.id=$1',[values.contact_id]);if(!contact||contact.party_id!==id||values.active&&!contact.active)throw bad()}
     return insert(c,'project_party_versions',{project_id:project.id,party_id:id,revision:expected+1,...values,actor_id:actor,operation_id:op,request_hash:hash})})},
   feePlan:(actor,p)=>tx(async c=>{const project=await finance(c,actor,p),plan=dto(await latest(c,'project_fee_versions','project_id=$1',[project.id]));
-   const phases=await bounded(c,'SELECT h.id,h.name,h.forecast_start::text,h.forecast_finish::text,h.state,v.revision AS fee_revision,v.phase_type,v.fee_type,v.linked_phase_id,b.revision AS budget_revision,b.payload AS budget FROM '+S+'phases h LEFT JOIN LATERAL(SELECT revision,phase_type,fee_type,linked_phase_id FROM '+S+'phase_fee_versions WHERE project_id=h.project_id AND phase_id=h.id ORDER BY revision DESC LIMIT 1)v ON true LEFT JOIN LATERAL(SELECT revision,payload FROM '+S+"management_versions WHERE project_id=h.project_id AND record_id=h.id AND kind='budget' ORDER BY revision DESC LIMIT 1)b ON true WHERE h.project_id=$1 ORDER BY h.forecast_start NULLS LAST,h.name,h.id LIMIT 1001",[project.id]);
+   const phases=await bounded(c,'SELECT h.id,h.name,h.forecast_start::text,h.forecast_finish::text,h.state,h.revision AS phase_revision,v.revision AS fee_revision,v.phase_type,v.fee_type,v.linked_phase_id,b.revision AS budget_revision,b.payload AS budget FROM '+S+'phases h LEFT JOIN LATERAL(SELECT revision,phase_type,fee_type,linked_phase_id FROM '+S+'phase_fee_versions WHERE project_id=h.project_id AND phase_id=h.id ORDER BY revision DESC LIMIT 1)v ON true LEFT JOIN LATERAL(SELECT revision,payload FROM '+S+"management_versions WHERE project_id=h.project_id AND record_id=h.id AND kind='budget' ORDER BY revision DESC LIMIT 1)b ON true WHERE h.project_id=$1 AND h.state<>\'retired\' ORDER BY h.forecast_start NULLS LAST,h.name,h.id LIMIT 1001",[project.id]);
    const allocated=plan?phases.reduce((a,r)=>a+BigInt(r.budget?.budget_minor??'0'),0n):null,services=plan?BigInt(plan.services_minor):null;
    return {plan,phases,can_write:project.can_write,totals:plan?{total_planned_minor:(services+BigInt(plan.consultants_minor)+BigInt(plan.direct_minor)).toString(),allocated_minor:allocated.toString(),unallocated_minor:(services-allocated).toString(),budgeted_phases:phases.filter(r=>r.budget).length}:null,basis:'declared_net_fee_plan_not_contract'}
+  }),
+  teamPlan:(actor,p,id,asOf)=>tx(async c=>{
+   const project=await finance(c,actor,p),basis=await teamBasis(c,project,uuid(id)),prior=dto(await one(c,'SELECT *,rate_as_of::text AS rate_as_of FROM '+S+'phase_team_plan_versions WHERE project_id=$1 AND phase_id=$2 ORDER BY revision DESC LIMIT 1',[project.id,id]));
+   const day=requiredDate(asOf);return {...basis,plan:prior,can_write:project.can_write,stale:!!prior&&Number(prior.budget_revision)!==basis.budget_revision,candidates:project.can_write?await teamCandidates(c,project,day,basis.budget):[],rate_as_of:day}
+  }),
+  saveTeamPlan:async(actor,p,id,raw,operation)=>{
+   id=uuid(id);const op=uuid(operation);exact(raw,['expected_revision','expected_budget_revision','rate_as_of','items','reason']);
+   const expected=ver(raw.expected_revision,0),expectedBudget=ver(raw.expected_budget_revision),asOf=requiredDate(raw.rate_as_of),reason=str(raw.reason,500);
+   if(!Array.isArray(raw.items)||raw.items.length>201)throw bad();
+   const inputs=raw.items.map(r=>{exact(r,['person_id','mode','amount','expected_rate_minor','expected_rate_effective_from','expected_assignment_effective_from','expected_role_id']);return {person_id:str(r.person_id,200),mode:choice(r.mode,['minutes','basis_points']),amount:r.amount,expected_rate_minor:money(r.expected_rate_minor),expected_rate_effective_from:requiredDate(r.expected_rate_effective_from),expected_assignment_effective_from:requiredDate(r.expected_assignment_effective_from),expected_role_id:uuid(r.expected_role_id)}});
+   if(new Set(inputs.map(r=>r.person_id)).size!==inputs.length||inputs.some(r=>!Number.isSafeInteger(r.amount)||r.amount<=0))throw bad();
+   return write(async c=>{
+    const project=await finance(c,actor,p,true),hash=digest({p:project.id,id,expected,expectedBudget,asOf,reason,inputs});
+    await lock(c,'phase_team_plan/'+project.id+'/'+id);
+    const old=await replay(c,'phase_team_plan_versions',actor,op,hash);if(old)return old;
+    const basis=await teamBasis(c,project,id);if(basis.budget_revision!==expectedBudget)throw conflict();
+    revision(await latest(c,'phase_team_plan_versions','project_id=$1 AND phase_id=$2',[project.id,id]),expected);
+    const rates=new Map((await teamCandidates(c,project,asOf,basis.budget)).map(r=>[r.person_id,r]));
+    let total=0n;const items=[];
+    for(const input of inputs){const r=rates.get(input.person_id);if(!r?.eligible)throw fail(422,'Eligible project team member and compatible positive billing rate required');
+     if(r.role_id!==input.expected_role_id||r.billing_minor!==input.expected_rate_minor||r.rate_effective_from!==input.expected_rate_effective_from||r.assignment_effective_from!==input.expected_assignment_effective_from)throw conflict();
+     let v;try{v=plannedTeamItem({...input,rate:r.billing_minor,budget:basis.budget.budget_minor})}catch{throw fail(422,'Team allocation exceeds phase budget or input bound')}
+     total+=BigInt(v.budget_minor);if(total>BigInt(basis.budget.budget_minor))throw fail(422,'Team allocations exceed phase budget');
+     items.push({...v,name:r.name,role_id:r.role_id,role_name:r.role_name,billing_minor:r.billing_minor,currency:r.currency,scale:r.scale,rate_effective_from:r.rate_effective_from,assignment_effective_from:r.assignment_effective_from})
+    }
+    return insert(c,'phase_team_plan_versions',{project_id:project.id,phase_id:id,revision:expected+1,budget_revision:expectedBudget,rate_as_of:asOf,items:JSON.stringify(items),reason,actor_id:actor,operation_id:op,request_hash:hash})
+   })
+  },
+  previewTeamCopy:(actor,p,target,source,asOf,mode)=>tx(async c=>{
+   const project=await finance(c,actor,p);if(!project.can_write)throw denied();
+   return copyPreview(c,project,uuid(target),uuid(source),requiredDate(asOf),choice(mode,['minutes','basis_points']))
+  }),
+  copyTeamPlan:async(actor,p,target,raw,operation)=>{
+   target=uuid(target);const op=uuid(operation);exact(raw,['source_phase_id','rate_as_of','mode','preview_hash','confirm_replace','reason']);
+   const source=uuid(raw.source_phase_id),asOf=requiredDate(raw.rate_as_of),mode=choice(raw.mode,['minutes','basis_points']),why=str(raw.reason,500),replace=bool(raw.confirm_replace),previewHash=raw.preview_hash;
+   if(typeof previewHash!=='string'||!/^[a-f0-9]{64}$/.test(previewHash))throw bad();
+   return write(async c=>{
+    const project=await finance(c,actor,p,true),hash=digest({kind:'team-copy',p:project.id,target,source,asOf,mode,why,replace,previewHash});
+    await lock(c,'phase_team_plan/'+project.id+'/'+target);
+    const old=await replay(c,'phase_team_plan_versions',actor,op,hash);if(old)return old;
+    const preview=await copyPreview(c,project,target,source,asOf,mode);
+    if(preview.preview_hash!==previewHash||preview.target_revision>0&&!replace)throw conflict();
+    return insert(c,'phase_team_plan_versions',{project_id:project.id,phase_id:target,revision:preview.target_revision+1,budget_revision:preview.target_budget_revision,rate_as_of:asOf,items:JSON.stringify(preview.items),reason:why,copied_from_phase_id:source,copied_from_revision:preview.source_revision,copy_basis:mode,actor_id:actor,operation_id:op,request_hash:hash})
+   })
+  },
+  staffingPlan: (actor,p)=>tx(async c=>{
+   const project=await accessV8(c,actor,p,{manager:true});
+   // An operational projection: hours and active roster only, never rates,
+   // currency, fee amounts or finance history.
+   const plans=await bounded(c,'SELECT DISTINCT ON(phase_id) phase_id,revision,budget_revision,items FROM '+S+'phase_team_plan_versions WHERE project_id=$1 ORDER BY phase_id,revision DESC LIMIT 1001',[project.id]);
+   const members=new Set((await c.query('SELECT m.user_id FROM dice_tasks.project_members m JOIN public.employee_profiles e ON e.user_id=m.user_id AND e.enabled=1 WHERE m.project_id=$1',[project.id])).rows.map(r=>r.user_id));
+   const budgets=new Map((await c.query("SELECT DISTINCT ON(record_id) record_id,revision FROM "+S+"management_versions WHERE project_id=$1 AND kind='budget' ORDER BY record_id,revision DESC",[project.id])).rows.map(r=>[r.record_id,Number(r.revision)]));
+   const allocations=(await c.query("SELECT r.phase_id,r.person_id,sum(v.minutes)::text AS minutes FROM "+S+"work_records r JOIN LATERAL(SELECT minutes,state FROM "+S+"work_versions w WHERE w.project_id=r.project_id AND w.record_id=r.id ORDER BY revision DESC LIMIT 1)v ON true WHERE r.project_id=$1 AND r.kind='allocation' AND v.state='planned' GROUP BY r.phase_id,r.person_id",[project.id])).rows;
+   const scheduled=new Map(allocations.map(r=>[r.phase_id+':'+r.person_id,Number(r.minutes)]));
+   const items=plans.map(r=>({phase_id:r.phase_id,revision:r.revision,stale:Number(r.budget_revision)!==budgets.get(r.phase_id),people:r.items.filter(v=>members.has(v.person_id)).map(v=>({person_id:v.person_id,planned_minutes:v.planned_minutes,scheduled_minutes:scheduled.get(r.phase_id+':'+v.person_id)??0}))}));
+   return {items,basis:'declared_team_plan_vs_dated_allocations',scope:'active_project_members'}
   }),
   saveFeePlan:(actor,p,raw,operation)=>{const op=uuid(operation),expected=inputRevision(raw),v=raw.value;exact(v,['fee_type','currency','scale','services_minor','consultants_minor','direct_minor','source','reason']);const values={fee_type:choice(v.fee_type,['fixed','hourly','hybrid']),...basis(v),services_minor:money(v.services_minor),consultants_minor:money(v.consultants_minor),direct_minor:money(v.direct_minor),source:str(v.source,240),reason:str(v.reason,500)};
    return write(async c=>{const project=await finance(c,actor,p,true),hash=digest({p:project.id,expected,values}),old=await replay(c,'project_fee_versions',actor,op,hash);if(old)return old;revision(await latest(c,'project_fee_versions','project_id=$1',[project.id]),expected);
@@ -95,7 +189,8 @@ export function createMasterData(pool){
   savePhaseFee:(actor,p,id,raw,operation)=>{id=uuid(id);const op=uuid(operation);exact(raw,['expected_revision','expected_budget_revision','value']);const expected=ver(raw.expected_revision,0),budgetRev=ver(raw.expected_budget_revision,0),v=raw.value;exact(v,['phase_type','fee_type','linked_phase_id','budget_minor','bill_rate_minor','cost_rate_minor','source','reason']);
    const meta={phase_type:str(v.phase_type,100),fee_type:choice(v.fee_type,['fixed','hourly']),linked_phase_id:nullable(v.linked_phase_id,uuid),reason:str(v.reason,500)},budget={budget_minor:money(v.budget_minor),bill_rate_minor:nullable(v.bill_rate_minor,money),cost_rate_minor:nullable(v.cost_rate_minor,money),source:str(v.source,240),reason:meta.reason};
    return write(async c=>{const project=await finance(c,actor,p,true),hash=digest({p:project.id,id,expected,budgetRev,meta,budget}),old=await replay(c,'phase_fee_versions',actor,op,hash);if(old)return old;
-    if(!await one(c,'SELECT id FROM '+S+'phases WHERE project_id=$1 AND id=$2',[project.id,id]))throw missing();
+    if(!await one(c,'SELECT id FROM '+S+'phases WHERE project_id=$1 AND id=$2 AND state<>\'retired\'',[project.id,id]))throw missing();
+    if(meta.linked_phase_id&&!await one(c,"SELECT id FROM "+S+"phases WHERE project_id=$1 AND id=$2 AND state<>'retired'",[project.id,meta.linked_phase_id]))throw fail(422,'Invalid linked phase');
     const plan=await latest(c,'project_fee_versions','project_id=$1',[project.id]);if(!plan)throw conflict();revision(await latest(c,'phase_fee_versions','project_id=$1 AND phase_id=$2',[project.id,id]),expected);
     const row=await insert(c,'phase_fee_versions',{project_id:project.id,phase_id:id,revision:expected+1,...meta,actor_id:actor,operation_id:op,request_hash:hash});
     // One transaction; existing phase budget is the only amount record.
@@ -111,8 +206,11 @@ export async function firmMasterRoute(service,{actor,method,url,body,operationId
  throw missing()
 }
 export async function projectMasterRoute(service,{actor,method,url,body,operationId}){
- actorId(actor);const m=url.pathname.match(/^\/api\/projects\/([^/]+)\/execution\/master-data\/(parties|fee-plan|phases)(?:\/([^/]+))?$/);if(!m)throw missing();const [,p,k,id]=m;
+ actorId(actor);const m=url.pathname.match(/^\/api\/projects\/([^/]+)\/execution\/master-data\/(parties|fee-plan|phases|team-plan|team-copy|staffing-plan)(?:\/([^/]+))?$/);if(!m)throw missing();const [,p,k,id]=m;
+ if(method==='GET'&&id&&k==='team-copy')return service.previewTeamCopy(actor,p,id,url.searchParams.get('sourcePhase'),url.searchParams.get('asOf'),url.searchParams.get('mode'));
+ if(method==='GET'&&!id&&k==='staffing-plan')return service.staffingPlan(actor,p);
+ if(method==='GET'&&id&&k==='team-plan')return service.teamPlan(actor,p,id,url.searchParams.get('asOf'));
  if(method==='GET'&&!id){if(k==='parties')return service.projectParties(actor,p);if(k==='fee-plan')return service.feePlan(actor,p)}
- if(method==='POST'){uuid(operationId);if(k==='parties'&&id)return service.linkParty(actor,p,id,await body(),operationId);if(k==='fee-plan'&&!id)return service.saveFeePlan(actor,p,await body(),operationId);if(k==='phases'&&id)return service.savePhaseFee(actor,p,id,await body(),operationId)}
+ if(method==='POST'){uuid(operationId);if(k==='parties'&&id)return service.linkParty(actor,p,id,await body(),operationId);if(k==='fee-plan'&&!id)return service.saveFeePlan(actor,p,await body(),operationId);if(k==='phases'&&id)return service.savePhaseFee(actor,p,id,await body(),operationId);if(k==='team-plan'&&id)return service.saveTeamPlan(actor,p,id,await body(),operationId);if(k==='team-copy'&&id)return service.copyTeamPlan(actor,p,id,await body(),operationId)}
  throw missing()
 }

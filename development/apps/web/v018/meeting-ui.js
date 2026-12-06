@@ -529,14 +529,15 @@
   if(!center||center.hidden)return;
   if(historyDialog?.open)renderHistory();
   const area=$m('mtg-list'),sig=JSON.stringify(list)+'|'+lang()+'|'+selected;
-  if(listSignature===sig)return;listSignature=sig;area.replaceChildren();
+  if(listSignature===sig)return;listSignature=sig;const focused=document.activeElement?.closest('.mtg-list-item')?.dataset.meetingId,scroll=area.scrollTop;area.replaceChildren();
   const terminalStates=['ended','cancelled','declined','missed'];
   for(const [key,group] of [['Ongoing',list.filter(m=>['ringing','active'].includes(m.state))],['Upcoming',list.filter(m=>m.state==='scheduled')],['History',list.filter(m=>terminalStates.includes(m.state))]]){
    if(!group.length&&key!=='History')continue;
    const section=el('section','mtg-list-section');section.append(el('h3','mtg-section',tr(key)));
    if(!group.length)section.append(el('p','mtg-empty',tr('No meetings')));
-   for(const m of group){const b=el('button','mtg-list-item');b.type='button';b.dataset.meetingId=m.id;b.classList.toggle('current',selected===m.id);const sym=el('span','mtg-list-symbol '+(m.state==='active'?'ongoing':''));sym.append(glyph(m.mode==='audio'?'audio':'video'));const copy=el('span','mtg-list-copy');copy.append(el('strong','',meetingName(m)),el('span','note',tr(m.state)+' · '+isoTime(m.starts_at||m.created_at)));b.append(sym,copy);if(m.state==='active')b.append(el('span','mtg-join-tag',tr('Join')));b.onclick=()=>void act(()=>chooseMeeting(m.id));section.append(b)}area.append(section)
+   for(const m of group){const b=el('button','mtg-list-item');b.type='button';b.dataset.meetingId=m.id;b.classList.toggle('current',selected===m.id);b.setAttribute('aria-pressed',String(selected===m.id));b.dataset.state=m.state;const sym=el('span','mtg-list-symbol '+(m.state==='active'?'ongoing':''));sym.append(glyph(m.mode==='audio'?'audio':'video'));const copy=el('span','mtg-list-copy');copy.append(el('strong','',meetingName(m)),el('span','note',tr(m.state)+' · '+isoTime(m.starts_at||m.created_at)));b.append(sym,copy);if(m.state==='active')b.append(el('span','mtg-join-tag',tr('Join')));b.onclick=()=>void act(()=>chooseMeeting(m.id));section.append(b)}area.append(section)
   }
+  area.scrollTop=scroll;if(focused)[...area.querySelectorAll('.mtg-list-item')].find(b=>b.dataset.meetingId===focused)?.focus({preventScroll:true})
  }
 
  function recentHistory(){return list.filter(m=>['ended','cancelled','declined','missed'].includes(m.state))}

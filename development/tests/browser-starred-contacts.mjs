@@ -59,7 +59,11 @@ try{
   assert.equal(await localDirectory.evaluate(el=>el===document.activeElement),true);
 
   await page.getByRole('button',{name:'All members',exact:true}).click();
-  await page.getByRole('button',{name:'Open Jiwon',exact:true}).click();
+  const profileButton=page.getByRole('button',{name:'Open Jiwon',exact:true}),quick=page.getByRole('tooltip').filter({hasText:'Jiwon'});
+  await profileButton.hover();await quick.waitFor();assert.ok(await profileButton.getAttribute('aria-describedby'));
+  await profileButton.focus();await page.keyboard.press('Escape');await quick.waitFor({state:'hidden'});assert.equal(await profileButton.getAttribute('aria-describedby'),null);
+  await page.getByRole('button',{name:'All members',exact:true}).focus();await profileButton.focus();await quick.waitFor();
+  await profileButton.click();await quick.waitFor({state:'hidden'});console.log('PASS CONTACT_QUICK_PROFILE hover, keyboard, dismiss and authorized detail handoff');
   const card=page.getByRole('dialog',{name:'Jiwon'});
   const star=card.getByRole('button',{name:'Star contact'});
   assert.equal(await star.getAttribute('aria-pressed'),'false');

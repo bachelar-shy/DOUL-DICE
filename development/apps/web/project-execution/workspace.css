@@ -241,3 +241,301 @@
 .dice-execution .mono-master-party>header>strong{margin-right:auto}
 .dice-execution .mono-fee-plan-cards{grid-template-columns:repeat(auto-fit,minmax(138px,1fr))}
 @media(max-width:650px){.dice-execution .mono-master-fields{grid-template-columns:1fr}}
+
+/* Authenticated reference 09/65/68/77/88: compact two-level work area. */
+.dice-execution.execution-guided.execution-monograph{grid-template-columns:64px 164px minmax(0,1fr);--mono-nav:#172333;--mono-side:#374352;--mono-nav-text:#eef2f7;--mono-nav-active:#566374}
+.execution-monograph .mono-area-rail{background:var(--mono-nav);padding:9px 0;gap:0;border:0}
+.dice-execution.execution-monograph .mono-area-rail button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:57px;padding:7px 2px;border:0;border-left:3px solid transparent;border-radius:0;color:var(--mono-nav-text);font-size:10px;line-height:1.15;font-weight:400}
+.dice-execution.execution-monograph .mono-area-rail button[aria-pressed=true]{background:#344254;border-left-color:#79a9fa;color:#fff;font-weight:600}
+.execution-monograph .mono-area-rail button:hover{background:#344254}
+.dice-execution.execution-monograph .execution-sidebar{background:var(--mono-side);color:var(--mono-nav-text);border:0;padding:0;gap:0}
+.execution-monograph .execution-side-head{padding:14px 10px;min-height:59px;align-items:center;border-bottom:1px solid #ffffff16}
+.execution-monograph .execution-side-head h2{font-size:12px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.dice-execution.execution-monograph :is(.rea-operations-nav,.execution-sidebar nav){background:transparent;padding:0;gap:0}
+.dice-execution.execution-monograph :is(.rea-operations-nav,.execution-sidebar nav) button{border:0;border-radius:0;min-height:34px;color:var(--mono-nav-text);text-align:left;font-size:12px;line-height:1.25;padding:8px 10px;font-weight:400}
+.dice-execution.execution-monograph :is(.rea-operations-nav,.execution-sidebar nav) button[aria-pressed=true],.dice-execution.execution-monograph :is(.rea-operations-nav,.execution-sidebar nav) button:hover{background:var(--mono-nav-active);color:white}
+.execution-monograph .execution-more-menu>summary{color:var(--mono-nav-text)}
+.execution-monograph .execution-main{padding:0;display:flex;flex-direction:column;min-height:0}
+.execution-monograph .execution-main>header{min-height:64px;flex:none;margin:0;padding:10px 20px;top:0;gap:10px}
+.execution-monograph .execution-main>header h2{font-size:21px;font-weight:650;min-width:0}
+.execution-monograph .execution-main>p[role=status]{margin:0 20px;color:var(--muted)}
+.execution-monograph .execution-main>p[role=status]:empty{display:none}
+.execution-monograph .execution-main>section{padding:14px 20px 24px;min-height:0;flex:1;min-width:0}
+.execution-monograph .mono-header-code{font-size:12px;font-weight:650;padding:5px 7px;border-radius:2px;color:var(--accent-ink,var(--accent));background:var(--selected)}
+.execution-monograph .mono-header-code[hidden]{display:none}
+.dice-execution .mono-intake-dialog{width:min(760px,calc(100vw - 32px));padding:0;max-height:calc(100dvh - 50px);border-radius:8px}
+.mono-intake-dialog form{display:flex;flex-direction:column;min-height:0;max-height:calc(100dvh - 54px)}
+.mono-intake-dialog form>header{padding:20px 24px;border-bottom:1px solid var(--line);justify-content:space-between}
+.mono-intake-dialog form>header h2{font-size:20px}
+.mono-intake-dialog form>header small{color:var(--muted)}
+.mono-intake-body{padding:16px 24px;overflow:auto}
+.mono-intake-body h3{margin:0 0 12px;font-size:14px}
+.dice-execution .mono-intake-body .mono-create-choice{display:flex;align-items:flex-start;gap:12px;margin:0 0 10px;padding:15px 16px;border:1px solid var(--line);border-radius:6px;cursor:pointer}
+.dice-execution .mono-intake-body .mono-create-choice:has(input:checked){border-color:var(--accent);background:var(--selected)}
+.dice-execution .mono-create-choice input{width:auto;min-height:0;flex:none;margin:3px 0 0}
+.mono-create-choice span{display:grid;gap:6px}
+.mono-create-choice small{color:var(--muted);font-size:12px}
+.mono-intake-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+.dice-execution .mono-intake-grid label{margin:0 0 14px;min-width:0}
+.mono-intake-grid label span{font-size:12px;font-weight:600}
+.mono-intake-members{border-top:1px solid var(--line);padding-top:12px}
+.mono-member-list{max-height:138px;overflow:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:6px 0 14px}
+.dice-execution .mono-member-list label{display:flex;align-items:center;gap:8px;margin:0;padding:5px}
+.dice-execution .mono-member-list input{width:auto;min-height:0}
+.mono-intake-footer{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:12px 24px;border-top:1px solid var(--line);flex-wrap:wrap}
+.mono-intake-footer a{margin-right:auto;font-size:12px;color:var(--accent-ink,var(--accent))}
+.mono-intake-footer p{margin:0;color:#b45309;flex-basis:100%}
+.mono-intake-footer p:empty{display:none}
+@media(max-width:900px){.dice-execution.execution-guided.execution-monograph{grid-template-columns:58px 145px minmax(0,1fr)}.execution-monograph .execution-main>section{padding:12px}}
+@media(max-width:650px){.dice-execution.execution-guided.execution-monograph{display:flex;flex-direction:column}.execution-monograph .mono-area-rail{flex-direction:row;overflow:auto;min-height:52px}.dice-execution.execution-monograph .mono-area-rail button{min-height:50px;min-width:55px;border-left:0;border-bottom:2px solid transparent}.execution-monograph .execution-sidebar{overflow:auto}.execution-monograph .execution-side-head{min-height:36px;padding:8px}.execution-monograph .execution-sidebar nav{display:flex;flex-direction:row;flex-wrap:wrap}.execution-monograph .execution-main{display:block}.execution-monograph .execution-main>header{padding:10px}.execution-monograph .execution-main>section{padding:10px}.mono-intake-grid,.mono-member-list{grid-template-columns:1fr}.mono-intake-body{padding:14px}}
+
+/* Portfolio schedule: fixed project list, stacked month/date axis, usage ring. */
+.execution-monograph .mono-project-controls{padding:0 0 12px;min-height:42px}
+.execution-monograph .mono-project-output>.rea-toolbar{margin:0 0 8px;gap:5px}
+.execution-monograph .mono-gantt-wrap{border-radius:0;min-height:min(420px,calc(100dvh - 250px));max-height:calc(100dvh - 236px);overflow:auto}
+.execution-monograph .mono-gantt{--mono-label:300px;display:flex;flex-direction:column;min-height:max(420px,calc(100dvh - 240px));min-width:980px}
+.execution-monograph .mono-gantt[data-scale=day]{min-width:1250px}
+.execution-monograph .mono-gantt-head{height:66px;flex:none;position:sticky;top:0;z-index:5;background:var(--surface)}
+.execution-monograph .mono-list-header{display:flex;flex-direction:column;gap:5px;padding:5px 10px;background:var(--surface);position:sticky;left:0;z-index:6}
+.execution-monograph .mono-list-header input{height:32px;min-height:32px}
+.execution-monograph .mono-list-header strong{font-size:10px;color:var(--muted)}
+.execution-monograph .mono-gantt-axis .mono-month-band{top:0;height:29px;padding:7px 8px;text-align:left;border-bottom:1px solid var(--line);font-size:11px}
+.execution-monograph .mono-gantt-axis .mono-date-band{top:29px;height:37px;padding:11px 0;font-size:10px}
+.execution-monograph .mono-gantt-row{flex:none}
+.execution-monograph .mono-gantt-row .mono-project-label{position:sticky;left:0;min-height:62px;padding:8px 52px 8px 10px;justify-content:center}
+.execution-monograph .mono-project-label small{font-size:11px}
+.execution-monograph .mono-code-name strong{font-size:13px}
+.execution-monograph .mono-code-name .mono-project-code{font-size:10px;max-width:85px}
+.execution-monograph .mono-fee-ring{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:36px;height:36px;display:grid;place-items:center;border-radius:50%;font-size:10px;font-weight:600;background:conic-gradient(var(--accent) var(--fee-fill),var(--line) 0);isolation:isolate}
+.execution-monograph .mono-fee-ring:before{content:'';position:absolute;inset:2px;background:var(--surface);border-radius:50%;z-index:-1}
+.execution-monograph .mono-fee-ring[data-known=false]{color:var(--muted)}
+.execution-monograph .mono-gantt-track{min-height:62px;background:var(--surface)}
+.execution-monograph .mono-past-track{position:absolute;inset:0 auto 0 0;background:repeating-linear-gradient(135deg,transparent 0px,transparent 3px,color-mix(in srgb,var(--muted) 7%,transparent) 3px,color-mix(in srgb,var(--muted) 7%,transparent) 4px);pointer-events:none}
+.execution-monograph .mono-weekend{position:absolute;inset:0 auto 0 0;background:color-mix(in srgb,var(--muted) 5%,transparent);pointer-events:none}
+.execution-monograph .mono-gantt-filler{display:grid;grid-template-columns:var(--mono-label) minmax(0,1fr);flex:1;min-height:32px}
+.execution-monograph .mono-gantt-filler>div:first-child{position:sticky;left:0;z-index:2;background:var(--surface)}
+.execution-monograph .mono-gantt-filler .mono-gantt-track{min-height:32px}
+@media(max-width:900px){.execution-monograph .mono-gantt{--mono-label:240px}}
+
+/* Budget Planner: separate fee bases, aligned totals and editable phase rows. */
+.execution-monograph .mono-fee-tabs{display:flex;gap:12px;border-bottom:1px solid var(--line);margin-top:10px}
+.dice-execution .mono-fee-tabs button{border:0;border-radius:0;border-bottom:3px solid transparent;padding:8px 2px;background:transparent;font-size:13px}
+.dice-execution .mono-fee-tabs button[aria-pressed=true]{color:var(--ink);background:transparent;border-bottom-color:var(--accent)}
+.execution-monograph .mono-fee-plan-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0;border-bottom:1px solid var(--line);margin:0 0 20px}
+.execution-monograph .mono-fee-plan-cards>div{border:0;border-right:1px solid var(--line);border-radius:0;padding:18px 14px;background:transparent}
+.execution-monograph .mono-fee-plan-cards>div:last-child{border-right:0}
+.execution-monograph .mono-fee-plan-cards>div strong{font-size:clamp(18px,2vw,27px);font-weight:500}
+.execution-monograph .mono-budget-planner{display:grid;grid-template-columns:minmax(165px,26%) minmax(0,1fr);gap:24px;margin:10px 0 22px}
+.execution-monograph .mono-budget-phase-index{display:flex;flex-direction:column;gap:4px}
+.execution-monograph .mono-budget-phase-index h3{margin:0 0 8px}
+.execution-monograph .mono-budget-phase-index button{text-align:left;min-height:32px}
+.execution-monograph .mono-budget-phase-index button:not(:first-of-type){border-color:transparent}
+.execution-monograph .mono-budget-phase-list{border:1px solid var(--line)}
+.execution-monograph .mono-budget-phase{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,auto) auto;gap:10px;align-items:center;padding:14px 12px;border-bottom:1px solid var(--line)}
+.execution-monograph .mono-budget-phase:last-child{border-bottom:0}
+.execution-monograph .mono-budget-phase-name{display:flex;align-items:center;gap:7px;font-size:13px}
+.execution-monograph .mono-budget-phase small{display:block;color:var(--muted);margin-top:5px;font-size:11px;line-height:1.4}
+.execution-monograph .mono-budget-amount{text-align:right;white-space:nowrap}
+.execution-monograph .mono-budget-amount strong{font-size:14px}
+.execution-monograph .mono-budget-phase>div:first-child button{border:0;color:var(--accent-ink,var(--accent));padding:5px 0;font-size:12px}
+@media(max-width:780px){.execution-monograph .mono-budget-planner{grid-template-columns:1fr;gap:8px}.execution-monograph .mono-budget-phase-index{flex-direction:row;flex-wrap:wrap}.execution-monograph .mono-budget-phase{grid-template-columns:minmax(0,1fr) auto}.execution-monograph .mono-budget-phase>button{grid-column:1/-1;justify-self:end}}
+.execution-monograph .mono-nav-group{font-size:10px;color:#c2cde0;text-transform:uppercase;font-weight:600;padding:18px 10px 6px;border-top:1px solid #ffffff16;margin-top:6px}
+.execution-monograph .mono-project-flow{display:flex;gap:0;align-items:stretch;border:1px solid var(--line);margin:10px 0;overflow:auto}
+.execution-monograph .mono-project-flow button{display:flex;align-items:center;gap:8px;flex:1;min-width:132px;min-height:42px;border:0;border-right:1px solid var(--line);border-radius:0;justify-content:flex-start;text-align:left;font-size:12px;white-space:nowrap}
+.execution-monograph .mono-project-flow button span{display:grid;place-items:center;border-radius:50%;background:var(--selected);color:var(--accent-ink,var(--accent));width:22px;height:22px;flex:none}
+.execution-monograph .mono-project-flow button:hover{background:var(--soft)}
+
+/* Performance: source-observed mode and series interaction, actual recorded data. */
+.mono-performance{min-width:0}
+.mono-performance-controls,.mono-performance-legend{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mono-performance-controls{justify-content:flex-end;padding:4px 0 12px;border-bottom:1px solid var(--line)}
+.dice-execution .mono-performance-controls button[aria-pressed=true]{color:var(--accent-ink,var(--accent));border-color:var(--accent);background:var(--selected)}
+.mono-performance-plot{padding:12px 0;min-height:120px;overflow:auto}
+.mono-performance-svg{display:block;width:100%;min-width:560px;height:auto;max-height:360px}
+.mono-performance-grid{stroke:var(--line);stroke-width:1}
+.mono-performance-axis{font-size:10px;fill:var(--muted)}
+.mono-performance-svg circle:focus{outline:none;stroke:var(--ink);stroke-width:2.5}
+.dice-execution .mono-performance-legend button{display:flex;align-items:center;gap:5px;border:0;padding:4px;font-size:11px}
+.dice-execution .mono-performance-legend button[aria-pressed=false]{opacity:.45;text-decoration:line-through}
+.mono-performance-key{width:20px;height:3px;background:var(--series-color);display:inline-block;border-radius:2px}
+.mono-performance-detail{min-height:18px;margin:5px 0;font-size:12px;color:var(--muted)}
+.mono-performance-numbers{overflow:auto;max-height:360px}
+.mono-performance-numbers h3{font-size:13px;margin:10px 0}
+
+/* Authorized staff and capacity facts; unknown values are not filled as zero. */
+.mono-utilization-graphic{display:grid;gap:9px;margin:10px 0 18px;max-height:380px;overflow:auto;border:1px solid var(--line);padding:12px}
+.mono-utilization-key{display:flex;gap:14px;justify-content:flex-end;font-size:11px}
+.mono-utilization-key span:before{content:'';display:inline-block;width:10px;height:10px;margin-right:5px;background:#587bc4}
+.mono-utilization-key span:nth-child(2):before{background:#18998c}
+.mono-utilization-row{display:grid;grid-template-columns:minmax(100px,24%) minmax(0,1fr);gap:12px;align-items:center}
+.mono-utilization-row>strong{font-size:12px;overflow-wrap:anywhere}
+.mono-utilization-bars{display:grid;gap:5px}
+.mono-utilization-lane{display:grid;grid-template-columns:minmax(0,1fr) 76px;gap:8px;align-items:center;font-size:11px}
+.mono-utilization-track,.mono-staff-meter{height:10px;background:var(--soft,var(--line));border-radius:3px;position:relative;display:block;overflow:hidden}
+.mono-utilization-reference{position:absolute;top:0;bottom:0;border-left:1px dashed var(--muted);z-index:2}
+.mono-utilization-fill,.mono-staff-meter>span{display:block;height:100%;background:#587bc4;border-radius:3px}
+.mono-utilization-lane[data-kind=approved] .mono-utilization-fill{background:#18998c}
+.mono-utilization-lane[data-known=false] .mono-utilization-track,.mono-staff-meter[data-known=false]{background:repeating-linear-gradient(135deg,transparent 0px,transparent 3px,var(--line) 3px,var(--line) 4px)}
+.mono-staff-meter{height:5px;margin-top:5px;width:100%}
+.rea-reservation-cell[data-excess=true] .mono-staff-meter>span{background:#c05a36}
+
+/* PRJ-G07: fee editor expands in its own phase card, no modal or duplicate ledger. */
+.execution-monograph .mono-budget-phase[data-editing=true]{background:var(--soft,var(--surface));align-items:start}
+.execution-monograph .mono-phase-inline-form{grid-column:1/-1;display:grid;gap:12px;border-top:1px solid var(--line);padding:14px 0 2px;min-width:0}
+.execution-monograph .mono-phase-inline-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.execution-monograph .mono-phase-inline-heading h3{font-size:14px;margin:0}
+.execution-monograph .mono-phase-inline-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.execution-monograph .mono-phase-inline-fields>label{display:flex;flex-direction:column;gap:5px;margin:0;min-width:0;font-size:12px}
+.execution-monograph .mono-phase-inline-fields>label>input,.execution-monograph .mono-phase-inline-fields>label>select{width:100%;min-width:0;box-sizing:border-box}
+.execution-monograph .mono-phase-fee-choice{min-width:0;margin:0;padding:0;border:0;display:flex;flex-wrap:wrap;gap:6px}
+.execution-monograph .mono-phase-fee-choice legend,.execution-monograph .mono-phase-percent-field>span{font-size:12px;margin-bottom:5px;color:var(--muted)}
+.execution-monograph .mono-phase-fee-choice label{display:flex;flex-direction:row;align-items:center;gap:6px;margin:0;padding:7px 9px;border:1px solid var(--line);border-radius:5px;cursor:pointer}
+.execution-monograph .mono-phase-fee-choice label:has(input:checked){border-color:var(--accent);background:var(--selected)}
+.execution-monograph .mono-phase-fee-choice input{width:auto;min-height:0;flex:none}
+.execution-monograph .mono-phase-percent-field{display:grid;align-content:start;gap:5px}
+.execution-monograph .mono-phase-percent{font-size:16px;font-weight:600;padding:7px 10px;background:var(--surface);border:1px solid var(--line);border-radius:4px}
+.execution-monograph .mono-phase-inline-footer{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.execution-monograph .mono-phase-inline-footer p{flex-basis:100%;margin:0;font-size:12px;color:var(--muted)}
+.execution-monograph .mono-phase-inline-footer p:empty{display:none}
+@media(max-width:800px){.execution-monograph .mono-phase-inline-fields{grid-template-columns:1fr}}
+
+/* Phase fee breakdown follows the source's expandable team area. */
+.mono-budget-phase .mono-team-toggle{border:0;text-decoration:underline;background:transparent;color:var(--accent);padding:4px 0;text-align:left}
+.mono-assigned-team{grid-column:1/-1;min-width:0;border-top:1px solid var(--line);padding:12px 0 4px}
+.mono-assigned-team[hidden]{display:none}
+.mono-team-toolbar{display:flex;gap:7px;align-items:center;flex-wrap:wrap;font-size:12px;margin:8px 0}
+.mono-team-form{display:grid;gap:10px;min-width:0}
+.mono-team-rows{display:grid;border:1px solid var(--line);border-radius:5px;overflow:auto}
+.mono-team-row{display:grid;grid-template-columns:minmax(130px,1.5fr) minmax(90px,1fr) 90px minmax(80px,1fr) minmax(100px,1fr) auto;gap:6px;align-items:center;padding:8px;border-bottom:1px solid var(--line);min-width:620px}
+.mono-team-row:last-child{border-bottom:0}
+.mono-team-row>div{display:grid;gap:4px}
+.mono-team-row input,.mono-team-row select{width:100%;min-width:0;box-sizing:border-box}
+.mono-team-total{font-weight:600;text-align:right;margin:0}
+
+/* Reviewed team budget reuse and operational plan comparison. */
+.mono-team-copy-dialog{width:min(780px,calc(100vw - 32px))}
+.mono-team-copy-dialog table{width:100%}
+.mono-staff-plan-label{display:grid;gap:4px;min-width:0}
+.mono-staff-plan-summary{display:grid;gap:2px;font-size:11px;color:var(--muted);line-height:1.35}
+.mono-staff-plan-summary strong{font-size:11px;color:var(--text)}
+.mono-staff-plan-summary[data-excess=true] strong{color:#b45309}
+.mono-staff-plan-summary .mono-staff-meter{margin-top:3px}
+
+/* PRJ-G10: card-list to scoped staffing detail, independent responsive layout. */
+.mono-staff-project-toolbar{justify-content:flex-start;gap:8px;flex-wrap:wrap}
+.mono-staff-project-toolbar input{min-width:0;max-width:100%;width:256px}
+.mono-staff-project-status{margin:0 0 0 auto;font-size:12px;color:var(--muted)}
+.mono-staff-project-scope{margin:8px 0 0}
+.mono-staff-project-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;align-items:start;padding:12px 0 24px}
+.dice-execution button.mono-staff-project-card{display:flex;position:relative;flex-direction:column;align-items:stretch;justify-content:center;gap:7px;text-align:left;padding:15px 39px 15px 16px;min-height:122px;border:1px solid var(--line);background:var(--surface,#fff);border-radius:5px;color:var(--text);overflow:hidden}
+.dice-execution button.mono-staff-project-card:hover,.dice-execution button.mono-staff-project-card:focus-visible{border-color:var(--accent);background:var(--selected);outline-offset:2px}
+.mono-staff-project-title{display:flex;align-items:center;gap:8px;min-width:0}
+.mono-staff-card-swatch{width:15px;height:15px;flex:0 0 15px;border-radius:2px;background:var(--muted)}
+.mono-staff-project-title strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.mono-staff-card-arrow{position:absolute;inset:0 0 0 auto;width:27px;display:grid;place-items:center;border-left:1px solid var(--line);color:var(--muted);font-size:20px;line-height:1}
+.mono-staff-card-status{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.mono-staff-card-count{font-size:13px;font-weight:600}
+.mono-staff-back{margin-bottom:10px}
+@media(max-width:1150px){.mono-staff-project-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:750px){.mono-staff-project-grid{grid-template-columns:minmax(0,1fr)}.mono-staff-project-status{width:100%;margin-left:0}}
+
+
+/* Daily actual-data capacity comparison, separate from utilization percentage. */
+.mono-daily-utilization{border:1px solid var(--line);border-radius:6px;padding:14px;margin:16px 0;min-width:0}
+.mono-daily-utilization h3{margin:0 0 10px}.mono-daily-utilization select{max-width:100%}
+.mono-daily-utilization-key{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0;font-size:12px}
+.mono-daily-utilization-key span:before{content:'';display:inline-block;width:10px;height:10px;background:var(--series);margin-right:5px}
+.mono-daily-utilization [data-kind=available]{--series:#8294aa}.mono-daily-utilization [data-kind=planned]{--series:#587bc4}.mono-daily-utilization [data-kind=actual]{--series:#16897a}
+.mono-daily-utilization-plot{display:grid;gap:9px}.mono-daily-utilization-day{display:grid;grid-template-columns:100px minmax(0,1fr);gap:8px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:8px;font-size:12px}
+.mono-daily-utilization-bars{display:grid;gap:3px}.mono-daily-utilization-lane{position:relative;min-height:18px;background:var(--soft,var(--line));border-radius:3px;overflow:hidden}
+.mono-daily-utilization-lane>span{position:absolute;inset:0 auto 0 0;background:var(--series);opacity:.75}.mono-daily-utilization-lane>small{position:relative;padding:0 5px;font-size:11px;color:var(--ink,var(--text))}
+.mono-daily-utilization-lane[data-known=false]{background:repeating-linear-gradient(135deg,transparent 0px,transparent 4px,var(--line) 4px,var(--line) 5px)}
+@media(max-width:750px){.mono-daily-utilization-day{grid-template-columns:minmax(0,1fr)}}
+/* Scoped utilization analytics: KPI band, month chart and exact monthly table. */
+.mono-util-period{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;padding:4px 0 13px;border-bottom:1px solid var(--line)}
+.mono-util-period label{display:grid;gap:5px;font-size:12px}.mono-util-period label input,.mono-util-period label select{min-width:120px;max-width:100%}
+.mono-util-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;padding:18px 0 14px;border-bottom:1px solid var(--line)}
+.mono-util-kpis>div{display:flex;flex-direction:column;gap:5px;min-width:0}.mono-util-kpis strong{font-size:23px;font-weight:650;overflow-wrap:anywhere}.mono-util-kpis small{color:var(--muted);font-size:11px}
+.mono-util-month-chart{margin:14px 0 18px;min-width:0;overflow-x:auto}.mono-util-month-chart svg{display:block;width:100%;min-width:480px;height:auto;max-height:360px;color:var(--muted)}.mono-util-month-chart svg g[tabindex]{cursor:pointer;outline:none}.mono-util-month-chart svg g:focus-visible .mono-util-hit{stroke:var(--accent);stroke-width:1.5}.mono-util-month-legend{display:flex;gap:14px;flex-wrap:wrap;padding:9px 0;font-size:12px}.mono-util-month-legend>span{display:inline-flex;gap:5px;align-items:center}.mono-util-month-legend i{width:10px;height:10px;display:inline-block}.mono-util-point-detail{font-size:12px;color:var(--muted);min-height:2em;overflow-wrap:anywhere}
+@media(max-width:1100px){.mono-util-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:720px){.mono-util-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mono-util-content .execution-table-wrap td:first-child .execution-cell{white-space:nowrap}
+/* Original-comparison follow-up: compact but readable project records. */
+.execution-monograph .mono-gantt-row .mono-project-label{min-height:48px;padding:5px 42px 5px 9px;gap:2px}
+.execution-monograph .mono-gantt-track{min-height:48px}
+.execution-monograph .mono-code-name strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.execution-monograph .mono-code-name .mono-project-code{max-width:64px}
+.execution-monograph .mono-fee-ring{width:30px;height:30px;right:7px}
+.execution-monograph .mono-project-label small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.execution-monograph .mono-gantt-head{height:58px}
+.execution-monograph .mono-gantt-axis .mono-month-band{height:24px;padding:5px 7px}
+.execution-monograph .mono-gantt-axis .mono-date-band{top:24px;height:34px;padding:9px 0}
+.dice-execution button.mono-staff-project-card{min-height:103px;padding:12px 34px 12px 13px;gap:5px}
+.dice-execution .mono-intake-dialog[data-step="1"]{width:min(500px,calc(100vw - 32px))}
+.dice-execution .mono-intake-dialog[data-step="2"]{width:min(620px,calc(100vw - 32px))}
+.mono-intake-dialog form>header{padding:15px 18px}
+.mono-intake-dialog form>header h2{font-size:17px}
+.mono-intake-body{padding:13px 18px}
+.dice-execution .mono-intake-body .mono-create-choice{padding:11px 12px;margin-bottom:7px}
+.mono-intake-footer{padding:10px 18px}
+.mono-staff-timeline{border:1px solid var(--line);margin:10px 0 18px;overflow-x:auto}
+.mono-staff-timeline-head,.mono-staff-timeline-row{display:grid;grid-template-columns:190px minmax(560px,1fr);min-width:750px;border-bottom:1px solid var(--line)}
+.mono-staff-timeline-head>strong,.mono-staff-timeline-name{padding:8px 10px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mono-staff-timeline-name.mono-staff-timeline-person{padding-left:25px;color:var(--muted);font-size:12px}
+.mono-staff-axis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));font-size:11px;color:var(--muted);text-align:center}
+.mono-staff-axis>span{padding:8px 0;border-left:1px solid var(--line)}
+.mono-staff-timeline-track{position:relative;min-height:34px;border-left:1px solid var(--line);background:repeating-linear-gradient(to right,transparent 0 calc(100% / 28 - 1px),var(--line) calc(100% / 28 - 1px) calc(100% / 28))}
+.mono-staff-weekline{position:absolute;top:0;bottom:0;border-left:1px solid var(--line);pointer-events:none}
+.mono-staff-forecast{position:absolute;top:9px;height:16px;background:color-mix(in srgb,var(--accent) 15%,var(--surface));border-radius:8px;pointer-events:none}
+.dice-execution button.mono-staff-day-block{position:absolute;top:8px;height:18px;padding:0;min-height:0;border-radius:3px;border:1px solid var(--surface);background:var(--accent);z-index:1}
+.dice-execution button.mono-staff-day-block:hover,.dice-execution button.mono-staff-day-block:focus-visible{outline:2px solid var(--text);outline-offset:1px}
+.mono-staff-no-record{position:absolute;left:8px;top:10px;font-size:10px;color:var(--muted);pointer-events:none}
+.mono-staff-timeline-legend{display:flex;gap:16px;padding:8px 10px;font-size:11px;color:var(--muted)}
+.mono-staff-timeline-legend span:before{content:'';display:inline-block;width:12px;height:8px;margin-right:5px;background:color-mix(in srgb,var(--accent) 15%,var(--surface));border-radius:2px}
+.mono-staff-timeline-legend span+span:before{background:var(--accent)}
+.mono-budget-phase .mono-phase-schedule-link{margin-left:10px}
+.mono-performance-filter{display:inline-flex!important;align-items:center;gap:6px;margin:0 0 0 auto!important;font-size:12px;white-space:normal}
+.dice-execution .mono-performance-filter input{width:16px;height:16px;min-height:0;accent-color:var(--accent);flex:none}
+.mono-intake-contract-preview{border:1px solid var(--line);border-radius:6px;margin:12px 0;padding:10px;display:grid;gap:8px}
+.mono-intake-contract-preview summary{cursor:pointer;font-weight:600}
+.mono-intake-contract-preview>p{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.mono-intake-contract-preview>label,.mono-intake-contract-preview>div>label{display:flex;gap:8px;align-items:center;margin:5px 0;font-size:12px}
+.mono-intake-contract-preview>label{align-items:stretch;flex-direction:column}
+.mono-intake-contract-preview textarea{min-height:64px;width:100%}
+.mono-intake-contract-preview>div>p{font-size:11px;overflow-wrap:anywhere}
+/* Overview: schedule-first structure, measured date range, explicit recorded counts. */
+.mono-detail-timeline{margin:8px 0 14px;border:1px solid var(--line);min-width:0;overflow-x:auto}
+.mono-detail-timeline-tools{display:flex;gap:5px;flex-wrap:wrap;align-items:center;padding:7px 9px;border-bottom:1px solid var(--line)}
+.mono-detail-timeline-tools select{max-width:150px}.mono-detail-timeline-tools [role=status]{font-size:11px;color:var(--muted);margin-left:auto}
+.mono-detail-timeline-canvas{min-width:600px}
+.mono-detail-axis,.mono-detail-timeline .execution-timeline-row{display:grid;grid-template-columns:190px minmax(0,1fr);gap:0}
+.mono-detail-axis{border-bottom:1px solid var(--line);background:var(--soft,var(--surface));font-size:11px}
+.mono-detail-axis>div:first-child{padding:8px 10px}
+.mono-detail-axis-track{position:relative;min-height:28px;overflow:hidden;border-left:1px solid var(--line)}
+.mono-detail-axis-track span{position:absolute;top:7px;padding-left:4px;white-space:nowrap}
+.mono-detail-timeline .execution-timeline-row>div:first-child,.mono-detail-milestones>strong{padding:8px 10px;min-width:0}
+.mono-detail-timeline .execution-timeline-row strong{display:block;font-size:12px;overflow-wrap:anywhere}
+.mono-detail-timeline .execution-timeline-row small{font-size:10px}
+.mono-detail-timeline .execution-timeline-track{position:relative;min-height:42px;border-left:1px solid var(--line);background:var(--surface);border-radius:0;overflow:hidden;align-self:stretch}
+.mono-detail-timeline .execution-timeline-track>small{position:absolute;left:8px;top:10px;color:var(--muted);z-index:1}
+.mono-detail-gridline,.mono-detail-today{position:absolute;top:0;bottom:0;border-left:1px solid var(--line);pointer-events:none}
+.mono-detail-today{border-left:2px solid var(--accent);z-index:2}
+.mono-detail-timeline .execution-timeline-bar{top:calc(50% - 8px);height:16px;border-radius:3px;position:absolute;min-width:2px;background:#7896c6;z-index:1}
+.mono-detail-timeline .execution-timeline-bar[data-state=active]{background:#347bc1}
+.mono-detail-timeline .execution-timeline-bar[data-state=complete]{background:#29866e}
+.mono-detail-timeline .execution-timeline-bar[data-state=on_hold]{background:#ad926a}
+.mono-detail-timeline .execution-timeline-bar:focus-visible,.mono-detail-milestone:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+.mono-detail-milestone{position:absolute;top:calc(50% - 9px);color:var(--accent-ink,var(--accent));transform:translateX(-50%);z-index:3}
+.mono-overview-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 5px}
+.mono-overview-summary>section{display:flex;flex-direction:column;align-items:flex-start;gap:6px;border:1px solid var(--line);border-radius:5px;padding:13px;min-width:0;margin:0}
+.mono-overview-summary h3{margin:0;font-size:13px}.mono-overview-summary strong{font-size:24px;font-weight:600}.mono-overview-summary small{color:var(--muted);font-size:11px}.mono-overview-summary p{font-size:12px;margin:0}
+.mono-overview-meter{display:flex;width:100%;height:9px;background:var(--line);border-radius:3px;overflow:hidden}
+.mono-overview-meter span[data-state=planned]{background:#7896c6}.mono-overview-meter span[data-state=active]{background:#347bc1}.mono-overview-meter span[data-state=complete]{background:#29866e}.mono-overview-meter span[data-state=on_hold]{background:#ad926a}
+@media(max-width:950px){.mono-overview-summary{grid-template-columns:minmax(0,1fr)}}
+.mono-budget-phase-index button[aria-current=true]{background:var(--selected);color:var(--accent-ink,var(--accent));font-weight:600}
+.mono-budget-phase:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mono-phase-index-row{display:grid;grid-template-columns:minmax(0,1fr) 26px 26px;gap:2px;align-items:center}
+.mono-phase-index-row>button:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mono-phase-index-row>button:not(:first-child){padding:3px 0;min-width:0}
+.mono-phase-index-row[data-drop-allowed=true],.mono-staff-timeline-track[data-drop-allowed=true]{outline:2px solid var(--accent);outline-offset:-2px}
+.mono-phase-index-row button[draggable=true],.mono-staff-day-block[draggable=true]{cursor:grab}
+.mono-phase-retire{color:var(--danger)}

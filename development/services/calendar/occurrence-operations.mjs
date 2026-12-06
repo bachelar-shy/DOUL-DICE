@@ -1,11 +1,11 @@
 import {withPgTransaction} from '../postgres-workspace.mjs';
 import {bad,denied,missing,conflict,fail,uuid,rev,date,choice,object} from './validation.mjs';
-import {expandRecurrence} from './recurrence-rules.mjs';
+import {occurrenceOn} from './recurrence-rules.mjs';
 const one=async(c,q,p=[])=>(await c.query(q,p)).rows[0]??null;
 export async function occurrenceOpsReady(c){return !!(await one(c,"SELECT to_regclass('dice_calendar.occurrence_attendance') IS NOT NULL AS ok")).ok}
 export async function resolveOccurrence(c,x,key){
  const k=date(key),s=await one(c,'SELECT * FROM dice_calendar.recurrence_series WHERE event_id=$1',[x.r.id]);if(!s||x.r.state!=='confirmed')throw missing();
- const o=expandRecurrence(s.anchor_time,s.rule,k).find(y=>y.occurrenceKey===k);if(!o)throw missing();
+ const o=occurrenceOn(s.anchor_time,s.rule,k);if(!o)throw missing();
  const e=await one(c,'SELECT * FROM dice_calendar.recurrence_exceptions WHERE event_id=$1 AND occurrence_key=$2',[x.r.id,k]);
  if(e?.state==='cancelled')throw missing();
  return {occurrenceKey:k,eventRevision:Number(x.r.revision),seriesRevision:Number(s.revision),exceptionRevision:Number(e?.revision??0),time:e?.state==='moved'?e.replacement_time:o.time}

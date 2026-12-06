@@ -18,6 +18,7 @@ import {checkExecutionConfiguration} from './project-execution-configuration-che
 import {checkExecutionOverview} from './project-execution-overview-check.mjs';
 import {checkExecutionV7} from './project-execution-v7-check.mjs';
 import {checkExecutionV8} from './project-execution-v8-check.mjs';
+import {checkProjectIntake} from './project-intake-check.mjs';
 import {checkMasterData} from './project-master-data-check.mjs';
 import {checkManagement} from './project-management-db-check.mjs';
 const run=promisify(execFile),{Pool}=createRequire(import.meta.url)('pg');
@@ -315,7 +316,8 @@ try{
  await rejects(overview.view.summary(manager,P,overview.date),403);await rejects(overview.view.weekly(manager,P,overview.start),403);
  await rejects(v7.peer.get(manager,P,v7.qa.doc,v7.qa.rid),403);await rejects(v7.finance.list(manager,P),403);
  await rejects(v8.reports.list(manager,P,v8.financial.contract),403);await rejects(v8.workforce.weekly(manager,P,v8.staff.start),403);await rejects(v8.meetings.listOwn(manager,P),403);
- console.log('K execution fixture: 49 grouped scenarios passed (synthetic PostgreSQL and browser only).');
+ await checkProjectIntake({pool,runtimePool,schema,registry,creator,member,outsider,admin});
+ console.log('K execution fixture: 50 grouped scenarios passed (synthetic PostgreSQL and browser only).');
 }finally{
  if(runtimePool)await runtimePool.end();
  if(pool)await pool.end();

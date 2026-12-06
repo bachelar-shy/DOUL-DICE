@@ -7,6 +7,9 @@ import {createProjectExecutionHost} from '../services/project-execution/host.mjs
 const rejects=(p,status)=>assert.rejects(p,{status});
 export async function checkMasterData({pool,runtimePool,schema,registry,creator,manager,member,admin,outsider,P,Q,phase,otherPhase}){
  await schema('project-master-data-v1');
+ const digests=async()=>{const result=[];for(const [schema,table] of [['dice_tasks','projects'],['dice_tasks','project_members'],['dice_project_execution','phases'],['dice_project_execution','management_versions'],['dice_project_execution','work_versions']]){const sql="SELECT count(*)::int AS n,md5(COALESCE(string_agg(to_jsonb(t)::text,'|' ORDER BY to_jsonb(t)::text),'')) AS digest FROM "+schema+'.'+table+' t';result.push((await pool.query(sql)).rows[0])}return result};
+ const prior=await digests();assert.ok(prior.some(r=>r.n>0));await schema('project-phase-team-plan-v1');assert.deepEqual(await digests(),prior);
+ console.log('PASS MIGRATION_TEAM_PLAN preserved populated canonical project, management and work records');
  const s=createMasterData(runtimePool),existing=createExecutionManagement(runtimePool);
  const off=createProjectExecutionHost(runtimePool,{financeMode:'internal_records',managementMode:'internal_review'});
  assert.equal(off.handleFirmMaster,null);assert.equal(off.capabilities.master_data,undefined);
@@ -72,6 +75,57 @@ export async function checkMasterData({pool,runtimePool,schema,registry,creator,
   await assert.rejects(runtimePool.query("INSERT INTO dice_project_execution.management_versions(project_id,kind,record_id,revision,payload,actor_id,operation_id,request_hash) VALUES($1,'budget',$2,4,$3,$4,$5,$6)",[P,phase,JSON.stringify(invalid),manager,op(),'b'.repeat(64)]),{code:'23514'});
  }
  console.log('PASS MASTER03 existing phase budgets, declared split, atomic phase metadata+budget, same-project/cycle/type/basis/cap constraints');
+ const tp=await s.teamPlan(manager,P,phase,'2026-12-06'),candidate=tp.candidates.find(x=>x.person_id===member);
+ assert.equal(candidate.eligible,true);assert.equal(candidate.billing_minor,'600000');assert.equal(tp.budget_revision,3);
+ await rejects(s.teamPlan(outsider,P,phase,'2026-12-06'),403);await rejects(s.teamPlan(member,P,phase,'2026-12-06'),403);
+ const teamItem={person_id:member,mode:'basis_points',amount:2000,expected_rate_minor:candidate.billing_minor,expected_rate_effective_from:candidate.rate_effective_from,expected_assignment_effective_from:candidate.assignment_effective_from,expected_role_id:candidate.role_id};
+ const team={expected_revision:0,expected_budget_revision:3,rate_as_of:'2026-12-06',items:[teamItem],reason},teamKey=op();
+ await rejects(s.saveTeamPlan(member,P,phase,team,op()),403);
+ await rejects(s.saveTeamPlan(manager,P,phase,{...team,expected_budget_revision:2},op()),409);
+ await rejects(s.saveTeamPlan(manager,P,phase,{...team,items:[{...teamItem,expected_rate_minor:'1'}]},op()),409);
+ await rejects(s.saveTeamPlan(manager,P,phase,{...team,items:[{...teamItem,mode:'minutes',amount:30001}]},op()),422);
+ await rejects(s.saveTeamPlan(manager,P,phase,{...team,items:[teamItem,teamItem]},op()),400);
+ const savedTeam=await s.saveTeamPlan(manager,P,phase,team,teamKey);assert.deepEqual(await s.saveTeamPlan(manager,P,phase,team,teamKey),savedTeam);
+ assert.equal(savedTeam.items[0].budget_minor,'60000000');assert.equal(savedTeam.items[0].planned_minutes,6000);
+ assert.equal((await s.teamPlan(manager,P,phase,'2027-01-02')).plan.items[0].billing_minor,'600000');
+ assert.equal((await s.teamPlan(manager,P,phase,'2027-01-02')).candidates.find(x=>x.person_id===member).billing_minor,'800000');
+ assert.equal((await s.teamPlan(manager,P,phase,'2027-01-02')).plan.rate_as_of,'2026-12-06');
+ await assert.rejects(runtimePool.query('DELETE FROM dice_project_execution.phase_team_plan_versions'),{code:'42501'});
+ const nextTeam=await s.saveTeamPlan(manager,P,phase,{...team,expected_revision:1,items:[{...teamItem,mode:'minutes',amount:120}]},op());assert.equal(nextTeam.items[0].budget_minor,'1200000');
+ assert.equal((await s.feePlan(manager,P)).totals.allocated_minor,'500000000');
+ console.log('PASS MASTER_TEAM_PLAN scoped eligible rates, hours/percent conversion, over-allocation, replay, immutable snapshots and no change to canonical fee');
+ const copyPreview=await s.previewTeamCopy(manager,P,second,phase,'2026-12-06','basis_points');
+ assert.equal(copyPreview.source_revision,2);assert.equal(copyPreview.target_revision,0);assert.equal(copyPreview.items[0].amount,40);
+ assert.equal(copyPreview.items[0].budget_minor,'800000');assert.equal(copyPreview.items[0].planned_minutes,80);
+ assert.equal((await s.teamPlan(manager,P,second,'2026-12-06')).plan,null);
+ await rejects(s.previewTeamCopy(member,P,second,phase,'2026-12-06','minutes'),403);
+ await rejects(s.previewTeamCopy(manager,P,phase,phase,'2026-12-06','minutes'),400);
+ await rejects(s.previewTeamCopy(manager,P,otherPhase,phase,'2026-12-06','minutes'),404);
+ const copyInput={source_phase_id:phase,rate_as_of:'2026-12-06',mode:'basis_points',preview_hash:copyPreview.preview_hash,confirm_replace:false,reason},copyKey=op();
+ await rejects(s.copyTeamPlan(manager,P,second,{...copyInput,preview_hash:'a'.repeat(64)},op()),409);
+ await rejects(s.copyTeamPlan(member,P,second,copyInput,op()),403);
+ const cp=await s.copyTeamPlan(manager,P,second,copyInput,copyKey);
+ assert.equal(cp.copied_from_phase_id,phase);assert.equal(Number(cp.copied_from_revision),2);assert.equal(cp.copy_basis,'basis_points');assert.equal(cp.items[0].budget_minor,'800000');
+ assert.deepEqual(await s.copyTeamPlan(manager,P,second,copyInput,copyKey),cp);
+ await rejects(s.copyTeamPlan(manager,P,second,copyInput,op()),409);
+ const keepHours=await s.previewTeamCopy(manager,P,second,phase,'2027-01-02','minutes');
+ assert.equal(keepHours.target_revision,1);assert.equal(keepHours.items[0].planned_minutes,120);assert.equal(keepHours.items[0].budget_minor,'1600000');
+ const replace={...copyInput,mode:'minutes',rate_as_of:'2027-01-02',preview_hash:keepHours.preview_hash};
+ await rejects(s.copyTeamPlan(manager,P,second,replace,op()),409);
+ const replaced=await s.copyTeamPlan(manager,P,second,{...replace,confirm_replace:true},op());assert.equal(replaced.revision,2);
+ const operational=await s.staffingPlan(manager,P);
+ const planRow=operational.items.find(r=>r.phase_id===second);
+ assert.equal(planRow.people.find(r=>r.person_id===member).planned_minutes,120);
+ assert.equal(planRow.people.find(r=>r.person_id===member).scheduled_minutes,0);
+ assert.deepEqual(Object.keys(planRow.people[0]).sort(),['person_id','planned_minutes','scheduled_minutes']);
+ assert.ok(!JSON.stringify(operational).includes('billing_minor'));
+ await rejects(s.staffingPlan(member,P),403);await rejects(s.staffingPlan(outsider,P),403);
+ assert.equal((await s.feePlan(manager,P)).totals.allocated_minor,'500000000');
+ const performance=await existing.performance(manager,P);assert.equal(performance.hours_scenario.planned_phases,2);assert.equal(performance.project_charge_class,'unknown');await rejects(existing.performance(member,P),403);
+ console.log('PASS PERFORMANCE_TEAM_PLAN_DB actual saved team coverage and finance authorization');
+ console.log('PASS MASTER_TEAM_COPY reviewed source and destination, current rate, preview purity, stale hash, replacement consent, replay, scope and finance-redacted staffing');
+
+
  // Two concurrent writers must not overallocate the same project. Both records roll back if a guard rejects.
  const phase3=view.phases.find(r=>r.id!==phase&&r.id!==second);
  if(phase3){const revised={expected_revision:1,value:{...plan.value,services_minor:'500000010'}};await s.saveFeePlan(manager,P,revised,op());const b={...phase2.value,linked_phase_id:null,budget_minor:'10'};

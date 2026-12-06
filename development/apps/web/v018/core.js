@@ -585,7 +585,7 @@ async function activateSession(accessToken,authenticatedUser=null){
   if(target)choose(target);else{$('roomname').textContent=t('Create a chat to start');setStatus('Connected');$('app').classList.add('rooms-open');$('send').disabled=true;}
   startUpdates();startActivity();if(!dedicatedChatId){
    const requested=initialSessionQuery.get('dice_project'),start=initialSessionQuery.get('project_start');
-   if(window.dicePhase2Capabilities?.projects===true&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requested??'')){window.diceInitialProject={id:requested.toLowerCase(),start:start==='template'?'template':'manual'};initialSessionQuery.delete('dice_project');initialSessionQuery.delete('project_start');showNavigation('projects')}
+   if(window.dicePhase2Capabilities?.projects===true&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requested??'')){window.diceInitialProject={id:requested.toLowerCase(),start:start==='template'?'template':start==='contract_review'&&window.dicePhase2Capabilities?.projectIntake?'contract_review':'manual'};initialSessionQuery.delete('dice_project');initialSessionQuery.delete('project_start');showNavigation('projects')}
    else followInitialLink()
   }
 }
@@ -603,7 +603,7 @@ $('pilot-login').onsubmit=e=>{e.preventDefault();login($('login-user').value,$('
 const appInfo=api('/api/info').then(info=>{autoRetryEnabled=['0.0.23','0.0.24','0.0.25'].includes(info.version);loginMode=info.mode;workflowSyncEnabled=!!info.chat_list_sync;extendedProfiles=!!info.profile_directory;$('my-profile-open').classList.toggle('hidden',!extendedProfiles);$('fixture-note').classList.toggle('hidden',loginMode!=='fixture');$('fixture-login').classList.toggle('hidden',loginMode!=='fixture');$('pilot-login').classList.toggle('hidden',!info.password_login);return info}).catch(e=>{$('loginerr').textContent=t(e.message)});
 async function restoreWebSession(){
  const info=await appInfo;
- if(nativeSearchMode){finishWebStartup();return}
+ if(nativeSearchMode||dedicatedMailWindow||dedicatedCalendarWindow){finishWebStartup();return}
  if(initialSessionQuery.get('oidc_preview')==='1'&&info?.oidc_preview)return;
  if(info?.doul_sso){
   $('oidc-preview-login').classList.remove('hidden');$('oidc-preview-login').onclick=()=>location.assign('/auth/doul/start');

@@ -105,3 +105,29 @@ dialog.detail-drawer[open]{display:block}#employee-detail.detail-drawer{width:mi
 #edit-fields .mono-intake-option span{display:grid;gap:4px}
 #edit-fields .mono-intake-option small{font-size:12px;color:#667085}
 #edit-fields .mono-intake-option:has(input:checked){border-color:var(--accent);background:#f0f5ff}
+
+/* ADM-G02/G03: compact controls, independently expandable hierarchy,
+   visible selection and counters without extra header bands. */
+.employee-header{align-items:center;margin:2px 0 8px;gap:10px}
+.employee-header h2{margin:0 0 2px}
+.employee-header p{font-size:12px}
+.employee-tools{margin-bottom:6px;gap:6px}
+.employee-meta{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px 12px;margin:0 0 8px}
+.employee-meta .employee-overview{margin:0;gap:4px}
+.employee-meta .employee-metric{padding:4px 7px;border-radius:4px;min-height:28px}
+.employee-meta .employee-metric strong{font-size:13px}
+.employee-meta .employee-count{margin:0;font-size:12px}
+.employee-meta .batch-selection{margin:0}
+.employee-meta .batch-selection button{padding:4px 8px}
+.employee-department-row{display:flex;align-items:center;min-width:0;gap:1px}
+.employee-department-row[hidden]{display:none}
+.employee-department-row>.employee-department-button{flex:1;min-width:0;min-height:31px;padding:5px 6px}
+.employee-tree-toggle,.employee-tree-spacer{width:20px;height:26px;flex:none}
+.employee-tree-toggle{padding:0;border:0;background:transparent;font-size:16px;color:#65768c}
+.employee-table tbody td{padding-top:3px;padding-bottom:3px}
+.employee-table .employee-avatar{width:30px;height:30px;font-size:12px;flex:none}
+.employee-table .row-actions{gap:3px}
+.employee-table .row-actions button{padding:3px 5px;font-size:11px}
+@media(max-width:900px){.employee-meta{justify-content:flex-start}.employee-meta .employee-updated{white-space:normal}}
+/* Keep the source's approximately 45px desktop employee pitch without clipping wrapped identities. */
+@media(min-width:1400px){.employee-table tbody tr{height:45px}.employee-table tbody td{padding-top:2px;padding-bottom:2px}.employee-table .employee-avatar{width:28px;height:28px}.employee-table .employee-identity{gap:5px}.employee-table .row-actions button{line-height:1.2}}

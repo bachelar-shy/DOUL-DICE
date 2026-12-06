@@ -23,6 +23,7 @@ try{
  const toolbar=m.locator('.msg-actions');await toolbar.waitFor();
  await b.waitForFunction(()=>Number(getComputedStyle(document.querySelector('.message .msg-actions')).opacity)>.95);
  assert.deepEqual(await toolbar.locator('button').evaluateAll(el=>el.map(b=>b.dataset.icon)),['like','reply','forward','thread','more']);
+ await toolbar.locator('button').nth(1).focus();await b.keyboard.press('ArrowRight');assert.equal(await toolbar.locator('button').nth(2).evaluate(e=>e===document.activeElement),true);await b.keyboard.press('Home');assert.equal(await toolbar.locator('button').first().evaluate(e=>e===document.activeElement),true);await b.keyboard.press('End');assert.equal(await toolbar.locator('button').last().evaluate(e=>e===document.activeElement),true);await m.locator('.bubble').hover();
  const pos=await m.locator('.message-surface').evaluate(e=>{const b=e.getBoundingClientRect(),t=e.querySelector('.msg-actions').getBoundingClientRect();return {horizontal:t.left-b.right,vertical:t.top-b.top}});
  assert.ok(pos.horizontal>=0&&pos.horizontal<8&&Math.abs(pos.vertical)<3,JSON.stringify(pos));
  const output=process.env.DICE_UI_EVIDENCE;

@@ -25,3 +25,58 @@
 .dc-editor-day>strong small{display:block;font-size:10px;font-weight:400;opacity:.75}.dc-editor-day[data-attendee-id] .dc-availability-track[data-coverage=unknown]{background:repeating-linear-gradient(135deg,transparent,transparent 6px,var(--hover,#eee) 6px,var(--hover,#eee) 12px);font-size:11px}
 .dc-scheduler-pick{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px;border-bottom:1px solid var(--line,#ddd)}.dc-scheduler-pick>p{flex-basis:100%;font-size:12px;color:var(--muted,#666);margin:2px 0}.dc-scheduler-people,.dc-scheduler-pick .dc-attendee-results{display:flex;gap:5px;flex-wrap:wrap}.dc-availability-row>strong small{display:block;font-size:11px;font-weight:400;opacity:.75}
 .dc-booking-offer-form{border-top:1px solid var(--line,#ddd);padding:10px 0;display:grid;gap:5px}.dc-booking-offer-form>div{display:flex;flex-wrap:wrap;gap:8px}.dc-booking-offer-form p{margin:4px 0;font-size:12px}
+
+/* CAL-G04/G06: retain readable cards in the narrow desktop week, with
+   horizontal scrolling instead of illegible event text. The sticky clock
+   remains visible; dense overlap uses the existing authorized event list. */
+.dc-reference-shell .dc-grid[data-mode=week]{grid-template-columns:57px repeat(7,minmax(112px,1fr))}
+.dc-reference-shell .dc-grid[data-mode=week] .dc-day{min-width:0}
+.dc-reference-shell .dc-timed{border-radius:4px;border-left-width:3px;text-align:left;padding:3px 5px;line-height:1.25;overflow:hidden;overflow-wrap:anywhere}
+.dc-reference-shell .dc-timed.dc-overflow-events{font-weight:600}
+.dc-reference-shell .dc-drag-preview{position:absolute;left:1px;right:1px;z-index:3;pointer-events:none;border-radius:4px;border:1px dashed var(--accent);border-left:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 20%,var(--surface));padding:3px 5px;font-size:11px;color:var(--ink);overflow:hidden;box-sizing:border-box}
+.dc-reference-shell .dc-drag-preview[hidden]{display:none}
+
+/* CAL-G07: repeat rule is part of initial create, under the time fields. */
+.dc-initial-repeat{padding:4px 0 9px;border-bottom:1px solid var(--line)}
+.dc-repeat-options{display:grid;gap:8px;margin:8px 0 0;padding:10px;border:1px solid var(--line);border-radius:5px;background:var(--soft,var(--surface))}
+.dc-repeat-options[hidden]{display:none}
+.dc-repeat-note{margin:0;font-size:11px;color:var(--muted);line-height:1.4}
+
+/* The edge target is a separate keyboard-accessible control, never nested
+   inside the event button. A resize preview has no persistence side effect. */
+.dc-reference-shell .dc-time-track>.dc-resize-handle{position:absolute;z-index:4;height:9px;min-height:0;padding:0;border:0;border-radius:0;background:transparent;transform:translateY(-6px);cursor:ns-resize;touch-action:none}
+.dc-reference-shell .dc-resize-handle:after{content:'';display:block;width:min(28px,55%);height:2px;border-radius:2px;background:var(--muted);opacity:0;margin:auto}
+.dc-reference-shell .dc-resize-handle:hover:after,.dc-reference-shell .dc-resize-handle:focus-visible:after,.dc-reference-shell .dc-resize-handle[data-dragging=true]:after{opacity:1}
+.dc-reference-shell .dc-resize-handle:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.dc-reference-shell .dc-resize-preview{position:absolute;z-index:3;pointer-events:none;border:1px dashed var(--accent);background:color-mix(in srgb,var(--accent) 20%,var(--surface));color:var(--ink);font-size:11px;box-sizing:border-box;padding:4px;overflow:hidden;border-radius:4px}
+.dc-reference-shell .dc-resize-preview[hidden]{display:none}
+.dc-reference-shell .dc-timed[data-resizing=true]{opacity:.35}
+
+
+/* Availability is an independently collapsible pane; no event data changes. */
+.dc-event-editor .dc-availability-toggle{justify-self:end;min-height:30px;font-size:12px}
+.dc-event-editor[data-availability=hidden][open]{grid-template-columns:minmax(0,1fr)}
+.dc-event-editor>.dc-editor-availability[hidden]{display:none!important}
+.dc-event-editor .dc-dialog-actions{flex-wrap:wrap;position:sticky;bottom:0;background:var(--surface,#fff);z-index:2;border-top:1px solid var(--line);padding-top:8px}
+.dc-overflow-events .dc-overflow-time{display:block;font-size:10px;font-weight:500;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Monthly view keeps dense authorized records in an explicit date-detail list. */
+.dc-reference-shell .dc-grid[data-mode=month]{align-items:stretch;grid-auto-rows:minmax(100px,auto)}
+.dc-reference-shell .dc-grid[data-mode=month] .dc-day{min-width:0;overflow:hidden;min-height:100px}
+.dc-reference-shell .dc-grid[data-mode=month] .dc-day>:is(.dc-event,.dc-task-milestone){display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0;padding:1px 4px;line-height:15px;font-size:11px}
+.dc-reference-shell .dc-month-more{display:block;font-size:11px;border:0;background:none;color:var(--accent-ink,var(--accent));padding:1px 4px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.dc-month-detail form>.dc-event,.dc-month-detail form>.dc-task-milestone{width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere}
+/* Retain the three source-sized mode controls where the toolbar has room. */
+@media(min-width:1000px){.dc-reference-shell .dc-modes{gap:20px}.dc-reference-shell .dc-modes button{min-width:56px;width:56px;height:23px;padding:0 4px;white-space:nowrap}}
+.dc-event-editor .dc-editor-titlebar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0 0 9px;border-bottom:1px solid var(--line)}
+.dc-event-editor .dc-editor-titlebar h3{margin:0;flex:1}
+.dc-event-editor .dc-editor-expand{font-size:12px;white-space:nowrap}
+.dc-event-editor[data-expanded=true][open]{box-sizing:border-box;width:calc(100vw - 32px);max-width:none;height:calc(100dvh - 32px);max-height:none}
+.dc-event-editor[data-expanded=true]>form,.dc-event-editor[data-expanded=true]>.dc-editor-availability{max-height:calc(100dvh - 84px)}
+@media(max-width:760px){.dc-event-editor[data-expanded=true][open]{width:100vw;height:100dvh;margin:0;border-radius:0}.dc-event-editor[data-expanded=true]>form,.dc-event-editor[data-expanded=true]>.dc-editor-availability{max-height:none}}
+body[data-dedicated-calendar-window=true]{display:block;margin:0;background:var(--surface);height:100dvh;overflow:hidden}
+#calendar-dedicated-editor{width:100%;height:100dvh;margin:0;box-sizing:border-box}
+.dc-editor-only>.dc-header,.dc-editor-only>.dc-layout,.dc-editor-only>.dc-secondary{display:none!important}
+.dc-editor-only .dc-event-editor[open]{box-sizing:border-box;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;border-radius:0}
+.dc-editor-only .dc-editor-expand{display:none}
+.dc-reference-shell .dc-header>.dc-new-window{font-size:12px;white-space:nowrap}
+@media(max-width:1000px){.dc-reference-shell .dc-header>.dc-new-window{max-width:110px;overflow:hidden;text-overflow:ellipsis}}

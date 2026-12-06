@@ -3,7 +3,7 @@ import {withPgTransaction} from '../postgres-workspace.mjs';
 import {accessV3,uuid,ver,hex,reason,exact,digest,invalidate,bad,missing,conflict,fail,actorId} from './v3-common.mjs';
 const normalize=r=>({...r,revision:ver(Number(r.revision))});
 async function snapshot(c,project){
- const phases=(await c.query("SELECT id,name,state,forecast_start::text AS forecast_start,forecast_finish::text AS forecast_finish,revision FROM dice_project_execution.phases WHERE project_id=$1 ORDER BY id LIMIT 201",[project])).rows;
+ const phases=(await c.query("SELECT id,name,state,forecast_start::text AS forecast_start,forecast_finish::text AS forecast_finish,revision FROM dice_project_execution.phases WHERE project_id=$1 AND state<>'retired' ORDER BY id LIMIT 201",[project])).rows;
  const nodes=(await c.query("SELECT n.id,n.phase_id,n.kind,n.parent_id,n.name,n.state,n.forecast_start::text AS forecast_start,n.forecast_finish::text AS forecast_finish,n.revision,ARRAY(SELECT d.predecessor_id::text FROM dice_project_execution.plan_dependencies d WHERE d.project_id=n.project_id AND d.node_id=n.id ORDER BY d.predecessor_id) AS predecessor_ids FROM dice_project_execution.plan_nodes n WHERE n.project_id=$1 ORDER BY n.id LIMIT 2001",[project])).rows;
  if(phases.length>200||nodes.length>2000)throw fail(422,'Plan exceeds initial snapshot bounds');
  const result={format:1,project_id:project,phases:phases.map(normalize),nodes:nodes.map(normalize)};

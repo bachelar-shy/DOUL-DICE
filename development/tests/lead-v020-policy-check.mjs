@@ -19,7 +19,38 @@ export async function checkV020Policy({base,pool,project,actor,member,other,toke
  const day={work_date:'2026-12-06',expected_revision:0,capacity_minutes:480,leave_minutes:120};await call(tokenA,'workforce',200,day);await call(tokenB,'workforce',400,{...day,leave_minutes:481});
  await pool.query('INSERT INTO dice_project_execution.workforce_grants(planner_id,person_id,granted_by) VALUES($1,$2,$2)',[member,actor]);const shared=await call(tokenB,'workforce?startDate=2026-12-06&scope=granted');const otherDay=shared.items.find(x=>x.person_id===actor).days[0];assert.equal(otherDay.available_minutes,360);assert.equal(Object.hasOwn(otherDay,'own_allocations'),false);assert.equal(shared.leave_status,'declared_not_hr_approved');
  await pool.query('DELETE FROM dice_project_execution.workforce_grants WHERE planner_id=$1 AND person_id=$2',[member,actor]);await call(tokenB,'workforce?startDate=2026-12-06&scope=granted',403);
+ // Positive and unknown utilization inputs through actual service routes.
+ // Dedicated fixture periods, not fabricated capacity in production.
+ const phase=(await call(tokenA,'phases')).items.find(x=>x.name==='Lead integrated phase');
+ assert.ok(phase);
+ await call(tokenA,'intake',200,{expected_revision:0,color:'#2563EB',start_date:'2026-11-01',billable:true,reason:'Synthetic charge classification'},'PATCH');
+ const work=async(date,kind,minutes)=>{
+  const payload={phase_id:phase.id,person_id:member,work_date:date,kind,minutes,note:'Synthetic utilization record',reason:'Fixture'};
+  const row=await call(kind==='allocation'?tokenA:tokenB,'work-records',200,payload);
+  if(kind==='actual'){
+   const change={expected_revision:row.revision,minutes,note:payload.note,state:'submitted',reason:'Fixture submit'};
+   const submitted=await call(tokenB,'work-records/'+row.id,200,change,'PATCH');
+   await call(tokenA,'work-records/'+row.id,200,{...change,expected_revision:submitted.revision,state:'approved',reason:'Fixture approve'},'PATCH')
+  }
+ };
+ await call(tokenB,'workforce',200,{work_date:'2026-12-06',expected_revision:0,capacity_minutes:480,leave_minutes:60});
+ await work('2026-12-06','allocation',540);await work('2026-12-06','actual',180);
+ const dayResult=(await call(tokenB,'workforce?startDate=2026-12-06')).items[0].days[0];
+ assert.equal(dayResult.available_minutes,420);assert.equal(dayResult.planned_minutes,540);assert.equal(dayResult.approved_minutes,180);assert.equal(dayResult.excess_minutes,120);
+ for(let i=1;i<=30;i++)await call(tokenB,'workforce',200,{work_date:'2026-11-'+String(i).padStart(2,'0'),expected_revision:0,capacity_minutes:60,leave_minutes:0});
+ await work('2026-11-15','actual',900);
+ const utilization=await call(tokenB,'utilization?startMonth=2026-11&months=2');assert.equal(utilization.scope,'own_active_accessible_projects');
+ assert.deepEqual(utilization.rows.map(r=>[r.approved_minutes,r.billable_minutes,r.available_minutes,r.coverage_days,r.approved_utilization_percent]),[[900,900,1800,30,50],[180,180,null,1,null]]);
+ assert.equal(utilization.totals.approved_minutes,1080);assert.equal(utilization.totals.available_minutes,null);
+ assert.equal((await call(tokenA,'utilization?startMonth=2026-11&months=2')).totals.approved_minutes,0);
+ await call(tokenD,'utilization?startMonth=2026-11&months=2',403);await call(tokenB,'utilization?startMonth=2026-11&months=13',400);await call(tokenB,'utilization?startMonth=2026-11&months=2&person_id='+encodeURIComponent(actor),400);
+ await call(tokenB,'utilization?startMonth=2026-11&months=2&scope=granted',403);
+ await pool.query('INSERT INTO dice_project_execution.workforce_grants(planner_id,person_id,granted_by) VALUES($1,$2,$2)',[member,actor]);
+ const aggregate=await call(tokenB,'utilization?startMonth=2026-11&months=2&scope=granted');assert.equal(aggregate.scope,'granted_active_project_aggregate');assert.equal(aggregate.authorized_people,2);assert.equal(aggregate.rows[0].calendar_days,60);assert.equal(aggregate.rows[0].coverage_days,30);assert.equal(aggregate.totals.approved_minutes,1080);assert.equal(aggregate.totals.available_minutes,null);assert.ok(!JSON.stringify(aggregate).includes(actor));assert.ok(!JSON.stringify(aggregate).includes(member));
+ await pool.query('DELETE FROM dice_project_execution.workforce_grants WHERE planner_id=$1 AND person_id=$2',[member,actor]);await call(tokenB,'utilization?startMonth=2026-11&months=2&scope=granted',403);
+ console.log('PASS UTILIZATION_GRANTED_DB explicit roster, person-day coverage, aggregate-only privacy, and grant revocation');
+ console.log('PASS UTILIZATION_DB approved records, full and incomplete capacity, positive daily overbooking, exact monthly totals and scope');
  // Leave the synthetic finance reader grant for the actual browser check; revoke it there.
  console.log('PASS V020_POLICY authenticated finance incoming/outgoing reported ledgers, partial settlement, idempotency, role denial, workforce declaration, planner scope and revocation');
- return {inContract:inContract.id,async revokeReader(){await pool.query('DELETE FROM dice_project_execution.finance_grants WHERE project_id=$1 AND user_id=$2',[project,member]);await call(tokenB,'contract-drafts',403)}};
+ return {inContract:inContract.id,async grantWorkforce(){await pool.query('INSERT INTO dice_project_execution.workforce_grants(planner_id,person_id,granted_by) VALUES($1,$2,$2)',[member,actor])},async revokeWorkforce(){await pool.query('DELETE FROM dice_project_execution.workforce_grants WHERE planner_id=$1 AND person_id=$2',[member,actor])},async revokeReader(){await pool.query('DELETE FROM dice_project_execution.finance_grants WHERE project_id=$1 AND user_id=$2',[project,member]);await call(tokenB,'contract-drafts',403)}};
 }

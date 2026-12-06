@@ -16,18 +16,22 @@ import {createExecutionFinanceDrafts,executionFinanceDraftRoute} from './finance
 import {createExecutionCorrespondence,executionCorrespondenceRoute} from './correspondence.mjs';
 import {createExecutionFinanceReports,executionFinanceReportRoute} from './finance-reports.mjs';
 import {createExecutionWorkforce,executionWorkforceRoute} from './workforce.mjs';
+import {createUtilizationReport,utilizationRoute} from './utilization.mjs';
 import {executionMeetingLinkRoute} from './meeting-links.mjs';
 import {createExecutionSetup,executionSetupRoute} from './setup.mjs';
 import {createExecutionManagement,executionManagementRoute} from './management.mjs';
+import {createProjectIntake,projectIntakeRoute} from './intake.mjs';
 import {createMasterData,projectMasterRoute} from './master-data.mjs';
 import {actorId,missing,uuid,bad} from './v3-common.mjs';
-export function createExecutionRoutes(pool,{enableFinanceDrafts=false,mailEvidence=null,enableWorkforce=false,meetingLinks=null,enableManagement=false,enableMaster=false}={}){
+export function createExecutionRoutes(pool,{enableFinanceDrafts=false,mailEvidence=null,enableWorkforce=false,meetingLinks=null,enableManagement=false,enableMaster=false,enableIntake=false}={}){
  const routes=[
+  ...(enableIntake===true?[[/^intake$/,projectIntakeRoute,createProjectIntake(pool)]]:[]),
   ...(enableMaster===true?[[/^master-data\//,projectMasterRoute,createMasterData(pool)]]:[]),
   ...(enableManagement===true?[[/^management\//,executionManagementRoute,createExecutionManagement(pool)]]:[]),
   [/^setup$/,executionSetupRoute,createExecutionSetup(pool)],
   ...(enableFinanceDrafts===true?[[/^contract-drafts\/[^/]+\/reports$/,executionFinanceReportRoute,createExecutionFinanceReports(pool)]]:[]),
   ...(enableWorkforce===true?[[/^workforce$/,executionWorkforceRoute,createExecutionWorkforce(pool)]]:[]),
+  ...(enableWorkforce===true&&enableIntake===true&&enableManagement===true?[[/^utilization$/,utilizationRoute,createUtilizationReport(pool)]]:[]),
   ...(meetingLinks?[[/^meeting-links(?:\/|$)/,executionMeetingLinkRoute,meetingLinks]]:[]),
   ...(mailEvidence?[[/^review-packets\/[^/]+\/correspondence$/,executionCorrespondenceRoute,createExecutionCorrespondence(pool,mailEvidence)]]:[]),
   [/^deliverables\/[^/]+\/revisions\/[^/]+\/peer-review$/,executionPeerReviewRoute,createExecutionPeerReview(pool)],

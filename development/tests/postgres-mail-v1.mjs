@@ -669,8 +669,11 @@ try{
   const editor=page.locator('.dm-native-compose[open]');await editor.getByLabel('To',{exact:true}).fill('review@example.test');
   await editor.getByLabel('Subject',{exact:true}).fill('Browser formatted fixture');
   const body=editor.getByLabel('Message',{exact:true});await body.fill('Test bold <img src=x onerror=alert(1)>');
+  const normal=(await editor.boundingBox()).width;await editor.getByRole('button',{name:'Expand editor',exact:true}).click();assert.ok((await editor.boundingBox()).width>normal);assert.equal(await body.inputValue(),'Test bold <img src=x onerror=alert(1)>');assert.equal(await editor.getByLabel('Subject',{exact:true}).inputValue(),'Browser formatted fixture');
+  if(process.env.DICE_WORKER2_CAPTURE_DIR)await page.screenshot({path:process.env.DICE_WORKER2_CAPTURE_DIR+'/mail-expanded-compose.png'});
+  await editor.getByRole('button',{name:'Restore editor',exact:true}).click();assert.equal((await editor.boundingBox()).width,normal);assert.equal(await body.inputValue(),'Test bold <img src=x onerror=alert(1)>');
   await body.evaluate(el=>{el.focus();el.setSelectionRange(0,9)});
-  await editor.getByRole('button',{name:'Bold',exact:true}).click();
+  const bold=editor.getByRole('button',{name:'Bold',exact:true});await bold.click();assert.equal(await bold.getAttribute('aria-pressed'),'true');await bold.click();assert.equal(await bold.getAttribute('aria-pressed'),'false');await bold.click();assert.equal(await bold.getAttribute('aria-pressed'),'true');
   await editor.getByLabel('Add files',{exact:true}).setInputFiles({name:'browser-fixture.txt',mimeType:'text/plain',buffer:Buffer.from('Synthetic file')});
   await editor.getByText('browser-fixture.txt',{exact:true}).waitFor();
   await editor.getByRole('button',{name:'Preview',exact:true}).click();

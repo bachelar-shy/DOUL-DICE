@@ -162,8 +162,12 @@ export async function checkWorker1Admin(page,{scoped=false}={}){
   assert.match(await page.locator('#admin-breadcrumb').innerText(),/Organization management/i);
   const dims=await page.evaluate(()=>{const r=x=>{const b=x.getBoundingClientRect();return [Math.round(b.x),Math.round(b.y),Math.round(b.width),Math.round(b.height)]};return {viewport:[innerWidth,innerHeight],nav:r(document.querySelector('#nav')),member:r(document.querySelector('[data-page=employees]')),search:r(document.querySelector('#feature-search')),table:r(document.querySelector('.employee-table')),department:r(document.querySelector('.employee-departments'))}});
   assert.equal(dims.nav[2],252);assert.ok(dims.member[3]>=40);
-  assert.ok(dims.search[2]>=345&&dims.search[2]<=352,JSON.stringify(dims));assert.equal(dims.department[2],240);
+  assert.ok(dims.search[2]>=345&&dims.search[2]<=352,JSON.stringify(dims));assert.equal(dims.department[2],240);assert.ok(dims.table[1]<325,JSON.stringify(dims));
   console.log('WORKER1_ADMIN_GEOMETRY '+JSON.stringify(dims));
+  const {captureParity}=await import('./rea-parity-capture.mjs');await captureParity(page,'admin-members',{nav:'#nav',tree:'.employee-departments',table:'.employee-table',rows:'.employee-table tbody tr',header:'.employee-table thead',search:'#feature-search'});
+  const hierarchy=page.locator('.employee-department-row'),toggle=page.locator('.employee-tree-toggle').first();if(process.env.DICE_PHASE2_HOST_FIXTURE==='1')assert.ok(await toggle.count(),'Nested fixture department must be available');
+  if(await toggle.count()){const initial=await hierarchy.filter({visible:true}).count();await toggle.click();assert.equal(await toggle.getAttribute('aria-expanded'),'false');assert.ok(await hierarchy.filter({visible:true}).count()<initial);await toggle.click();assert.equal(await toggle.getAttribute('aria-expanded'),'true');assert.equal(await hierarchy.filter({visible:true}).count(),initial);console.log('PASS ADM_TREE expanded/collapsed scoped department hierarchy')}
+
   if(capture)await page.screenshot({path:join(capture,'admin-members-1920x847-en.jpg'),type:'jpeg',quality:82});
   // Original public labels and localized aliases open existing routes only.
   for(const query of ['Member','구성원','thanh vien']){
@@ -177,7 +181,7 @@ export async function checkWorker1Admin(page,{scoped=false}={}){
    const employeeSearch=page.getByRole('searchbox',{name:'Search employees'});
    await employeeSearch.fill('worker1 nonexistent employee');
    await page.getByText('No matching employees',{exact:true}).waitFor();
-   assert.equal(await page.locator('.batch-selection button').isDisabled(),true);
+   assert.ok(await page.locator('.batch-selection button').evaluateAll(bs=>bs.every(b=>b.disabled)));
    await employeeSearch.fill('');await head.waitFor();
    assert.equal(await head.isChecked(),false)
   }

@@ -14,7 +14,7 @@ const field=(f,title,x,required=false)=>{const l=el('label');l.append(el('span',
 const nullable=v=>v.trim()||null;
 const money=(v,s,c)=>displayAmount(v,s,c)??'—';
 const pct=(v,total)=>v==null||total==null||BigInt(total)===0n?'—':((BigInt(v)*1000n/BigInt(total))/10n).toString()+'.'+((BigInt(v)*1000n/BigInt(total))%10n).toString()+'%';
-export function createMasterUI({locale,api,localDate,isValid,refresh,openDialog,closeDialog,section,table,openProject}){
+export function createMasterUI({locale,api,localDate,isValid,refresh,openDialog,closeDialog,section,table,openProject,addPhase,editPhase}){
  const t=masterLabels(locale),firm='/api/admin/projects/master-data/',path=(p,s)=>'/api/projects/'+encodeURIComponent(p.id)+'/execution/master-data/'+s,
   post=(url,body,op)=>api('POST',url,body,{idempotencyKey:op}),txt=(v)=>t[v]??v??t.unknown,status=v=>v?t.active:t.inactive,
   roleOf=x=>x.is_client&&x.is_consultant?t.client+' / '+t.consultant:x.is_client?t.client:t.consultant;
@@ -80,13 +80,172 @@ export function createMasterUI({locale,api,localDate,isValid,refresh,openDialog,
   g.box.append(el('p',t.legacy))
  }
  function feeEditor(p,x){const plan=x.plan;dialog(t.editFee,f=>{f.append(el('p',t.planNotice));return {type:field(f,t.feeType,select([['fixed',t.fixed],['hourly',t.hourly],['hybrid',t.hybrid]],plan?.fee_type??'fixed'),true),currency:fCurrency(f,plan?.currency),scale:fScale(f,plan?.scale??0),services:fMoney(f,'feeMinor',plan?.services_minor),consultants:fMoney(f,'consultantMinor',plan?.consultants_minor),direct:fMoney(f,'directMinor',plan?.direct_minor),source:fText(f,'source',plan?.source,240),reason:fReason(f)}},(a,op)=>post(path(p,'fee-plan'),{expected_revision:plan?.revision??0,value:{fee_type:a.type.value,currency:a.currency.value,scale:Number(a.scale.value),services_minor:a.services.value,consultants_minor:a.consultants.value,direct_minor:a.direct.value,source:a.source.value,reason:a.reason.value}},op))}
- function phaseEditor(p,x,ph){const plan=x.plan,b=ph.budget??{},validTypes=plan.fee_type==='hybrid'?[['fixed',t.fixed],['hourly',t.hourly]]:[[plan.fee_type,t[plan.fee_type]]];dialog(t.editPhase+' / '+ph.name,f=>({type:fText(f,'phaseType',ph.phase_type??'',100),fee:field(f,t.feeType,select(validTypes,ph.fee_type??validTypes[0][0]),true),linked:field(f,t.linkedPhase,select([['',t.none],...x.phases.filter(y=>y.id!==ph.id).map(y=>[y.id,y.name])],ph.linked_phase_id??'')),budget:fMoney(f,'budget',b.budget_minor),rate:fMoney(f,'rate',b.bill_rate_minor,false),cost:fMoney(f,'cost',b.cost_rate_minor,false),source:fText(f,'source',b.source??plan.source,240),reason:fReason(f)}),(a,op)=>post(path(p,'phases/'+ph.id),{expected_revision:Number(ph.fee_revision??0),expected_budget_revision:Number(ph.budget_revision??0),value:{phase_type:a.type.value,fee_type:a.fee.value,linked_phase_id:a.linked.value||null,budget_minor:a.budget.value,bill_rate_minor:nullable(a.rate.value),cost_rate_minor:nullable(a.cost.value),source:a.source.value,reason:a.reason.value}},op))}
+ // Inline phase finance editor: preserve the existing atomic fee+budget API.
+ // Phase name and date editing belongs to the canonical schedule editor.
+ function phaseEditor(p,x,ph,row,onFinish){
+  const plan=x.plan,b=ph.budget??{},validTypes=plan.fee_type==='hybrid'?[['fixed',t.fixed],['hourly',t.hourly]]:[[plan.fee_type,t[plan.fee_type]]];
+  const form=el('form',null,'mono-phase-inline-form'),fields=el('div',null,'mono-phase-inline-fields'),heading=el('div',null,'mono-phase-inline-heading'),footer=el('div',null,'mono-phase-inline-footer'),err=el('p');
+  form.setAttribute('aria-label',t.editPhase+' / '+ph.name);err.setAttribute('role','alert');
+  heading.append(el('h3',ph.name),el('small',[ph.forecast_start,ph.forecast_finish].filter(Boolean).join(' / ')));
+  const type=fText(fields,'phaseType',ph.phase_type??'',100),linked=field(fields,t.linkedPhase,select([['',t.none],...x.phases.filter(y=>y.id!==ph.id).map(y=>[y.id,y.name])],ph.linked_phase_id??''));
+  const feeGroup=el('fieldset',null,'mono-phase-fee-choice');feeGroup.append(el('legend',t.feeType));let feeType=validTypes.some(([k])=>k===ph.fee_type)?ph.fee_type:validTypes[0][0];
+  for(const [key,name] of validTypes){const radio=input('radio');radio.name='phase-fee-'+ph.id;radio.value=key;radio.checked=key===feeType;radio.addEventListener('change',()=>{if(radio.checked)feeType=key});const label=el('label');label.append(radio,el('span',name));feeGroup.append(label)}fields.append(feeGroup);
+  const amount=fMoney(fields,'budget',b.budget_minor),preview=el('output',null,'mono-phase-percent');preview.setAttribute('aria-live','polite');
+  const percentage=el('div',null,'mono-phase-percent-field');percentage.append(el('span',t.percent),preview);fields.append(percentage);
+  const rate=fMoney(fields,'rate',b.bill_rate_minor,false),cost=fMoney(fields,'cost',b.cost_rate_minor,false),source=fText(fields,'source',b.source??plan.source,240),reason=fReason(fields);
+  const update=()=>{preview.textContent=/^(0|[1-9][0-9]{0,29})$/.test(amount.value)?pct(amount.value,plan.services_minor):t.unknown};
+  let busy=false,operation=crypto.randomUUID();const save=el('button',t.save),cancel=button(t.cancel,()=>{if(!busy){form.remove();onFinish(true)}});save.type='submit';
+  footer.append(err,cancel,save);form.append(heading,fields,footer);row.append(form);row.dataset.editing='true';update();
+  form.addEventListener('input',()=>{if(!busy){operation=crypto.randomUUID();err.textContent='';update()}});
+  form.addEventListener('keydown',e=>{if(e.key==='Escape'&&!busy){e.preventDefault();e.stopPropagation();cancel.click()}});
+  form.onsubmit=async e=>{e.preventDefault();if(busy||!isValid()||!form.isConnected)return;busy=true;const controls=[...form.querySelectorAll('input,select,button')];controls.forEach(n=>n.disabled=true);err.textContent=t.loading;
+   try{
+    await post(path(p,'phases/'+ph.id),{expected_revision:Number(ph.fee_revision??0),expected_budget_revision:Number(ph.budget_revision??0),value:{phase_type:type.value,fee_type:feeType,linked_phase_id:linked.value||null,budget_minor:amount.value,bill_rate_minor:nullable(rate.value),cost_rate_minor:nullable(cost.value),source:source.value,reason:reason.value}},operation);
+    if(isValid()&&form.isConnected){form.remove();onFinish(false);refresh()}
+   }catch{if(isValid()&&form.isConnected){err.textContent=t.invalid;controls.forEach(n=>n.disabled=false)}}finally{busy=false}
+  };
+  type.focus();return form
+ }
+ function teamLabels(){
+  const all={en:{show:'Show assigned team',hide:'Hide assigned team',person:'Team member',role:'Role & billing rate',hours:'Hours',percent:'Percent',budget:'Budget',asOf:'Rate basis date',load:'Review rates',add:'Assign team member',remove:'Remove',planned:'Planned team allocation only; not dated staffing, approved timesheets or payroll.',stale:'Phase budget changed. Review and save a new allocation; previous values remain historical.',unknownRate:'No compatible positive rate',none:'No team allocation',left:'Unallocated phase fee',edit:'Edit team allocation',apply:'Save team allocation',reason:'Reason',mode:'Input basis',hoursMode:'Hours',percentMode:'Percent',failed:'Unable to load or save team allocation. Check permission, rate, budget and revision.'},
+   ko:{show:'배정 팀원 보기',hide:'배정 팀원 접기',person:'팀원',role:'직급 / 청구 단가',hours:'공수 (h)',percent:'배분율',budget:'예산',asOf:'단가 기준일',load:'단가 조회',add:'팀원 배정',remove:'제외',planned:'팀원별 계획 예산입니다. 실제 일정별 배치·승인 공수·급여가 아닙니다.',stale:'단계 예산이 변경되었습니다. 재검토 후 저장하세요.',unknownRate:'호환 단가 없음',none:'팀 배분 없음',left:'미배분 단계 예산',edit:'팀 배분 수정',apply:'팀 배분 저장',reason:'변경 사유',mode:'입력 기준',hoursMode:'공수',percentMode:'배분율',failed:'저장 실패: 권한, 단가, 예산, 버전을 확인하세요.'},
+   vi:{show:'Hiện nhóm đã phân bổ',hide:'Ẩn nhóm',person:'Thành viên',role:'Vai trò / đơn giá',hours:'Giờ',percent:'Tỷ lệ',budget:'Ngân sách',asOf:'Ngày đơn giá',load:'Xem đơn giá',add:'Phân bổ thành viên',remove:'Bỏ',planned:'Phân bổ dự kiến, không phải giờ thực tế hay lương.',stale:'Ngân sách đã đổi. Xem lại và lưu.',unknownRate:'Chưa có đơn giá phù hợp',none:'Chưa phân bổ',left:'Phí chưa phân bổ',edit:'Sửa phân bổ',apply:'Lưu phân bổ',reason:'Lý do',mode:'Căn cứ',hoursMode:'Giờ',percentMode:'Tỷ lệ',failed:'Không thể tải/lưu; kiểm tra quyền, đơn giá, ngân sách và phiên bản.'}};return all[locale]??all.en
+ }
+ function teamCopy(p,ph,phases){
+  const l=teamLabels(),c=({en:{title:'Copy team allocation to phase',target:'Destination phase',basis:'Copy basis',preview:'Preview copy',confirm:'Replace existing destination allocation',notice:'Review the recalculated destination amounts. No dated staffing is created.',saved:'Save copied allocation',hours:'Preserve planned hours',share:'Preserve budget percentages'},ko:{title:'팀 배분을 다른 단계로 복사',target:'대상 단계',basis:'복사 기준',preview:'복사 미리보기',confirm:'대상 단계의 기존 배분을 대체',notice:'대상 예산으로 재계산된 금액을 검토하세요. 일자별 인력 예약은 생성하지 않습니다.',saved:'복사 배분 저장',hours:'계획 공수 유지',share:'예산 배분율 유지'},vi:{title:'Sao chép phân bổ nhóm sang giai đoạn',target:'Giai đoạn đích',basis:'Căn cứ sao chép',preview:'Xem trước',confirm:'Thay thế phân bổ hiện có',notice:'Kiểm tra số tiền được tính lại. Không tạo lịch nhân lực.',saved:'Lưu phân bổ sao chép',hours:'Giữ giờ dự kiến',share:'Giữ tỷ lệ ngân sách'}})[locale]??null;
+  if(!c||!isValid())return;
+  const d=el('dialog',null,'mono-master-dialog mono-team-copy-dialog'),form=el('form'),fields=el('div',null,'mono-master-fields'),out=el('div'),err=el('p');err.setAttribute('role','alert');
+  const target=field(fields,c.target,select(phases.filter(x=>x.id!==ph.id&&x.budget).map(x=>[x.id,x.name])),true),mode=field(fields,c.basis,select([['minutes',c.hours],['basis_points',c.share]])),date=field(fields,l.asOf,input('date',localDate),true),why=field(fields,l.reason,input('text','',500),true),replace=field(fields,c.confirm,input('checkbox',false));
+  replace.parentElement.hidden=true;replace.disabled=true;
+  let request=0,preview=null,busy=false,op=crypto.randomUUID();const see=button(c.preview,()=>void read()),save=el('button',c.saved),cancel=button(t.cancel,()=>{if(!busy)closeDialog()});
+  save.type='submit';save.disabled=true;
+  function reset(){request++;preview=null;replace.checked=false;replace.disabled=true;replace.parentElement.hidden=true;save.disabled=true;out.replaceChildren();err.textContent='';op=crypto.randomUUID()}
+  for(const e of [target,mode,date])e.addEventListener('change',reset);
+  replace.onchange=()=>{save.disabled=!preview||preview.target_revision>0&&!replace.checked};
+  async function read(){
+   reset();if(!target.value||!date.value||busy)return;const n=request;see.disabled=true;err.textContent=t.loading;
+   try{const q=new URLSearchParams({sourcePhase:ph.id,asOf:date.value,mode:mode.value}),v=await api('GET',path(p,'team-copy/'+target.value)+'?'+q);
+    if(!d.open||!isValid()||n!==request)return;preview=v;
+    out.append(el('h4',v.source_phase_name+' → '+v.target_phase_name),el('p',c.notice));
+    table(out,[l.person,l.role,l.hours,l.percent,l.budget],v.items.map(r=>[r.name,r.role_name+' / '+money(r.billing_minor,r.scale,r.currency),(r.planned_minutes/60).toFixed(2),pct(r.budget_minor,v.target_budget_minor),money(r.budget_minor,r.scale,r.currency)]));
+    out.append(el('p',l.left+': '+money(v.remaining_minor,v.scale,v.currency)));replace.parentElement.hidden=v.target_revision===0;replace.disabled=v.target_revision===0;save.disabled=v.target_revision>0;err.textContent=''
+   }catch{if(d.open&&n===request)err.textContent=l.failed}finally{if(d.open)see.disabled=false}
+  }
+  form.onsubmit=async e=>{e.preventDefault();if(!preview||busy||!isValid()||save.disabled)return;busy=true;const controls=[...form.querySelectorAll('input,select,button')],states=controls.map(n=>n.disabled);controls.forEach(n=>n.disabled=true);err.textContent=t.loading;
+   try{await post(path(p,'team-copy/'+preview.target_phase_id),{source_phase_id:ph.id,rate_as_of:preview.rate_as_of,mode:preview.mode,preview_hash:preview.preview_hash,confirm_replace:replace.checked,reason:why.value},op);if(d.open&&isValid()){closeDialog();refresh()}}catch{if(d.open){controls.forEach((n,i)=>n.disabled=states[i]);err.textContent=l.failed}}finally{busy=false}
+  };
+  why.addEventListener('input',()=>{if(!busy)op=crypto.randomUUID()});replace.addEventListener('change',()=>{if(!busy)op=crypto.randomUUID()});
+  const footer=el('div',null,'execution-actions');footer.append(err,cancel,see,save);form.append(el('h3',c.title),el('p',ph.name),fields,out,footer);d.append(form);d.addEventListener('cancel',e=>{e.preventDefault();if(!busy)closeDialog()});openDialog(d)
+ }
+ function assignedTeam(p,ph,row,phases){
+  const l=teamLabels(),box=el('div',null,'mono-assigned-team'),link=button(l.show,()=>{const visible=box.hidden;box.hidden=!visible;link.setAttribute('aria-expanded',String(visible));link.textContent=visible?l.hide:l.show;if(visible)void load()});
+  link.className='mono-team-toggle';link.setAttribute('aria-expanded','false');box.hidden=true;
+  const date=input('date',localDate);date.setAttribute('aria-label',l.asOf);let generation=0,current=null,editing=false;
+  const header=el('div',null,'mono-team-toolbar'),status=el('p'),out=el('div');status.setAttribute('role','status');
+  header.append(el('span',l.asOf),date,button(l.load,()=>{if(!editing)void load()}));box.append(el('p',l.planned,'rea-help'),header,status,out);
+  const endpoint=path(p,'team-plan/'+ph.id);
+  const shownHours=n=>Number(n/60).toFixed(2),shownPercent=(minor,budget)=>pct(minor,budget);
+  async function load(){
+   const seq=++generation;editing=false;date.disabled=false;out.replaceChildren();status.textContent=t.loading;
+   try{const data=await api('GET',endpoint+'?asOf='+encodeURIComponent(date.value));if(!isValid()||seq!==generation||box.hidden)return;current=data;status.textContent=data.stale?l.stale:'';renderSaved(data)}
+   catch{if(isValid()&&seq===generation)status.textContent=l.failed}
+  }
+  function renderSaved(data){
+   const saved=data.plan?.items??[],sum=saved.reduce((n,r)=>n+BigInt(r.budget_minor),0n);
+   out.replaceChildren();
+   if(saved.length)table(out,[l.person,l.role,l.hours,l.percent,l.budget],saved.map(r=>[r.name,r.role_name+' / '+money(r.billing_minor,r.scale,r.currency),shownHours(r.planned_minutes),data.stale?'—':shownPercent(r.budget_minor,data.budget.budget_minor),money(r.budget_minor,r.scale,r.currency)]));
+   else out.append(el('p',l.none));
+   if(!data.stale)out.append(el('p',l.left+': '+money((BigInt(data.budget.budget_minor)-sum).toString(),data.budget.scale,data.budget.currency)));
+   if(data.plan)out.append(el('small',l.asOf+': '+data.plan.rate_as_of));
+   if(data.can_write){out.append(button(l.edit,()=>edit(data)));if(saved.length&&!data.stale&&phases.some(x=>x.id!==ph.id&&x.budget))out.append(button(({ko:'팀 배분을 다른 단계로 복사',vi:'Sao chép phân bổ nhóm sang giai đoạn'})[locale]??'Copy team allocation to phase',()=>teamCopy(p,ph,phases)))}
+  }
+  function edit(data){
+   if(!isValid()||editing)return;editing=true;out.replaceChildren();date.disabled=true;
+   const candidates=new Map(data.candidates.map(r=>[r.person_id,r])),draft=new Map((data.plan?.items??[]).map(r=>[r.person_id,{mode:r.mode,amount:r.amount}]));
+   const form=el('form',null,'mono-team-form'),grid=el('div',null,'mono-team-rows'),total=el('p',null,'mono-team-total'),error=el('p');error.setAttribute('role','alert');
+   const add=select([['',l.add]]);add.setAttribute('aria-label',l.add);const reason=field(form,l.reason,input('text','',500),true),footer=el('div',null,'execution-actions'),save=el('button',l.apply),cancel=button(t.cancel,()=>{if(busy)return;editing=false;date.disabled=false;renderSaved(data)});
+   save.type='submit';footer.append(error,cancel,save);form.prepend(grid,add,total);form.append(footer);out.append(form);
+   let busy=false,operation=crypto.randomUUID(),lastPayload=null;
+   const formatAmount=(r)=>r.mode==='minutes'?String(r.amount/60):String(r.amount/100);
+   function calculate(id,r){
+    const c=candidates.get(id);if(!c?.eligible||!Number.isSafeInteger(r.amount)||r.amount<=0||r.mode==='minutes'&&r.amount>6000000||r.mode==='basis_points'&&r.amount>10000)return null;
+    const rate=BigInt(c.billing_minor),budget=BigInt(data.budget.budget_minor),n=BigInt(r.amount),fee=r.mode==='minutes'?(rate*n+30n)/60n:(budget*n+5000n)/10000n;
+    const minutes=r.mode==='minutes'?n:(fee*60n+rate/2n)/rate;
+    if(minutes>6000000n)return null;
+    return {fee,minutes:Number(minutes)}
+   }
+   const views=new Map();
+   function update(){let sum=0n,valid=true;for(const [id,r] of draft){const x=calculate(id,r),v=views.get(id);if(!x)valid=false;else sum+=x.fee;if(v){v.amount.textContent=x?money(x.fee.toString(),data.budget.scale,data.budget.currency):t.unknown;v.computed.textContent=x?(r.mode==='minutes'?shownPercent(x.fee.toString(),data.budget.budget_minor):shownHours(x.minutes)+' h'):t.unknown}}
+    const remainder=BigInt(data.budget.budget_minor)-sum;total.textContent=l.left+': '+(remainder>=0n?money(remainder.toString(),data.budget.scale,data.budget.currency):t.invalid);save.disabled=busy||!valid||remainder<0n;error.textContent=''
+   }
+   function draw(){grid.replaceChildren();views.clear();add.replaceChildren();const placeholder=el('option',l.add);placeholder.value='';add.append(placeholder);for(const c of candidates.values()){if(draft.has(c.person_id))continue;const o=el('option',c.name+(c.eligible?'':' / '+l.unknownRate));o.value=c.person_id;o.disabled=!c.eligible;add.append(o)}
+    for(const [id,r] of draft){const c=candidates.get(id),previous=data.plan?.items?.find(x=>x.person_id===id),line=el('div',null,'mono-team-row'),name=el('div'),mode=select([['minutes',l.hoursMode],['basis_points',l.percentMode]],r.mode),number=input('number',formatAmount(r)),computed=el('span'),amount=el('strong'),remove=button(l.remove,()=>{draft.delete(id);draw()});
+     name.append(el('strong',c?.name??previous?.name??id),el('small',c?.eligible?c.role_name+' / '+money(c.billing_minor,c.scale,c.currency):l.unknownRate));
+     mode.setAttribute('aria-label',l.mode+' / '+(c?.name??id));number.setAttribute('aria-label',l.hours+' / '+l.percent+' / '+(c?.name??id));number.min='0';number.step='any';number.required=true;
+     number.oninput=()=>{const n=Number(number.value);r.amount=number.value.trim()===''||!Number.isFinite(n)?NaN:Math.round(n*(r.mode==='minutes'?60:100));update()};mode.onchange=()=>{const x=calculate(id,r);r.mode=mode.value;r.amount=x?(r.mode==='minutes'?x.minutes:Number(BigInt(data.budget.budget_minor)>0n?x.fee*10000n/BigInt(data.budget.budget_minor):0n)):0;number.value=formatAmount(r);update()};
+     line.append(name,mode,number,computed,amount,remove);grid.append(line);views.set(id,{computed,amount})
+    }update()
+   }
+   add.onchange=()=>{if(candidates.get(add.value)?.eligible){draft.set(add.value,{mode:'minutes',amount:60});draw()}};
+   form.oninput=()=>{if(!busy)error.textContent=''};
+   form.onsubmit=async e=>{e.preventDefault();if(busy||save.disabled||!isValid())return;
+    const items=[...draft].map(([id,r])=>{const c=candidates.get(id);return {person_id:id,mode:r.mode,amount:r.amount,expected_rate_minor:c.billing_minor,expected_rate_effective_from:c.rate_effective_from,expected_assignment_effective_from:c.assignment_effective_from,expected_role_id:c.role_id}});
+    const payload={expected_revision:data.plan?.revision??0,expected_budget_revision:data.budget_revision,rate_as_of:data.rate_as_of,items,reason:reason.value},serialized=JSON.stringify(payload);if(serialized!==lastPayload){operation=crypto.randomUUID();lastPayload=serialized}busy=true;const controls=[...form.querySelectorAll('input,select,button')];controls.forEach(x=>x.disabled=true);error.textContent=t.loading;
+    try{await post(endpoint,payload,operation);if(isValid()&&form.isConnected){date.disabled=false;await load()}}
+    catch{if(isValid()&&form.isConnected){controls.forEach(x=>x.disabled=false);error.textContent=l.failed}}finally{busy=false}
+   };draw()
+  }
+  queueMicrotask(()=>{if(isValid()&&row.isConnected)row.append(box)});return link
+ }
  async function feePlan(parent,p){
-  const x=await api('GET',path(p,'fee-plan'));if(!isValid())return false;const plan=x.plan,g=section(parent,t.feePlan);g.box.append(el('p',t.planNotice));if(x.can_write)g.header.append(button(t.editFee,()=>feeEditor(p,x)));if(!plan){g.box.append(el('p',t.noPlan));return false}
-  const cards=el('div',null,'mono-management-cards mono-fee-plan-cards'),m=v=>money(v,plan.scale,plan.currency);
-  for(const [title,v] of [[t.total,x.totals.total_planned_minor],[t.services,plan.services_minor],[t.consultants,plan.consultants_minor],[t.direct,plan.direct_minor],[t.allocated,x.totals.allocated_minor],[t.unallocated,x.totals.unallocated_minor]]){const card=el('div');card.append(el('small',title),el('strong',m(v)));cards.append(card)}g.box.append(el('p',t.feeType+': '+t[plan.fee_type]+' · '+plan.source),cards);
-  const phases=section(parent,t.phaseFee),names=new Map(x.phases.map(r=>[r.id,r.name]));
-  table(phases.box,[t.phase,t.phaseType,t.start,t.finish,t.feeType,t.linkedPhase,t.budget,t.percent,t.edit],x.phases.map(ph=>[ph.name,ph.phase_type,ph.forecast_start,ph.forecast_finish,txt(ph.fee_type),names.get(ph.linked_phase_id),m(ph.budget?.budget_minor),pct(ph.budget?.budget_minor,plan.services_minor),x.can_write?button(t.editPhase,()=>phaseEditor(p,x,ph)):null]));return true
+  const orderPath='/api/projects/'+encodeURIComponent(p.id)+'/execution/phases/order';
+  const [x,order]=await Promise.all([api('GET',path(p,'fee-plan')),api('GET',orderPath).catch(()=>null)]);if(!isValid())return false;
+  if(order){const ranks=new Map(order.phase_ids.map((id,i)=>[id,i]));x.phases.sort((a,b)=>(ranks.get(a.id)??999)-(ranks.get(b.id)??999))}
+  const workflow=({en:{up:'Move phase up',down:'Move phase down',move:'Reorder phases',retire:'Retire unused phase',warning:'Only a planned phase without any dependent or historical records can be retired. The phase identity and audit history are retained.'},ko:{up:'단계 위로 이동',down:'단계 아래로 이동',move:'단계 순서 변경',retire:'미사용 단계 제외',warning:'참조 기록이 없는 계획 단계만 제외할 수 있습니다. 단계 식별자와 변경 이력은 보존됩니다.'},vi:{up:'Di chuyển giai đoạn lên',down:'Di chuyển giai đoạn xuống',move:'Đổi thứ tự giai đoạn',retire:'Ngừng giai đoạn chưa dùng',warning:'Chỉ ngừng giai đoạn dự kiến không có hồ sơ liên quan. Giữ định danh và lịch sử.'}})[locale];
+  const reorder=(from,to)=>{
+   if(activeEditor||!order?.can_write||from===to||!order.phase_ids.includes(from)||!order.phase_ids.includes(to))return;
+   const ids=order.phase_ids.slice(),i=ids.indexOf(from),j=ids.indexOf(to);ids.splice(i,1);ids.splice(j,0,from);
+   dialog(workflow.move,f=>{f.append(el('p',ids.map(id=>x.phases.find(y=>y.id===id)?.name??id).join(' → ')));return {reason:fReason(f)}},(v,op)=>post(orderPath,{expected_revision:order.revision,phase_ids:ids,reason:v.reason.value},op))
+  };
+  const retire=ph=>{if(activeEditor||!order?.can_write)return;dialog(workflow.retire,f=>{f.append(el('p',ph.name),el('p',workflow.warning));return {reason:fReason(f)}},(v,op)=>post('/api/projects/'+encodeURIComponent(p.id)+'/execution/phases/'+ph.id+'/retire',{expected_revision:Number(ph.phase_revision),reason:v.reason.value},op))};const plan=x.plan,g=section(parent,t.feePlan);g.box.append(el('p',t.planNotice));const editPlan=x.can_write?button(t.editFee,()=>feeEditor(p,x)):null;if(editPlan)g.header.append(editPlan);if(!plan){g.box.append(el('p',t.noPlan));return false}
+  const m=v=>money(v,plan.scale,plan.currency),tabs=el('div',null,'mono-fee-tabs'),content=el('div'),choices=[['services',t.services],['consultants',t.consultants],['direct',t.direct]],names=new Map(x.phases.map(r=>[r.id,r.name]));
+  const label=({en:{phases:'Phases',addPhase:'Add or edit phases',staff:'Project staffing',noPhase:'Set up the project phases first.',allowance:'Project-level planned allowance. Detailed allocation by consultant or expense is not available yet.',total:'Total project fees',allocated:'Allocated'},ko:{phases:'수행 단계',addPhase:'수행 단계 등록·수정',staff:'프로젝트 인력 배치',noPhase:'먼저 수행 단계를 설정하세요.',allowance:'프로젝트 전체 계획액입니다. 협력사별 또는 직접비 항목별 배분은 아직 지원하지 않습니다.',total:'총 프로젝트 용역비',allocated:'배분율'},vi:{phases:'Giai đoạn',addPhase:'Thêm / sửa giai đoạn',staff:'Nhân lực dự án',noPhase:'Thiết lập giai đoạn trước.',allowance:'Dự kiến toàn dự án. Chưa hỗ trợ phân bổ chi tiết theo tư vấn hoặc chi phí.',total:'Tổng phí dự án',allocated:'Tỷ lệ phân bổ'}})[locale]??{phases:'Phases',addPhase:'Add or edit phases',staff:'Project staffing',noPhase:'Set up the project phases first.',allowance:'Project-level planned allowance only.',total:'Total project fees',allocated:'Allocated'};
+  g.box.append(tabs,content);tabs.setAttribute('role','group');tabs.setAttribute('aria-label',t.feePlan);
+  const buttons=new Map(),editButtons=[];let activeEditor=null;
+  for(const [key,title] of choices){const b=button(title,()=>show(key));buttons.set(key,b);tabs.append(b)}
+  function show(key){if(!isValid()||activeEditor)return;editButtons.length=0;for(const [k,b] of buttons)b.setAttribute('aria-pressed',String(k===key));content.replaceChildren();
+   const cards=el('div',null,'mono-management-cards mono-fee-plan-cards');
+   const values=key==='services'?[[label.total,m(x.totals.total_planned_minor)],[t.services,m(plan.services_minor)],[t.unallocated,m(x.totals.unallocated_minor)],[label.allocated,pct(x.totals.allocated_minor,plan.services_minor)]]:key==='consultants'?[[label.total,m(x.totals.total_planned_minor)],[t.consultants,m(plan.consultants_minor)]]:[[label.total,m(x.totals.total_planned_minor)],[t.direct,m(plan.direct_minor)]];
+   for(const [title,value] of values){const card=el('div');card.append(el('strong',value),el('small',title));cards.append(card)}content.append(cards);
+   if(key!=='services'){content.append(el('p',label.allowance));return}
+   const planner=el('div',null,'mono-budget-planner'),left=el('aside',null,'mono-budget-phase-index'),right=el('div',null,'mono-budget-phase-list');left.append(el('h3',label.phases+' ('+x.phases.length+')'));if(p.role==='manager'&&!p.archived_at&&typeof addPhase==='function')left.append(button(label.addPhase,addPhase));else if(p.role==='manager'&&!p.archived_at&&typeof openProject==='function')left.append(button(label.addPhase,()=>openProject(p.id,'plan')));
+   if(!x.phases.length)right.append(el('p',label.noPhase));
+   const anchors=new Map();let dragPhase=null;
+   const selectPhase=id=>{for(const [k,a] of anchors)a.setAttribute('aria-current',k===id?'true':'false');const row=document.getElementById('mono-phase-'+id);if(row){row.scrollIntoView({block:'nearest'});row.focus({preventScroll:true})}};
+   for(const ph of x.phases){const anchor=button(ph.name,()=>selectPhase(ph.id));anchor.setAttribute('aria-controls','mono-phase-'+ph.id);anchor.setAttribute('aria-current','false');anchors.set(ph.id,anchor);
+    if(order?.can_write){const item=el('div',null,'mono-phase-index-row'),i=order.phase_ids.indexOf(ph.id),up=button('↑',()=>reorder(ph.id,order.phase_ids[i-1])),down=button('↓',()=>reorder(ph.id,order.phase_ids[i+1]));
+     up.setAttribute('aria-label',workflow.up+' '+ph.name);down.setAttribute('aria-label',workflow.down+' '+ph.name);up.disabled=i<=0;down.disabled=i<0||i===order.phase_ids.length-1;item.append(anchor,up,down);
+     anchor.draggable=true;anchor.ondragstart=e=>{if(activeEditor){e.preventDefault();return}dragPhase=ph.id;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',ph.id)};
+     anchor.ondragend=()=>{dragPhase=null;for(const r of left.querySelectorAll('.mono-phase-index-row'))delete r.dataset.dropAllowed};
+     item.ondragover=e=>{if(dragPhase&&dragPhase!==ph.id&&!activeEditor){e.preventDefault();item.dataset.dropAllowed='true'}};
+     item.ondragleave=e=>{if(!item.contains(e.relatedTarget))delete item.dataset.dropAllowed};
+     item.ondrop=e=>{e.preventDefault();const id=dragPhase;dragPhase=null;delete item.dataset.dropAllowed;if(id)reorder(id,ph.id)};left.append(item)
+    }else left.append(anchor);
+    const row=el('article',null,'mono-budget-phase'),body=el('div'),amount=el('div',null,'mono-budget-amount'),head=el('div',null,'mono-budget-phase-name'),badge=el('span',(ph.phase_type??ph.name).split(/\s+/).map(w=>w[0]??'').join('').slice(0,3).toUpperCase(),'mono-project-code');row.id='mono-phase-'+ph.id;row.tabIndex=-1;row.setAttribute('aria-label',ph.name);head.append(badge,el('strong',ph.name));
+    body.append(head,el('small',[ph.forecast_start,ph.forecast_finish].filter(Boolean).join(' / ')+' · '+txt(ph.fee_type)+(ph.linked_phase_id?' · '+t.linkedPhase+': '+(names.get(ph.linked_phase_id)??t.unknown):'')));
+    if(p.role==='manager'&&!p.archived_at&&typeof openProject==='function')body.append(button(label.staff,()=>openProject(p.id,'reservations')));
+    if(p.role==='manager'&&!p.archived_at&&typeof openProject==='function'){const planButton=button(locale==='ko'?'단계 일정 수정':locale==='vi'?'Sửa lịch giai đoạn':'Edit phase schedule',()=>{if(activeEditor)return;if(typeof editPhase==='function')editPhase(ph);else openProject(p.id,'plan')});planButton.className='mono-phase-schedule-link';body.append(planButton)}
+    if(ph.budget)body.append(assignedTeam(p,ph,row,x.phases));
+    if(order?.can_write&&ph.state==='planned'&&!ph.budget&&!ph.fee_revision){const remove=button(workflow.retire,()=>retire(ph));remove.className='mono-phase-retire';body.append(remove)}
+    amount.append(el('strong',m(ph.budget?.budget_minor)),el('small',pct(ph.budget?.budget_minor,plan.services_minor)));row.append(body,amount);
+    if(x.can_write){const edit=button(t.editPhase,()=>{
+      if(activeEditor||!isValid())return;
+      const disable=v=>{for(const b of buttons.values())b.disabled=v;for(const b of editButtons)b.disabled=v;for(const b of content.querySelectorAll('.mono-phase-schedule-link,.mono-phase-retire,.mono-budget-phase-index button')){if(v){b.dataset.beforeInline=String(b.disabled);b.disabled=true}else if('beforeInline'in b.dataset){b.disabled=b.dataset.beforeInline==='true';delete b.dataset.beforeInline}}if(editPlan)editPlan.disabled=v};
+      disable(true);activeEditor=phaseEditor(p,x,ph,row,restore=>{activeEditor=null;delete row.dataset.editing;disable(false);if(restore)edit.focus()})
+     });editButtons.push(edit);row.append(edit)}right.append(row)
+   }planner.append(left,right);content.append(planner);
+  }show('services');return true
+
  }
  return {directory,roles,linked,feePlan}
 }

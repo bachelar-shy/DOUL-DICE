@@ -36,7 +36,7 @@ export function createManagementUI({locale,api,path,project,formDialog,field,inp
     return [ph.name,phaseMoney(ph.budget_minor),phaseMoney(ph.logged_value_minor),phaseMoney(ph.estimated_labor_cost_minor),phaseMoney(ph.planned_labor_cost_minor),bar,s.can_write&&!readOnlyBudget?button(t.edit,()=>budgetEditor(ph,v)):t.readOnly]
    }));
    }
-   if(mode==='all'||mode==='profit'){const profit=section(panel,t.profitTitle);profit.box.append(el('p',t.estimated));table(profit.box,[t.name,t.amount],[[t.revenue,money(s.totals.reported_billed_revenue_minor)],[t.payables,money(s.totals.reported_payable_invoices_minor)],[t.profit,money(s.totals.estimated_billed_profit_minor)],[t.margin,s.totals.estimated_billed_margin_percent==null?t.unknown:s.totals.estimated_billed_margin_percent+'%']]);
+   if(mode==='all'||mode==='profit'){const performance=section(panel,performanceLabels(locale).title);try{const values=await request('GET','performance');if(!isValid())return;drawPerformance(performance.box,values,locale,table)}catch{if(isValid())performance.box.append(el('p',t.financeNote))}if(!isValid())return;const profit=section(panel,t.profitTitle);profit.box.append(el('p',t.estimated));table(profit.box,[t.name,t.amount],[[t.revenue,money(s.totals.reported_billed_revenue_minor)],[t.payables,money(s.totals.reported_payable_invoices_minor)],[t.profit,money(s.totals.estimated_billed_profit_minor)],[t.margin,s.totals.estimated_billed_margin_percent==null?t.unknown:s.totals.estimated_billed_margin_percent+'%']]);
    }
    if(mode==='all'||mode==='financials'){const c=section(panel,t.contract);table(c.box,[t.contract,t.name,t.direction,t.invoice,t.paid,t.currency],s.contracts.map(r=>[r.contract_code,r.counterparty_label,r.direction,decimal(r.net_invoiced_minor,r.amount_scale),decimal(r.allocated_cash_minor,r.amount_scale),r.currency]));
    const e=section(panel,t.expense);e.box.append(el('p',t.expenseNote));const records=await request('GET','expense');if(!isValid())return;
@@ -72,5 +72,92 @@ export function createManagementUI({locale,api,path,project,formDialog,field,inp
 export function drawUtilization(container,items,locale,table){
  const t=managementLabels(locale);container.append(el('h3',t.firmStaff),el('p',t.utilization+' / '+t.plannedUtil));
  const pct=n=>n==null?t.unknown:n+'%';
+ const graphic=el('div');graphic.className='mono-utilization-graphic';
+ const chartKey=el('div');chartKey.className='mono-utilization-key';
+ chartKey.append(el('span',t.plannedUtil),el('span',t.utilization));graphic.append(chartKey);
+ const chartRows=items.slice(0,100);
+ // Scale to the largest actual value, with the 100% reference visibly separate.
+ const max=Math.max(100,...chartRows.flatMap(p=>[p.utilization?.planned_percent,p.utilization?.approved_project_percent]).filter(n=>Number.isFinite(n)));
+ for(const p of chartRows){
+  const row=el('div'),name=el('strong',p.name),bars=el('div');row.className='mono-utilization-row';bars.className='mono-utilization-bars';
+  for(const [kind,n,title] of [['planned',p.utilization?.planned_percent,t.plannedUtil],['approved',p.utilization?.approved_project_percent,t.utilization]]){
+   const lane=el('div'),track=el('div'),value=el('span',pct(n));lane.className='mono-utilization-lane';track.className='mono-utilization-track';lane.dataset.kind=kind;lane.dataset.known=String(n!=null&&Number.isFinite(n));
+   const reference=el('span');reference.className='mono-utilization-reference';reference.style.left=100/max*100+'%';track.append(reference);
+   if(n!=null&&Number.isFinite(n)){const fill=el('span');fill.className='mono-utilization-fill';fill.style.width=Math.max(0,n)/max*100+'%';track.append(fill)}
+   lane.setAttribute('aria-label',title+': '+pct(n));lane.append(track,value);bars.append(lane);
+  }
+  row.append(name,bars);graphic.append(row)
+ }
+ if(chartRows.length)container.append(graphic);
+ if(items.length){
+  const l=({en:{title:'Daily capacity and hours',person:'Employee',available:'Available',planned:'Staffed',actual:'Approved project hours',unknown:'Unknown',detail:'Recorded scope only; missing capacity is not zero.'},ko:{title:'일별 가용시간 및 공수',person:'직원',available:'가용시간',planned:'배치 공수',actual:'승인 프로젝트 공수',unknown:'미확인',detail:'조회 권한이 있는 기록만 표시합니다. 미등록 가용시간은 0이 아닙니다.'},vi:{title:'Công suất và giờ theo ngày',person:'Nhân viên',available:'Giờ khả dụng',planned:'Giờ phân bổ',actual:'Giờ dự án đã duyệt',unknown:'Chưa rõ',detail:'Chỉ dữ liệu được phép xem; thiếu công suất không phải là 0.'}})[locale]??{title:'Daily capacity and hours',person:'Employee',available:'Available',planned:'Staffed',actual:'Approved project hours',unknown:'Unknown',detail:'Recorded scope only; missing capacity is not zero.'};
+  const panel=el('section'),picker=el('select'),plot=el('div'),detail=el('p',l.detail),legend=el('div');panel.className='mono-daily-utilization';plot.className='mono-daily-utilization-plot';legend.className='mono-daily-utilization-key';detail.className='rea-help';
+  picker.setAttribute('aria-label',l.person);for(const p of items){const o=el('option',p.name);o.value=p.person_id;picker.append(o)}
+  const fields=[['available','available_minutes'],['planned','planned_minutes'],['actual','approved_minutes']];
+  for(const [kind] of fields){const key=el('span',l[kind]);key.dataset.kind=kind;legend.append(key)}
+  const draw=()=>{plot.replaceChildren();const p=items.find(x=>x.person_id===picker.value);if(!p)return;const days=p.days??[],max=Math.max(60,...days.flatMap(d=>fields.map(([,field])=>d[field]).filter(n=>Number.isFinite(n)&&n>=0)));
+   for(const d of days){const row=el('div'),bars=el('div');row.className='mono-daily-utilization-day';bars.className='mono-daily-utilization-bars';row.append(el('strong',d.date),bars);
+    for(const [kind,key] of fields){const lane=el('div'),fill=el('span'),value=d[key],known=Number.isFinite(value)&&value>=0;lane.className='mono-daily-utilization-lane';lane.dataset.kind=kind;lane.dataset.known=String(known);const desc=l[kind]+': '+(known?hours(value):l.unknown);lane.setAttribute('aria-label',desc);lane.title=desc;lane.tabIndex=0;if(known){fill.style.width=100*value/max+'%';lane.append(fill)}lane.append(el('small',known?hours(value):l.unknown));bars.append(lane)}
+    plot.append(row)
+   }
+  };picker.onchange=draw;panel.append(el('h3',l.title),picker,legend,plot,detail);container.append(panel);draw()
+ }
  table(container,[t.member,t.availableHours,t.plannedHours,t.approvedHours,t.plannedUtil,t.utilization,t.coverageDays],items.map(p=>{const x=p.utilization??{};return [p.name,hours(x.available_minutes),hours(x.planned_minutes),hours(x.approved_minutes),pct(x.planned_percent),pct(x.approved_project_percent),(x.coverage_days??0)+'/7']}));
+}
+
+// Graphic contract from observed Monograph Fee/Hours modes. Independent
+// calculation uses only the project's authorized canonical recorded facts.
+function performanceLabels(locale){
+ const en={title:'Cumulative amounts',fee:'Fee',hours:'Hours',staffed:'Staffed',logged:'Approved time',invoiced:'Net reported invoices',budget:'Project fee reference',scenario:'Illustrative fee plan',scenarioAvailable:'Illustrative fee plan spreads each phase budget evenly over its inclusive forecast calendar days. It is not an approved baseline or a dated staffing plan.',scenarioUnavailable:'Illustrative fee plan unavailable: every phase needs a budget in the same currency and valid start/end dates.',period:'Month',unknown:'Unknown',unavailable:'No recorded period data',range:'Date range exceeds the 120-month chart limit.',note:'Recorded cumulative values at current declared blended rates. No approved time-phased fee or planned-hours series is available. This is not accounting profit.',noBasis:'Fee basis is unavailable; view Hours.',legend:'Toggle a series',total:'Cumulative monthly records',hour:'h'};
+ const ko={title:'\uB204\uC801 \uC2E4\uC801',fee:'\uAE08\uC561',hours:'\uACF5\uC218',staffed:'\uBC30\uCE58',logged:'\uC2B9\uC778 \uACF5\uC218',invoiced:'\uBCF4\uACE0 \uC21C\uCCAD\uAD6C\uC561',budget:'\uD504\uB85C\uC81D\uD2B8 \uC6A9\uC5ED\uBE44 \uAE30\uC900',scenario:'예시 계획 용역비',scenarioAvailable:'각 단계의 용역비를 예상 시작일부터 종료일까지 달력일 기준으로 균등 배분한 예시입니다. 승인된 기준 공정 또는 인력 배치계획이 아닙니다.',scenarioUnavailable:'예시 계획 용역비를 표시하려면 모든 단계에 동일 통화의 예산과 유효한 시작일·종료일이 필요합니다.',period:'\uC6D4',unknown:'\uBBF8\uD655\uC778',unavailable:'\uAE30\uB85D\uB41C \uAE30\uAC04 \uC790\uB8CC \uC5C6\uC74C',range:'120\uAC1C\uC6D4 \uCC28\uD2B8 \uD55C\uB3C4\uB97C \uCD08\uACFC\uD588\uC2B5\uB2C8\uB2E4.',note:'\uD604\uC7AC \uB4F1\uB85D \uB2E8\uAC00\uB97C \uC801\uC6A9\uD55C \uB204\uC801 \uAE30\uB85D\uC785\uB2C8\uB2E4. 승인된 시기별 계획 용역비·공수 곡선은 미지원입니다. \uD68C\uACC4 \uC774\uC775\uC774 \uC544\uB2D9\uB2C8\uB2E4.',noBasis:'\uAE08\uC561 \uAE30\uC900 \uBBF8\uD655\uC778. \uACF5\uC218\uB97C \uC870\uD68C\uD558\uC138\uC694.',legend:'\uACC4\uC5F4 \uD45C\uC2DC \uC804\uD658',total:'\uC6D4\uBCC4 \uB204\uC801 \uAE30\uB85D',hour:'h'};
+ const vi={title:'Luy ke',fee:'Phi',hours:'Gio cong',staffed:'Phan bo',logged:'Gio da duyet',invoiced:'Hoa don rong da bao cao',budget:'Muc phi tham chieu',scenario:'Ke hoach phi minh hoa',scenarioAvailable:'Phan bo deu ngan sach tung giai doan theo ngay lich, gom ca ngay dau va cuoi. Khong phai ke hoach co so da duyet hay lich nhan su.',scenarioUnavailable:'Can ngan sach cung tien te va ngay bat dau/ket thuc hop le cho moi giai doan.',period:'Thang',unknown:'Chua ro',unavailable:'Chua co du lieu theo ky',range:'Vuot qua gioi han 120 thang.',note:'Gia tri luy ke theo don gia da khai bao hien tai. Chua co ke hoach phi/gio theo thoi gian da duyet. Khong phai loi nhuan ke toan.',noBasis:'Chua co co so tien te; xem gio cong.',legend:'An/hien duong',total:'So lieu luy ke theo thang',hour:'h'};
+ return locale==='ko'?ko:locale==='vi'?vi:en
+}
+export function drawPerformance(container,data,locale,table){
+ const l=performanceLabels(locale),wrapper=el('div'),controls=el('div'),legend=el('div'),view=el('div'),detail=el('p'),numbers=el('div'),note=el('p',l.note);
+ wrapper.className='mono-performance';controls.className='mono-performance-controls';legend.className='mono-performance-legend';view.className='mono-performance-plot';detail.className='mono-performance-detail';detail.setAttribute('aria-live','polite');numbers.className='mono-performance-numbers';note.className='rea-help';
+ const extra=({en:{plan:'Illustrative planned hours',planReady:'Saved team hours spread evenly across forecast calendar days. This is not an approved dated plan.',planMissing:'Planned-hours curve unavailable: every phase needs a current saved team allocation and valid forecast dates.',exclude:'Exclude non-billable projects',excluded:'This project is currently declared non-billable and is excluded from this view.',unclassified:'Project billing classification unknown; records remain visible.',scope:'Filter uses the current project declaration, not individual time-entry billing or invoice status.'},ko:{plan:'예시 계획 공수',planReady:'저장된 팀 계획 공수를 예상 일정의 달력일에 균등 배분한 예시입니다. 승인된 일자별 계획이 아닙니다.',planMissing:'모든 단계의 최신 팀 배분과 유효한 예상 일정이 필요합니다.',exclude:'비청구 분류 프로젝트 제외',excluded:'현재 비청구로 분류된 프로젝트를 이 화면에서 제외했습니다.',unclassified:'청구 분류 미확인: 기록은 계속 표시합니다.',scope:'현재 프로젝트 분류에 따른 필터이며 개별 공수의 청구 또는 실제 송장 상태가 아닙니다.'},vi:{plan:'Giờ kế hoạch minh họa',planReady:'Giờ nhóm đã lưu được phân đều theo ngày dự kiến; không phải kế hoạch theo ngày đã duyệt.',planMissing:'Cần phân bổ nhóm hiện hành và ngày dự kiến hợp lệ cho mọi giai đoạn.',exclude:'Loại dự án không tính phí',excluded:'Dự án hiện được phân loại không tính phí và đã loại khỏi biểu đồ.',unclassified:'Chưa rõ phân loại; vẫn hiển thị bản ghi.',scope:'Lọc theo phân loại dự án hiện tại, không theo hóa đơn hoặc từng bản ghi giờ.'}})[locale]??{};
+ l.plan=extra.plan;let mode='fee',exclude=false;
+ const selected=new Set(['staffed','logged','invoiced','budget','scenario','plan']);
+ const fee=button(l.fee,()=>{mode='fee';draw()}),hoursButton=button(l.hours,()=>{mode='hours';draw()});controls.append(fee,hoursButton);controls.setAttribute('role','group');controls.setAttribute('aria-label',l.title);
+ const scenarioNote=el('p',data.fee_scenario?.available?l.scenarioAvailable:l.scenarioUnavailable);scenarioNote.className='rea-help';
+ const planNote=el('p',data.hours_scenario?.available?extra.planReady:extra.planMissing);planNote.className='rea-help';
+ const filter=el('label'),check=el('input'),filterText=el('span',extra.exclude);check.type='checkbox';check.setAttribute('aria-label',extra.exclude);filter.className='mono-performance-filter';filter.append(check,filterText);controls.append(filter);
+ const filterNote=el('p',extra.scope);filterNote.className='rea-help';check.onchange=()=>{exclude=check.checked;draw()};
+ wrapper.append(controls,view,legend,detail,filterNote,note,scenarioNote,planNote,numbers);container.append(wrapper);
+ const sv=(tag,attrs,text)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs??{}))e.setAttribute(k,String(v));if(text!=null)e.textContent=text;return e};
+ const colors={staffed:'#536174',logged:'#c38b14',invoiced:'#00869b',budget:'#596273',scenario:'#6366a8',plan:'#6366a8'};
+ const val=(v,m)=>v==null?l.unknown:m==='hours'?(()=>{const n=BigInt(v);return (n/60n).toString()+'.'+((n%60n)*100n/60n).toString().padStart(2,'0')+' '+l.hour})():displayAmount(v,data.basis?.scale,data.basis?.currency)??l.unknown;
+ function draw(){
+  wrapper.dataset.mode=mode;wrapper.dataset.excludeNonbillable=String(exclude);scenarioNote.hidden=mode!=='fee';planNote.hidden=mode!=='hours';fee.setAttribute('aria-pressed',String(mode==='fee'));hoursButton.setAttribute('aria-pressed',String(mode==='hours'));view.replaceChildren();legend.replaceChildren();numbers.replaceChildren();detail.textContent='';
+  filterNote.textContent=extra.scope+(exclude&&data.project_charge_class==='unknown'?' '+extra.unclassified:'');
+  if(exclude&&data.project_charge_class==='nonbillable'){view.append(el('p',extra.excluded));return}
+  const points=data.points??[];
+  if(!points.length){view.append(el('p',data.status==='range_exceeds_bound'?l.range:l.unavailable));return}
+  const defs=mode==='fee'?[['staffed','staffed_minor'],['logged','logged_minor'],['invoiced','invoiced_minor'],['budget','budget_minor'],['scenario','scenario_fee_minor']]:[['staffed','staffed_minutes'],['logged','logged_minutes'],['plan','scenario_hours_minutes']];
+  const series=defs.map(([id,key])=>({id,key,values:id==='budget'?points.map(()=>data.budget_minor):points.map(p=>p[key]),label:l[id]}));
+  for(const r of series){const b=button('',()=>{selected.has(r.id)?selected.delete(r.id):selected.add(r.id);draw()});b.dataset.series=r.id;b.setAttribute('aria-pressed',String(selected.has(r.id)));b.disabled=r.values.every(x=>x==null);const mark=el('span');mark.style.setProperty('--series-color',colors[r.id]);mark.className='mono-performance-key';b.append(mark,el('span',r.label+(b.disabled?' / '+l.unknown:'')));legend.append(b)}
+  if(mode==='fee'&&!data.basis){view.append(el('p',l.noBasis));return}
+  const visible=series.filter(r=>selected.has(r.id)&&r.values.some(x=>x!=null));
+  const values=visible.flatMap(r=>r.values.filter(x=>x!=null).map(BigInt));
+  let lo=0n,hi=0n;for(const v of values){if(v<lo)lo=v;if(v>hi)hi=v}if(hi===lo)hi=mode==='hours'?60n:1n;
+  const w=960,h=284,left=20,right=850,top=20,bottom=244,span=hi-lo,x=i=>points.length===1?(left+right)/2:left+(right-left)*i/(points.length-1),y=n=>bottom-Number((BigInt(n)-lo)*1000000n/span)/1000000*(bottom-top);
+  const chart=sv('svg',{viewBox:'0 0 '+w+' '+h,role:'img','aria-label':l.title+' / '+(mode==='fee'?l.fee:l.hours)});
+  chart.classList.add('mono-performance-svg');
+  const fmt=new Intl.NumberFormat(locale,{notation:'compact',maximumFractionDigits:1});
+  const axis=n=>fmt.format(Number(n)/(mode==='hours'?60:10**data.basis.scale))+(mode==='hours'?' h':' '+data.basis.currency);
+  for(let i=0;i<=4;i++){const n=lo+span*BigInt(i)/4n,yy=y(n);chart.append(sv('line',{x1:left,x2:right,y1:yy,y2:yy,class:'mono-performance-grid'}),sv('text',{x:right+9,y:yy+4,class:'mono-performance-axis'},axis(n)))}
+  const step=Math.max(1,Math.ceil(points.length/9));
+  for(let i=0;i<points.length;i++){if(i%step===0||i===points.length-1){chart.append(sv('text',{x:x(i),y:bottom+21,'text-anchor':i===0?'start':i===points.length-1?'end':'middle',class:'mono-performance-axis'},points[i].month))}}
+  for(const r of visible){
+   let path='',start=true;
+   for(const [i,v] of r.values.entries()){if(v==null){start=true;continue}path+=(start?'M':' L')+x(i)+' '+y(v);start=false}
+   if(r.id==='budget'&&points.length===1&&r.values[0]!=null)path='M'+left+' '+y(r.values[0])+' L'+right+' '+y(r.values[0]);
+   chart.append(sv('path',{d:path,fill:'none',stroke:colors[r.id],'stroke-width':r.id==='budget'?1.6:2.5,'stroke-linejoin':'round','vector-effect':'non-scaling-stroke','data-series':r.id,...(['budget','scenario','plan'].includes(r.id)?{'stroke-dasharray':r.id==='budget'?'6 4':'3 5'}:{})}));
+   for(const [i,v] of r.values.entries()){if(v==null||r.id==='budget')continue;const text=points[i].month+' / '+r.label+': '+val(v,mode);const point=sv('circle',{cx:x(i),cy:y(v),r:3.5,fill:colors[r.id],'data-month':points[i].month,'data-series':r.id,tabindex:0,'aria-label':text});point.append(sv('title',{},text));point.addEventListener('pointerenter',()=>{detail.textContent=text});point.addEventListener('focus',()=>{detail.textContent=text});chart.append(point)}
+  }
+  view.append(chart);
+  const dataRows=points.map(p=>[p.month,...series.map(r=>val(r.id==='budget'?data.budget_minor:p[r.key],mode))]);numbers.append(el('h3',l.total));table(numbers,[l.period,...series.map(r=>r.label)],dataRows)
+ }
+ draw()
 }

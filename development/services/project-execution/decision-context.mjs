@@ -9,7 +9,7 @@ export function createExecutionDecisionContext(){
   const project=uuid(ref.project_id),id=uuid(ref.object_id),revision=ver(ref.revision),p=await accessV8(c,actor,project);
   let row;
   switch(ref.kind){
-   case 'phase':row=await one(c,'SELECT name AS title,state,revision FROM dice_project_execution.phases WHERE project_id=$1 AND id=$2',[p.id,id]);break;
+   case 'phase':row=await one(c,'SELECT name AS title,state,revision FROM dice_project_execution.phases WHERE project_id=$1 AND id=$2 AND state<>\'retired\'',[p.id,id]);break;
    case 'plan_node':row=await one(c,'SELECT name AS title,state,revision FROM dice_project_execution.plan_nodes WHERE project_id=$1 AND id=$2',[p.id,id]);break;
    case 'issue':row=await one(c,'SELECT v.title,v.state,v.revision FROM dice_project_execution.issues i JOIN LATERAL(SELECT title,state,revision FROM dice_project_execution.issue_versions v WHERE v.project_id=i.project_id AND v.issue_id=i.id ORDER BY revision DESC LIMIT 1) v ON true WHERE i.project_id=$1 AND i.id=$2',[p.id,id]);break;
    case 'deliverable_revision':row=await one(c,"SELECT d.title, r.revision_no AS revision,'internal_metadata_only' AS state FROM dice_project_execution.deliverable_revisions r JOIN dice_project_execution.deliverables d ON d.project_id=r.project_id AND d.id=r.deliverable_id WHERE r.project_id=$1 AND r.id=$2 AND NOT EXISTS(SELECT 1 FROM dice_project_execution.deliverable_revisions later WHERE later.project_id=r.project_id AND later.deliverable_id=r.deliverable_id AND later.revision_no>r.revision_no)",[p.id,id]);break;

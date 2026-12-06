@@ -47,3 +47,22 @@ export function extractContract(source){
  }
  return {source_name:source.name,source_sha256:source.sha256,candidates,method:'explicit_label_extraction_v1',requires_review:true,warning:'No OCR; unlabeled or ambiguous phases, fee types and rates require manual review.'}
 }
+// Explicitly labelled registration fields only. Conflicting values stay
+// unresolved; no client identity, money, or inferred contractual obligation.
+export function extractRegistration(source){
+ const specs=[
+  ['name',/^(?:project\s*(?:name|title)|프로젝트\s*명|사업명|tên\s*dự\s*án)\s*[:：]\s*(.+)$/iu,150],
+  ['code',/^(?:project\s*(?:code|number)|프로젝트\s*(?:코드|번호)|사업\s*코드|mã\s*dự\s*án)\s*[:：]\s*(.+)$/iu,80],
+  ['start_date',/^(?:project\s*start\s*date|commencement\s*date|착수일|ngày\s*khởi\s*công)\s*[:：]\s*(.+)$/iu,10]
+ ];
+ const found=new Map(specs.map(([k])=>[k,[]]));
+ for(const [i,text] of source.text.split(/\r?\n/).entries()){
+  const line=text.trim();
+  for(const [field,re,max] of specs){const match=re.exec(line);if(!match)continue;const value=match[1].trim();if(!value||value.length>max||value.includes('\0')||field==='start_date'&&!validDate(value))continue;
+   const entries=found.get(field);if(entries.length<2&&!entries.some(x=>x.value===value))entries.push({field,value,source_line:i+1,evidence:line.slice(0,250)})
+  }
+ }
+ const candidates=[],ambiguous=[];
+ for(const [field,values] of found){const unique=new Set(values.map(x=>x.value));if(unique.size===1)candidates.push(values[0]);else if(unique.size>1)ambiguous.push(field)}
+ return {source_name:source.name,source_sha256:source.sha256,candidates,ambiguous,requires_review:true,method:'explicit_registration_labels_v1'}
+}

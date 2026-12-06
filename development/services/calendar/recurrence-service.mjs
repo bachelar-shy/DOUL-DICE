@@ -1,7 +1,7 @@
 import {calendarProjectPredicate,calendarSelectionPredicate} from './project-scope.mjs';
 import {withPgTransaction} from '../postgres-workspace.mjs';
 import {bad,denied,missing,conflict,fail,uuid,rev,date,time,object,fingerprint} from './validation.mjs';
-import {anchorDay,expandRecurrence,ruleFor,intersects,addDays} from './recurrence-rules.mjs';
+import {anchorDay,expandRecurrence,ruleFor,intersects,addDays,occurrenceOn,projectionStart} from './recurrence-rules.mjs';
 const one=async(c,q,p=[])=>(await c.query(q,p)).rows[0]??null;
 const exceptionDto=r=>r?{occurrenceKey:String(r.occurrence_key).slice(0,10),state:r.state,time:r.replacement_time,revision:Number(r.revision)}:null;
 const seriesDto=r=>({eventId:r.event_id,sourceRevision:Number(r.source_revision),revision:Number(r.revision),rule:r.rule,anchorTime:r.anchor_time});
@@ -42,15 +42,30 @@ export function createCalendarRecurrence(pool,{loadEvent,eventDto,account,bump,a
   await bump(c,await audience(c,x.cal,x.r.id));
   return result.value
  }
+ // Shared series insertion, invoked only inside an existing authorized transaction.
+ async function insertSeries(c,actor,x,rawRule){
+   const id=x.r.id;
+   if(await one(c,'SELECT 1 FROM dice_calendar.recurrence_series WHERE event_id=$1',[id]))throw conflict();
+   if((await one(c,"SELECT to_regclass('dice_calendar.resource_bookings') IS NOT NULL AS ready")).ready){if(await one(c,'SELECT 1 FROM dice_calendar.resource_bookings WHERE event_id=$1 AND released_at IS NULL',[id])||await one(c,'SELECT 1 FROM dice_calendar.reminders WHERE event_id=$1 AND enabled',[id]))throw fail(422,'Release bookings and disable reminders before adding recurrence')}
+   const anchor=canonicalTime(eventDto(x.r).time),rule=ruleFor(rawRule,anchor);
+   if(rule.count!==null&&expandRecurrence(anchor,rule,addDays(anchorDay(anchor),3660)).length!==rule.count)throw fail(422,'Repeat count exceeds supported ten-year horizon');
+   const r=await one(c,'INSERT INTO dice_calendar.recurrence_series(event_id,source_revision,rule,anchor_time,created_by) VALUES($1,$2,$3,$4,$5) RETURNING *',[id,x.r.revision,JSON.stringify(rule),JSON.stringify(anchor),actor]);
+   return seriesDto(r)
+ }
+ // Internal only: event.create owns the one command receipt and writes the
+ // native event version first (the series has a foreign key to that version).
+ async function createInitial(c,actor,id,rawRule,operation){
+  const x=await source(c,actor,id,true);
+  if(Number(x.r.revision)!==1||x.r.created_by!==actor||x.r.organizer_id!==actor)throw denied();
+  const value=await insertSeries(c,actor,x,rawRule);
+  await c.query('INSERT INTO dice_calendar.recurrence_history(event_id,actor_id,operation_id,kind,before_state,after_state) VALUES($1,$2,$3,$4,NULL,$5)',[id,actor,uuid(operation),'recurrence.create',JSON.stringify(value)]);
+  return value
+ }
  async function create(actor,id,data,key){return tx(async c=>{
   const x=await source(c,actor,id,true),d=object(data);
   return apply(c,actor,x,key,'recurrence.create',d,async()=>{
-   if(rev(d.expectedRevision)!==Number(x.r.revision)||await one(c,'SELECT 1 FROM dice_calendar.recurrence_series WHERE event_id=$1',[id]))throw conflict();
-   if((await one(c,"SELECT to_regclass('dice_calendar.resource_bookings') IS NOT NULL AS ready")).ready){if(await one(c,'SELECT 1 FROM dice_calendar.resource_bookings WHERE event_id=$1 AND released_at IS NULL',[id])||await one(c,'SELECT 1 FROM dice_calendar.reminders WHERE event_id=$1 AND enabled',[id]))throw fail(422,'Release bookings and disable reminders before adding recurrence')}
-   const anchor=canonicalTime(eventDto(x.r).time),rule=ruleFor(d.rule,anchor);
-   if(rule.count!==null&&expandRecurrence(anchor,rule,addDays(anchorDay(anchor),3660)).length!==rule.count)throw fail(422,'Repeat count exceeds supported ten-year horizon');
-   const r=await one(c,'INSERT INTO dice_calendar.recurrence_series(event_id,source_revision,rule,anchor_time,created_by) VALUES($1,$2,$3,$4,$5) RETURNING *',[id,x.r.revision,JSON.stringify(rule),JSON.stringify(anchor),actor]);
-   return {before:null,value:seriesDto(r),ref:{id}}
+   if(rev(d.expectedRevision)!==Number(x.r.revision))throw conflict();
+   return {before:null,value:await insertSeries(c,actor,x,d.rule),ref:{id}}
   },ref=>get(c,actor,ref.id))
  })}
  async function update(actor,id,data,op){return tx(async c=>{
@@ -59,18 +74,18 @@ export function createCalendarRecurrence(pool,{loadEvent,eventDto,account,bump,a
    if(!(await one(c,"SELECT to_regclass('dice_calendar.recurrence_rule_updates') IS NOT NULL AS ready")).ready)throw fail(503,'Rule update unavailable');
    const s=await series(c,id);
    if(rev(d.expectedSeriesRevision)!==Number(s.revision)||rev(d.expectedEventRevision)!==Number(x.r.revision))throw conflict();
-   const rule=ruleFor(d.rule,s.anchor_time),all=expandRecurrence(s.anchor_time,rule,addDays(anchorDay(s.anchor_time),3660));
+   const rule=ruleFor(d.rule,s.anchor_time),all=rule.forever?[]:expandRecurrence(s.anchor_time,rule,addDays(anchorDay(s.anchor_time),3660));
    if(rule.count!==null&&all.length!==rule.count)throw fail(422,'Repeat count exceeds supported horizon');
-   const keys=new Set(all.map(o=>o.occurrenceKey));
+   const keys=new Set(all.map(o=>o.occurrenceKey)),hasKey=k=>rule.forever?!!occurrenceOn(s.anchor_time,rule,k):keys.has(k);
    if((await one(c,"SELECT to_regclass('dice_calendar.series_splits') IS NOT NULL AS ok")).ok){
     const boundary=await one(c,'SELECT split_key::text AS k FROM dice_calendar.series_splits WHERE original_event_id=$1',[id]);
-    if(boundary&&all.some(o=>o.occurrenceKey>=boundary.k))throw fail(422,'Rule crosses an immutable split boundary')
+    if(boundary&&(rule.forever||all.some(o=>o.occurrenceKey>=boundary.k)))throw fail(422,'Rule crosses an immutable split boundary')
    }
    const exceptions=(await c.query('SELECT occurrence_key::text AS key FROM dice_calendar.recurrence_exceptions WHERE event_id=$1',[id])).rows;
-   if(exceptions.some(e=>!keys.has(e.key)))throw fail(422,'Rule would orphan existing occurrence history');
+   if(exceptions.some(e=>!hasKey(e.key)))throw fail(422,'Rule would orphan existing occurrence history');
    if((await one(c,"SELECT to_regclass('dice_calendar.occurrence_attendance') IS NOT NULL AS ok")).ok){
     const used=(await c.query('SELECT occurrence_key::text AS key FROM dice_calendar.occurrence_attendance WHERE event_id=$1 UNION SELECT occurrence_key::text FROM dice_calendar.occurrence_reminders WHERE event_id=$1',[id])).rows;
-    if(used.some(e=>!keys.has(e.key)))throw fail(422,'Rule would orphan attendance or reminders');
+    if(used.some(e=>!hasKey(e.key)))throw fail(422,'Rule would orphan attendance or reminders');
     if(await one(c,'SELECT 1 FROM dice_calendar.resource_bookings WHERE event_id=$1 AND released_at IS NULL',[id]))throw fail(422,'Release occurrence bookings before changing recurrence');
    }
 
@@ -84,7 +99,7 @@ export function createCalendarRecurrence(pool,{loadEvent,eventDto,account,bump,a
   return apply(c,actor,x,op,'recurrence.exception',[k,d],async()=>{
    const s=await series(c,id);
    if(rev(d.expectedSeriesRevision)!==Number(s.revision)||rev(d.expectedEventRevision)!==Number(x.r.revision))throw conflict();
-   if(!expandRecurrence(s.anchor_time,s.rule,k).some(o=>o.occurrenceKey===k))throw missing();
+   if(!occurrenceOn(s.anchor_time,s.rule,k))throw missing();
    if(!['cancelled','moved','original'].includes(d.state))throw bad();
    const prior=await one(c,'SELECT event_id,occurrence_key::text AS occurrence_key,state,replacement_time,revision FROM dice_calendar.recurrence_exceptions WHERE event_id=$1 AND occurrence_key=$2 FOR UPDATE',[id,k]);
    if(rev(d.expectedRevision,0)!==Number(prior?.revision??0)||!prior&&d.state==='original')throw conflict();
@@ -115,7 +130,7 @@ export function createCalendarRecurrence(pool,{loadEvent,eventDto,account,bump,a
    if(exceptions.length>1000)throw fail(422,'Too many recurrence exceptions');
    const overrides=new Map(exceptions.map(r=>[r.occurrence_key,r]));
    // Two days account for viewer/event timezone boundary; moved rows are checked separately.
-   const last=addDays(end,2),occurrences=expandRecurrence(s.anchor_time,s.rule,last),seen=new Set();
+   const last=addDays(end,2),occurrences=expandRecurrence(s.anchor_time,s.rule,last,{from:projectionStart(s.anchor_time,start)}),seen=new Set();
    const attendance=await one(c,"SELECT to_regclass('dice_calendar.occurrence_attendance') IS NOT NULL AS ok");
    const mine=x.attendee&&attendance.ok?new Map((await c.query('SELECT occurrence_key::text AS k,included,response FROM dice_calendar.occurrence_attendance WHERE event_id=$1 AND user_id=$2',[s.event_id,actor])).rows.map(a=>[a.k,a])):new Map();
    function append(k,t,r){
@@ -138,5 +153,5 @@ export function createCalendarRecurrence(pool,{loadEvent,eventDto,account,bump,a
   }
   return out
  }
- return {ready:()=>recurrenceReady(pool),get:(actor,id)=>tx(c=>get(c,actor,id)),create,update,exception,list}
+ return {ready:()=>recurrenceReady(pool),get:(actor,id)=>tx(c=>get(c,actor,id)),create,createInitial,update,exception,list}
 }

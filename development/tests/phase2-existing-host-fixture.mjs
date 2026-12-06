@@ -49,6 +49,7 @@ export async function setupPhase2HostFixture({pool,runtimePool,owner,recipient})
  await q('INSERT INTO dice_mail.bot_rooms(user_id,room_id,bot_actor_id) VALUES($1,$2,$3)',[recipient,botRoom,bot]);
  const mailbox=async who=>(await one("INSERT INTO dice_mail.mailboxes(owner_id,provider,authority,remote_mailbox_id,address) VALUES($1,'fixture','phase2-host',$1,$2) RETURNING id",[who,who+'@example.test'])).id;
  const senderBox=await mailbox(owner),receiverBox=await mailbox(recipient);
+ await q('INSERT INTO dice_mail.sender_identities(mailbox_id,address,verified) VALUES($1,$2,true)',[receiverBox,recipient+'@example.test']);
  const mailInput=(subject,bodyText)=>({remoteMessageId:randomUUID(),remoteThreadId:randomUUID(),receivedAt:new Date().toISOString(),sender:'fixture@example.test',subject,bodyText,recipients:{to:['fixture@example.test']},folder:'inbox'});
  const sharedSubject='Fixture integrated shared email',sharedBody='Fixture shared email content';
  const source=await mail.ingestFixture(senderBox,mailInput(sharedSubject,sharedBody));
@@ -71,8 +72,31 @@ export async function setupPhase2HostFixture({pool,runtimePool,owner,recipient})
 export async function checkPhase2Workspace(page,f){
  // Uses the already authenticated browser page owned by the existing test.
  const {checkSharedRail}=await import('./lead-shared-rail-browser.mjs');await checkSharedRail(page,{phase2:true});
- await page.locator('#nav-projects').click();const projectWorkspace=page.locator('#phase2-workspace.dice-execution');await projectWorkspace.locator('.execution-project-row[data-project-id='+JSON.stringify(f.projectId)+']').click();await projectWorkspace.locator('nav').getByRole('button',{name:'Plan',exact:true}).click();await projectWorkspace.getByText('Lead integrated phase', {exact:true}).waitFor();assert.equal(await projectWorkspace.getByRole('button',{name:'Add phase',exact:true}).count(),0);await projectWorkspace.locator('nav').getByRole('button',{name:'Overview',exact:true}).click();await projectWorkspace.getByRole('heading',{name:'Recorded states',exact:true}).waitFor();console.log('PASS LEAD_K authenticated Projects navigation, canonical member project and plan, dashboard, manager control hidden');
- if(f.v020Policy){await projectWorkspace.locator('.execution-more-menu summary').click();await projectWorkspace.getByRole('button',{name:'Contract drafts',exact:true}).click();await projectWorkspace.getByText('LEAD-020-IN',{exact:true}).waitFor();assert.equal(await projectWorkspace.getByRole('button',{name:'Add contract draft',exact:true}).count(),0);await projectWorkspace.getByRole('row').filter({hasText:'LEAD-020-IN'}).getByRole('button',{name:'Reported finance ledger',exact:true}).click();await projectWorkspace.getByText('IN-ALLOC',{exact:true}).waitFor();assert.equal(await projectWorkspace.getByRole('button',{name:'Add reported record',exact:true}).count(),0);await projectWorkspace.locator('.execution-more-menu summary').click();await projectWorkspace.getByRole('button',{name:'Cross-project workload',exact:true}).click();await projectWorkspace.getByRole('table').filter({hasText:'Work date'}).waitFor();await f.v020Policy.revokeReader();await projectWorkspace.locator('.execution-more-menu summary').click();await projectWorkspace.getByRole('button',{name:'Contract drafts',exact:true}).click();await projectWorkspace.getByText('Unavailable or changed. Refresh and review.',{exact:true}).waitFor();assert.equal(await projectWorkspace.getByText('LEAD-020-IN',{exact:true}).count(),0);console.log('PASS V020_POLICY_UI authorized finance reader, reported ledger, own workload, revoked finance data removed')}
+ await page.locator('#nav-projects').click();const projectWorkspace=page.locator('#phase2-workspace.dice-execution');await projectWorkspace.locator('.execution-project-row[data-project-id='+JSON.stringify(f.projectId)+']').click();await projectWorkspace.locator('nav').getByRole('button',{name:'Plan',exact:true}).click();await projectWorkspace.getByRole('table').getByText('Lead integrated phase', {exact:true}).waitFor();assert.equal(await projectWorkspace.getByRole('button',{name:'Add phase',exact:true}).count(),0);await projectWorkspace.locator('nav').getByRole('button',{name:'Overview',exact:true}).click();await projectWorkspace.getByRole('heading',{name:'Recorded states',exact:true}).waitFor();console.log('PASS LEAD_K authenticated Projects navigation, canonical member project and plan, dashboard, manager control hidden');
+ if(f.v020Policy){await projectWorkspace.locator('.execution-more-menu summary').click();await projectWorkspace.getByRole('button',{name:'Contract drafts',exact:true}).click();await projectWorkspace.getByText('LEAD-020-IN',{exact:true}).waitFor();assert.equal(await projectWorkspace.getByRole('button',{name:'Add contract draft',exact:true}).count(),0);await projectWorkspace.getByRole('row').filter({hasText:'LEAD-020-IN'}).getByRole('button',{name:'Reported finance ledger',exact:true}).click();await projectWorkspace.getByText('IN-ALLOC',{exact:true}).waitFor();assert.equal(await projectWorkspace.getByRole('button',{name:'Add reported record',exact:true}).count(),0);await projectWorkspace.locator('.execution-more-menu summary').click();await projectWorkspace.getByRole('button',{name:'Cross-project workload',exact:true}).click();await projectWorkspace.getByRole('table').filter({hasText:'Work date'}).waitFor();const daily=projectWorkspace.locator('.mono-daily-utilization');await daily.waitFor();assert.equal(await daily.locator('.mono-daily-utilization-day').count(),7);assert.equal(await daily.locator('.mono-daily-utilization-lane').count(),21);assert.ok(await daily.locator('.mono-daily-utilization-lane[data-known=true]').count()>0);
+ const workDay=projectWorkspace.getByLabel('Work date',{exact:true});await workDay.fill('2026-12-06');await workDay.dispatchEvent('change');await daily.locator('.mono-daily-utilization-day').filter({hasText:'2026-12-06'}).waitFor();
+ const positive=daily.locator('.mono-daily-utilization-day').filter({hasText:'2026-12-06'});
+ for(const [kind,n] of [['available','7.00'],['planned','9.00'],['actual','3.00']]){const bar=positive.locator('[data-kind='+kind+']');await bar.locator('small').getByText(n,{exact:true}).waitFor();assert.ok(parseFloat(await bar.locator('span').evaluate(e=>e.style.width))>0)}
+ assert.ok(await daily.locator('.mono-daily-utilization-lane[data-known=false]').count()>0);if(process.env.DICE_REA_CAPTURE_DIR)await page.screenshot({path:process.env.DICE_REA_CAPTURE_DIR+'/project-daily-utilization.png'});console.log('PASS PROJECT_DAILY_UTILIZATION recorded daily values and explicit unknowns');await f.v020Policy.revokeReader();await projectWorkspace.locator('.execution-more-menu summary').click();await projectWorkspace.getByRole('button',{name:'Contract drafts',exact:true}).click();await projectWorkspace.getByText('Unavailable or changed. Refresh and review.',{exact:true}).waitFor();assert.equal(await projectWorkspace.getByText('LEAD-020-IN',{exact:true}).count(),0);console.log('PASS V020_POLICY_UI authorized finance reader, reported ledger, own workload, revoked finance data removed');
+  await projectWorkspace.locator('[data-mono-area=analytics]').click();await projectWorkspace.locator('[data-rea-view=firmUtilization]').click();
+  const start=projectWorkspace.getByLabel('Start month',{exact:true}),period=projectWorkspace.getByLabel('Months',{exact:true});
+  await start.fill('2026-11');await period.selectOption('1');await projectWorkspace.getByRole('button',{name:'Apply period',exact:true}).click();
+  const kpi=projectWorkspace.locator('.mono-util-kpis');await kpi.locator('[data-metric=util] strong').getByText('50%',{exact:true}).waitFor();
+  const chart=projectWorkspace.locator('.mono-util-month-chart');assert.equal(await chart.locator('[data-month="2026-11"] rect[data-series=billable]').getAttribute('data-minutes'),'900');assert.equal(await chart.locator('[data-month="2026-11"] [data-series=util]').getAttribute('data-rate'),'50');
+  await chart.locator('[data-month="2026-11"]').focus();await chart.locator('.mono-util-point-detail').getByText(/2026-11.*Approved project hours: 15/).waitFor();
+  if(process.env.DICE_REA_CAPTURE_DIR)await page.screenshot({path:process.env.DICE_REA_CAPTURE_DIR+'/monthly-utilization-positive.png'});
+  await start.fill('2026-12');await period.selectOption('1');await projectWorkspace.getByRole('button',{name:'Apply period',exact:true}).click();await kpi.locator('[data-metric=util] strong').getByText('Unknown',{exact:true}).waitFor();
+  assert.equal(await chart.locator('[data-month="2026-12"] rect[data-series=billable]').getAttribute('data-minutes'),'180');assert.equal(await chart.locator('[data-series=util]').count(),0);
+  if(process.env.DICE_REA_CAPTURE_DIR)await page.screenshot({path:process.env.DICE_REA_CAPTURE_DIR+'/monthly-utilization-unknown.png'});
+  await start.fill('2026-10');await projectWorkspace.getByRole('button',{name:'Apply period',exact:true}).click();await projectWorkspace.getByText('No recorded approved hours',{exact:true}).waitFor();
+  assert.equal(await chart.locator('rect[data-series]').count(),0);
+  await projectWorkspace.getByLabel('Period preset',{exact:true}).selectOption('6');await chart.locator('[data-month]').last().waitFor();assert.equal(await chart.locator('[data-month]').count(),6);assert.equal(await period.inputValue(),'6');
+  const groupScope=projectWorkspace.getByLabel('Workforce scope',{exact:true});await f.v020Policy.grantWorkforce();await groupScope.selectOption('granted');await projectWorkspace.getByText('Authorized people: 2',{exact:true}).waitFor();
+  if(process.env.DICE_REA_CAPTURE_DIR)await page.screenshot({path:process.env.DICE_REA_CAPTURE_DIR+'/monthly-utilization-granted.png'});
+  await f.v020Policy.revokeWorkforce();await projectWorkspace.getByRole('button',{name:'Apply period',exact:true}).click();await projectWorkspace.getByText('Unavailable or changed. Refresh and review.',{exact:true}).waitFor();assert.equal(await chart.count(),0);
+  await groupScope.selectOption('own');await projectWorkspace.getByText('Authorized people: 1',{exact:true}).waitFor();console.log('PASS UTILIZATION_GRANTED_BROWSER authorized aggregate, revoked data cleared, own scope restored');
+  console.log('PASS UTILIZATION_BROWSER positive, unknown, empty, period selection and accessible exact-value chart')
+ }
  await page.locator('#nav-calendar').click();
  await page.locator('#phase2-workspace').getByText('Fixture integrated Calendar',{exact:true}).waitFor();
  await page.locator('#nav-mail').click();
@@ -80,6 +104,31 @@ export async function checkPhase2Workspace(page,f){
  await page.locator('.dm-row').filter({hasText:f.botSubject}).click();
  await page.locator('.dm-reader').getByText(f.botBody,{exact:true}).waitFor();
  console.log('PASS H02 authenticated DICE host Calendar and Mail navigation and mailbox reader');
+ const toolbar=page.locator('.dm-reader-actions');
+ assert.ok(await toolbar.locator('button.dm-reader-icon').count()>=6);
+ for(const control of await toolbar.locator('.dm-reader-icon').all()){
+  assert.ok(await control.getAttribute('aria-label'));assert.equal(await control.locator('svg').count(),1);
+  const box=await control.boundingBox();assert.ok(box&&box.width<=33&&box.height<=33,JSON.stringify(box))
+ }
+ const move=toolbar.locator('summary.dm-reader-icon');await move.focus();await move.press('Enter');
+ await toolbar.locator('.dm-reader-more[open] .dm-reader-menu').waitFor();
+ if(process.env.DICE_REA_CAPTURE_DIR)await page.screenshot({path:process.env.DICE_REA_CAPTURE_DIR+'/mail-reader-move-menu.png'});
+ await page.keyboard.press('Escape');await toolbar.locator('.dm-reader-more[open]').waitFor({state:'detached'});
+ assert.equal(await move.evaluate(el=>el===document.activeElement),true);
+ if(process.env.DICE_REA_CAPTURE_DIR)await page.screenshot({path:process.env.DICE_REA_CAPTURE_DIR+'/mail-reader-compact-toolbar.png'});
+ console.log('PASS MAIL_COMPACT_TOOLBAR accessible icon controls, menu keyboard open/close and focus return');
+ const {captureMailParity}=await import('./rea-parity-capture.mjs');await captureMailParity(page);
+ const popupPromise=page.waitForEvent('popup');await page.getByRole('button',{name:'Compose in new window',exact:true}).click();const mailPopup=await popupPromise;mailPopup.setDefaultTimeout(15000);
+ try{const ed=mailPopup.locator('#mail-dedicated-compose dialog.dm-native-compose[open]');await ed.waitFor();assert.equal(await mailPopup.evaluate(()=>window.opener===null&&savedWebSession()===''),true);
+  assert.equal(await mailPopup.locator('#app').isVisible(),false);
+  await ed.getByLabel('To',{exact:true}).fill('fixture-recipient@example.test');await ed.getByLabel('Subject',{exact:true}).fill('Synthetic independent composer');await ed.getByLabel('Message',{exact:true}).fill('Independent draft fixture');
+  if(process.env.DICE_REA_CAPTURE_DIR)await mailPopup.screenshot({path:process.env.DICE_REA_CAPTURE_DIR+'/mail-independent-composer.png'});
+  const closed=mailPopup.waitForEvent('close',{timeout:15000});await ed.getByRole('button',{name:'Save draft',exact:true}).click();await closed;
+ }finally{if(!mailPopup.isClosed())await mailPopup.close()}
+ await page.locator('.dm-folders').getByRole('button',{name:'Drafts',exact:true}).click();await page.locator('.dm-row').filter({hasText:'Synthetic independent composer'}).waitFor();
+ await page.locator('.dm-folders').getByRole('button',{name:'Inbox',exact:true}).click();
+ console.log('PASS MAIL_INDEPENDENT_COMPOSER separate authenticated browser window, no token in tab storage and persisted draft');
+
  const {checkSharedSettings}=await import('./phase2-shared-settings-browser.mjs');await checkSharedSettings(page);
  await page.locator('#nav-messages').click();
  await page.locator('[data-room="'+f.group+'"]').first().click();
@@ -90,6 +139,7 @@ export async function checkPhase2Workspace(page,f){
   await page.setViewportSize({width,height:653});
   await page.waitForFunction(()=>document.querySelector('.dice-native-mail-card .dm-card-title')?.getBoundingClientRect().width>0);
   const box=await card.boundingBox();assert.ok(box&&box.width>=180&&box.x>=0&&box.x+box.width<=width+2,JSON.stringify({width,box}));
+  if(width===1200)assert.equal(Math.round(box.width),300);if(width===1000)assert.equal(Math.round(box.width),259);
   sizes.push({width,cardWidth:Math.round(box.width),cardHeight:Math.round(box.height)})
  }
  console.log('H03 measured '+JSON.stringify(sizes));

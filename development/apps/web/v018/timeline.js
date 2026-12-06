@@ -35,7 +35,7 @@ function renderMessageUI(m){
  const surface=document.createElement('div');surface.className='message-surface';contents.append(surface);
  const bubble=textNode('div','bubble',m.text);bubble.title=new Date(m.created_at).toLocaleString(uiLanguage(),{dateStyle:'medium',timeStyle:'medium'});renderFormatted(bubble,m.text,m.format||[],m.mention_spans||[]);surface.append(bubble);
  const edited=textNode('div','edited-label',m.revision?t('Edited'):'');contents.append(edited);
- const actions=document.createElement('div');actions.className='msg-actions';
+ const actions=document.createElement('div');actions.className='msg-actions';actions.setAttribute('role','group');actions.setAttribute('aria-label',t('More actions'));
  const btn=document.createElement('button');btn.className='reply-button';btn.type='button';iconButton(btn,'reply','Reply');btn.onclick=()=>{hideMessageMenu();setReply(rendered.get(m.id).m)};actions.append(btn);
  const own=m.sender_id===person.id;
  const react=document.createElement('button');react.className='reaction-trigger';react.type='button';iconButton(react,'like','React');
@@ -84,6 +84,11 @@ function renderMessageUI(m){
   clearTimeout(leaveTimer);leaveTimer=setTimeout(()=>block.classList.remove('action-hover'),180);
  });
  block.addEventListener('focusin',()=>positionActions());
+ actions.addEventListener('keydown',e=>{
+  const buttons=[...actions.querySelectorAll('button:not(:disabled)')].filter(b=>b.getClientRects().length),i=buttons.indexOf(document.activeElement);if(i<0||!buttons.length)return;
+  const n=e.key==='ArrowRight'?(i+1)%buttons.length:e.key==='ArrowLeft'?(i+buttons.length-1)%buttons.length:e.key==='Home'?0:e.key==='End'?buttons.length-1:-1;
+  if(n>=0){e.preventDefault();buttons[n].focus({preventScroll:true})}
+ });
  block.refreshHoverPosition=()=>positionActions();
  const receipt=document.createElement('button');receipt.type='button';receipt.className='receipt';
  if(own){

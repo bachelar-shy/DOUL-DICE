@@ -158,13 +158,31 @@ async function chatWithContact(contact,button){
  }catch(e){$('contacts-error').textContent=t(e.message)}
  finally{button.disabled=false}
 }
+// A read-only quick preview uses the same authorized directory DTO as Details.
+// It lives in the row so a directory refresh or navigation cannot leave a stale card.
+function attachDirectoryPreview(row,anchor,contact,department){
+ const tip=document.createElement('div');tip.className='directory-quick-profile';tip.id='directory-preview-'+crypto.randomUUID();tip.hidden=true;tip.setAttribute('role','tooltip');
+ const heading=document.createElement('div');heading.className='directory-quick-profile-head';heading.append(makeAvatar(contact.id,contact.name),textNode('strong','',contact.name));tip.append(heading);
+ const meta=[contact.job_title,department?.name].filter(Boolean);if(meta.length)tip.append(textNode('p','directory-meta',meta.join(' · ')));
+ if(contact.bio)tip.append(textNode('p','directory-quick-bio',contact.bio));
+ row.append(tip);let timer;
+ const hide=()=>{clearTimeout(timer);tip.hidden=true;anchor.removeAttribute('aria-describedby')};
+ const show=()=>{if(!anchor.isConnected||$('app').dataset.nav!=='contacts'||document.querySelector('dialog[open]'))return;
+  tip.hidden=false;const b=anchor.getBoundingClientRect(),size=tip.getBoundingClientRect(),gap=6;
+  tip.style.left=Math.max(8,Math.min(b.left+16,innerWidth-size.width-8))+'px';tip.style.top=Math.max(8,Math.min(b.bottom+gap+size.height<=innerHeight-8?b.bottom+gap:b.top-gap-size.height,innerHeight-size.height-8))+'px';
+  anchor.setAttribute('aria-describedby',tip.id)
+ };
+ anchor.addEventListener('pointerenter',e=>{if(e.pointerType==='touch')return;clearTimeout(timer);timer=setTimeout(show,250)});
+ anchor.addEventListener('pointerleave',hide);anchor.addEventListener('focus',show);anchor.addEventListener('blur',hide);anchor.addEventListener('click',hide,{capture:true});
+ anchor.addEventListener('keydown',e=>{if(e.key==='Escape'&&!tip.hidden){e.preventDefault();e.stopPropagation();hide()}});
+}
 function openDirectoryProfile(contact,department,origin){
  const dialog=document.createElement('dialog');dialog.className='directory-profile-dialog';dialog.setAttribute('aria-labelledby','directory-profile-title');
  const title=textNode('h2','',contact.name);title.id='directory-profile-title';
  const head=document.createElement('header');head.className='directory-profile-head';
  head.append(makeAvatar(contact.id,contact.name),title);
  const body=document.createElement('div');body.className='directory-profile-body';
- const meta=[contact.job_title,department?.name].filter(Boolean);
+ const meta=[contact.job_title,department?.name].filter(Boolean);head.classList.add('directory-profile-identity');
  if(meta.length)body.append(textNode('p','directory-meta',meta.join(' · ')));
  if(contact.bio)body.append(textNode('p','directory-bio',contact.bio));
  const footer=document.createElement('div');footer.className='directory-profile-actions';
@@ -194,7 +212,7 @@ function openDirectoryProfile(contact,department,origin){
   if($('app').dataset.nav!=='contacts')return;
   const replacement=Array.from($('contact-directory').querySelectorAll('[data-directory-target]'))
    .find(button=>button.dataset.directoryTarget===origin.dataset.directoryTarget);
-  (replacement||$('directory-title')).focus({preventScroll:true});
+  (origin?.isConnected?origin:replacement||$('directory-title')).focus({preventScroll:true});
  },{once:true});
  document.body.append(dialog);dialog.showModal();close.focus();
 }
@@ -230,7 +248,7 @@ function renderDirectoryUI(){
   }
  }
  const container=$('contact-directory');
- container.replaceChildren();
+ container.onscroll=()=>{for(const tip of container.querySelectorAll('.directory-quick-profile:not([hidden])')){tip.hidden=true;const anchor=tip.parentElement?.querySelector('.directory-person-detail');anchor?.removeAttribute('aria-describedby')}};container.replaceChildren();
  container.setAttribute('aria-busy',String(!!d.request));
  if(!d.ready){
   if(d.request)container.append(textNode('p','note directory-empty',t('Loading contacts…')));
@@ -284,7 +302,7 @@ function renderDirectoryUI(){
    detail.onclick=()=>openDirectoryProfile(p,department,detail);
    const chat=directoryButton(t('Chat'),'directory-chat subtle-button');chat.dataset.directoryTarget='chat:'+p.id;
    chat.setAttribute('aria-label',t('Chat with {name}',{name:p.name}));chat.onclick=()=>chatWithContact(p,chat);
-   row.append(detail,chat);section.append(row);
+   row.append(detail,chat);attachDirectoryPreview(row,detail,p,department);section.append(row);
   }
  }
  if(!departments.length&&!members.length){
