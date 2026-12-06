@@ -1,3 +1,4 @@
+import {calendarProjectPredicate} from './project-scope.mjs';
 import {withPgTransaction} from '../postgres-workspace.mjs';
 import {bad,denied,missing,conflict,fail,uuid,rev,date,time,object,fingerprint} from './validation.mjs';
 import {anchorDay,expandRecurrence,ruleFor,intersects,addDays} from './recurrence-rules.mjs';
@@ -83,14 +84,14 @@ export function createCalendarRecurrence(pool,{loadEvent,eventDto,account,bump,a
    return {before:exceptionDto(prior),value:exceptionDto(r),ref:{id,key:k}}
   },async ref=>{const r=await one(c,'SELECT event_id,occurrence_key::text AS occurrence_key,state,replacement_time,revision FROM dice_calendar.recurrence_exceptions WHERE event_id=$1 AND occurrence_key=$2',[ref.id,ref.key]);if(!r)throw missing();return exceptionDto(r)})
  })}
- async function list(c,actor,{start,end,zone,calendarIds}){
+ async function list(c,actor,{start,end,zone,calendarIds,projectFilter=null}){
   if(!await recurrenceReady(c))return [];
   const {rows}=await c.query(`SELECT s.* FROM dice_calendar.recurrence_series s JOIN dice_calendar.events e ON e.id=s.event_id JOIN dice_calendar.calendars cal ON cal.id=e.calendar_id
   WHERE e.state='confirmed' AND cal.archived_at IS NULL
   AND (cal.project_id IS NULL OR EXISTS(SELECT 1 FROM dice_tasks.project_members pm WHERE pm.project_id=cal.project_id AND pm.user_id=$1))
   AND (cardinality($2::uuid[])=0 OR cal.id=ANY($2::uuid[]))
   AND (cal.owner_id=$1 OR EXISTS(SELECT 1 FROM dice_calendar.calendar_grants g WHERE g.calendar_id=cal.id AND g.user_id=$1 AND g.revoked_at IS NULL) OR EXISTS(SELECT 1 FROM dice_calendar.attendees a WHERE a.event_id=e.id AND a.user_id=$1))
-  ORDER BY e.id LIMIT 101`,[actor,calendarIds]);
+  ${projectFilter?.enabled?calendarProjectPredicate(1,3):""} ORDER BY e.id LIMIT 101`,projectFilter?.enabled?[actor,calendarIds,projectFilter.projectId]:[actor,calendarIds]);
   if(rows.length>100)throw fail(422,'Narrow recurring calendar selection');
   const out=[];
   for(const s of rows){

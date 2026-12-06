@@ -1,3 +1,4 @@
+import {calendarProjectFilter,calendarProjectPredicate} from './project-scope.mjs';
 import {exportCalendarProjection} from './ical-export.mjs';
 import {resolveOccurrence,assertOccurrenceVersion,createOccurrenceOperations} from './occurrence-operations.mjs';
 import {createResourceApproval} from './resource-approval.mjs';
@@ -56,14 +57,22 @@ export function createPostgresCalendar(pool,{authorizeResourceAdmin=null}={}){
  async function eventsInRange(c,actor,q){
    const [start,end,z]=range(q);const ids=q.calendarIds??[];if(!Array.isArray(ids)||ids.length>100)throw bad();
    const recurrenceEnabled=await recurrenceReady(c);
-   const {rows}=await c.query("SELECT "+eventCols+" FROM dice_calendar.events e JOIN dice_calendar.calendars cal ON cal.id=e.calendar_id WHERE e.state='confirmed' AND cal.archived_at IS NULL AND (cardinality($5::uuid[])=0 OR e.calendar_id=ANY($5::uuid[])) AND (cal.owner_id=$1 OR EXISTS(SELECT 1 FROM dice_calendar.calendar_grants g WHERE g.calendar_id=cal.id AND g.user_id=$1 AND g.revoked_at IS NULL) OR EXISTS(SELECT 1 FROM dice_calendar.attendees a WHERE a.event_id=e.id AND a.user_id=$1)) AND ((e.all_day AND e.start_date<$3::date AND e.end_date>$2::date) OR (NOT e.all_day AND e.starts_at<($3::date::timestamp AT TIME ZONE $4) AND e.ends_at>($2::date::timestamp AT TIME ZONE $4))) "+(recurrenceEnabled?" AND NOT EXISTS(SELECT 1 FROM dice_calendar.recurrence_series s WHERE s.event_id=e.id)":"")+" ORDER BY COALESCE(e.starts_at,e.start_date::timestamp AT TIME ZONE $4),e.id LIMIT 501",[actor,start,end,z,ids.map(uuid)]);
+   const projectFilter=await calendarProjectFilter(c,actor,q),args=[actor,start,end,z,ids.map(uuid)];if(projectFilter.enabled)args.push(projectFilter.projectId);
+   const {rows}=await c.query("SELECT "+eventCols+" FROM dice_calendar.events e JOIN dice_calendar.calendars cal ON cal.id=e.calendar_id WHERE e.state='confirmed' AND cal.archived_at IS NULL AND (cal.project_id IS NULL OR EXISTS(SELECT 1 FROM dice_tasks.project_members pm WHERE pm.project_id=cal.project_id AND pm.user_id=$1)) AND (cardinality($5::uuid[])=0 OR e.calendar_id=ANY($5::uuid[])) AND (cal.owner_id=$1 OR EXISTS(SELECT 1 FROM dice_calendar.calendar_grants g WHERE g.calendar_id=cal.id AND g.user_id=$1 AND g.revoked_at IS NULL) OR EXISTS(SELECT 1 FROM dice_calendar.attendees a WHERE a.event_id=e.id AND a.user_id=$1)) AND ((e.all_day AND e.start_date<$3::date AND e.end_date>$2::date) OR (NOT e.all_day AND e.starts_at<($3::date::timestamp AT TIME ZONE $4) AND e.ends_at>($2::date::timestamp AT TIME ZONE $4))) "+(recurrenceEnabled?" AND NOT EXISTS(SELECT 1 FROM dice_calendar.recurrence_series s WHERE s.event_id=e.id)":"")+(projectFilter.enabled?calendarProjectPredicate(1,6):"")+" ORDER BY COALESCE(e.starts_at,e.start_date::timestamp AT TIME ZONE $4),e.id LIMIT 501",args);
    if(rows.length>500)throw fail(422,'Narrow calendar range');const out=[];
    for(const r of rows){try{const x=await loadEvent(c,r.id,actor);if(x.detail)out.push({...eventDto(r),kind:'event',canEdit:!!x.edit});else if(r.availability==='busy')out.push(busyDto(r))}catch(e){if(![403,404].includes(e.status))throw e}}
-   if(recurrenceEnabled)out.push(...await recurrence.list(c,actor,{start,end,zone:z,calendarIds:ids.map(uuid)}));
+   if(recurrenceEnabled)out.push(...await recurrence.list(c,actor,{start,end,zone:z,calendarIds:ids.map(uuid),projectFilter}));
    if(out.length>500)throw fail(422,'Narrow calendar range');
    return {events:out}
 
  }
+ const createEvent=(actor,id,data,op,guard=null)=>tx(c=>command(c,actor,op,guard?'event.reviewed_create':'event.create',guard?[id,data,guard.fingerprint]:[id,data],async key=>{
+   const {r,p}=await calendar(c,id,actor,true);if(!['edit','manage'].includes(p))throw denied();if(guard)await guard.before(c,{calendar:r,permission:p});
+   const d=eventInput(data),a=attendees(data.attendees);for(const g of a){if(g.userId===actor)throw bad();await account(c,g.userId);if(r.project_id)await project(c,r.project_id,g.userId)}
+   const e=await one(c,'INSERT INTO dice_calendar.events(calendar_id,organizer_id,created_by,title,description,location,visibility,availability,all_day,zone,starts_at,ends_at,start_date,end_date) VALUES($1,$2,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *,start_date::text AS start_date,end_date::text AS end_date',[id,actor,...values(d)]);
+   for(const g of a)await c.query('INSERT INTO dice_calendar.attendees(event_id,user_id,role) VALUES($1,$2,$3)',[e.id,g.userId,g.role]);
+   await record(c,actor,key,r,e,'event.created',{after:eventDto(e),attendees:a});const value=await eventDetail(c,e.id,actor);if(guard)await guard.after(c,{event:value,replayed:false});return {ref:{id:e.id},value}
+  },async ref=>{const value=await eventDetail(c,ref.id,actor);if(guard){const {r,p}=await calendar(c,value.calendarId,actor,true);await guard.before(c,{calendar:r,permission:p});await guard.after(c,{event:value,replayed:true})}return value}));
  return {
   recurrence,
   occurrence:createOccurrenceOperations(pool,{account,loadEvent,command,record,bump}),
@@ -117,13 +126,9 @@ export function createPostgresCalendar(pool,{authorizeResourceAdmin=null}={}){
    const value={calendarId:id,userId,permission:perm,revision:Number(g.revision)};
    await record(c,actor,key,r,null,'calendar.grant_changed',{before:old?{permission:old.revoked_at?'none':old.permission,revision:Number(old.revision)}:null,after:value});await bump(c,[userId]);return {ref:value,value}
   },async ref=>{const {p}=await calendar(c,id,actor);if(p!=='manage')throw denied();return ref})),
-  createEvent:(actor,id,data,op)=>tx(c=>command(c,actor,op,'event.create',[id,data],async key=>{
-   const {r,p}=await calendar(c,id,actor,true);if(!['edit','manage'].includes(p))throw denied();
-   const d=eventInput(data),a=attendees(data.attendees);for(const g of a){if(g.userId===actor)throw bad();await account(c,g.userId);if(r.project_id)await project(c,r.project_id,g.userId)}
-   const e=await one(c,'INSERT INTO dice_calendar.events(calendar_id,organizer_id,created_by,title,description,location,visibility,availability,all_day,zone,starts_at,ends_at,start_date,end_date) VALUES($1,$2,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *,start_date::text AS start_date,end_date::text AS end_date',[id,actor,...values(d)]);
-   for(const g of a)await c.query('INSERT INTO dice_calendar.attendees(event_id,user_id,role) VALUES($1,$2,$3)',[e.id,g.userId,g.role]);
-   await record(c,actor,key,r,e,'event.created',{after:eventDto(e),attendees:a});return {ref:{id:e.id},value:await eventDetail(c,e.id,actor)}
-  },ref=>eventDetail(c,ref.id,actor))),
+  createEvent:(actor,id,data,op)=>createEvent(actor,id,data,op),
+  // Trusted in-process command; not a generic HTTP route or client-supplied guard.
+  createReviewedEvent(actor,id,data,op,guard){if(typeof guard?.before!=='function'||typeof guard?.after!=='function'||typeof guard.fingerprint!=='string'||!/^[a-f0-9]{64}$/.test(guard.fingerprint))throw bad();return createEvent(actor,id,data,op,guard)},
   duplicateEvent:(actor,id,data,op)=>tx(c=>command(c,actor,op,'event.duplicate',[id,data],async key=>{
    const d=object(data),x=await loadEvent(c,id,actor,true);
    if(!x.detail||x.r.state!=='confirmed')throw missing();
