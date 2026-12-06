@@ -48,7 +48,7 @@ try{
  await pool.query(await readFile(new URL('../infra/postgres/mail-draft-sources-v1.sql',import.meta.url),'utf8'));
  await pool.query(await readFile(new URL('../infra/postgres/mail-attachments-v1.sql',import.meta.url),'utf8'));
  await pool.query(await readFile(new URL('../infra/postgres/mail-attachment-encryption-v1.sql',import.meta.url),'utf8'));
- for(const f of ['mail-personal-organization-v1','mail-notification-retry-v1','mail-attachment-scan-v1','mail-auto-share-v1','mail-folders-smart-v1','mail-native-card-v1'])await pool.query(await readFile(new URL('../infra/postgres/'+f+'.sql',import.meta.url),'utf8'));
+ for(const f of ['mail-personal-organization-v1','mail-notification-retry-v1','mail-attachment-scan-v1','mail-auto-share-v1','mail-auto-share-scope-v2','mail-folders-smart-v1','mail-native-card-v1'])await pool.query(await readFile(new URL('../infra/postgres/'+f+'.sql',import.meta.url),'utf8'));
  // Only this disposable database grants its fake publisher core INSERT rights.
  await pool.query('GRANT INSERT ON public.messages,public.attachment_inventory,public.room_events TO dice_mail_runtime;GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO dice_mail_runtime');
  rolePool=new Pool({host:'127.0.0.1',port:Number(port.split(':')[1]),database:'dice_mail_fixture',user:'dice_mail_runtime',password:runtimePassword,max:8,connectionTimeoutMillis:2000});rolePool.on('error',()=>{});
@@ -332,6 +332,15 @@ try{
  await s.autoShare.disable(a,mb,rule.id,{expectedRevision:1},randomUUID());
  assert.equal((await s.autoShare.publishJob(queued,{authorize:async()=>true})).state,'cancelled');
  pass('J25 explicit exact-sender auto-share rules, initial import exclusion, same-transaction replay and disable');
+ const audienceInput={...autoInput,sender:'audience-change@example.test'},audienceRule=await s.autoShare.create(a,mb,audienceInput,randomUUID());
+ const audienceMail=await s.ingestFixture(mb,{...input,remoteMessageId:'audience-change-fixture',sender:audienceInput.sender});
+ const audienceJob=(await pool.query('SELECT id FROM dice_mail.auto_share_jobs WHERE message_id=$1',[audienceMail.id])).rows[0];
+ await pool.query('INSERT INTO public.members(room_id,user_id) VALUES($1,$2)',[mr2,b]);
+ assert.equal((await s.autoShare.publishJob(audienceJob.id,{authorize:async()=>true})).state,'cancelled');
+ await pool.query('DELETE FROM public.members WHERE room_id=$1 AND user_id=$2',[mr2,b]);
+ await s.autoShare.disable(a,mb,audienceRule.id,{expectedRevision:1},randomUUID());
+ pass('J38 automatic share fails closed when recipient audience expands');
+
  const mailboxAdmin=createMailboxAdministration(pool,{authorizeAdmin:async(c,actor)=>!!(await c.query("SELECT 1 FROM public.employee_profiles WHERE user_id=$1 AND role='super_admin'",[actor])).rows.length});
  await rejects(mailboxAdmin.grants(a,mb2),403);
  const grantPayload={canRead:true,canSend:false,canShare:false,revoked:false,expectedRevision:0};
@@ -493,5 +502,47 @@ try{
  assert.equal((await projectLinks.getLinks(a,msg2.id)).links.length,0);
  assert.equal((await nativeMail.getMessage(a,msg2.id)).subject,'Project link mail two');
  pass('J36 Chrome project mailbox view and explicit links, pinned native Task/Event handoff, membership revocation preserves personal mail');
+ // Filter-bound cursor uses database microsecond ordering, with stable UUID ties.
+ const threaded=[];
+ for(let n=0;n<3;n++)threaded.push(await nativeMail.ingestFixture(mb,{...input,remoteMessageId:'beta3-review-thread-'+n,remoteThreadId:'beta3-review-thread',receivedAt:'2026-12-06T08:00:00Z',subject:'Beta3 thread '+n}));
+ for(const order of ['newest','oldest']){
+  let cursor=null,ids=[];for(let i=0;i<4;i++){const r=await nativeMail.listMessages(a,mb,{folder:'inbox',query:'Beta3 thread',limit:1,order,after:cursor});ids.push(...r.messages.map(x=>x.id));cursor=r.nextCursor??null;if(!cursor)break}
+  assert.equal(ids.length,3);assert.equal(new Set(ids).size,3)
+ }
+ const firstPage=await nativeMail.listMessages(a,mb,{folder:'inbox',query:'Beta3 thread',limit:1});
+ await rejects(nativeMail.listMessages(a,mb,{folder:'inbox',query:'different query',limit:1,after:firstPage.nextCursor}),400);
+ await rejects(nativeMail.listMessages(f,mb,{folder:'inbox',query:'Beta3 thread',limit:1,after:firstPage.nextCursor}),404);
+ await withModuleBrowser({actor:a,route:x=>mailRoute(nativeMail,x)},async(page,base)=>{
+  await page.goto(base+'?settings');await page.getByLabel('Email display order',{exact:true}).selectOption('group');
+  await page.getByLabel('Display order',{exact:true}).selectOption('oldest');await page.getByLabel('Attachment placement',{exact:true}).selectOption('above');
+  await page.getByRole('button',{name:'Save',exact:true}).first().click();await page.getByText('Saved',{exact:true}).first().waitFor();
+  await page.reload();await page.getByLabel('Attachment placement',{exact:true}).waitFor();assert.equal(await page.getByLabel('Attachment placement',{exact:true}).inputValue(),'above');
+  await page.goto(base);await page.getByLabel('Search mail',{exact:true}).fill('Beta3 thread');
+  await page.locator('.dm-thread-group').getByText('Conversation · 3',{exact:true}).waitFor();
+  const rows=page.locator('.dm-row');await rows.first().focus();await page.keyboard.press('ArrowDown');
+  assert.equal(await rows.nth(1).evaluate(el=>el===document.activeElement),true);
+  await page.keyboard.press('ArrowUp');assert.equal(await rows.first().evaluate(el=>el===document.activeElement),true);
+  await page.locator('.dm-row').filter({hasText:'Beta3 thread 0'}).click();
+  await page.getByRole('button',{name:'View conversation',exact:true}).click();
+  await page.locator('dialog[open]').getByRole('button',{name:/Beta3 thread 2/}).click();await page.locator('.dm-reader h2').getByText('Beta3 thread 2',{exact:true}).waitFor();
+  if(process.env.DICE_WORKER2_CAPTURE_DIR)await page.screenshot({path:process.env.DICE_WORKER2_CAPTURE_DIR+'/mail-conversation.png'});
+ });
+ pass('J39 query-bound stable cursor and browser grouping/sort/attachment-placement preference persistence, native conversation navigation and focused Up/Down keys');
+ // Delegate sees only its currently authorized mailbox; revocation clears an
+ // already open source and sensitive source dialog on host refresh.
+ const g=await mailboxAdmin.grants(d,mb);
+ const previousGrant=g.grants.find(x=>x.userId===f);
+ const grant=await mailboxAdmin.setGrant(d,mb,f,{canRead:true,canSend:false,canShare:false,revoked:false,expectedRevision:previousGrant?.revision??0},randomUUID());
+ await withModuleBrowser({actor:f,route:x=>mailRoute(nativeMail,x)},async(page,base)=>{
+  await page.goto(base);await page.getByLabel('Search mail',{exact:true}).fill('Beta3 thread');
+  await page.locator('.dm-row').filter({hasText:'Beta3 thread 0'}).click();
+  await page.getByRole('button',{name:'View conversation',exact:true}).click();
+  await page.locator('dialog[open]').getByRole('button',{name:/Beta3 thread 2/}).waitFor();
+  await mailboxAdmin.setGrant(d,mb,f,{canRead:false,canSend:false,canShare:false,revoked:true,expectedRevision:grant.revision},randomUUID());
+  await page.evaluate(()=>window.__mailModule.revalidate());
+  assert.equal(await page.locator('dialog[open]').count(),0);assert.equal(await page.locator('.dm-reader h2').count(),0);
+  assert.equal(await page.locator('.dm-row').filter({hasText:'Beta3 thread'}).count(),0);
+ });
+ pass('J40 browser mailbox grant revocation clears open native thread and reader on refresh');
  console.log('MAIL_FIXTURE_OK')
 }finally{if(rolePool)await rolePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}

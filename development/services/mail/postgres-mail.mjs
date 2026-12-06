@@ -124,8 +124,18 @@ export function createPostgresMail(pool,{publishCard=null,attachmentCipher=null,
     if(q.customFolderId!=null){const fid=uuid(q.customFolderId);if(!await one(c,'SELECT 1 FROM dice_mail.custom_folders WHERE id=$1 AND mailbox_id=$2 AND user_id=$3 AND active',[fid,mbId,actor]))throw missing();const n=params.length+1;params.push(fid,actor);labels+=' AND m.folder NOT IN (\'trash\',\'spam\') AND EXISTS(SELECT 1 FROM dice_mail.custom_folder_memberships f WHERE f.message_id=m.id AND f.folder_id=$'+n+' AND f.user_id=$'+(n+1)+')'}
     if(q.smartBucket!=null){const bucket=choice(q.smartBucket,['priority','other']);if(!await one(c,'SELECT 1 FROM dice_mail.smart_preferences WHERE mailbox_id=$1 AND user_id=$2 AND enabled',[mbId,actor]))throw conflict();const n=params.length+1;params.push(actor,bucket);labels+=" AND m.folder='inbox' AND COALESCE((SELECT s.bucket FROM dice_mail.smart_classifications s WHERE s.message_id=m.id AND s.user_id=$"+n+"),'priority')=$"+(n+1)}
    }
-   const {rows}=await c.query("SELECT m.*,v.version,v.subject,v.sender_address,v.body_text FROM dice_mail.messages m JOIN dice_mail.message_versions v ON v.message_id=m.id AND v.version=1 WHERE m.mailbox_id=$1 AND ($2='all' OR m.folder=$2) AND ($3='' OR strpos(lower(v.subject),lower($3))>0 OR strpos(lower(v.sender_address),lower($3))>0 OR strpos(lower(v.body_text),lower($3))>0) AND (NOT $4::boolean OR NOT m.is_read) AND (NOT $6::boolean OR m.is_starred)"+labels+" ORDER BY m.received_at DESC,m.id LIMIT $5",params);
-   return {messages:rows.slice(0,limit).map(r=>summary(r,r)),more:rows.length>limit}
+   const order=choice(q.order??'newest',['newest','oldest']),direction=order==='newest'?'DESC':'ASC';
+   const cursorScope=hash([actor,mbId,folder,needle,q.unread===true,q.starred===true,labelId,q.customFolderId??null,q.smartBucket??null,order]);
+   if(q.after!=null){
+    if(typeof q.after!=='string'||q.after.length>512||!/^[A-Za-z0-9_-]+$/.test(q.after))throw bad();
+    let cursor;try{cursor=JSON.parse(Buffer.from(q.after,'base64url').toString('utf8'))}catch{throw bad()}
+    if(!Array.isArray(cursor)||cursor.length!==3||cursor[0]!==cursorScope||typeof cursor[1]!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z$/.test(cursor[1])||!Number.isFinite(Date.parse(cursor[1])))throw bad();
+    const n=params.length+1;params.push(cursor[1],uuid(cursor[2]));
+    labels+=" AND (m.received_at "+(order==='newest'?'<':'>')+" $"+n+"::timestamptz OR (m.received_at=$"+n+"::timestamptz AND m.id>$"+(n+1)+"::uuid))";
+   }
+   const {rows}=await c.query("SELECT m.*,v.version,v.subject,v.sender_address,v.body_text,to_char(m.received_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS received_cursor FROM dice_mail.messages m JOIN dice_mail.message_versions v ON v.message_id=m.id AND v.version=1 WHERE m.mailbox_id=$1 AND ($2='all' OR m.folder=$2) AND ($3='' OR strpos(lower(v.subject),lower($3))>0 OR strpos(lower(v.sender_address),lower($3))>0 OR strpos(lower(v.body_text),lower($3))>0) AND (NOT $4::boolean OR NOT m.is_read) AND (NOT $6::boolean OR m.is_starred)"+labels+" ORDER BY m.received_at "+direction+",m.id LIMIT $5",params);
+   const last=rows[limit-1],more=rows.length>limit;
+   return {messages:rows.slice(0,limit).map(r=>summary(r,r)),more,...(more?{nextCursor:Buffer.from(JSON.stringify([cursorScope,last.received_cursor,last.id])).toString('base64url')}:{})}
   }),
   getMessage:(actor,id)=>read(actor,c=>detail(c,id,actor)),
   getThread:(actor,id)=>read(actor,async c=>{const t=await one(c,'SELECT mailbox_id FROM dice_mail.threads WHERE id=$1',[uuid(id)]);if(!t)throw missing();await mailbox(c,t.mailbox_id,actor);const {rows}=await c.query('SELECT id FROM dice_mail.messages WHERE thread_id=$1 ORDER BY received_at,id LIMIT 101',[id]);const messages=[];for(const x of rows.slice(0,100))messages.push(await detail(c,x.id,actor));return {messages,more:rows.length>100}}),
