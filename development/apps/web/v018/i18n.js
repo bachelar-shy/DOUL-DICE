@@ -1,6 +1,15 @@
 // All visible interface labels (not user messages) use this local dictionary.
 // Language/theme preferences belong to this browser; no third-party translation.
 const translations={
+ "Reassign task":["\ub2f4\ub2f9\uc790 \uc7ac\uc9c0\uc815", "Giao l\u1ea1i c\u00f4ng vi\u1ec7c"],
+ "Check deadline":["\ud655\uc778\uae30\ud55c", "H\u1ea1n ki\u1ec3m tra"],
+ "Previous execution and tracking history will be preserved.":["\uae30\uc874 \uc2e4\ud589 \ubc0f \ud655\uc778\uc5c5\ubb34 \uc774\ub825\uc774 \ubcf4\uc874\ub429\ub2c8\ub2e4.", "L\u1ecbch s\u1eed th\u1ef1c hi\u1ec7n v\u00e0 theo d\u00f5i tr\u01b0\u1edbc \u0111\u00e2y s\u1ebd \u0111\u01b0\u1ee3c gi\u1eef l\u1ea1i."],
+ "Task history verified":["\uc5c5\ubb34 \uc774\ub825 \uc815\ud569 \ud655\uc778", "\u0110\u00e3 ki\u1ec3m tra l\u1ecbch s\u1eed c\u00f4ng vi\u1ec7c"],
+ "Task history incomplete":["\uc5c5\ubb34 \uc774\ub825 \uc77c\ubd80 \ubbf8\ud655\uc778", "L\u1ecbch s\u1eed c\u00f4ng vi\u1ec7c ch\u01b0a \u0111\u1ea7y \u0111\u1ee7"],
+ "Task event assignment_reassigned":["\uc5c5\ubb34 \uc7ac\uc9c0\uc815", "\u0110\u00e3 giao l\u1ea1i c\u00f4ng vi\u1ec7c"],
+ "Task event assignment_replacement_created":["\uc7ac\uc9c0\uc815 \uc2e4\ud589\uc5c5\ubb34 \uc0dd\uc131", "T\u1ea1o c\u00f4ng vi\u1ec7c \u0111\u01b0\u1ee3c giao l\u1ea1i"],
+ "Task event requester_check_superseded":["\uc774\uc804 \ud655\uc778\uc5c5\ubb34 \ubcf4\ub958", "T\u1ea1m d\u1eebng theo d\u00f5i tr\u01b0\u1edbc \u0111\u00e2y"],
+
 "Archived project: read only":["\ubcf4\uad00 \ud504\ub85c\uc81d\ud2b8: \uc77d\uae30 \uc804\uc6a9", "D\u1ef1 \u00e1n l\u01b0u tr\u1eef: ch\u1ec9 \u0111\u1ecdc"],
 
  "Cancelled task request":["\ucde8\uc18c\ub41c \uc5c5\ubb34 \uc9c0\uc2dc", "Y\u00eau c\u1ea7u c\u00f4ng vi\u1ec7c \u0111\u00e3 h\u1ee7y"],

@@ -1,5 +1,11 @@
 // Admin UI localization; same preference key as the messenger. User data stays literal.
 const adminTranslations=Object.freeze({
+ "Project managers may manage categories only.":["\ud504\ub85c\uc81d\ud2b8 \uad00\ub9ac\uc790\ub294 \ud574\ub2f9 \ud504\ub85c\uc81d\ud2b8\uc758 \uc5c5\ubb34 \ubd84\ub958\ub9cc \uad00\ub9ac\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4.", "Qu\u1ea3n l\u00fd d\u1ef1 \u00e1n ch\u1ec9 c\u00f3 th\u1ec3 qu\u1ea3n l\u00fd danh m\u1ee5c c\u1ee7a d\u1ef1 \u00e1n."],
+ "Project manager":["\ud504\ub85c\uc81d\ud2b8 \uad00\ub9ac\uc790", "Qu\u1ea3n l\u00fd d\u1ef1 \u00e1n"],
+ "Project member":["\ud504\ub85c\uc81d\ud2b8 \uad6c\uc131\uc6d0", "Th\u00e0nh vi\u00ean d\u1ef1 \u00e1n"],
+ "Change project role":["\ud504\ub85c\uc81d\ud2b8 \uc5ed\ud560 \ubcc0\uacbd", "\u0110\u1ed5i vai tr\u00f2 d\u1ef1 \u00e1n"],
+ "Project role":["\ud504\ub85c\uc81d\ud2b8 \uc5ed\ud560", "Vai tr\u00f2 d\u1ef1 \u00e1n"],
+
  "Loading\u2026":["\ub85c\ub4dc \uc911\u2026","\u0110ang t\u1ea3i\u2026"],
  "Edit task project":["\uc5c5\ubb34 \ud504\ub85c\uc81d\ud2b8 \uc218\uc815", "S\u1eeda d\u1ef1 \u00e1n c\u00f4ng vi\u1ec7c"],
  "Project lifecycle":["\ud504\ub85c\uc81d\ud2b8 \uc0c1\ud0dc", "Tr\u1ea1ng th\u00e1i d\u1ef1 \u00e1n"],
@@ -16,6 +22,7 @@ const adminTranslations=Object.freeze({
  "Enabled for new tasks":["\uc2e0\uaddc \uc5c5\ubb34 \ub4f1\ub85d \uac00\ub2a5", "Cho ph\u00e9p t\u1ea1o c\u00f4ng vi\u1ec7c m\u1edbi"],
  "Disabled for new tasks":["\uc2e0\uaddc \uc5c5\ubb34 \ub4f1\ub85d \uc81c\ud55c", "Kh\u00f4ng cho ph\u00e9p t\u1ea1o c\u00f4ng vi\u1ec7c m\u1edbi"],
 
+ "Projects":["\uc218\ud589 \ud504\ub85c\uc81d\ud2b8","D\u1ef1 \u00e1n"],
  "Task projects":["\uc5c5\ubb34 \ud504\ub85c\uc81d\ud2b8", "D\u1ef1 \u00e1n c\u00f4ng vi\u1ec7c"],
  "Project code":["\ud504\ub85c\uc81d\ud2b8 \ucf54\ub4dc", "M\u00e3 d\u1ef1 \u00e1n"],
  "Project name":["\ud504\ub85c\uc81d\ud2b8\uba85", "T\u00ean d\u1ef1 \u00e1n"],
@@ -1256,7 +1263,7 @@ function changeLanguage(value,save=false){
 function flushLanguage(){if(pendingLanguage!==null&&!busy&&!document.querySelector('dialog[open]'))changeLanguage(pendingLanguage)}
 const $=id=>document.getElementById(id);
 let token='',identity=null,auth=null,mode='fixture',page='',departments=[],busy=false,pageEpoch=0,employeeFilters={query:'',status:'all',department:'all',activity:'all',role:'all'},notice='';
-const titles={system:'Overview',employees:'Employees & roles',departments:'Departments',sessions:'Sessions',audit:'Audit log',messenger:'Messenger policies',orggroups:'User groups',orgunits:'Units',orgfields:'Field settings',capacity:'Group capacity exceptions',invitations:'Invitations',roles:'Administrator roles',scoped:'Scoped employees',governance:'Security policies',roomrules:'Room message rules',meetings:'Meeting management',resources:'Resources and reports',taskprojects:'Task projects'};
+const titles={system:'Overview',employees:'Employees & roles',departments:'Departments',sessions:'Sessions',audit:'Audit log',messenger:'Messenger policies',orggroups:'User groups',orgunits:'Units',orgfields:'Field settings',capacity:'Group capacity exceptions',invitations:'Invitations',roles:'Administrator roles',scoped:'Scoped employees',governance:'Security policies',roomrules:'Room message rules',meetings:'Meeting management',resources:'Resources and reports',taskprojects:'Projects'};
 const required={system:'system',employees:'directory',departments:'org',sessions:'sessions',audit:'audit',messenger:'messenger_policy',orggroups:'org_extension',orgunits:'org_extension',orgfields:'org_extension',capacity:'org_group_policy',invitations:'invitations',roles:'role_admin',scoped:'scoped_directory',governance:'governance',roomrules:'governance',meetings:'meeting_admin',resources:'resource_admin',taskprojects:'tasks_admin'};
 const has=cap=>auth?.capabilities.includes(cap);
 const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
@@ -1284,7 +1291,8 @@ async function activateAdminSession(accessToken,authenticatedUser=null){
  if(!identity?.id)throw Error('Login required');
  saveAdminSession(accessToken);
  $('account').textContent=identity.name+' · '+roleName(auth.role);$('signout').hidden=false;$('login').hidden=true;$('console').hidden=false;finishAdminStartup();
- $('admin-modes').hidden=false;$('product-mode').hidden=!has('messenger_policy');
+ $('admin-modes').hidden=false;$('product-mode').hidden=![ 'messenger_policy','tasks_admin','meeting_admin','org_group_policy','governance'].some(has);
+ $('org-mode').hidden=!['system','directory','org','sessions','audit','role_admin','scoped_directory','governance','resource_admin'].some(has);
  for(const b of $('nav').querySelectorAll('[data-page],[data-product-page],[data-org-page]'))b.hidden=!has(required[b.dataset.page||b.dataset.productPage||b.dataset.orgPage]);
  await openPage(Object.keys(required).find(k=>has(required[k])))
 }
@@ -1745,7 +1753,7 @@ function renderFeatureSearch(){
 $('feature-search').oninput=renderFeatureSearch;$('feature-search').onkeydown=e=>{if(e.key==='Escape'){$('feature-search').value='';renderFeatureSearch()}else if(e.key==='Enter'){$('feature-results').querySelector('button')?.click()}};
 document.addEventListener('pointerdown',e=>{if(!$('feature-search-wrap').contains(e.target)){$('feature-search').value='';renderFeatureSearch()}});
 $('org-mode').onclick=()=>openPage(['employees','departments','system','sessions','audit','roles','scoped','governance','resources'].find(k=>has(required[k])));
-$('product-mode').onclick=()=>openPage('messenger');
+$('product-mode').onclick=()=>openPage(['messenger','taskprojects','meetings','roomrules','capacity'].find(k=>has(required[k])));
 function renderMessengerPolicy(content,result){
  const p=result.policy;const form=make('form',null,'policy-form'),box=make('section',null,'policy-section');
  box.append(make('h2',tr('Organization-wide defaults')),make('p',tr(has('org_group_policy')?'Sender-only edit and recall rules remain in force. Group size exceptions are managed separately.':'Sender-only rules remain in force. Group-specific exceptions are not available yet.'),'note'));
@@ -1834,22 +1842,25 @@ function renderResources(content,r,retention){
  content.append(make('h2',tr('Daily activity (30 days)')),table(['Day','Messages','Active senders'],r.daily.map(x=>[x.day,x.messages,x.active_senders])))
 }
 
+function projectAdminPath(suffix=''){return has('projects_admin')?'/api/admin/projects'+suffix:'/api/admin/tasks/'+(suffix?suffix.slice(1):'projects')}
 function renderTaskProjectsAdmin(content,data){
- const people=data.accounts;
+ const people=data.accounts,global=data.scope!=='project';
  content.append(make('p',tr('Private task content is not available to administrators.'),'note'));
- content.append(btn('Create project',()=>fields([{name:'code',label:'Project code',max:80},{name:'name',label:'Project name',max:200},{name:'members',label:'Project members',options:people.filter(x=>x.enabled).map(x=>[x.id,x.name+' / '+x.id]),multiple:true,value:[]}],v=>api('/api/admin/tasks/projects',v),'Create project'),'primary'));
+ if(!global)content.append(make('p',tr('Project managers may manage categories only.'),'note'));
+ if(global)content.append(btn('Create project',()=>fields([{name:'code',label:'Project code',max:80},{name:'name',label:'Project name',max:200},{name:'members',label:'Project members',options:people.filter(x=>x.enabled).map(x=>[x.id,x.name+' / '+x.id]),multiple:true,value:[]}],v=>api(projectAdminPath(),v),'Create project'),'primary'));
  content.append(table(['Project code','Project name','Project lifecycle','Project members','Actions'],data.projects.map(p=>{
   const list=make('div');for(const m of p.members){
-   const row=make('div',null,'row-actions');row.append(make('span',m.name+' / '+m.user_id));
-   if(m.user_id!==identity.id&&!p.archived_at)row.append(btn('Remove project member',async()=>{if(!confirm(tr('Remove {name} from this project?',{name:m.name})))return;try{await api('/api/admin/tasks/membership',{project_id:p.id,user_id:m.user_id,enabled:false,expected_revision:p.revision});notice=tr('Changes saved.');await openPage('taskprojects')}catch(e){showError('error',e)}}));list.append(row)
+   const row=make('div',null,'row-actions');row.append(make('span',m.name+' / '+m.user_id+' / '+tr(m.role==='manager'?'Project manager':'Project member')));
+   if(global&&!p.archived_at&&people.some(x=>x.id===m.user_id&&x.enabled))row.append(btn('Change project role',()=>fields([{name:'role',label:'Project role',options:[['member',tr('Project member')],['manager',tr('Project manager')]],value:m.role},{name:'reason',label:'Reason',max:500}],v=>api(projectAdminPath('/membership-role'),{project_id:p.id,user_id:m.user_id,role:v.role,reason:v.reason,expected_revision:p.revision}),'Change project role')));
+   if(global&&m.user_id!==identity.id&&!p.archived_at)row.append(btn('Remove project member',async()=>{if(!confirm(tr('Remove {name} from this project?',{name:m.name})))return;try{await api(projectAdminPath('/membership'),{project_id:p.id,user_id:m.user_id,enabled:false,expected_revision:p.revision});notice=tr('Changes saved.');await openPage('taskprojects')}catch(e){showError('error',e)}}));list.append(row)
   }
   const eligible=people.filter(x=>x.enabled&&!p.members.some(m=>m.user_id===x.id));
-  return [p.code,p.name,tr(p.archived_at?'Archived project':'Active project'),list,actions(btn('Edit task project',()=>fields([{name:'name',label:'Project name',value:p.name,max:200},{name:'state',label:'Project lifecycle',value:p.archived_at?'archived':'active',options:[['active',tr('Active project')],['archived',tr('Archived project')]]},{name:'reason',label:'Project state change reason',max:500,required:false}],v=>api('/api/admin/tasks/projects',{id:p.id,name:v.name,archived:v.state==='archived',expected_revision:p.revision,reason:v.reason}),'Edit task project')),!p.archived_at&&eligible.length?btn('Add project member',()=>fields([{name:'user_id',label:'Employee',options:eligible.map(x=>[x.id,x.name+' / '+x.id]),value:eligible[0].id}],v=>api('/api/admin/tasks/membership',{project_id:p.id,user_id:v.user_id,enabled:true,expected_revision:p.revision}),'Add project member')):null)]
+  return [p.code,p.name,tr(p.archived_at?'Archived project':'Active project'),list,actions(global?btn('Edit task project',()=>fields([{name:'name',label:'Project name',value:p.name,max:200},{name:'state',label:'Project lifecycle',value:p.archived_at?'archived':'active',options:[['active',tr('Active project')],['archived',tr('Archived project')]]},{name:'reason',label:'Project state change reason',max:500,required:false}],v=>api(projectAdminPath(),{id:p.id,name:v.name,archived:v.state==='archived',expected_revision:p.revision,reason:v.reason}),'Edit task project')):null,global&&!p.archived_at&&eligible.length?btn('Add project member',()=>fields([{name:'user_id',label:'Employee',options:eligible.map(x=>[x.id,x.name+' / '+x.id]),value:eligible[0].id}],v=>api(projectAdminPath('/membership'),{project_id:p.id,user_id:v.user_id,enabled:true,expected_revision:p.revision}),'Add project member')):null)]
  })));
  if(Array.isArray(data.categories)){
-  const projects=data.projects.filter(p=>!p.archived_at),opts=[['',tr('General category')],...projects.map(p=>[p.id,p.code+' / '+p.name])];
+  const projects=data.projects.filter(p=>!p.archived_at),opts=[...(global?[['',tr('General category')]]:[]),...projects.map(p=>[p.id,p.code+' / '+p.name])];
   content.append(make('h2',tr('Task categories')));
-  content.append(btn('Create category',()=>fields([{name:'name',label:'Category name',max:150},{name:'project_id',label:'Project name',options:opts,value:''}],v=>api('/api/admin/tasks/categories',{name:v.name,project_id:v.project_id||null}),'Create category'),'primary'));
+  if(opts.length)content.append(btn('Create category',()=>fields([{name:'name',label:'Category name',max:150},{name:'project_id',label:'Project name',options:opts,value:opts[0][0]}],v=>api('/api/admin/tasks/categories',{name:v.name,project_id:v.project_id||null}),'Create category'),'primary'));
   content.append(table(['Category name','Project name','Category state','Actions'],data.categories.map(c=>{
    const project=data.projects.find(p=>p.id===c.project_id),choices=[['yes',tr('Enabled for new tasks')],['no',tr('Disabled for new tasks')]];
    return [c.name,project?project.name:tr('General category'),tr(c.enabled?'Enabled for new tasks':'Disabled for new tasks'),actions(btn('Edit category',()=>fields([{name:'name',label:'Category name',max:150,value:c.name},{name:'enabled',label:'Category state',options:c.id==='00000000-0000-4000-8000-000000000001'?[choices[0]]:choices,value:c.enabled?'yes':'no'}],v=>api('/api/admin/tasks/categories',{id:c.id,name:v.name,enabled:v.enabled==='yes',expected_revision:c.revision}),'Edit category')))]
@@ -1866,7 +1877,7 @@ async function openPage(next){
    const endpoints={roles:'custom-roles',scoped:'scoped-directory',governance:'governance',roomrules:'room-message-rules',meetings:'meeting-inventory'},renderers={roles:renderRoles,scoped:renderScopedDirectory,governance:renderGovernance,roomrules:renderRoomRules,meetings:renderMeetingAdmin};
    const r=await api('/api/admin/'+endpoints[next]);if(page===next&&epoch===pageEpoch)renderers[next](content,r);return
   }
-  if(next==='taskprojects'){const r=await api('/api/admin/tasks/projects');if(page===next&&epoch===pageEpoch)renderTaskProjectsAdmin(content,r);return}
+  if(next==='taskprojects'){const r=await api(projectAdminPath());if(page===next&&epoch===pageEpoch)renderTaskProjectsAdmin(content,r);return}
   if(next==='messenger'){const r=await api('/api/admin/messenger-policy');if(page!==next||epoch!==pageEpoch)return;renderMessengerPolicy(content,r);return}
   if(next==='invitations'){const [r,d]=await Promise.all([api('/api/admin/invitations'),api('/api/admin/departments')]);if(page!==next||epoch!==pageEpoch)return;departments=d.departments;renderInvitations(content,r);return}
   if(['orggroups','orgunits','orgfields'].includes(next)){
