@@ -10,6 +10,11 @@ const extra={
  ko:{profile:'프로필',projectType:'프로젝트 유형',location:'위치',scope:'수행 범위',editProfile:'프로필 수정',start:'예상 착수일',addNode:'수행 항목 등록',templates:'QA 체크리스트',template:'체크리스트 양식',addTemplate:'체크리스트 등록',editTemplate:'체크리스트 수정',item:'검토 항목',required:'필수',optional:'선택',addItem:'검토 항목 추가',remove:'제거',recordReview:'내부 검토 기록',result:'결과',na:'해당 없음',fail:'실패',selectTemplate:'체크리스트 선택',noTemplate:'해당 분야 체크리스트 없음',chooseResult:'결과 선택',version:'버전',editPlan:'수행 항목 수정',none:'없음'},
  vi:{profile:'Hồ sơ dự án',projectType:'Loại dự án',location:'Địa điểm',scope:'Phạm vi dịch vụ',editProfile:'Sửa hồ sơ',start:'Dự kiến bắt đầu',addNode:'Thêm mục kế hoạch',templates:'Danh sách kiểm tra QA',template:'Mẫu kiểm tra',addTemplate:'Tạo mẫu kiểm tra',editTemplate:'Sửa mẫu kiểm tra',item:'Mục kiểm tra',required:'Bắt buộc',optional:'Tùy chọn',addItem:'Thêm mục kiểm tra',remove:'Xóa',recordReview:'Ghi nhận xem xét nội bộ',result:'Kết quả',na:'Không áp dụng',fail:'Không đạt',selectTemplate:'Chọn mẫu kiểm tra',noTemplate:'Không có mẫu phù hợp',chooseResult:'Chọn kết quả',version:'Phiên bản',editPlan:'Sửa mục kế hoạch',none:'Không có'}
 };
+const planningLabels={
+ en:{dashboard:'Dashboard',reference:'Reference plan',weekly:'Weekly staffing',parent:'Parent item',predecessors:'Predecessors',relationHelp:'Select up to 20 predecessors. Relationships do not automatically move dates.',referenceVersion:'Reference version',confirmReference:'Confirm reference',referenceNotice:'Operational reference only, not a contractual baseline. Variance = forecast minus reference in calendar days.',referenceFinish:'Reference finish',variance:'Variance (days)',newSinceReference:'Added since reference',noReference:'No confirmed reference',pastForecast:'Milestones past forecast',undated:'Undated milestones',pastDue:'Issues past due, not verified',unavailableFinance:'Contract and finance: unavailable',unavailableRelease:'External release: unavailable',nativeNotIncluded:'Other source modules are not included in these counts.',weekLegend:'Minutes: planned / approved actual / submitted actual. Dash means no recorded value.',availabilityUnknown:'Availability not recorded; no utilization or spare capacity inferred.',previousWeek:'Previous 7 days',nextWeek:'Next 7 days',manageWork:'Manage work records',asOf:'As of',phasesCount:'Phases',nodesCount:'Plan items',recordedCounts:'Recorded states',reactivate:'Reactivate'},
+ ko:{dashboard:'대시보드',reference:'기준계획',weekly:'주간 인력 배치',parent:'상위 항목',predecessors:'선행 항목',relationHelp:'선행 항목은 최대 20개입니다. 관계 변경으로 일정이 자동 이동하지 않습니다.',referenceVersion:'기준계획 버전',confirmReference:'기준계획 확정',referenceNotice:'내부 수행 기준이며 계약상 승인 일정이 아닙니다. 차이는 예상 완료일과 기준 완료일의 달력 일수입니다.',referenceFinish:'기준 완료일',variance:'차이(일)',newSinceReference:'기준계획 이후 추가',noReference:'확정된 기준계획 없음',pastForecast:'예상일 경과 마일스톤',undated:'일정 미정 마일스톤',pastDue:'기한 경과 미검증 이슈',unavailableFinance:'계약·재무: 미연계',unavailableRelease:'대외 발행: 미연계',nativeNotIncluded:'다른 원본 모듈의 데이터는 이 집계에 포함되지 않습니다.',weekLegend:'분 단위: 계획 배치 / 승인 실제 공수 / 제출 공수. 대시는 기록 없음을 뜻합니다.',availabilityUnknown:'가용시간 미등록. 가동률이나 잔여 배치 가능 시간을 추정하지 않습니다.',previousWeek:'이전 7일',nextWeek:'다음 7일',manageWork:'공수·배치 편집',asOf:'기준일',phasesCount:'수행 단계',nodesCount:'수행 항목',recordedCounts:'등록 상태',reactivate:'재활성화'},
+ vi:{dashboard:'Tổng quan',reference:'Kế hoạch tham chiếu',weekly:'Phân bổ nhân lực tuần',parent:'Mục cấp trên',predecessors:'Mục tiền nhiệm',relationHelp:'Chọn tối đa 20 mục tiền nhiệm. Liên kết không tự động thay đổi ngày.',referenceVersion:'Phiên bản tham chiếu',confirmReference:'Xác nhận tham chiếu',referenceNotice:'Tham chiếu nội bộ, không phải kế hoạch hợp đồng. Chênh lệch tính theo ngày lịch.',referenceFinish:'Ngày tham chiếu',variance:'Chênh lệch (ngày)',newSinceReference:'Thêm sau tham chiếu',noReference:'Chưa xác nhận tham chiếu',pastForecast:'Mốc quá ngày dự kiến',undated:'Mốc chưa có ngày',pastDue:'Vấn đề quá hạn chưa xác minh',unavailableFinance:'Hợp đồng và tài chính: chưa có',unavailableRelease:'Phát hành bên ngoài: chưa có',nativeNotIncluded:'Không bao gồm dữ liệu từ các mô-đun nguồn khác.',weekLegend:'Phút: kế hoạch / thực tế đã duyệt / thực tế đã gửi. Dấu gạch là chưa có dữ liệu.',availabilityUnknown:'Chưa có thời gian khả dụng; không suy đoán công suất còn lại.',previousWeek:'7 ngày trước',nextWeek:'7 ngày sau',manageWork:'Quản lý giờ công',asOf:'Ngày tham chiếu',phasesCount:'Giai đoạn',nodesCount:'Mục kế hoạch',recordedCounts:'Trạng thái đã ghi',reactivate:'Kích hoạt lại'}
+};
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=String(text);return n};
 const button=(label,fn)=>{const b=el('button',label);b.type='button';b.addEventListener('click',fn);return b};
 const option=(id,label)=>{const o=el('option',label);o.value=id;return o};
@@ -18,13 +23,14 @@ const select=items=>{const x=el('select');for(const [id,label] of items)x.append
 const nextDate=(date,days)=>{const d=new Date(date+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10)};
 export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en'}={}){
  if(typeof api!=='function'||typeof actorId!=='string'||!actorId||typeof localDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(localDate))throw TypeError('Authenticated host and local date required');
- const t={...(dictionary[locale]||dictionary.en),...(extra[locale]||extra.en)};let disposed=false,generation=0,project=null,tab='plan',day=localDate,projects=[],dialog=null;
+ const t={...(dictionary[locale]||dictionary.en),...(extra[locale]||extra.en),...(planningLabels[locale]||planningLabels.en)};let disposed=false,generation=0,project=null,tab='plan',day=localDate,projects=[],dialog=null;
  const txt=v=>t[v]??v??'—',path=(p,s)=>'/api/projects/'+encodeURIComponent(p.id)+'/execution/'+s;
  root.classList.add('dice-execution');const top=el('header'),heading=el('h2',t.title),chooser=select([]),nav=el('nav'),notice=el('p'),panel=el('section');
  chooser.setAttribute('aria-label',t.project);notice.setAttribute('role','status');panel.setAttribute('aria-label',t.title);
  top.append(heading,chooser,button(t.refresh,()=>{void loadProjects()}));root.replaceChildren(top,nav,notice,panel);
- const tabs=['profile','plan','deliverables','issues','people'];
- const navButtons={};for(const k of tabs){const b=button(t[k],()=>{if(tab!==k){tab=k;void render()}});navButtons[k]=b;nav.append(b)}
+ const tabs=['dashboard','profile','plan','reference','deliverables','issues','people','weekly'];
+ const switchTab=k=>{if(tab!==k){tab=k;void render()}};
+ const navButtons={};for(const k of tabs){const b=button(t[k],()=>switchTab(k));navButtons[k]=b;nav.append(b)}
  function closeDialog(){if(dialog){dialog.close();dialog.remove();dialog=null}}
  const writable=()=>project&&!project.archived_at,manager=()=>writable()&&project.role==='manager';
  function field(form,label,node,required=false){const l=el('label');node.setAttribute('aria-label',label);node.required=required;l.append(el('span',label),node);form.append(l);return node}
@@ -71,17 +77,66 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en'}
  }
  function addPhase(){formDialog(t.addPhase,f=>({name:field(f,t.name,input('text','',200),true)}),(v,p,key)=>api('POST',path(p,'phases'),{name:v.name.value},{idempotencyKey:key}))}
  function editPhase(x){formDialog(t.editPlan,f=>({name:field(f,t.name,input('text',x.name,200),true),state:field(f,t.state,selected(stateOptions(),x.state)),start:field(f,t.start,input('date',x.forecast_start??'')),finish:field(f,t.finish,input('date',x.forecast_finish??'')),reason:field(f,t.reason,input('text','',500),true)}),(v,p,key)=>api('PATCH',path(p,'phases/'+x.id),{expected_revision:x.revision,name:v.name.value,state:v.state.value,forecast_start:v.start.value||null,forecast_finish:v.finish.value||null,reason:v.reason.value},{idempotencyKey:key}))}
- async function addNode(){
-  try{const phases=await allOptions('phases');if(!phases)return;if(!phases.length){notice.textContent=t.empty;return}
-  formDialog(t.addNode,f=>{const kind=field(f,t.issueType,select([['work_package',t.workPackage],['milestone',t.milestone]]));const start=field(f,t.start,input('date'));kind.addEventListener('change',()=>{start.disabled=kind.value==='milestone';if(start.disabled)start.value=''});return {phase:field(f,t.phase,select(phases.map(x=>[x.id,x.name])),true),kind,name:field(f,t.name,input('text','',200),true),start,finish:field(f,t.finish,input('date'))}},(v,p,key)=>api('POST',path(p,'plan-nodes'),{phase_id:v.phase.value,kind:v.kind.value,name:v.name.value,forecast_start:v.kind.value==='milestone'?null:v.start.value||null,forecast_finish:v.finish.value||null},{idempotencyKey:key}))
-  }catch(e){notice.textContent=t.unavailable}
+ function phaseLabel(phases,id){return phases.find(p=>p.id===id)?.name??id}
+ function nodeLabel(n,phases){return n.name+' / '+phaseLabel(phases,n.phase_id)}
+ function orderedNodes(phases,nodes){
+  const children=new Map(),ids=new Set(nodes.map(n=>n.id)),out=[],seen=new Set();
+  for(const n of nodes){if(n.parent_id&&!ids.has(n.parent_id))throw Error('Missing parent');const key=n.parent_id??'phase:'+n.phase_id;if(!children.has(key))children.set(key,[]);children.get(key).push(n)}
+  const sorted=xs=>[...xs].sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+  for(const phase of sorted(phases)){const stack=sorted(children.get('phase:'+phase.id)??[]).reverse().map(n=>({n,depth:0}));while(stack.length){const item=stack.pop();if(seen.has(item.n.id))throw Error('Repeated plan node');seen.add(item.n.id);out.push(item);for(const n of sorted(children.get(item.n.id)??[]).reverse())stack.push({n,depth:item.depth+1})}}
+  if(out.length!==nodes.length)throw Error('Incomplete hierarchy');return out
  }
- function editNode(x){formDialog(t.editPlan,f=>{const start=field(f,t.start,input('date',x.forecast_start??''));start.disabled=x.kind==='milestone';return {name:field(f,t.name,input('text',x.name,200),true),state:field(f,t.state,selected(stateOptions(),x.state)),start,finish:field(f,t.finish,input('date',x.forecast_finish??'')),reason:field(f,t.reason,input('text','',500),true)}},(v,p,key)=>api('PATCH',path(p,'plan-nodes/'+x.id),{expected_revision:x.revision,name:v.name.value,state:v.state.value,parent_id:x.parent_id,predecessor_ids:x.predecessor_ids,forecast_start:v.start.value||null,forecast_finish:v.finish.value||null,reason:v.reason.value},{idempotencyKey:key}))}
+ function relationFields(f,snapshot,x,phaseControl){
+  const {phases,nodes}=snapshot,other=nodes.filter(n=>n.id!==x?.id).sort((a,b)=>nodeLabel(a,phases).localeCompare(nodeLabel(b,phases))||a.id.localeCompare(b.id));
+  const parent=field(f,t.parent,select([]));
+  const updateParents=()=>{const phase=x?.phase_id??phaseControl.value;parent.replaceChildren(option('',t.none??'-'),...other.filter(n=>n.phase_id===phase&&n.kind==='work_package').map(n=>option(n.id,nodeLabel(n,phases))));parent.value=x?.parent_id??'';if(x?.parent_id&&!parent.value)throw Error('Missing parent')};
+  updateParents();phaseControl?.addEventListener('change',updateParents);
+  const predecessors=field(f,t.predecessors,select(other.map(n=>[n.id,nodeLabel(n,phases)])));predecessors.multiple=true;predecessors.size=Math.min(6,Math.max(2,other.length));
+  const wanted=new Set(x?.predecessor_ids??[]);for(const o of predecessors.options)o.selected=wanted.has(o.value);if(predecessors.selectedOptions.length!==wanted.size)throw Error('Missing predecessor');
+  f.append(el('p',t.relationHelp));return {parent,predecessors}
+ }
+ function addNode(snapshot){
+  if(!snapshot.phases.length){notice.textContent=t.empty;return}
+  formDialog(t.addNode,f=>{const phase=field(f,t.phase,select(snapshot.phases.map(x=>[x.id,x.name])),true),kind=field(f,t.issueType,select([['work_package',t.workPackage],['milestone',t.milestone]])),name=field(f,t.name,input('text','',200),true),start=field(f,t.start,input('date')),finish=field(f,t.finish,input('date'));kind.addEventListener('change',()=>{start.disabled=kind.value==='milestone';if(start.disabled)start.value=''});return {phase,kind,name,start,finish,...relationFields(f,snapshot,null,phase)}},(v,p,key)=>api('POST',path(p,'plan-nodes'),{phase_id:v.phase.value,kind:v.kind.value,name:v.name.value,forecast_start:v.kind.value==='milestone'?null:v.start.value||null,forecast_finish:v.finish.value||null,parent_id:v.parent.value||null,predecessor_ids:[...v.predecessors.selectedOptions].map(o=>o.value)},{idempotencyKey:key}))
+ }
+ function editNode(x,snapshot){formDialog(t.editPlan,f=>{const start=field(f,t.start,input('date',x.forecast_start??''));start.disabled=x.kind==='milestone';return {name:field(f,t.name,input('text',x.name,200),true),state:field(f,t.state,selected(stateOptions(),x.state)),start,finish:field(f,t.finish,input('date',x.forecast_finish??'')),...relationFields(f,snapshot,x,null),reason:field(f,t.reason,input('text','',500),true)}},(v,p,key)=>api('PATCH',path(p,'plan-nodes/'+x.id),{expected_revision:x.revision,name:v.name.value,state:v.state.value,parent_id:v.parent.value||null,predecessor_ids:[...v.predecessors.selectedOptions].map(o=>o.value),forecast_start:v.start.value||null,forecast_finish:v.finish.value||null,reason:v.reason.value},{idempotencyKey:key}))}
  async function plan(){
-  await Promise.all([
-   listSection(panel,t.phase,'phases',[t.name,t.state,t.finish,t.edit],x=>[x.name,txt(x.state),x.forecast_finish,manager()?button(t.edit,()=>editPhase(x)):null],h=>{if(manager())h.append(button(t.addPhase,addPhase))}),
-   listSection(panel,t.plan,'plan-nodes',[t.name,t.issueType,t.state,t.finish,t.edit],x=>[x.name,x.kind==='milestone'?t.milestone:t.workPackage,txt(x.state),x.forecast_finish,manager()?button(t.edit,()=>editNode(x)):null],h=>{if(manager())h.append(button(t.addNode,()=>void addNode()))})
-  ])
+  const p=project,g=generation,{snapshot}=await api('GET',path(p,'baselines/preview'));if(disposed||g!==generation||project.id!==p.id)return;
+  const phase=section(panel,t.phase);if(manager())phase.header.append(button(t.addPhase,addPhase));
+  if(snapshot.phases.length)table(phase.box,[t.name,t.state,t.finish,t.edit],snapshot.phases.map(x=>[x.name,txt(x.state),x.forecast_finish,manager()?button(t.edit,()=>editPhase(x)):null]));else phase.box.append(el('p',t.empty));
+  const planSection=section(panel,t.plan);if(manager())planSection.header.append(button(t.addNode,()=>addNode(snapshot)));
+  const nodesById=new Map(snapshot.nodes.map(n=>[n.id,n]));
+  if(snapshot.nodes.length)table(planSection.box,[t.name,t.issueType,t.state,t.finish,t.parent,t.predecessors,t.edit],orderedNodes(snapshot.phases,snapshot.nodes).map(({n,depth})=>[('↳ '.repeat(Math.min(depth,4)))+n.name,n.kind==='milestone'?t.milestone:t.workPackage,txt(n.state),n.forecast_finish,n.parent_id?nodesById.get(n.parent_id)?.name:null,n.predecessor_ids.map(id=>nodesById.get(id)?.name??id).join(', ')||null,manager()?button(t.edit,()=>editNode(n,snapshot)):null]));else planSection.box.append(el('p',t.empty))
+ }
+ async function confirmReference(){
+  const p=project,g=generation;try{const data=await api('GET',path(p,'baselines/preview'));if(disposed||g!==generation)return;
+   const names=new Map(data.snapshot.nodes.map(n=>[n.id,n.name]));
+   formDialog(t.confirmReference,f=>{f.append(el('p',t.referenceNotice),el('p',t.referenceVersion+' '+(data.latest_version+1)));table(f,[t.name,t.state,t.start,t.finish,t.parent,t.predecessors],[...data.snapshot.phases.map(x=>[x.name,txt(x.state),x.forecast_start,x.forecast_finish,null,null]),...data.snapshot.nodes.map(x=>[x.name,txt(x.state),x.forecast_start,x.forecast_finish,names.get(x.parent_id)??null,x.predecessor_ids.map(id=>names.get(id)??id).join(', ')||null])]);return {reason:field(f,t.reason,input('text','',500),true)}},(v,p,key)=>api('POST',path(p,'baselines'),{expected_latest_version:data.latest_version,expected_snapshot_hash:data.snapshot_hash,reason:v.reason.value},{idempotencyKey:key}))
+  }catch(e){if(g===generation)notice.textContent=t.unavailable}
+ }
+ async function reference(){
+  const p=project,g=generation;panel.append(el('p',t.referenceNotice));const {box,header}=section(panel,t.reference);if(manager())header.append(button(t.confirmReference,()=>void confirmReference()));const tools=el('div'),content=el('div'),choose=select([]);choose.setAttribute('aria-label',t.referenceVersion);tools.className='execution-actions';tools.append(choose);box.append(tools,content);let versions=[],cursor=null,seq=0;
+  const valid=()=>!disposed&&g===generation&&project?.id===p.id;
+  async function draw(){const id=++seq;content.replaceChildren(el('p',t.loading));if(!choose.value){content.replaceChildren(el('p',t.noReference));return}try{const result=await api('GET',path(p,'baselines/'+encodeURIComponent(choose.value)+'/variance'));if(!valid()||id!==seq)return;content.replaceChildren();table(content,[t.name,t.referenceFinish,t.finish,t.variance,t.state],[...result.phases,...result.nodes].map(x=>[x.name,x.baseline_finish,x.forecast_finish,x.finish_variance_days===null?'—':(x.finish_variance_days>0?'+':'')+x.finish_variance_days,x.status==='added_after_baseline'?t.newSinceReference:'—']))}catch(e){if(valid()&&id===seq)content.replaceChildren(el('p',t.unavailable))}}
+  const more=button(t.more,()=>void load(false));more.hidden=true;tools.append(more);choose.addEventListener('change',()=>void draw());
+  async function load(first){more.disabled=true;try{const r=await api('GET',path(p,'baselines?limit=50'+(!first&&cursor?'&before='+encodeURIComponent(cursor):'')));if(!valid())return;const prior=choose.value;versions=first?r.items:[...versions,...r.items];cursor=r.next_cursor;choose.replaceChildren(...versions.map(x=>option(String(x.version),t.version+' '+x.version+' / '+x.reason)));choose.value=versions.some(x=>String(x.version)===prior)?prior:String(versions[0]?.version??'');choose.disabled=!versions.length;more.hidden=!cursor;await draw()}catch(e){if(valid())content.replaceChildren(el('p',t.unavailable))}finally{more.disabled=false}}
+  await load(true)
+ }
+ async function dashboard(){
+  const p=project,g=generation,data=await api('GET',path(p,'dashboard?asOf='+encodeURIComponent(localDate)));if(disposed||g!==generation)return;
+  panel.append(el('p',t.asOf+' '+data.as_of),el('p',t.nativeNotIncluded));
+  const planning=section(panel,t.recordedCounts);planning.header.append(button(t.plan,()=>switchTab('plan')),button(t.reference,()=>switchTab('reference')));const states=['planned','active','on_hold','complete'];table(planning.box,[t.state,t.phasesCount,t.nodesCount],states.map(k=>[txt(k),data.phases[k],data.plan_nodes[k]]));
+  const exceptions=section(panel,t.milestone);table(exceptions.box,[t.name,t.recordedCounts],[[t.pastForecast,data.milestones.past_forecast],[t.undated,data.milestones.undated],[t.referenceVersion,data.latest_baseline_version??t.noReference]]);
+  const docs=section(panel,t.deliverables);docs.header.append(button(t.deliverables,()=>switchTab('deliverables')));table(docs.box,[t.current,t.recordedCounts],Object.entries(data.deliverables).map(([k,n])=>[txt(k),n]));
+  const problems=section(panel,t.issues);problems.header.append(button(t.issues,()=>switchTab('issues')));table(problems.box,[t.state,t.recordedCounts],[...Object.entries(data.issues).map(([k,n])=>[txt(k),n]),[t.pastDue,data.issues_past_due]]);
+  panel.append(el('p',t.unavailableFinance),el('p',t.unavailableRelease))
+ }
+ async function weekly(){
+  const p=project,g=generation,bar=el('div'),d=input('date',day);bar.className='execution-actions';d.setAttribute('aria-label',t.workDate);d.addEventListener('change',()=>{if(d.value){day=d.value;void render()}});
+  bar.append(button(t.previousWeek,()=>{day=nextDate(day,-7);void render()}),d,button(t.nextWeek,()=>{day=nextDate(day,7);void render()}),button(t.manageWork,()=>switchTab('people')));panel.append(bar,el('p',t.weekLegend),el('p',t.availabilityUnknown));
+  const result=await api('GET',path(p,'weekly-staffing?startDate='+encodeURIComponent(day)));if(disposed||g!==generation)return;
+  const display=n=>n===null?'—':String(n),days=Array.from({length:7},(_,i)=>nextDate(result.start_date,i));
+  if(!result.items.length){panel.append(el('p',t.empty));return}table(panel,[t.person,...days],result.items.map(x=>[x.name,...x.days.map(v=>[v.planned_minutes,v.approved_minutes,v.submitted_minutes].map(display).join(' / '))]))
  }
  function addDeliverable(){formDialog(t.addDeliverable,f=>({code:field(f,t.code,input('text','',80),true),title:field(f,t.name,input('text','',240),true),discipline:field(f,t.discipline,input('text','',80),true)}),(v,p,key)=>api('POST',path(p,'deliverables'),{phase_id:null,code:v.code.value,title:v.title.value,discipline:v.discipline.value},{idempotencyKey:key}))}
  function addRevision(d){formDialog(t.newRevision,f=>({label:field(f,t.revision,input('text','',80),true),note:field(f,t.note,input('text','',500),true)}),(v,p,key)=>api('POST',path(p,'deliverables/'+d.id+'/revisions'),{expected_revision_no:d.current_revision?.revision_no??0,revision_label:v.label.value,declared_sha256:null,note:v.note.value},{idempotencyKey:key}))}
@@ -111,7 +166,7 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en'}
  }
  function addIssue(){formDialog(t.addIssue,f=>({name:field(f,t.name,input('text','',240),true),description:field(f,t.description,input('text','',2000)),kind:field(f,t.issueType,select(['issue','risk','rfi','nonconformity'].map(k=>[k,t[k]]))),severity:field(f,t.severity,select(['normal','low','high','critical'].map(k=>[k,t[k]]))),due:field(f,t.due,input('date'))}),(v,p,key)=>api('POST',path(p,'issues'),{title:v.name.value,description:v.description.value,kind:v.kind.value,severity:v.severity.value,owner_id:actorId,due_date:v.due.value||null,deliverable_revision_id:null,node_id:null,reason:v.name.value},{idempotencyKey:key}))}
  async function issues(){await listSection(panel,t.issues,'issues',[t.name,t.issueType,t.severity,t.state,t.due],x=>[x.title,txt(x.kind),txt(x.severity),txt(x.state),x.due_date],h=>{if(writable())h.append(button(t.addIssue,addIssue))})}
- function workAction(x,state){formDialog(t.confirm,f=>({reason:field(f,t.reason,input('text','',500),true),minutes:state==='draft'?field(f,t.minutes,input('number',x.minutes),true):null,note:state==='draft'?field(f,t.note,input('text',x.note,500)):null}),(v,p,key)=>api('PATCH',path(p,'work-records/'+x.id),{expected_revision:x.revision,minutes:v.minutes?Number(v.minutes.value):x.minutes,note:v.note?v.note.value:x.note,state,reason:v.reason.value},{idempotencyKey:key}))}
+ function workAction(x,state){formDialog(t.confirm,f=>({reason:field(f,t.reason,input('text','',500),true),minutes:['draft','planned'].includes(state)?field(f,t.minutes,input('number',x.minutes),true):null,note:['draft','planned'].includes(state)?field(f,t.note,input('text',x.note,500)):null}),(v,p,key)=>api('PATCH',path(p,'work-records/'+x.id),{expected_revision:x.revision,minutes:v.minutes?Number(v.minutes.value):x.minutes,note:v.note?v.note.value:x.note,state,reason:v.reason.value},{idempotencyKey:key}))}
  function createWork(phases,roster){
   formDialog(t.addWork,f=>{
    const kind=field(f,t.issueType,select(manager()?[['actual',t.actual],['allocation',t.allocation]]:[['actual',t.actual]]));
@@ -129,7 +184,7 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en'}
   if(disposed||g!==generation||project.id!==p.id)return;
   const phaseNames=new Map(phases.map(x=>[x.id,x.name])),personNames=new Map(roster.map(x=>[x.id,x.name]));
   await listSection(panel,t.people,'work-records?startDate='+encodeURIComponent(day)+'&endDateExclusive='+encodeURIComponent(nextDate(day,7)),[t.workDate,t.person,t.phase,t.issueType,t.minutes,t.state,t.note],x=>{
-   const actions=el('div');actions.className='execution-actions';actions.append(el('span',x.note));if(writable()&&x.kind==='actual'){
+   const actions=el('div');actions.className='execution-actions';actions.append(el('span',x.note));if(manager()&&x.kind==='allocation'){if(x.state==='planned')actions.append(button(t.edit,()=>workAction(x,'planned')),button(t.cancel,()=>workAction(x,'cancelled')));else if(x.state==='cancelled')actions.append(button(t.reactivate,()=>workAction(x,'planned')))}if(writable()&&x.kind==='actual'){
     if(x.person_id===actorId&&['draft','returned'].includes(x.state)){actions.append(button(t.edit,()=>workAction(x,'draft')),button(t.submit,()=>workAction(x,'submitted')))}
     if(manager()&&x.person_id!==actorId&&x.state==='submitted')actions.append(button(t.approve,()=>workAction(x,'approved')),button(t.return,()=>workAction(x,'returned')));
     if(manager()&&x.person_id!==actorId&&x.state==='approved')actions.append(button(t.return,()=>workAction(x,'returned')))
@@ -140,7 +195,7 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en'}
  async function render(){
   const g=++generation;closeDialog();panel.replaceChildren();for(const k of tabs)navButtons[k].setAttribute('aria-pressed',String(tab===k));
   notice.textContent=project?.archived_at?t.archived:'';if(!project){panel.append(el('p',t.noProject));return}
-  try{await ({profile,plan,deliverables,issues,people}[tab])()}catch(e){if(!disposed&&g===generation)panel.replaceChildren(el('p',t.unavailable))}
+  try{await ({dashboard,profile,plan,reference,deliverables,issues,people,weekly}[tab])()}catch(e){if(!disposed&&g===generation)panel.replaceChildren(el('p',t.unavailable))}
  }
  async function loadProjects(){
   const g=++generation;closeDialog();panel.replaceChildren(el('p',t.loading));

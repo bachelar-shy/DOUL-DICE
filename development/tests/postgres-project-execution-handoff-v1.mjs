@@ -18,6 +18,8 @@ import {checkExecutionConfiguration} from './project-execution-configuration-che
 import {createExecutionConfiguration} from '../services/project-execution/configuration.mjs';
 import {createExecutionPeople} from '../services/project-execution/people.mjs';
 import {createExecutionFileRefs} from '../services/project-execution/file-refs.mjs';
+import {checkExecutionOverview} from './project-execution-overview-check.mjs';
+import {createExecutionOverview} from '../services/project-execution/overview.mjs';
 
 export async function checkExecutionHandoffs({pool,runtimePool,registry,nativeTasks,schema,actor,admin,member,outsider,project,mailProject,mailCategory,decisionTask,mailTask}){
  const op=randomUUID;
@@ -72,8 +74,9 @@ export async function checkExecutionHandoffs({pool,runtimePool,registry,nativeTa
  assert.equal((await l.list(actor,mailProject,node.id)).items[0].id,link.id);
  const k4=await checkExecutionK4({pool,runtimePool,schema,manager:actor,member,outsider,admin:nonmemberAdmin,disabled,P,Q,phase:pPhase.id,otherPhase:qPhase.id,k3});
  const config=await checkExecutionConfiguration({pool,runtimePool,schema,manager:actor,member,outsider,admin:nonmemberAdmin,P,Q,k3});
+ const overview=await checkExecutionOverview({runtimePool,manager:actor,member,admin:nonmemberAdmin,outsider,disabled,P,Q,k3,k4});
  assert.equal((await base.get(actor,mailProject,confirmed.version)).snapshot.project_id,mailProject);
- return {project:P,member,outsider,packet:k3.packet.id,manifestHash:k3.packet.manifest_hash,issue:k3.issue.id,deliverable:k3.deliverable.id,workRecord:k4.record.id,fileRevision:k4.source.revision,fileRef:k4.source.refId,range:k4.range,profileRevision:2,templateVersion:config.template.id,templateReview:config.review.id};
+ return {project:P,member,outsider,packet:k3.packet.id,manifestHash:k3.packet.manifest_hash,issue:k3.issue.id,deliverable:k3.deliverable.id,workRecord:k4.record.id,fileRevision:k4.source.revision,fileRef:k4.source.refId,range:k4.range,profileRevision:2,templateVersion:config.template.id,templateReview:config.review.id,overviewDate:overview.date,overviewStart:overview.start,overviewSummary:overview.summary,overviewWeekly:overview.weekly};
 }
 export async function checkRestoredK3(runtimePool,fixture){
  const d=createExecutionDeliverables(runtimePool),i=createExecutionIssues(runtimePool);
@@ -99,6 +102,12 @@ export async function checkRestoredK3(runtimePool,fixture){
  await assert.rejects(configuration.profile(fixture.outsider,fixture.project),{status:403});
  await assert.rejects(runtimePool.query('DELETE FROM dice_project_execution.qa_template_versions'),{code:'42501'});
  console.log('PASS KX04 restored profile and original QA template version, immutable reference and scoped ACL');
+ const view=createExecutionOverview(runtimePool);
+ assert.deepEqual(await view.summary(fixture.member,fixture.project,fixture.overviewDate),fixture.overviewSummary);
+ assert.deepEqual(await view.weekly(fixture.member,fixture.project,fixture.overviewStart),fixture.overviewWeekly);
+ await assert.rejects(view.summary(fixture.outsider,fixture.project,fixture.overviewDate),{status:403});
+ await assert.rejects(view.weekly(fixture.outsider,fixture.project,fixture.overviewStart),{status:403});
+ console.log('PASS KX05 restored exact dashboard and weekly projection; independent membership ACL');
 }
 
 async function run(){

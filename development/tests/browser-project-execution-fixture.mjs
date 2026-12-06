@@ -66,6 +66,15 @@ export async function checkExecutionBrowser({pool,manager,member,outsider,P,Q,ph
   assert.ok(await page.locator('tbody tr').evaluateAll(rows=>rows.every(r=>r.scrollWidth<=r.clientWidth+1)));
   assert.ok(await page.locator('tbody tr td').first().evaluate(n=>getComputedStyle(n,'::before').content.includes('작업일')));
   await capture(page,'ko-member-time-390x844');
+  await page.getByRole('button',{name:'주간 인력 배치',exact:true}).click();
+  await page.getByText('360 / 330 / —',{exact:true}).waitFor();
+  await page.getByText('— / — / 120',{exact:true}).waitFor();
+  assert.equal(await page.locator('tbody tr').count(),1);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await capture(page,'ko-weekly-staffing-390x844');
+  await page.getByRole('button',{name:'대시보드',exact:true}).click();
+  await page.getByText('계약·재무: 미연계',{exact:true}).waitFor();
+  await capture(page,'ko-dashboard-390x844');
  },{width:390,height:844});
  await withExecutionBrowser(pool,manager,'en',async page=>{
   const choice=page.getByRole('combobox',{name:'Project',exact:true});
@@ -78,6 +87,20 @@ export async function checkExecutionBrowser({pool,manager,member,outsider,P,Q,ph
   await row.getByText('Approved',{exact:true}).waitFor();
   assert.equal(await row.getByRole('button',{name:'Approve',exact:true}).count(),0);
   await capture(page,'en-manager-time-light-1280x800');
+  await page.getByRole('button',{name:'Weekly staffing',exact:true}).click();
+  await page.getByText('360 / 330 / —',{exact:true}).waitFor();
+  await page.getByText('— / 120 / —',{exact:true}).waitFor();
+  await page.getByText('Availability not recorded; no utilization or spare capacity inferred.',{exact:true}).waitFor();
+  await capture(page,'en-weekly-staffing-1280x800');
+  await page.getByRole('button',{name:'Next 7 days',exact:true}).click();
+  await page.getByRole('columnheader',{name:'2026-12-13',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Previous 7 days',exact:true}).click();
+  await page.getByText('360 / 330 / —',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Manage work records',exact:true}).click();
+  const allocation=page.getByRole('row').filter({has:page.getByRole('cell',{name:'Allocation',exact:true})}).filter({has:page.getByRole('cell',{name:'360',exact:true})});
+  await allocation.getByRole('button',{name:'Edit',exact:true}).click();
+  await dlg.getByLabel('Minutes',{exact:true}).fill('390');await dlg.getByLabel('Reason',{exact:true}).fill('Fixture allocation adjustment');await dlg.getByRole('button',{name:'Save',exact:true}).click();
+  await page.getByRole('button',{name:'Weekly staffing',exact:true}).click();await page.getByText('390 / 330 / —',{exact:true}).waitFor();
   await choice.selectOption(Q);
   await page.getByRole('button',{name:'Plan',exact:true}).click();
   await page.getByRole('button',{name:'Add phase',exact:true}).click();
@@ -89,6 +112,34 @@ export async function checkExecutionBrowser({pool,manager,member,outsider,P,Q,ph
   await page.getByRole('button',{name:'Add plan item',exact:true}).click();await dlg.getByLabel('Phase',{exact:true}).selectOption({label:'Browser plan phase'});await dlg.getByLabel('Type',{exact:true}).selectOption('milestone');await dlg.getByLabel('Name',{exact:true}).fill('Browser milestone');await dlg.getByLabel('Forecast finish',{exact:true}).fill('2027-01-12');await dlg.getByRole('button',{name:'Save',exact:true}).click();await page.getByRole('row').filter({hasText:'Browser milestone'}).getByText('2027-01-12',{exact:true}).waitFor();
   await page.getByRole('row').filter({hasText:'Browser milestone'}).getByRole('button',{name:'Edit',exact:true}).click();await dlg.getByLabel('Forecast finish',{exact:true}).fill('2027-01-13');await dlg.getByLabel('Reason',{exact:true}).fill('Fixture forecast change');await dlg.getByRole('button',{name:'Save',exact:true}).click();await page.getByRole('row').filter({hasText:'Browser milestone'}).getByText('2027-01-13',{exact:true}).waitFor();
   await capture(page,'en-plan-edit-light-1280x800');
+  const addPackage=async(name)=>{await page.getByRole('button',{name:'Add plan item',exact:true}).click();await dlg.getByLabel('Phase',{exact:true}).selectOption({label:'Browser plan phase'});await dlg.getByLabel('Type',{exact:true}).selectOption('work_package');await dlg.getByLabel('Name',{exact:true}).fill(name);await dlg.getByRole('button',{name:'Save',exact:true}).click();await page.locator('tbody td:first-child').getByText(name,{exact:true}).waitFor()};
+  await addPackage('Browser work package');await addPackage('Browser prerequisite');
+  const milestone=()=>page.locator('tbody tr').filter({has:page.locator('td:first-child').getByText('Browser milestone',{exact:false})});
+  await milestone().getByRole('button',{name:'Edit',exact:true}).click();
+  await dlg.getByLabel('Parent item',{exact:true}).selectOption({label:'Browser work package / Browser plan phase'});
+  await dlg.getByLabel('Predecessors',{exact:true}).selectOption([{label:'Browser prerequisite / Browser plan phase'}]);await dlg.getByLabel('Reason',{exact:true}).fill('Fixture relationships');await dlg.getByRole('button',{name:'Save',exact:true}).click();
+  await milestone().getByRole('cell',{name:'Browser work package',exact:true}).waitFor();
+  await milestone().getByRole('cell',{name:'Browser prerequisite',exact:true}).waitFor();
+  await capture(page,'en-wbs-relations-1280x800');
+  const prerequisite=page.locator('tbody tr').filter({has:page.locator('td:first-child').getByText('Browser prerequisite',{exact:true})});
+  await prerequisite.getByRole('button',{name:'Edit',exact:true}).click();
+  await dlg.getByLabel('Predecessors',{exact:true}).selectOption([{label:'Browser milestone / Browser plan phase'}]);await dlg.getByLabel('Reason',{exact:true}).fill('Fixture invalid cycle');await dlg.getByRole('button',{name:'Save',exact:true}).click();
+  await dlg.getByRole('alert').getByText('Unavailable or changed. Refresh and review.',{exact:true}).waitFor();await dlg.getByRole('button',{name:'Cancel',exact:true}).click();
+  assert.equal(await prerequisite.getByRole('cell',{name:'Browser milestone',exact:true}).count(),0);
+  await page.getByRole('button',{name:'Reference plan',exact:true}).click();await page.getByRole('button',{name:'Confirm reference',exact:true}).click();
+  await dlg.getByLabel('Reason',{exact:true}).fill('Fixture operational reference');await dlg.getByRole('button',{name:'Save',exact:true}).click();
+  await page.getByLabel('Reference version',{exact:true}).locator('option').first().waitFor({state:'attached'});
+  await page.getByRole('button',{name:'Plan',exact:true}).click();
+  await milestone().getByRole('button',{name:'Edit',exact:true}).click();await dlg.getByLabel('Forecast finish',{exact:true}).fill('2027-01-14');await dlg.getByLabel('Reason',{exact:true}).fill('Fixture one day difference');await dlg.getByRole('button',{name:'Save',exact:true}).click();await milestone().getByText('2027-01-14',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Reference plan',exact:true}).click();
+  const variance=page.getByRole('row').filter({has:page.getByRole('cell',{name:'Browser milestone',exact:true})});
+  await variance.getByRole('cell',{name:'+1',exact:true}).waitFor();
+  await variance.getByRole('cell',{name:'2027-01-13',exact:true}).waitFor();
+  await capture(page,'en-baseline-variance-1280x800');
+  await page.getByRole('button',{name:'Dashboard',exact:true}).click();
+  await page.getByText('Contract and finance: unavailable',{exact:true}).waitFor();
+  await page.getByText('External release: unavailable',{exact:true}).waitFor();
+  await capture(page,'en-project-dashboard-1280x800');
   await page.getByRole('button',{name:'Profile',exact:true}).click();await page.getByRole('button',{name:'Edit profile',exact:true}).click();await dlg.getByLabel('Project type',{exact:true}).fill('Browser factory profile');await dlg.getByLabel('Location',{exact:true}).fill('Synthetic project location');await dlg.getByLabel('Service scope',{exact:true}).fill('Design coordination');await dlg.getByLabel('Reason',{exact:true}).fill('Fixture profile');await dlg.getByRole('button',{name:'Save',exact:true}).click();await page.getByText('Browser factory profile',{exact:true}).waitFor();
   await capture(page,'en-profile-light-1280x800');
   await page.getByRole('button',{name:'Deliverables',exact:true}).click();
@@ -127,5 +178,6 @@ export async function checkExecutionBrowser({pool,manager,member,outsider,P,Q,ph
  const people=createExecutionPeople(pool),records=await people.list(member,P,{startDate:'2026-12-09',endDateExclusive:'2026-12-10'});
  assert.equal(records.items.length,1);assert.equal(records.items[0].state,'approved');assert.equal(records.items[0].minutes,120);
  console.log('PASS K26 real Chrome fixture, KR/EN/VI project workspace, light/dark common tokens and mobile overflow, self-entry/submit/approve, phase/deliverable/revision/issue registration and native ACL');
- console.log('PASS K29 Chrome actual profile, phase and milestone edit, reusable checklist creation/version and internal review')
+ console.log('PASS K29 Chrome actual profile, phase and milestone edit, reusable checklist creation/version and internal review');
+ console.log('PASS K32 Chrome WBS relationships, cycle rejection, baseline variance, dashboard and weekly staffing edit')
 }
