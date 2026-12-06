@@ -6,6 +6,7 @@ import {createOidcPreviewRoutes} from './task-integration/oidc-preview-routes.mj
 import {createNativeOidcRoutes} from './task-integration/native-oidc-routes.mjs';
 import {nativeTasksRoute} from './tasks/native-routes.mjs';
 import {projectRoute} from './projects/routes.mjs';
+import {documentRoute} from './documents/routes.mjs';
 import {createAdmin} from './admin.mjs';
 import {createGroupManagement} from './group-management.mjs';
 import {createRooms} from './rooms.mjs';
@@ -49,14 +50,14 @@ for(const name of ['v016.css','schedule-ui.js','sync-workspace-ui.js','activity-
 for(const name of ['v017.css','composer-menu.js','v016.css','schedule-ui.js','sync-workspace-ui.js','activity-ui.js','room-translation-ui.js','text-preview-ui.js','file-card.css','parity.css','increment.css','translation-ui.js','media-ui.js','draft-ui.js','management.css','mention-ui.js','group-ui.js','workspace.css','workspace-ui.js','format-ui.js','updates-ui.js','actions.css','actions-ui.js','workflow.css','workflow.js','shell.css','conversation.css','panels.css','social.css','i18n.js','icons.js','shell.js','timeline.js','panels.js','core.js','social.js','thread-ui.js','file-ui.js','init.js'])assets.set('/ui/v017/'+name,{path:fileURLToPath(new URL('../apps/web/v017/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
 for(const name of ['navigation.css','navigation-ui.js','v017.css','composer-menu.js','v016.css','schedule-ui.js','sync-workspace-ui.js','activity-ui.js','room-translation-ui.js','text-preview-ui.js','file-card.css','parity.css','increment.css','translation-ui.js','media-ui.js','draft-ui.js','management.css','mention-ui.js','group-ui.js','workspace.css','workspace-ui.js','format-ui.js','updates-ui.js','actions.css','actions-ui.js','workflow.css','workflow.js','shell.css','conversation.css','panels.css','social.css','i18n.js','icons.js','shell.js','timeline.js','panels.js','core.js','social.js','thread-ui.js','file-ui.js','init.js'])assets.set('/ui/v018/'+name,{path:fileURLToPath(new URL('../apps/web/v018/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
 for(const name of ['profile.css','profile-ui.js','contacts.css','meeting.css','meeting-ui.js','tasks.css','tasks-ui.js','tasks-management-ui.js'])assets.set('/ui/v018/'+name,{path:fileURLToPath(new URL('../apps/web/v018/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
-for(const name of ['phase2-host.js','phase2-host.css'])assets.set('/ui/v018/'+name,{path:fileURLToPath(new URL('../apps/web/v018/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
+for(const name of ['phase2-host.js','phase2-host.css','common-settings-frame.js','common-settings-host.js','tasks-settings.js'])assets.set('/ui/v018/'+name,{path:fileURLToPath(new URL('../apps/web/v018/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
 for(const name of ['dice-logo.svg','dice-logo-dark.svg','dice-icon.svg','dice-touch-icon.png'])assets.set('/ui/v018/'+name,{path:fileURLToPath(new URL('../apps/web/v018/'+name,import.meta.url)),mime:name.endsWith('.png')?'image/png':'image/svg+xml'});
 for(const name of ['admin.css','admin.js'])assets.set('/admin-assets/'+name,{path:fileURLToPath(new URL('../apps/admin/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
 for(const name of ['admin.css','admin.js'])assets.set('/admin-assets/v012/'+name,{path:fileURLToPath(new URL('../apps/admin/v012/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
 for(const name of ['admin.css','admin.js'])assets.set('/admin-assets/v016/'+name,{path:fileURLToPath(new URL('../apps/admin/v016/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
 const fail = (status, message) => Object.assign(new Error(message), {status});
 
-export function createDice({database, port=0, mode='fixture',translationProvider=null,postgresWorkspace=null,postgresCore=null,postgresWebFixture=false,postgresPasswordIdentity=false,postgresDomainAdmin=false,meetingService=null,taskPreview=null,nativeTasks=null,phase2=null,oidcPreview=null,oidcRegistry=null,nativeOidc=null,desktopRelease=null,releaseVersion=null,uiVersion=mode==='fixture'?'v024':'v014'}={}) {
+export function createDice({database, port=0, mode='fixture',translationProvider=null,postgresWorkspace=null,postgresCore=null,postgresWebFixture=false,postgresPasswordIdentity=false,postgresDomainAdmin=false,meetingService=null,taskPreview=null,nativeTasks=null,phase2=null,documentService=null,oidcPreview=null,oidcRegistry=null,nativeOidc=null,desktopRelease=null,releaseVersion=null,uiVersion=mode==='fixture'?'v024':'v014'}={}) {
   if(!['v014','v015','v016','v017','v018','v019','v020','v021','v022','v023','v024'].includes(uiVersion)||mode==='pilot'&&!['v014','v019','v020','v021','v022','v023','v024'].includes(uiVersion))throw Error('Invalid preview UI version');
   const extendedProfiles=['v021','v022','v023','v024'].includes(uiVersion);
   const syncChatList=['v019','v020','v021','v022','v023','v024'].includes(uiVersion);
@@ -67,6 +68,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
   if(!['fixture','pilot'].includes(mode))throw new Error('Invalid mode');
   if(taskPreview&&(mode!=='fixture'||postgresCore||postgresWorkspace||!['v018','v019','v020','v021','v022','v023','v024'].includes(uiVersion)))throw Error('Tasks preview is isolated SQLite fixture only');
   if(phase2&&(!nativeTasks||mode!=='pilot'||!postgresCore||!postgresPasswordIdentity||!postgresDomainAdmin||uiVersion!=='v024'||typeof phase2.handle!=='function'||typeof phase2.ready!=='function'))throw Error('Phase 2 requires authenticated PostgreSQL native host');
+  if(documentService&&(mode!=='pilot'||!postgresCore||!postgresPasswordIdentity||!postgresDomainAdmin||!nativeTasks||uiVersion!=='v024'||typeof documentService.list!=='function'))throw Error('Documents require authenticated native project host');
   if(nativeTasks&&(mode!=='pilot'||!postgresCore||!postgresPasswordIdentity||!postgresDomainAdmin||taskPreview||uiVersion!=='v024'))throw Error('Native Tasks require authenticated PostgreSQL pilot');
   if(nativeOidc&&(mode!=='pilot'||!postgresCore||!postgresPasswordIdentity||!postgresDomainAdmin||uiVersion!=='v024'||oidcPreview||!nativeOidc.registry))throw Error('Native OIDC requires authenticated PostgreSQL pilot');
   if(desktopRelease&&(mode!=='pilot'||!postgresPasswordIdentity||typeof desktopRelease.metadata!=='function'))throw Error('Desktop release requires authenticated pilot');
@@ -227,7 +229,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
         if(coreRoutes){let ready=false;try{ready=await postgresCore.health()}catch{}json(res,ready?200:503,{service:'dice',mode:postgresPasswordIdentity?'loopback-postgres-password-pilot':'loopback-postgres-core-fixture',version:release,database:ready});return;}
         json(res,200,{service:'dice',mode:'loopback-'+mode,version:release,database:db.prepare('SELECT 1 AS ok').get().ok===1});return;
       }
-      if(method==='GET'&&url.pathname==='/api/info'){json(res,200,{mode,version:release,chat_list_sync:syncChatList,profile_directory:extendedProfiles,password_login:mode==='pilot'||fixturePasswords&&!!hasPasswordUsers.get(),...(phase2?{phase2:phase2.capabilities}:{}),...(meetingService?{meetings:true}:{}),...(taskPreview?{tasks_preview:true}:{}),...(nativeTasks?{tasks_native_api:true,tasks_native_drafts:nativeTasks.draftEnabled===true,...(nativeTasks.projects?{projects_contract:1}:{})}:{}),...(oidcPreview?{oidc_preview:true}:{}),...(nativeOidc?{doul_sso:true}:{}),...(desktopRelease?{desktop_release:true}:{}),backend:coreRoutes?(postgresPasswordIdentity?'postgres-password-pilot':'postgres-core-fixture'):postgresWorkspace?'hybrid-workspace-fixture':'sqlite'});return;}
+      if(method==='GET'&&url.pathname==='/api/info'){json(res,200,{mode,version:release,chat_list_sync:syncChatList,profile_directory:extendedProfiles,password_login:mode==='pilot'||fixturePasswords&&!!hasPasswordUsers.get(),...(phase2?{phase2:phase2.capabilities}:{}),...(meetingService?{meetings:true}:{}),...(taskPreview?{tasks_preview:true}:{}),...(nativeTasks?{tasks_native_api:true,tasks_native_drafts:nativeTasks.draftEnabled===true,...(nativeTasks.projects?{projects_contract:1}:{})}:{}),...(oidcPreview?{oidc_preview:true}:{}),...(nativeOidc?{doul_sso:true}:{}),...(desktopRelease?{desktop_release:true}:{}),...(documentService?{documents_v1:true}:{}),backend:coreRoutes?(postgresPasswordIdentity?'postgres-password-pilot':'postgres-core-fixture'):postgresWorkspace?'hybrid-workspace-fixture':'sqlite'});return;}
       if(method==='POST'&&url.pathname==='/api/dev/login'){
         json(res,200,identity.fixtureLogin(await body(req)));return;
       }
@@ -254,6 +256,13 @@ export function createDice({database, port=0, mode='fixture',translationProvider
         json(res,200,identity.logout(req,url.pathname.endsWith('logout-all')));return;
       }
       const id=identity.user(req);req.diceUser=id;await enforcePilotSession(req);
+      if(url.pathname==='/api/documents'||url.pathname.startsWith('/api/documents/')){
+        if(!documentService)throw fail(404,'Not found');
+        await postgresCore.authorize(id);
+        const result=await documentRoute(documentService,{actor:id,method,url,body:()=>body(req,2900000)});
+        if(identity.user(req)!==id)throw fail(401,'Login required');await postgresCore.authorize(id);
+        json(res,200,result);return
+      }
       if(url.pathname.startsWith('/api/phase2/v1/')){
         if(!phase2)throw fail(404,'Not found');
         await postgresCore.authorize(id);

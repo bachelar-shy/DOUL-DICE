@@ -95,6 +95,38 @@ export function createProjectDecisionService(pool,{assertProjectAccess,loadSourc
   const {rows}=await c.query('SELECT task_id,task_revision AS revision FROM dice_project_decision.work_advisory_tasks WHERE advisory_id=$1 ORDER BY task_id',[row.id]);await validatedTasks(c,actor,context,rows.map(t=>({...t,revision:Number(t.revision)})));
   return {id:row.id,...row.evidence,recorded_at:new Date(row.created_at).toISOString(),requires_review:true,may_mutate:false}
  }
+ async function obligationContext(c,actor,id){
+  if(!(await one(c,"SELECT to_regclass('dice_project_decision.obligation_reviews') IS NOT NULL AS ok")).ok)throw fail(503,'Individual obligation review unavailable');
+  const advisory=await advisoryView(c,actor,id),source=await evidence(c,actor,ref(advisory.source));
+  if(source.hash!==advisory.source_hash)throw conflict();
+  return {advisory,text:source.text.replace(/\r\n?/g,'\n')}
+ }
+ function reviewedSpan(text,start,end){
+  if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||end<=start||end>text.length||end-start>1000)throw bad();
+  // Match UTF-16 browser selection offsets, without splitting a surrogate pair.
+  const lo=i=>i>0&&i<text.length&&/[\uDC00-\uDFFF]/u.test(text[i])&&/[\uD800-\uDBFF]/u.test(text[i-1]);
+  if(lo(start)||lo(end)||!text.slice(start,end).trim())throw bad();
+  return text.slice(start,end)
+ }
+ async function obligationView(c,actor,id,ctx=null){
+  const {advisory,text}=ctx??await obligationContext(c,actor,id);
+  const rows=(await c.query('SELECT DISTINCT ON(obligation_id) obligation_id,revision,start_offset,end_offset,disposition,span_hash FROM dice_project_decision.obligation_reviews WHERE advisory_id=$1 AND actor_id=$2 ORDER BY obligation_id,revision DESC LIMIT 51',[id,actor])).rows;
+  if(rows.length>50)throw fail(422,'Narrow individual obligation review');
+  const handoffReady=(await one(c,"SELECT to_regclass('dice_project_decision.obligation_task_handoffs') IS NOT NULL AS ok")).ok;
+  const linked=handoffReady?(await c.query('SELECT o.obligation_id,o.obligation_revision,h.task_id FROM dice_project_decision.obligation_task_handoffs o JOIN dice_project_decision.task_handoffs h USING(actor_id,operation_id) WHERE o.advisory_id=$1 AND o.actor_id=$2',[id,actor])).rows:[];
+  const links=new Map();
+  for(const l of linked){
+   // Do not expose a deleted or no-longer-authorized native task identity.
+   // The historical handoff remains and prevents another implicit creation.
+   const t=await one(c,'SELECT revision FROM dice_tasks.items WHERE id=$1 AND deleted_at IS NULL',[l.task_id]);
+   let visible=false;if(t)try{await evidence(c,actor,{module:'tasks',object_id:l.task_id,revision:Number(t.revision)});visible=true}catch(e){if(![403,404,409].includes(e.status))throw e}
+   links.set(l.obligation_id,{revision:Number(l.obligation_revision),...(visible?{task_id:l.task_id}:{})})
+  }
+  return {advisory_id:id,source:advisory.source,source_hash:advisory.source_hash,project_id:advisory.project_id,project_revision:advisory.project_revision,decision_revision:advisory.project_decision_revision,source_text:text,task_handoff_available:handoffReady,items:rows.map(r=>{
+   const excerpt=reviewedSpan(text,r.start_offset,r.end_offset);if(digest(excerpt)!==r.span_hash)throw conflict();
+   return {id:r.obligation_id,revision:Number(r.revision),start:r.start_offset,end:r.end_offset,disposition:r.disposition,excerpt,...(links.has(r.obligation_id)?{task_handoff:links.get(r.obligation_id)}:{})}
+  }),coverage_complete:false,may_mutate:false,requires_review:true}
+ }
  async function existingWork(c,actor,context,{asOf,limit=10}={}){
    const source=await evidence(c,actor,context.source);
    // A caller may not supply source text, candidates, deadlines or task identities.
@@ -124,6 +156,33 @@ export function createProjectDecisionService(pool,{assertProjectAccess,loadSourc
    const context=await workContext(c,actor,id,expectedRevision,selectedProject),s=await evidence(c,actor,context.source);
    return {...context,text:s.text}
   })},
+  // Reserve one immutable command identity before the common provider spends
+  // quota or receives evidence. Never hold a DB transaction over an SDK call.
+  async claimWorkAssessment(actor,id,expectedRevision,selectedProject,{language,sourceHash,taskRefs=[],operationId}={}){
+   const op=uuid(operationId);if(!['ko','vi','en'].includes(language)||typeof sourceHash!=='string')throw bad();
+   return tx(async c=>{
+    await advisoryReady(c);
+    if(!(await one(c,"SELECT to_regclass('dice_project_decision.assessment_claims') IS NOT NULL AS ok")).ok)throw fail(503,'Assessment command receipts unavailable');
+    const context=await workContext(c,actor,id,expectedRevision,selectedProject),tasks=await validatedTasks(c,actor,context,taskRefs);
+    if(sourceHash!==context.source_hash)throw conflict();
+    // The server clock is not part of user intent: network retries have a
+    // different observation time but must return the same recorded result.
+    const fp=digest([context,language,tasks]);
+    await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['project-advisory:'+actor+':'+op]);
+    const prior=await one(c,'SELECT fingerprint,run_id FROM dice_project_decision.assessment_claims WHERE actor_id=$1 AND operation_id=$2',[actor,op]);
+    const result=await one(c,'SELECT id FROM dice_project_decision.work_advisories WHERE actor_id=$1 AND operation_id=$2',[actor,op]);
+    if(prior){
+     if(prior.fingerprint!==fp||prior.run_id!==id)throw conflict();
+     if(result)return {replayed:true,advisory:await advisoryView(c,actor,result.id)};
+     throw fail(409,'Assessment already attempted; review before requesting a new assessment')
+    }
+    // A legacy journal cannot prove the original provider input/language.
+    // Do not charge again with the same command identity.
+    if(result)throw conflict();
+    if(!(await c.query('INSERT INTO dice_project_decision.assessment_claims(actor_id,operation_id,run_id,fingerprint) VALUES($1,$2,$3,$4) ON CONFLICT(actor_id,operation_id) DO NOTHING RETURNING operation_id',[actor,op,id,fp])).rowCount)throw conflict();
+    return {replayed:false,fingerprint:fp}
+   })
+  },
   // Internal, read-only retrieval; source and reviewed project selection are
   // reauthorized before each query. No project-wide private-task access.
   async findExistingWork(actor,id,expectedRevision,selectedProject,options){return tx(async c=>{
@@ -142,19 +201,24 @@ export function createProjectDecisionService(pool,{assertProjectAccess,loadSourc
    if(likely('missing_information'))signals.push({kind:'missing_scope_review',origin:'model_advisory',confirmed_risk:false});
    if(advisory.work.contradictions.length)signals.push({kind:'contradictory_evidence_review',origin:'model_advisory',reasons:advisory.work.contradictions,confirmed_risk:false});
    for(const item of current.outstanding_deadline_evidence)signals.push({...item,origin:'native_task_deadline'});
-   return {ruleset:'doul.project-risk-review.v1',advisory_id:advisory.id,model_version:advisory.assessment_model,source:context.source,source_hash:context.source_hash,project_id:context.project_id,project_revision:context.project_revision,project_decision_revision:context.decision_revision,as_of:new Date(options.asOf).toISOString(),signals,existing_task_candidates:current.candidates,concept_candidates:current.concept_candidates,coverage:current.coverage,project_risk_complete:false,requires_review:true,may_mutate:false}
+   return {ruleset:'doul.project-risk-review.v1',advisory_id:advisory.id,model_version:advisory.assessment_model,source:context.source,source_hash:context.source_hash,project_id:context.project_id,project_revision:context.project_revision,project_decision_revision:context.decision_revision,as_of:new Date(options.asOf).toISOString(),signals,work_review:{ruleset:advisory.ruleset,answers:advisory.work.answers,review_reasons:advisory.work.review_reasons,contradictions:advisory.work.contradictions,suggestions:advisory.suggestions,requires_review:true,may_mutate:false,may_suppress_drafts:false},existing_task_candidates:current.candidates,concept_candidates:current.concept_candidates,coverage:current.coverage,project_risk_complete:false,requires_review:true,may_mutate:false}
   })},
   async reviewWork(actor,id,expectedRevision,selectedProject,assessment,taskRefs=[]){return tx(async c=>{
    const context=await workContext(c,actor,id,expectedRevision,selectedProject),existingTasks=await validatedTasks(c,actor,context,taskRefs);
    return composeProjectWorkReview({context,assessment,existingTasks})
   })},
   // Only trusted in-process provider output. No API accepts client-supplied scores.
-  async recordWorkAdvisory(actor,id,expectedRevision,selectedProject,assessment,taskRefs,operationId){return tx(async c=>{
+  async recordWorkAdvisory(actor,id,expectedRevision,selectedProject,assessment,taskRefs,operationId,claim=null){return tx(async c=>{
    await advisoryReady(c);
    const context=await workContext(c,actor,id,expectedRevision,selectedProject),existingTasks=await validatedTasks(c,actor,context,taskRefs),op=uuid(operationId);
    const output=composeProjectWorkReview({context,assessment,existingTasks});
    // Persist the validated normalized judgment only, never raw provider payloads or source text.
    const fp=digest([context,output,existingTasks]);await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['project-advisory:'+actor+':'+op]);
+   if((await one(c,"SELECT to_regclass('dice_project_decision.assessment_claims') IS NOT NULL AS ok")).ok){
+    const attempt=await one(c,'SELECT fingerprint,run_id FROM dice_project_decision.assessment_claims WHERE actor_id=$1 AND operation_id=$2',[actor,op]);
+    if(attempt&&(!claim||!['ko','vi','en'].includes(claim.language)||claim.fingerprint!==attempt.fingerprint||attempt.run_id!==id||attempt.fingerprint!==digest([context,claim.language,existingTasks])))throw conflict();
+    if(claim&&!attempt)throw conflict()
+   }else if(claim)throw fail(503,'Assessment command receipts unavailable');
    const prior=await one(c,'SELECT id,fingerprint FROM dice_project_decision.work_advisories WHERE actor_id=$1 AND operation_id=$2',[actor,op]);
    if(prior){if(prior.fingerprint!==fp)throw conflict();return advisoryView(c,actor,prior.id)}
    const row=await one(c,'INSERT INTO dice_project_decision.work_advisories(run_id,decision_revision,actor_id,operation_id,project_id,project_revision,source_hash,ruleset,model_version,fingerprint,evidence) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id',[id,context.decision_revision,actor,op,context.project_id,context.project_revision,context.source_hash,output.ruleset,output.assessment_model,fp,JSON.stringify(output)]);
@@ -162,12 +226,35 @@ export function createProjectDecisionService(pool,{assertProjectAccess,loadSourc
    return advisoryView(c,actor,row.id)
   })},
   getWorkAdvisory:(actor,id)=>tx(c=>advisoryView(c,actor,id)),
+  getObligationReviews:(actor,id)=>tx(c=>obligationView(c,actor,uuid(id))),
+  async saveObligationReview(actor,id,input,operationId){return tx(async c=>{
+   id=uuid(id);const op=uuid(operationId),ctx=await obligationContext(c,actor,id),a=ctx.advisory;
+   if(!input||input.confirm!==true||!['action','followup','existing_task','clarify','information','deferred'].includes(input.disposition))throw bad();
+   if(input.sourceHash!==a.source_hash||input.decisionRevision!==a.project_decision_revision||input.projectRevision!==a.project_revision)throw conflict();
+   const obligation=uuid(input.obligationId),expected=number(input.expectedRevision),start=input.start,end=input.end,excerpt=reviewedSpan(ctx.text,start,end),fp=digest([id,obligation,expected,start,end,input.disposition,a.source_hash]);
+   // Serializes all edits to this private review packet. A separate operation
+   // lock prevents the same ID being reused against another packet.
+   await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['project-obligation-op:'+actor+':'+op]);
+   await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['project-obligation:'+actor+':'+id]);
+   const prior=await one(c,'SELECT advisory_id,fingerprint FROM dice_project_decision.obligation_reviews WHERE actor_id=$1 AND operation_id=$2',[actor,op]);
+   if(prior){if(prior.advisory_id!==id||prior.fingerprint!==fp)throw conflict();return obligationView(c,actor,id,ctx)}
+   const current=await obligationView(c,actor,id,ctx),old=current.items.find(x=>x.id===obligation);
+   if(old?.task_handoff)throw conflict();
+   if(Number(old?.revision??0)!==expected)throw conflict();
+   if(!old&&current.items.length>=50)throw fail(422,'Too many review items');
+   if(current.items.some(x=>x.id!==obligation&&x.start===start&&x.end===end))throw conflict();
+   if(!(await c.query('INSERT INTO dice_project_decision.obligation_reviews(advisory_id,obligation_id,revision,actor_id,operation_id,fingerprint,start_offset,end_offset,disposition,span_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT DO NOTHING RETURNING revision',[id,obligation,expected+1,actor,op,fp,start,end,input.disposition,digest(excerpt)])).rowCount)throw conflict();
+   return obligationView(c,actor,id,ctx)
+  })},
+
   // Native task authority is supplied in-process, never selected by an HTTP caller.
   async createConfirmedTask(actor,advisoryId,input,operationId,nativeTasks){
    if(typeof nativeTasks?.createReviewedTask!=='function')throw fail(503,'Reviewed Task workflow unavailable');
    const op=uuid(operationId);
    if(!input||input.confirm!==true||typeof input.title!=='string'||!input.title.trim()||input.title.length>300||!['action','followup'].includes(input.task_type)||typeof input.due!=='string'||!input.due.trim()||input.acknowledgeExisting!==true)throw bad();
    const catId=uuid(input.category),expected=number(input.decisionRevision,2);
+   const selected=input.obligation==null?null:{id:uuid(input.obligation.id),revision:number(input.obligation.revision,1)};
+
    const initial=await tx(async c=>{
     const a=await advisoryView(c,actor,advisoryId);let links;
     if(a.source.module==='messenger'){const m=await one(c,'SELECT room_id FROM public.messages WHERE id=$1',[a.source.object_id]);if(!m)throw missing();links=[{roomId:m.room_id,messageId:a.source.object_id,revision:a.source.revision}]}
@@ -176,7 +263,7 @@ export function createProjectDecisionService(pool,{assertProjectAccess,loadSourc
    // No source text is auto-copied. The caller explicitly enters the title,
    // deadline and follow-up counterparty; no delegation or project-public creation.
    const data={create_request_id:op,title:input.title,category:catId,task_type:input.task_type,visibility:'private',preset:'custom',custom:input.due,actor:typeof input.actor==='string'?input.actor:''};
-   const fp=digest([advisoryId,expected,catId,data]);
+   const fp=digest([advisoryId,expected,catId,data,...(selected?[selected]:[])]);
    let pinned=null;
    return nativeTasks.createReviewedTask(actor,data,initial.links,{
     before:async(c,normalized)=>{
@@ -186,18 +273,28 @@ export function createProjectDecisionService(pool,{assertProjectAccess,loadSourc
      const cat=await one(c,'SELECT project_id FROM dice_tasks.categories WHERE id=$1 AND enabled',[catId]);if(!cat||cat.project_id!==a.project_id)throw conflict();
      const prior=await one(c,'SELECT * FROM dice_project_decision.task_handoffs WHERE actor_id=$1 AND operation_id=$2',[actor,op]);
      if(prior&&(prior.advisory_id!==advisoryId||prior.fingerprint!==fp||prior.source_hash!==a.source_hash))throw conflict();
+     if(selected){
+      const packet=await obligationView(c,actor,advisoryId);
+      if(!packet.task_handoff_available)throw fail(503,'Individual handoff unavailable');
+      const item=packet.items.find(x=>x.id===selected.id);
+      if(!item||item.revision!==selected.revision||item.disposition!==input.task_type)throw conflict();
+      const link=await one(c,'SELECT actor_id,operation_id,obligation_revision FROM dice_project_decision.obligation_task_handoffs WHERE advisory_id=$1 AND obligation_id=$2',[advisoryId,selected.id]);
+      if(link&&(!prior||link.actor_id!==actor||link.operation_id!==op||Number(link.obligation_revision)!==selected.revision)||prior&&!link)throw conflict();
+     }
      pinned={advisory:a,prior}
     },
     after:async(c,result)=>{
      if(!pinned)throw conflict();
      if(result.replayed){if(!pinned.prior||pinned.prior.task_id!==result.created_task_id)throw conflict();return}
      if(pinned.prior)throw conflict();
-     await c.query('INSERT INTO dice_project_decision.task_handoffs(actor_id,operation_id,advisory_id,task_id,source_hash,fingerprint) VALUES($1,$2,$3,$4,$5,$6)',[actor,op,advisoryId,result.created_task_id,pinned.advisory.source_hash,fp])
+     await c.query('INSERT INTO dice_project_decision.task_handoffs(actor_id,operation_id,advisory_id,task_id,source_hash,fingerprint) VALUES($1,$2,$3,$4,$5,$6)',[actor,op,advisoryId,result.created_task_id,pinned.advisory.source_hash,fp]);
+     if(selected&&! (await c.query('INSERT INTO dice_project_decision.obligation_task_handoffs(advisory_id,obligation_id,obligation_revision,actor_id,operation_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING obligation_id',[advisoryId,selected.id,selected.revision,actor,op])).rowCount)throw conflict()
+
     }
    })
   },
   async getTaskHandoff(actor,taskId){return tx(async c=>{
-   await access(c,null,actor);const r=await one(c,'SELECT * FROM dice_project_decision.task_handoffs WHERE actor_id=$1 AND task_id=$2',[actor,uuid(taskId)]);if(!r)throw missing();const a=await advisoryView(c,actor,r.advisory_id);if(a.source_hash!==r.source_hash)throw conflict();return {taskId,advisoryId:r.advisory_id,source:a.source,projectId:a.project_id}
+   await access(c,null,actor);const r=await one(c,'SELECT * FROM dice_project_decision.task_handoffs WHERE actor_id=$1 AND task_id=$2',[actor,uuid(taskId)]);if(!r)throw missing();const a=await advisoryView(c,actor,r.advisory_id);if(a.source_hash!==r.source_hash)throw conflict();const o=(await one(c,"SELECT to_regclass('dice_project_decision.obligation_task_handoffs') IS NOT NULL AS ok")).ok?await one(c,'SELECT obligation_id,obligation_revision FROM dice_project_decision.obligation_task_handoffs WHERE actor_id=$1 AND operation_id=$2',[actor,r.operation_id]):null;return {taskId,advisoryId:r.advisory_id,source:a.source,projectId:a.project_id,...(o?{obligation:{id:o.obligation_id,revision:Number(o.obligation_revision)}}:{})}
   })},
 
   async propose(actor,sourceInput,operationId){return tx(async c=>{

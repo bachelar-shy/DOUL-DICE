@@ -1,0 +1,707 @@
+{
+  "baseline": "58eb8f265d2935e92b7dc37ea0b0f0c264b1cdec",
+  "integration_base": "13f912637be77c5c8c73ca57a21fe3e771dd679a",
+  "source_ledger": "development/specs/worker1/REA_WAVE2.json",
+  "source_ledger_sha256": "92c8204f5bd21ad28565010b9c4e7af163e59381bebd174bbec4772299377143",
+  "source_file_sha256": {
+    "development/apps/admin/v016/admin.js": "3cfcc33f7573b2607bf1eeef0102375f3c2160da4643f4cf7ea97f6df06af200",
+    "development/apps/web/index-v018.html": "d679ff05afbe6b51c70559fa7c042ace8802528e7934f3de554ce701f6c90369",
+    "development/apps/web/v018/activity-ui.js": "d8c31845cdb2726b2f4b7aeb73bf4de7345eddc4a63d3953e509740ca0dfdd83",
+    "development/apps/web/v018/common-settings-host.js": "c08e97ba8eff3a2a2e5dc84ee636ffd1ee12a6a10a8894bc80b9a87d56c4d4a8",
+    "development/apps/web/v018/core.js": "74869f2037e2a7d52956cdd239c2120f8a8d7a27c2c3216cf7c5b988b1366065",
+    "development/apps/web/v018/i18n.js": "06edc8d2bfaf5b8d8731eab8fed1412ac365a87c8fb4760461d444ee24498a9b",
+    "development/apps/web/v018/navigation.css": "7f8992bbae90934683621e447fd83f98c511a1760281236a2b0032d3ed318907",
+    "development/apps/web/v018/shell.js": "60e57cc3388a5d0e932dea540a51903ac54f31169ce97597d7d744bff0a492a2",
+    "development/apps/web/v018/tasks-settings.js": "1a324135b8f563e0546b6b7555faf4e146c780b1e2dadb6f181a5555413b720d",
+    "development/apps/web/v018/tasks-ui.js": "12b49ecbec326be9033661d5773ca7d235dd051025ff55d8dcbc291a60a8188f",
+    "development/infra/run-pg-password-pilot.mjs": "29b08951980581ca5e03f52ca9e4e46eeed6c2c227817f7fce27df5a25f44d07",
+    "development/services/server.mjs": "0872fd05e0e3cb6eabfc16e00a8970b4a7908b1f09886de79c948f6b3669ea35",
+    "development/tests/admin-wave4-v026.mjs": "910d99ec930acfb067d0d0d9baaf0f18e556e6d5f8977999e6cf3c017250e61c",
+    "development/tests/browser-activity-v016.mjs": "bc25ab2bab6cbb17ca886454b32af4d6707459700f480e4254a887ee88ad5544",
+    "development/tests/browser-directory.mjs": "51ea611b0d78f53f5df0186a2c5fcc6e5f974e72b2388f82fd991ca75004939d",
+    "development/tests/browser-navigation-v018.mjs": "a65187ed5746fe4288643498538c00cf1ce1b6d18985f9b8a5b5ecdb523fb67e",
+    "development/tests/postgres-tasks-v1.mjs": "8c9ee7c9164ef244ec6603277e4b871eaa57098ba4a62fd31434f9bb153df12d",
+    "development/tests/worker1-common-ui-browser.mjs": "f6cc1177607bc2b929df4644b3db0e200765ceeb460df51a9b0eea6b5a8f37c7",
+    "development/infra/postgres/documents-schema-v1.sql": "84e65ab13733a68a9ba82f5cd032f5975386c32bab8ace03b049d8aa20583a11",
+    "development/services/documents/repository.mjs": "5ae81ed74f763468f7c884e656411b81430cd48fe504b34d6b190950b8cc9f65",
+    "development/services/documents/routes.mjs": "9918437c10d6392c191f091f7c0cf0f8a4015034fc17dc6ac45096df66c4f3df",
+    "development/tests/documents-pg-check.mjs": "db00e35a5be67443c03228bc13c6075f3676c29d23d4c33bba1013f486d66c90",
+    "development/tests/doul-draft-sdk-transport.test.mjs": "3d003f53e37fd2f2508823ce29bc63c86f7608455ae9b7c7c56a3bdaca6eab25",
+    "development/specs/worker1/DOCUMENT_CONTRACT_V1.md": "47637e4c7f1bac17df04a252f98059f61a9bdc574a70fc0726e3d8bf7d3fa8c2"
+  },
+  "evidence_directory": ".data/worker1-wave4-7",
+  "evidence_sha256": {
+    "activity-before-gray-number.log": "a69f11617785fa4701262406658a7891d8049613e8b017479c2109e42fdef58f",
+    "activity.log": "a69f11617785fa4701262406658a7891d8049613e8b017479c2109e42fdef58f",
+    "admin-members-1920x847-en.jpg": "e1dbdd49dc804ee4830faeb310133ccf1cce8c72c7871342926c13b37734da1b",
+    "admin4/admin-wave4-report.json": "c509e3b4038644009ed88777aad421eacf22c3a45fa9b1946449cb974aeadbf3",
+    "admin4/governance-en.png": "fde35c133d240189a1dfc6449f8eb392cab129f1016ac98de02bc205b03f1732",
+    "admin4/governance-ko.png": "7109e8d810c515b92095f43cc969e0c02346837fa1ce0f913ed6eef4b5823e43",
+    "admin4/governance-vi.png": "d7631dd1719c5b6bdeacba35ea09a57e1e297a1c462c1c1f7210a8951578f847",
+    "admin4/meetings-en.png": "f00391b379881d9ee5a41af7be946e70dff89720c70d88f38c2fd29ee172e8d3",
+    "admin4/meetings-ko.png": "f83e05b827c902a0acdcea18823a16a256d5484dd6ae92d47ca2836166d7e820",
+    "admin4/meetings-vi.png": "da02145985981c84cabd785a481d50ca63fd1df9998d8ca497cafa7d5c1b056d",
+    "admin4/resources-en.png": "5ab73aa2ff218d9c4e3f24e5c4d2b48289c3e5393dae31510fe174398f89a2c0",
+    "admin4/resources-ko.png": "e93e3eca67b93d025fc2ef32197efe1b83381878d066a99e6aa563f419d1bdd5",
+    "admin4/resources-vi.png": "f103502e4cdfc38e6c6acb0993ce48fc143a603182ff9698c03715909d3c5cf9",
+    "admin4/roles-en.png": "66f675d9bbfac7f53f609fb267bfdd08b8a276a284e8cf81df99cb69ac2bb92a",
+    "admin4/roles-ko.png": "51dc05fc91a2fb3f53324733b91cddec3acf1e245fe0124abeece8ecf156a489",
+    "admin4/roles-vi.png": "517327aaa9c42ac698109a27447d2bfbcd8b305e8f0ddc0d9540d30476a140a5",
+    "admin4.log": "19f2af8dd1d6b76629083031e882ef7eed7feeec2c4b36445ba89c78bbcf3fed",
+    "directory-initial.log": "fa834bb3d26f1c2a6028bb7a90e24c0aa88befb4d1d457c5b02288246f458c0e",
+    "directory.log": "555645121d70a1261dfecefec71397441b4b96a182f14adb5bd6d850c8303891",
+    "navigation-dark.png": "7bd31a1b4ebef76ca2ddece4719ef91d64c145662c197f9eeceddbb21f72bff6",
+    "navigation-initial.log": "e79c642ad0db45885b74b47f39b74f6a89b5135e6d07562c6be10ef165db4ebe",
+    "navigation-light.png": "179ac1a8f3a71911962d153bd0b791630cbea372373de824958c7e646d6c8707",
+    "navigation.log": "8dc35122d384dd7aadf654c1405e094168660b1c266e72523c2b684b03cbba78",
+    "standalone-before-read-lock.log": "6b331348a249b9df5a334e298aaf6654375b28ea022296f547fc0496b828cf4c",
+    "standalone-doc-fixture-initial.log": "32f626603d08cb904cb041f0907ca99ec44711c0d20ec7f29b7785a326df7dc9",
+    "standalone-pre-docs.log": "95e870514ab36153c3401555628fe5d47cdca56124936cd7fbe146c5c63a3b4e",
+    "standalone.log": "6b331348a249b9df5a334e298aaf6654375b28ea022296f547fc0496b828cf4c",
+    "unit.log": "54aa7ada48c45c327e6aaf9383ca908cc55d88fdcd6a7d03760b02dd4976eb6a"
+  },
+  "waves": {
+    "4": {
+      "implemented": [
+        "compact top account/logo/create row",
+        "My Groups independent Contacts view using authorized existing rooms"
+      ],
+      "tests": [
+        "navigation.log",
+        "directory.log"
+      ],
+      "limits": "Contacts open-profile revocation remains unresolved; external/new-contact workflows and original visual parity open."
+    },
+    "5": {
+      "implemented": [
+        "in-app inbox details toggle",
+        "gray count/dot/hidden notification display",
+        "daily own-task reminder at browser-local account preference Vietnam time using fresh server aggregate"
+      ],
+      "tests": [
+        "activity.log",
+        "standalone.log"
+      ],
+      "limits": "Visible web only, no OS or offline notification. Best-effort per-browser day marker, not cross-device or atomic multi-tab delivery. Default per-task alert and additional personal privacy/access rules remain open."
+    },
+    "6": {
+      "implemented": [
+        "role search by name/id/member",
+        "separate read-only role details",
+        "authorized existing role data and empty result"
+      ],
+      "tests": [
+        "admin4/admin-wave4-report.json"
+      ],
+      "prior_open_reviewed": 48,
+      "candidate_evidence_added": 2,
+      "other_open": 46,
+      "status_counts": {
+        "candidate_workflow_replay_required": 1,
+        "scope_decision": 24,
+        "implementation_gap": 3,
+        "partial_existing": 12,
+        "bounded_candidate_case_pass": 2,
+        "scope_and_validation_gap": 3,
+        "live_gate": 1,
+        "known_open": 1,
+        "deferred": 1
+      },
+      "limits": "Candidate test evidence is not original parity; commercial and security/data-policy decisions retained."
+    },
+    "7": {
+      "implemented": [
+        "private Level 1 document schema and version repository",
+        "authenticated opt-in API and migration gates",
+        "actual SDK transport serialization and response parsing with synthetic fetch"
+      ],
+      "tests": [
+        "unit.log",
+        "standalone.log"
+      ],
+      "limits": "No live SSO/MFA or paid inference, no 1000-case live benchmark. Document prototype only, no upload UI/sharing/large file/retention approval. No production migration."
+    }
+  },
+  "admin_followup": [
+    {
+      "id": "ADMIN:MEM04.01",
+      "original_rule": "Direct add: name and department; paid-license assignment is a separate stage where applicable.",
+      "original_acceptance": "Open registration with synthetic account, validate inputs, cancel without creating identity.",
+      "status": "candidate_workflow_replay_required",
+      "candidate_files": [
+        "development/apps/admin/v016/admin.js",
+        "development/services/postgres-admin.mjs"
+      ],
+      "review": "Existing registration path; separate original direct-add inputs/cancel/license stage not replayed.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:MEM04.03",
+      "original_rule": "Seat allocation can be individual or through user groups; account membership and entitlement are distinct.",
+      "original_acceptance": "In isolated fixture, remove entitlement without deleting organization membership; verify login eligibility separately.",
+      "status": "scope_decision",
+      "candidate_files": [
+        "development/apps/admin/v016/admin.js",
+        "development/services/postgres-org-data.mjs"
+      ],
+      "review": "Commercial seat entitlements deliberately not introduced. Account membership remains distinct.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:MEM05.04",
+      "original_rule": "Reminders are limited to one per 24 hours.",
+      "original_acceptance": "At the rate boundary, reject early repeat and allow later repeat; test in synthetic mail sink.",
+      "status": "implementation_gap",
+      "candidate_files": [
+        "development/apps/admin/v016/admin.js",
+        "development/services/postgres-invitations.mjs"
+      ],
+      "review": "Invitation state machine exists; 24h outbound reminder and approved mail sink not verified.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROLE01.01",
+      "original_rule": "Role wizard: role metadata, permissions, scope, assignee selection, review/notification.",
+      "original_acceptance": "Record all intermediate states and cancel paths with test roles; no actual submission in current organization.",
+      "status": "partial_existing",
+      "candidate_files": [
+        "development/apps/admin/v016/admin.js",
+        "development/services/postgres-admin-governance.mjs"
+      ],
+      "review": "Existing role form, subset rules and review confirmation; original multistep wizard, intermediate states and notifications not replayed.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROLE01.06",
+      "original_rule": "Role list search, detail view, member assignments and permission editing are separate flows.",
+      "original_acceptance": "Inspect search/filter, members/permissions tabs; test assignment removal and stale permission recheck.",
+      "status": "bounded_candidate_case_pass",
+      "candidate_files": [
+        "development/apps/admin/v016/admin.js",
+        "development/services/postgres-admin-governance.mjs",
+        "development/tests/admin-wave4-v026.mjs"
+      ],
+      "review": "Role/member ID and name search, separate read-only detail, empty state and existing delegated server authority. Candidate-specific test worker1_role_search_and_read_only_details; original workflow parity open.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:MEM10.01",
+      "original_rule": "Profile presentation settings and chat/search field presentation are distinct from editing permissions.",
+      "original_acceptance": "Same user shown across directory/profile/chat/search under field display policy.",
+      "status": "partial_existing",
+      "candidate_files": [
+        "development/apps/admin/v016/admin.js",
+        "development/services/postgres-admin-governance.mjs",
+        "development/services/postgres-directory.mjs"
+      ],
+      "review": "Separate edit/show policy exists; complete cross-surface display/cache test remains.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:MEM10.03",
+      "original_rule": "Phone number hiding overrides ordinary access settings; phone-specific access restrictions exist.",
+      "original_acceptance": "Synthetic hidden field never leaks through list, detail, search, or export; authorized contact channels remain usable.",
+      "status": "scope_and_validation_gap",
+      "candidate_files": [
+        "development/services/postgres-directory.mjs",
+        "development/services/postgres-admin-governance.mjs"
+      ],
+      "review": "No new phone-number display or lookup rule without authorized field contract.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:MEM10.04",
+      "original_rule": "Visibility can be based on department/unit and supplementary rules; identical target conflicts favor deny.",
+      "original_acceptance": "Test overlapping allow/deny; no data returned to unauthorized client; test role and membership change invalidation.",
+      "status": "partial_existing",
+      "candidate_files": [
+        "development/services/postgres-directory.mjs",
+        "development/services/postgres-admin-governance.mjs"
+      ],
+      "review": "Existing delegated scope; overlapping profile allow/deny rule matrix not established.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:PROD02.04",
+      "original_rule": "Department/all-staff and meeting group types are outside normal group-size rule; external members count toward quota.",
+      "original_acceptance": "Test type exemptions and counting under explicitly selected DICE room types.",
+      "status": "scope_decision",
+      "candidate_files": [
+        "development/services/postgres-org-data.mjs",
+        "development/services/postgres-meetings.mjs"
+      ],
+      "review": "Existing room kinds/limits; type exemption and external user rules need explicit DICE scope.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ORG01.02",
+      "original_rule": "부서명 다국어",
+      "original_acceptance": "동일 부서의 KR/EN/VI 이름과 기본 이름 대체 규칙을 정하고 검색·트리·상세를 검증. 정확한 언어 지원은 DICE 설계 사항.",
+      "status": "implementation_gap",
+      "candidate_files": [
+        "development/apps/admin/v016/admin.js",
+        "development/services/postgres-org-data.mjs"
+      ],
+      "review": "UI language does not imply localized department names; localized name/fallback model pending.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ORG01.03",
+      "original_rule": "부서 관리자",
+      "original_acceptance": "범위 밖 관리자 후보 검색 및 API 지정 거절, 그룹 소유권과 독립적 변경.",
+      "status": "partial_existing",
+      "candidate_files": [
+        "development/services/postgres-admin-governance.mjs",
+        "development/apps/admin/v016/admin.js"
+      ],
+      "review": "Scoped administrative delegation exists; distinct department manager relationship not verified.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ORG01.04",
+      "original_rule": "부서 그룹 별도 생성",
+      "original_acceptance": "부서 생성 시 그룹 미생성 선택, 이후 별도 생성, 중복 생성 및 취소 처리.",
+      "status": "scope_decision",
+      "candidate_files": [
+        "development/services/postgres-org-data.mjs",
+        "development/services/postgres-rooms.mjs"
+      ],
+      "review": "Policy groups are not chat rooms. Explicit optional department-room mapping and lifecycle need design.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ORG01.05",
+      "original_rule": "부서 이동과 그룹 동기화",
+      "original_acceptance": "합성 직원 이동 후 부서 그룹 멤버십과 접근권한을 정합하게 변경. 기존 기록은 정책대로 보존.",
+      "status": "scope_decision",
+      "candidate_files": [
+        "development/services/postgres-org-data.mjs",
+        "development/services/postgres-rooms.mjs"
+      ],
+      "review": "No implicit automatic chat membership change from staff moves.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ORG01.06",
+      "original_rule": "상위 부서 변경과 그룹",
+      "original_acceptance": "하위 계층 전체 이동, 중복 가입 방지, 실패 시 계층/멤버십 정합성 검증.",
+      "status": "scope_decision",
+      "candidate_files": [
+        "development/services/postgres-org-data.mjs",
+        "development/services/postgres-rooms.mjs"
+      ],
+      "review": "Department tree move exists; downstream group synchronization policy not established.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ORG01.07",
+      "original_rule": "부서 그룹 일반 그룹 전환",
+      "original_acceptance": "전환 시 채팅/파일 이력 보존, 부서 매핑만 해제. 해산과 별도 파괴적 작업으로 분리.",
+      "status": "scope_decision",
+      "candidate_files": [
+        "development/services/postgres-org-data.mjs",
+        "development/services/postgres-rooms.mjs"
+      ],
+      "review": "Department-to-normal room conversion needs typed relation and immutable history, no automatic dissolve.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ORG01.08",
+      "original_rule": "전사 그룹과 소유권",
+      "original_acceptance": "전사 그룹 선택 생성, 멤버 유형 범위, 자발적 탈퇴, 소유자 퇴사 및 안전한 소유권 이전을 별도 검증.",
+      "status": "scope_decision",
+      "candidate_files": [
+        "development/services/postgres-org-data.mjs",
+        "development/services/postgres-rooms.mjs"
+      ],
+      "review": "Company-wide group membership and ownership transfer need explicit policy.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ORG01.09",
+      "original_rule": "연락처 표시 순서",
+      "original_acceptance": "두 순서 정책과 관리자 우선 표시, 동일 직원 중복 방지.",
+      "status": "implementation_gap",
+      "candidate_files": [
+        "development/services/postgres-directory.mjs",
+        "development/apps/web/v018/shell.js"
+      ],
+      "review": "Directory ordering and manager-first options need original comparison and deterministic policy.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:SEC02.01",
+      "original_rule": "외부 통신 정책 충돌",
+      "original_acceptance": "외부 기능을 채택할 경우 각 유형 우선순위와 같은 유형 내 제한 우선 사례를 별도로 테스트. 모호한 교차 조합은 원본 추가 근거 필요.",
+      "status": "scope_decision",
+      "candidate_files": [
+        "development/services/postgres-admin-governance.mjs",
+        "development/services/postgres-org-messenger-policy.mjs"
+      ],
+      "review": "External federation and conflict precedence not approved; do not infer from normal room ACL.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ORG04.01",
+      "original_rule": "디렉터리 동기화",
+      "original_acceptance": "미리보기, 충돌, 부분 실패 및 재시도, 기존 인증 유지",
+      "status": "scope_decision",
+      "candidate_files": [
+        "development/services/postgres-org-data.mjs",
+        "development/services/task-integration/native-oidc-registry.mjs"
+      ],
+      "review": "No external directory provisioning or automatic identity enrollment approved.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:MEM12.01",
+      "original_rule": "퇴사 이관",
+      "original_acceptance": "정지, 이관, 삭제 승인 분리",
+      "status": "scope_decision",
+      "candidate_files": [
+        "development/services/postgres-admin.mjs",
+        "development/services/identity.mjs"
+      ],
+      "review": "Account disable exists; transferring employee-owned data is an irreversible data/ownership policy, not automatic.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:MEM12.02",
+      "original_rule": "계정 복구",
+      "original_acceptance": "세션과 소유권 자동 복구 금지 여부 검증",
+      "status": "partial_existing",
+      "candidate_files": [
+        "development/services/postgres-admin.mjs",
+        "development/services/identity.mjs"
+      ],
+      "review": "Account lifecycle and session revocation exist; recovery must not recreate revoked sessions or transfer ownership.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:SEC01.03",
+      "original_rule": "2단계 인증",
+      "original_acceptance": "복구, 분실, 기존 Keycloak 유지",
+      "status": "live_gate",
+      "candidate_files": [
+        "development/services/task-integration/oidc-assurance.mjs",
+        "development/services/task-integration/native-oidc-routes.mjs"
+      ],
+      "review": "Signed MFA assurance tests pass; actual DOUL Auth enrollment/recovery and 8-character policy remain unapproved live gates.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:SEC02.02",
+      "original_rule": "조직 공개",
+      "original_acceptance": "트리, 검색, API 공개 권한 일치",
+      "status": "partial_existing",
+      "candidate_files": [
+        "development/services/postgres-directory.mjs",
+        "development/services/postgres-admin-governance.mjs"
+      ],
+      "review": "Directory ACL tested; organization visibility policy across tree/search/API not fully replayed.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:SEC02.03",
+      "original_rule": "필드 공개",
+      "original_acceptance": "검색 및 캐시 누출 방지",
+      "status": "known_open",
+      "candidate_files": [
+        "development/services/postgres-directory.mjs",
+        "development/services/postgres-admin-governance.mjs",
+        "development/apps/web/v018/profile-ui.js"
+      ],
+      "review": "Server projections tested, already-open Contacts profile invalidation remains unresolved after earlier tool denial.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:SEC03.02",
+      "original_rule": "파일 보안",
+      "original_acceptance": "안전한 시험용 서명 및 스캐너 장애 검증",
+      "status": "scope_and_validation_gap",
+      "candidate_files": [
+        "development/services/postgres-admin-governance.mjs",
+        "development/services/attachments.mjs"
+      ],
+      "review": "Existing type/size/authorization rules; malware scanner and unavailable-scanner handling require approved service.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:SEC04.01",
+      "original_rule": "활동 감사",
+      "original_acceptance": "민감 본문 제외, 접근 권한, 로그 지연",
+      "status": "partial_existing",
+      "candidate_files": [
+        "development/services/postgres-admin.mjs",
+        "development/services/postgres-admin-governance.mjs"
+      ],
+      "review": "Existing audit metadata; activity audit coverage, sensitive-data exclusion and timing not individually replayed.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:SEC05.02",
+      "original_rule": "정책 삭제 표시",
+      "original_acceptance": "검색, 인용, 첨부, 캐시 정합",
+      "status": "scope_decision",
+      "candidate_files": [
+        "development/services/postgres-admin-governance.mjs"
+      ],
+      "review": "Retention preview deliberately non-destructive; actual deletion/caches/quote policy not approved.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:PROD03.01",
+      "original_rule": "익명 회의",
+      "original_acceptance": "현재 인증 필수 유지, 외부 기능 별도 결정",
+      "status": "scope_decision",
+      "candidate_files": [
+        "development/services/postgres-meetings.mjs"
+      ],
+      "review": "Authentication mandatory; anonymous access excluded pending approval.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:PROD03.02",
+      "original_rule": "녹화 권한",
+      "original_acceptance": "DICE 전원 동의 보호 기준 유지",
+      "status": "partial_existing",
+      "candidate_files": [
+        "development/services/postgres-meetings.mjs",
+        "development/services/postgres-admin-governance.mjs"
+      ],
+      "review": "Current explicit participant consent and organization recording gate maintained; actual Egress/physical network verification open.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:PROD03.03",
+      "original_rule": "회의록 소유권",
+      "original_acceptance": "소유권 변경, 중복 구간, 누락 경고",
+      "status": "scope_and_validation_gap",
+      "candidate_files": [
+        "development/services/postgres-meetings.mjs"
+      ],
+      "review": "Recording metadata exists, not a complete meeting-minutes ownership/segment workflow.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:PROD03.05",
+      "original_rule": "내부 AI 한도",
+      "original_acceptance": "동시 차감 및 반환, 문서 우선순위 예시 불일치 검증",
+      "status": "scope_decision",
+      "candidate_files": [
+        "development/services/ai/budget.mjs",
+        "development/services/postgres-meetings.mjs"
+      ],
+      "review": "Shared AI request budget exists, meeting-specific AI quota allocation not implemented.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:RES01.02",
+      "original_rule": "저장 사용량",
+      "original_acceptance": "권한별 집계, 구독 구매 제외",
+      "status": "bounded_candidate_case_pass",
+      "candidate_files": [
+        "development/services/postgres-admin-governance.mjs",
+        "development/services/postgres-admin.mjs",
+        "development/tests/admin-wave4-v026.mjs"
+      ],
+      "review": "Actual role-authorized resources/accounting equality and denied unprivileged resource read, admin-wave4 storage_reservation_file_access_retention_preview; original quota/report layout and NAS monitoring open.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:SET01.01",
+      "original_rule": "버전 관리",
+      "original_acceptance": "신구 버전 혼용, 실패 복구, 예외",
+      "status": "deferred",
+      "candidate_files": [
+        "development/services/desktop-release.mjs"
+      ],
+      "review": "Desktop updater explicitly deferred v0.2/v0.3; module lifecycle MOD-01~08 after merge.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:MEM04.05",
+      "original_rule": "License versus membership",
+      "original_acceptance": null,
+      "status": "scope_decision",
+      "candidate_files": [
+        "development/services/postgres-admin.mjs",
+        "development/services/postgres-org-data.mjs"
+      ],
+      "review": "Commercial license is not organization membership; no paid entitlement assumed.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:MEM04.06",
+      "original_rule": "Onboarding variants",
+      "original_acceptance": null,
+      "status": "partial_existing",
+      "candidate_files": [
+        "development/services/postgres-admin.mjs",
+        "development/services/postgres-invitations.mjs"
+      ],
+      "review": "Existing direct registration and approved one-time invite flow; original onboarding variants unresolved.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROLE01.08",
+      "original_rule": "Role wizard",
+      "original_acceptance": null,
+      "status": "partial_existing",
+      "candidate_files": [
+        "development/apps/admin/v016/admin.js",
+        "development/services/postgres-admin-governance.mjs"
+      ],
+      "review": "Role editor/confirmation and delegation boundaries; complete original wizard remains open.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:RES02.01",
+      "original_rule": "Subscription lifecycle",
+      "original_acceptance": null,
+      "status": "scope_decision",
+      "candidate_files": [
+        "development/apps/admin/v016/admin.js"
+      ],
+      "review": "Subscription lifecycle analysis retained, not implemented as DICE commercial product.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:RES02.02",
+      "original_rule": "Quota inventory",
+      "original_acceptance": null,
+      "status": "scope_decision",
+      "candidate_files": [
+        "development/apps/admin/v016/admin.js",
+        "development/services/ai/budget.mjs"
+      ],
+      "review": "Existing AI request limits not commercial quota inventory.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:RES02.03",
+      "original_rule": "Orders and invoices",
+      "original_acceptance": null,
+      "status": "scope_decision",
+      "candidate_files": [
+        "development/apps/admin/v016/admin.js"
+      ],
+      "review": "No purchase/order/invoice service authorized.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:RES02.04",
+      "original_rule": "Billing authorization",
+      "original_acceptance": null,
+      "status": "scope_decision",
+      "candidate_files": [
+        "development/apps/admin/v016/admin.js"
+      ],
+      "review": "No billing authorization module without commercial scope.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:WORK01.01",
+      "original_rule": "API metering",
+      "original_acceptance": null,
+      "status": "partial_existing",
+      "candidate_files": [
+        "development/services/ai/budget.mjs"
+      ],
+      "review": "Shared AI usage accounting, not general marketplace API metering.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:WORK01.02",
+      "original_rule": "Workplace builder",
+      "original_acceptance": null,
+      "status": "scope_decision",
+      "candidate_files": [
+        "development/apps/admin/v016/admin.js"
+      ],
+      "review": "Workplace builder not part of current authorized functional module scope.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:WORK01.03",
+      "original_rule": "Workplace scope",
+      "original_acceptance": null,
+      "status": "scope_decision",
+      "candidate_files": [
+        "development/apps/admin/v016/admin.js"
+      ],
+      "review": "Workplace app publication/scope requires product definition.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:RES02.05",
+      "original_rule": "AI quota administration",
+      "original_acceptance": null,
+      "status": "partial_existing",
+      "candidate_files": [
+        "development/services/ai/budget.mjs",
+        "development/services/ai/runtime.mjs"
+      ],
+      "review": "Shared call budget and admin usage API tested; live provider and AI quota UI unverified.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:PROD03.07",
+      "original_rule": "AI meeting-note access",
+      "original_acceptance": null,
+      "status": "scope_decision",
+      "candidate_files": [
+        "development/services/postgres-meetings.mjs",
+        "development/services/ai/runtime.mjs"
+      ],
+      "review": "AI meeting-note access requires approved recording/transcript data and explicit ACL.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:RES02.06",
+      "original_rule": "AI note allocation",
+      "original_acceptance": null,
+      "status": "scope_decision",
+      "candidate_files": [
+        "development/services/postgres-meetings.mjs",
+        "development/services/ai/budget.mjs"
+      ],
+      "review": "AI note entitlement/allocations not established.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:PROD02.07",
+      "original_rule": "Public group discovery",
+      "original_acceptance": "Server search and join gate, existing group preservation and eligible types. Confirm Feishu behavior in Lark before exact parity.",
+      "status": "scope_decision",
+      "candidate_files": [
+        "development/services/postgres-rooms.mjs"
+      ],
+      "review": "My Groups uses existing membership only; public discovery/join requires explicit room eligibility.",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:PROD03.09",
+      "original_rule": "Room connector administration",
+      "original_acceptance": "Treat as independent optional integration track, no installation or network configuration now; do not weaken TLS or import proprietary service.",
+      "status": "scope_decision",
+      "candidate_files": [
+        "development/services/postgres-meetings.mjs"
+      ],
+      "review": "Room connector integration deferred; no new external installation or weaker TLS.",
+      "parity_verified": false
+    }
+  ],
+  "tests": {
+    "unit_pass": 150,
+    "native_task_document_browser_pass": 40,
+    "admin_wave4_pass": 11,
+    "navigation": "pass",
+    "contacts": "pass",
+    "activity": "pass",
+    "phase2": "previous baseline Calendar gate unresolved; not rerun"
+  },
+  "release_accepted": false,
+  "original_parity_verified": false,
+  "production_changed": false
+}

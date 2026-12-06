@@ -524,7 +524,7 @@ async function refreshRooms(){
   if(dedicatedChatId)document.title=t('Message unavailable')+' · DICE';
   updateComposer();
  }
- renderRooms();renderGroupBanner();const current=rooms.find(r=>r.id===room);
+ renderRooms();renderGroupBanner();if($('app').dataset.nav==='contacts'&&organizationDirectory.mounted&&organizationDirectory.section==='groups')renderDirectoryUI();const current=rooms.find(r=>r.id===room);
  if(current){$('roomname').textContent=current.name;if(sidePanel==='details')loadGroupInfo()}
 }
 function atEnd(){const el=$('timeline');return el.scrollHeight-el.scrollTop-el.clientHeight<35}

@@ -1,0 +1,9 @@
+# Mail worker 2 — beta.3 increment 3
+
+Parent: 9c13665. Existing mailbox and immutable draft version/attachment references retained.
+
+- GET /mail/accounts/:id/messages adds from (exact validated sender address, case-insensitive), subject substring, since inclusive and before exclusive explicit timestamps, hasAttachments any/yes/no. Filters compose with native mailbox/folder, label, smart bucket, unread/starred and query before LIMIT. Cursor binds all normalized search fields; old cursors are invalid across upgrade and must refresh. Attachment existence covers native metadata, not a claim of clean scan/delivery. No additional search index or provider search. Performance on large real mailboxes is not measured.
+- Advanced-search dialog uses UTC date boundaries explicitly, compact filter label and active count in native header. Filters are session-local to module instance and clear on explicit account change; drafts are excluded. No body persistence or cross-mailbox query.
+- POST /mail/drafts/:id/discard requires explicit confirm and expected revision. Terminal cancelled state preserves existing immutable version and source history; editing only, does not cancel queued or scheduled jobs. Native editor adds confirmation dialog with stable operation key. The saved draft is removed from list, but its audit history is not physically deleted.
+- Verified npm test 149/149 and 43 isolated PostgreSQL/Chromium groups (J01-J36, J38-J40, J-W2-04 through J-W2-07). New search/discard tests J-W2-06/07. Candidate capture mail-advanced-search.png (1500x850) visually inspected after shortening the filter label; no matched original image. No migration in this increment.
+- Rich text, local attachment upload, MIME conversion, Mail Assistant/typed card parity, offline cache and actual external account/provider send remain open. No shared host, live server or external mail changes.

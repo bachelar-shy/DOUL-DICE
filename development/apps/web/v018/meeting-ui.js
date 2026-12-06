@@ -587,8 +587,8 @@
   if(which==='general')return;
   try{await devices(area);for(const l of area.querySelectorAll('label'))l.hidden=which==='audio'?l.dataset.deviceKind==='videoinput':l.dataset.deviceKind!=='videoinput'}catch(e){area.replaceChildren(el('p','note',tr(e.message)))}
  }
- async function openHomeSettings(){
-  if(!deviceDialog.open)deviceDialog.showModal();await settingsTab('audio')
+ async function openHomeSettings(which='audio'){
+  if(!person||!token)return;if(!deviceDialog.open)deviceDialog.showModal();await settingsTab(which)
  }
  function renderRing(){
   const m=callRows().find(x=>x.my_state==='invited');syncCallSound();
@@ -725,7 +725,7 @@
   const soundState=el('p','note');soundState.id='mtg-sound-state';soundState.setAttribute('role','status');soundSettings.append(enabledRow,volumeRow,btn('Test ringtone',async()=>{if(soundDemoUntil>Date.now()){finishSoundTest();return}stopCallSound();soundDemoUntil=Date.now()+3200;prepareCallAudio();syncCallSound();updateSoundUI()},'subtle-button','mtg-sound-test'),soundState);const remRow=el('label','mtg-policy-row'),remText=el('span','',tr('Meeting reminders')),rem=el('input');remText.id='mtg-reminders-label';rem.type='checkbox';rem.id='mtg-reminders-enabled';rem.checked=soundPrefs.reminders;rem.onchange=()=>{soundPrefs.reminders=rem.checked;saveSoundPrefs();renderReminder()};remRow.append(remText,rem);soundSettings.append(remRow);general.append(soundSettings);deviceDialog.addEventListener('close',()=>{if(soundDemoUntil>Date.now())finishSoundTest()});
 
   settingsContent.append(heading,area,general,btn('Preview',async()=>{deviceDialog.close();await openPrejoin()},'subtle-button','mtg-device-preview'));settingsBody.append(settingsNav,settingsContent);deviceDialog.append(settingsBody);
-  $m('mtg-center-tools').append(iconBtn('Search meeting history','search','mtg-history-open',openHistory),iconBtn('Settings','gear','mtg-settings-open',openHomeSettings),iconBtn('Back to chat','close','mtg-center-close',async()=>hideCenter()));
+  $m('mtg-center-tools').append(iconBtn('Search meeting history','search','mtg-history-open',openHistory),iconBtn('Settings','gear','mtg-settings-open',()=>openHomeSettings()),iconBtn('Back to chat','close','mtg-center-close',async()=>hideCenter()));
   const newBtn=toolBtn('New meeting','video','mtg-start-new',()=>openPrejoin(()=>create('video',false,$m('mtg-room-picker').value,true)),'mtg-home-tile blue'),joinBtn=toolBtn('Join','plus','mtg-join-new',async()=>{$m('mtg-schedule-form').hidden=true;$m('mtg-join-form').hidden=false;$m('mtg-join-id').focus()},'mtg-home-tile blue'),scheduleBtn=toolBtn('Schedule','meet','mtg-schedule-new',async()=>{const r=rooms.find(x=>x.id===$m('mtg-room-picker').value);if(!r)throw Error(tr('Choose a chat first'));$m('mtg-join-form').hidden=true;$m('mtg-title').value=r.name;$m('mtg-start-time').value=localDatetime(Date.now()+3600000);$m('mtg-schedule-form').hidden=false;$m('mtg-title').focus()},'mtg-home-tile orange');$m('mtg-new-actions').append(newBtn,joinBtn,scheduleBtn,toolBtn('Share screen','share','mtg-share-new',()=>openPrejoin(()=>create('video',false,$m('mtg-room-picker').value,true),'Share after joining'),'mtg-home-tile orange'));
   function submitButton(label){const b=el('button','primary',tr(label));b.dataset.mtgLabel=label;b.type='submit';return b}
   $m('mtg-join-buttons').append(submitButton('Join'),btn('Cancel',async()=>{$m('mtg-join-form').hidden=true}));
@@ -765,6 +765,7 @@
   let pendingLink=readMeetingId(new URL(location.href).searchParams.get('meeting'));
   const handleLink=()=>{if(!pendingLink||!person||!token)return;const id=pendingLink;pendingLink=null;const u=new URL(location.href);u.searchParams.delete('meeting');history.replaceState(null,'',u.href);void act(()=>chooseMeeting(id))};setInterval(handleLink,750);handleLink();
   // Read-only navigation to an authorized native meeting; never join or start media.
+  document.addEventListener('dice-open-meeting-settings',()=>{if(person&&token)void act(()=>openHomeSettings('general'))});
   document.addEventListener('dice-open-related-meeting',e=>{const id=readMeetingId(e.detail?.id);if(id&&person&&token)void act(()=>chooseMeeting(id))});
   document.addEventListener('dice-room-changed',()=>{syncChatEntry();if(!center.hidden)fillRoomPicker()});
   document.addEventListener('dice-navigation-change',()=>{if(!center.hidden)hideCenter()});

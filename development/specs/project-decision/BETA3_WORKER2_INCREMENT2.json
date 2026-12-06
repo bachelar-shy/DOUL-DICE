@@ -1,0 +1,1320 @@
+{
+  "baseline": "13f912637be77c5c8c73ca57a21fe3e771dd679a",
+  "prior_ledger": "BETA3_WORKER2_REVIEW.json",
+  "prior_sha256": "f4b7d5b488b519ba5e80546b5701d0497f6153208f0fd20286c631ac2fe74530",
+  "previous_feature_heads": {
+    "calendar": "4c10c6f9ac918713566c14d462b14b1078ef6b48",
+    "mail": "3fcc9a189a522fc453f56c70961aedf0d5a09ef3",
+    "decision": "f79f7ed168e0ed94234a6a1f95d8b57e2d2f4991"
+  },
+  "counts": {
+    "partial": 120,
+    "external_approval_required": 22,
+    "not_implemented": 12,
+    "reference_evidence_insufficient": 1
+  },
+  "total": 155,
+  "cases": [
+    {
+      "id": "C01",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C02",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified",
+      "current_test_trace": [
+        {
+          "test_group": "I-W2-04",
+          "module": "calendar",
+          "file": "development/tests/postgres-calendar-v1.mjs",
+          "line": 512,
+          "result": "pass"
+        },
+        {
+          "test_group": "I-W2-05",
+          "module": "calendar",
+          "file": "development/tests/postgres-calendar-v1.mjs",
+          "line": 537,
+          "result": "pass"
+        }
+      ],
+      "current_increment_result": "Single-event current guest lifecycle and required/optional role editing; no external invitation delivery."
+    },
+    {
+      "id": "C03",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C04",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C05",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified",
+      "current_test_trace": [
+        {
+          "test_group": "I-W2-04",
+          "module": "calendar",
+          "file": "development/tests/postgres-calendar-v1.mjs",
+          "line": 512,
+          "result": "pass"
+        }
+      ],
+      "current_increment_result": "Current attendee permission, remove/reinvite resets response and stale RSVP rejected."
+    },
+    {
+      "id": "C06",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C07",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified",
+      "current_test_trace": [
+        {
+          "test_group": "I-W2-04",
+          "module": "calendar",
+          "file": "development/tests/postgres-calendar-v1.mjs",
+          "line": 512,
+          "result": "pass"
+        }
+      ],
+      "current_increment_result": "Explicit rejection of series attendee edits. Series guest editing and following-series split remain open."
+    },
+    {
+      "id": "C08",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C09",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C10",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C11",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C12",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C13",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C14",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C15",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C16",
+      "domain": "calendar",
+      "prior_status": "external_approval_required",
+      "status": "external_approval_required",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C17",
+      "domain": "calendar",
+      "prior_status": "not_implemented",
+      "status": "not_implemented",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C18",
+      "domain": "calendar",
+      "prior_status": "not_implemented",
+      "status": "not_implemented",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C19",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified",
+      "current_test_trace": [
+        {
+          "test_group": "I-W2-06",
+          "module": "calendar",
+          "file": "development/tests/postgres-calendar-v1.mjs",
+          "line": 551,
+          "result": "pass"
+        }
+      ],
+      "current_increment_result": "Attendee rows use only already authorized calendars; partial or unknown, no inferred complete availability."
+    },
+    {
+      "id": "C20",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C21",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C22",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C23",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C24",
+      "domain": "calendar",
+      "prior_status": "external_approval_required",
+      "status": "external_approval_required",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C25",
+      "domain": "calendar",
+      "prior_status": "external_approval_required",
+      "status": "external_approval_required",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C26",
+      "domain": "calendar",
+      "prior_status": "external_approval_required",
+      "status": "external_approval_required",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C27",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C28",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified",
+      "current_test_trace": [
+        {
+          "test_group": "I-W2-04",
+          "module": "calendar",
+          "file": "development/tests/postgres-calendar-v1.mjs",
+          "line": 512,
+          "result": "pass"
+        }
+      ],
+      "current_increment_result": "Owner export excludes invitation-only overlay even when requested."
+    },
+    {
+      "id": "M01",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified",
+      "current_test_trace": [
+        {
+          "test_group": "J-W2-04",
+          "module": "mail",
+          "file": "development/tests/postgres-mail-v1.mjs",
+          "line": 570,
+          "result": "pass"
+        },
+        {
+          "test_group": "J-W2-05",
+          "module": "mail",
+          "file": "development/tests/postgres-mail-v1.mjs",
+          "line": 603,
+          "result": "pass"
+        }
+      ],
+      "current_increment_result": "Same mailbox verified identity switches in editable draft; historical sender snapshot; provider/public lifecycle open."
+    },
+    {
+      "id": "M02",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M03",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M04",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M05",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M06",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified",
+      "current_test_trace": [
+        {
+          "test_group": "J-W2-05",
+          "module": "mail",
+          "file": "development/tests/postgres-mail-v1.mjs",
+          "line": 603,
+          "result": "pass"
+        }
+      ],
+      "current_increment_result": "Confirmed trash and explicit inbox restore; archive/spam buttons use native state API, not all UI scenarios independently exercised."
+    },
+    {
+      "id": "M07",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M08",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M09",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M10",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M11",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M12",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M13",
+      "domain": "mail",
+      "prior_status": "not_implemented",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified",
+      "current_test_trace": [
+        {
+          "test_group": "J-W2-04",
+          "module": "mail",
+          "file": "development/tests/postgres-mail-v1.mjs",
+          "line": 570,
+          "result": "pass"
+        },
+        {
+          "test_group": "J-W2-05",
+          "module": "mail",
+          "file": "development/tests/postgres-mail-v1.mjs",
+          "line": 603,
+          "result": "pass"
+        }
+      ],
+      "current_increment_result": "Explicit clean same-source attachment refs saved in reply/forward draft version; outgoing delivery blocked, other-message or local file copy not supported.",
+      "candidate_capture": {
+        "path": "/Users/automation/DOUL/dice-mail/.data/worker2-beta3-captures/mail-draft-preview.png",
+        "sha256": "c708ab9e7277531567bfe4c76f49823d0cba5154f59ea843c1227958378da3c7",
+        "width": 1500,
+        "height": 850,
+        "scope": "synthetic candidate only"
+      }
+    },
+    {
+      "id": "M14",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M15",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M16",
+      "domain": "mail",
+      "prior_status": "external_approval_required",
+      "status": "external_approval_required",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M17",
+      "domain": "mail",
+      "prior_status": "external_approval_required",
+      "status": "external_approval_required",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M18",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M19",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M20",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M21",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M22",
+      "domain": "mail",
+      "prior_status": "not_implemented",
+      "status": "not_implemented",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M23",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "A01",
+      "domain": "admin",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "A02",
+      "domain": "admin",
+      "prior_status": "external_approval_required",
+      "status": "external_approval_required",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "A03",
+      "domain": "admin",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "A04",
+      "domain": "admin",
+      "prior_status": "external_approval_required",
+      "status": "external_approval_required",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "A05",
+      "domain": "admin",
+      "prior_status": "external_approval_required",
+      "status": "external_approval_required",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "A06",
+      "domain": "admin",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "A07",
+      "domain": "admin",
+      "prior_status": "external_approval_required",
+      "status": "external_approval_required",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "A08",
+      "domain": "admin",
+      "prior_status": "external_approval_required",
+      "status": "external_approval_required",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "A09",
+      "domain": "admin",
+      "prior_status": "external_approval_required",
+      "status": "external_approval_required",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "A10",
+      "domain": "admin",
+      "prior_status": "not_implemented",
+      "status": "not_implemented",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "X01",
+      "domain": "integration",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "X02",
+      "domain": "integration",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "X03",
+      "domain": "integration",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "X04",
+      "domain": "integration",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "X05",
+      "domain": "integration",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "X06",
+      "domain": "integration",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "X07",
+      "domain": "integration",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "X08",
+      "domain": "integration",
+      "prior_status": "not_implemented",
+      "status": "not_implemented",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "X09",
+      "domain": "integration",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "X10",
+      "domain": "integration",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C29",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C30",
+      "domain": "calendar",
+      "prior_status": "not_implemented",
+      "status": "not_implemented",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C31",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C32",
+      "domain": "calendar",
+      "prior_status": "not_implemented",
+      "status": "not_implemented",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C33",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C34",
+      "domain": "calendar",
+      "prior_status": "not_implemented",
+      "status": "not_implemented",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "C35",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M24",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M25",
+      "domain": "mail",
+      "prior_status": "not_implemented",
+      "status": "not_implemented",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M26",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified",
+      "current_test_trace": [
+        {
+          "test_group": "J-W2-05",
+          "module": "mail",
+          "file": "development/tests/postgres-mail-v1.mjs",
+          "line": 603,
+          "result": "pass"
+        }
+      ],
+      "current_increment_result": "Private draft preview of exact envelope, text and selected attachment metadata. No send.",
+      "candidate_capture": {
+        "path": "/Users/automation/DOUL/dice-mail/.data/worker2-beta3-captures/mail-draft-preview.png",
+        "sha256": "c708ab9e7277531567bfe4c76f49823d0cba5154f59ea843c1227958378da3c7",
+        "width": 1500,
+        "height": 850,
+        "scope": "synthetic candidate only"
+      }
+    },
+    {
+      "id": "M27",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M28",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M29",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M30",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M31",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M32",
+      "domain": "mail",
+      "prior_status": "not_implemented",
+      "status": "not_implemented",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M33",
+      "domain": "mail",
+      "prior_status": "external_approval_required",
+      "status": "external_approval_required",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M34",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M35",
+      "domain": "mail",
+      "prior_status": "not_implemented",
+      "status": "not_implemented",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "M36",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "A11",
+      "domain": "admin",
+      "prior_status": "external_approval_required",
+      "status": "external_approval_required",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "A12",
+      "domain": "admin",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "A13",
+      "domain": "admin",
+      "prior_status": "external_approval_required",
+      "status": "external_approval_required",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "A14",
+      "domain": "admin",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "A15",
+      "domain": "admin",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "A16",
+      "domain": "admin",
+      "prior_status": "external_approval_required",
+      "status": "external_approval_required",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "A17",
+      "domain": "admin",
+      "prior_status": "reference_evidence_insufficient",
+      "status": "reference_evidence_insufficient",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "A18",
+      "domain": "admin",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "X11",
+      "domain": "integration",
+      "prior_status": "external_approval_required",
+      "status": "external_approval_required",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "X12",
+      "domain": "integration",
+      "prior_status": "external_approval_required",
+      "status": "external_approval_required",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "X13",
+      "domain": "integration",
+      "prior_status": "external_approval_required",
+      "status": "external_approval_required",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "X14",
+      "domain": "integration",
+      "prior_status": "external_approval_required",
+      "status": "external_approval_required",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "X15",
+      "domain": "integration",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "X16",
+      "domain": "integration",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC01",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC02",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC03",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC04",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC05",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC06",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC07",
+      "domain": "mail-card",
+      "prior_status": "not_implemented",
+      "status": "not_implemented",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC08",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC09",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC10",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC11",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC12",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC13",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC14",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC15",
+      "domain": "mail-card",
+      "prior_status": "external_approval_required",
+      "status": "external_approval_required",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC16",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC17",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC18",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC19",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC20",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC21",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC22",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC23",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC24",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC25",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC26",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC27",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC28",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC29",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MC30",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MB01",
+      "domain": "mail-assistant",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MB02",
+      "domain": "mail-assistant",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MB03",
+      "domain": "mail-assistant",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MB04",
+      "domain": "mail-assistant",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MB05",
+      "domain": "mail-assistant",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MB06",
+      "domain": "mail-assistant",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MB07",
+      "domain": "mail-assistant",
+      "prior_status": "external_approval_required",
+      "status": "external_approval_required",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MB08",
+      "domain": "mail-assistant",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MB09",
+      "domain": "mail-assistant",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "MB10",
+      "domain": "mail-assistant",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "U01",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified",
+      "current_test_trace": [
+        {
+          "test_group": "I-W2-05",
+          "module": "calendar",
+          "file": "development/tests/postgres-calendar-v1.mjs",
+          "line": 537,
+          "result": "pass"
+        }
+      ],
+      "current_increment_result": "Dense overlap group opens inspectable original entries at three viewport widths. Independent design, not original parity.",
+      "candidate_capture": {
+        "path": "/Users/automation/DOUL/dice-calendar/.data/worker2-beta3-captures/calendar-dense-detail.png",
+        "sha256": "641cc2879865d8832ca69c545eb517ec0d8395bd3022a10115317ead822a454d",
+        "width": 1788,
+        "height": 850,
+        "scope": "synthetic candidate only"
+      }
+    },
+    {
+      "id": "U02",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "U03",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified",
+      "current_test_trace": [
+        {
+          "test_group": "I-W2-05",
+          "module": "calendar",
+          "file": "development/tests/postgres-calendar-v1.mjs",
+          "line": 537,
+          "result": "pass"
+        }
+      ],
+      "current_increment_result": "Distinct host read detail and explicit edit; complete original popover/editor interaction remains.",
+      "candidate_capture": {
+        "path": "/Users/automation/DOUL/dice-calendar/.data/worker2-beta3-captures/calendar-dense-detail.png",
+        "sha256": "641cc2879865d8832ca69c545eb517ec0d8395bd3022a10115317ead822a454d",
+        "width": 1788,
+        "height": 850,
+        "scope": "synthetic candidate only"
+      }
+    },
+    {
+      "id": "U04",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified",
+      "current_test_trace": [
+        {
+          "test_group": "J-W2-05",
+          "module": "mail",
+          "file": "development/tests/postgres-mail-v1.mjs",
+          "line": 603,
+          "result": "pass"
+        }
+      ],
+      "current_increment_result": "Native compose preview and fixed footer in synthetic 778x700 editor; matched original cancel/window parity still open.",
+      "candidate_capture": {
+        "path": "/Users/automation/DOUL/dice-mail/.data/worker2-beta3-captures/mail-draft-preview.png",
+        "sha256": "c708ab9e7277531567bfe4c76f49823d0cba5154f59ea843c1227958378da3c7",
+        "width": 1500,
+        "height": 850,
+        "scope": "synthetic candidate only"
+      }
+    },
+    {
+      "id": "U05",
+      "domain": "calendar",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified",
+      "current_test_trace": [
+        {
+          "test_group": "I-W2-05",
+          "module": "calendar",
+          "file": "development/tests/postgres-calendar-v1.mjs",
+          "line": 537,
+          "result": "pass"
+        }
+      ],
+      "current_increment_result": "Dense group inspected at 1000/1400/1788; no matched original screenshots.",
+      "candidate_capture": {
+        "path": "/Users/automation/DOUL/dice-calendar/.data/worker2-beta3-captures/calendar-dense-detail.png",
+        "sha256": "641cc2879865d8832ca69c545eb517ec0d8395bd3022a10115317ead822a454d",
+        "width": 1788,
+        "height": 850,
+        "scope": "synthetic candidate only"
+      }
+    },
+    {
+      "id": "U06",
+      "domain": "mail",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "U07",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "U08",
+      "domain": "mail-card",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "U09",
+      "domain": "mail-assistant",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    },
+    {
+      "id": "U10",
+      "domain": "mail-assistant",
+      "prior_status": "partial",
+      "status": "partial",
+      "original_ui_ux_equivalence": "not_verified"
+    }
+  ],
+  "captures": {
+    "calendar": {
+      "path": "/Users/automation/DOUL/dice-calendar/.data/worker2-beta3-captures/calendar-dense-detail.png",
+      "sha256": "641cc2879865d8832ca69c545eb517ec0d8395bd3022a10115317ead822a454d",
+      "width": 1788,
+      "height": 850,
+      "scope": "synthetic candidate only"
+    },
+    "mail": {
+      "path": "/Users/automation/DOUL/dice-mail/.data/worker2-beta3-captures/mail-draft-preview.png",
+      "sha256": "c708ab9e7277531567bfe4c76f49823d0cba5154f59ea843c1227958378da3c7",
+      "width": 1500,
+      "height": 850,
+      "scope": "synthetic candidate only"
+    }
+  },
+  "note": "Incremental delta. Original full evidence, acceptance conditions and prior implementation pointers are in prior ledger. Current synthetic test results do not establish original parity. C07 explicit limitation remains partial, not additional implemented series editing.",
+  "decision_addition": {
+    "test_group": "D-W2-02",
+    "file": "development/tests/postgres-project-integration-v1.mjs",
+    "result": "pass",
+    "scope": "Concurrent durable assessment claim, completed replay, pre-provider source/task revision checks, unknown response no automatic retry, common budget replay and 169-table restore. Synthetic provider, no external calls."
+  }
+}

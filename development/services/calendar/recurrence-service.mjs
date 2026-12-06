@@ -1,4 +1,4 @@
-import {calendarProjectPredicate} from './project-scope.mjs';
+import {calendarProjectPredicate,calendarSelectionPredicate} from './project-scope.mjs';
 import {withPgTransaction} from '../postgres-workspace.mjs';
 import {bad,denied,missing,conflict,fail,uuid,rev,date,time,object,fingerprint} from './validation.mjs';
 import {anchorDay,expandRecurrence,ruleFor,intersects,addDays} from './recurrence-rules.mjs';
@@ -22,7 +22,16 @@ export function createCalendarRecurrence(pool,{loadEvent,eventDto,account,bump,a
   return x
  }
  async function series(c,id,lock=false){const r=await one(c,'SELECT * FROM dice_calendar.recurrence_series WHERE event_id=$1'+(lock?' FOR UPDATE':''),[id]);if(!r)throw missing();return r}
- async function get(c,actor,id){await source(c,actor,id);const s=await series(c,id);return {...seriesDto(s),exceptions:(await c.query('SELECT event_id,occurrence_key::text AS occurrence_key,state,replacement_time,revision FROM dice_calendar.recurrence_exceptions WHERE event_id=$1 ORDER BY occurrence_key',[id])).rows.map(exceptionDto)}}
+ async function get(c,actor,id){
+  const x=await source(c,actor,id),s=await series(c,id);
+  const independent=[x.r.organizer_id,x.cal.owner_id].includes(actor)||['detail','edit','manage'].includes(x.p)&&x.r.visibility!=='private';
+  let exceptions=(await c.query('SELECT event_id,occurrence_key::text AS occurrence_key,state,replacement_time,revision FROM dice_calendar.recurrence_exceptions WHERE event_id=$1 ORDER BY occurrence_key',[id])).rows;
+  if(x.attendee&&!independent&&(await one(c,"SELECT to_regclass('dice_calendar.occurrence_attendance') IS NOT NULL AS ok")).ok){
+   const excluded=new Set((await c.query('SELECT occurrence_key::text AS k FROM dice_calendar.occurrence_attendance WHERE event_id=$1 AND user_id=$2 AND NOT included',[id,actor])).rows.map(r=>r.k));
+   exceptions=exceptions.filter(r=>!excluded.has(r.occurrence_key))
+  }
+  return {...seriesDto(s),exceptions:exceptions.map(exceptionDto)}
+ }
  async function apply(c,actor,x,key,kind,data,work,replay){
   key=uuid(key);await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['calendar:'+actor+':'+key]);
   const hash=fingerprint([kind,x.r.id,data]),old=await one(c,'SELECT fingerprint,result FROM dice_calendar.command_receipts WHERE actor_id=$1 AND operation_id=$2',[actor,key]);
@@ -53,6 +62,10 @@ export function createCalendarRecurrence(pool,{loadEvent,eventDto,account,bump,a
    const rule=ruleFor(d.rule,s.anchor_time),all=expandRecurrence(s.anchor_time,rule,addDays(anchorDay(s.anchor_time),3660));
    if(rule.count!==null&&all.length!==rule.count)throw fail(422,'Repeat count exceeds supported horizon');
    const keys=new Set(all.map(o=>o.occurrenceKey));
+   if((await one(c,"SELECT to_regclass('dice_calendar.series_splits') IS NOT NULL AS ok")).ok){
+    const boundary=await one(c,'SELECT split_key::text AS k FROM dice_calendar.series_splits WHERE original_event_id=$1',[id]);
+    if(boundary&&all.some(o=>o.occurrenceKey>=boundary.k))throw fail(422,'Rule crosses an immutable split boundary')
+   }
    const exceptions=(await c.query('SELECT occurrence_key::text AS key FROM dice_calendar.recurrence_exceptions WHERE event_id=$1',[id])).rows;
    if(exceptions.some(e=>!keys.has(e.key)))throw fail(422,'Rule would orphan existing occurrence history');
    if((await one(c,"SELECT to_regclass('dice_calendar.occurrence_attendance') IS NOT NULL AS ok")).ok){
@@ -84,13 +97,13 @@ export function createCalendarRecurrence(pool,{loadEvent,eventDto,account,bump,a
    return {before:exceptionDto(prior),value:exceptionDto(r),ref:{id,key:k}}
   },async ref=>{const r=await one(c,'SELECT event_id,occurrence_key::text AS occurrence_key,state,replacement_time,revision FROM dice_calendar.recurrence_exceptions WHERE event_id=$1 AND occurrence_key=$2',[ref.id,ref.key]);if(!r)throw missing();return exceptionDto(r)})
  })}
- async function list(c,actor,{start,end,zone,calendarIds,projectFilter=null}){
+ async function list(c,actor,{start,end,zone,calendarIds,projectFilter=null,invitationMode='off'}){
   if(!await recurrenceReady(c))return [];
   const {rows}=await c.query(`SELECT s.* FROM dice_calendar.recurrence_series s JOIN dice_calendar.events e ON e.id=s.event_id JOIN dice_calendar.calendars cal ON cal.id=e.calendar_id
   WHERE e.state='confirmed' AND cal.archived_at IS NULL
   AND (cal.project_id IS NULL OR EXISTS(SELECT 1 FROM dice_tasks.project_members pm WHERE pm.project_id=cal.project_id AND pm.user_id=$1))
-  AND (cardinality($2::uuid[])=0 OR cal.id=ANY($2::uuid[]))
-  AND (cal.owner_id=$1 OR EXISTS(SELECT 1 FROM dice_calendar.calendar_grants g WHERE g.calendar_id=cal.id AND g.user_id=$1 AND g.revoked_at IS NULL) OR EXISTS(SELECT 1 FROM dice_calendar.attendees a WHERE a.event_id=e.id AND a.user_id=$1))
+  AND ${calendarSelectionPredicate(2,invitationMode)}
+  AND (cal.owner_id=$1 OR EXISTS(SELECT 1 FROM dice_calendar.calendar_grants g WHERE g.calendar_id=cal.id AND g.user_id=$1 AND g.revoked_at IS NULL) OR EXISTS(SELECT 1 FROM dice_calendar.attendees a WHERE a.event_id=e.id AND a.user_id=$1 AND to_jsonb(a)->>'removed_at' IS NULL))
   ${projectFilter?.enabled?calendarProjectPredicate(1,3):""} ORDER BY e.id LIMIT 101`,projectFilter?.enabled?[actor,calendarIds,projectFilter.projectId]:[actor,calendarIds]);
   if(rows.length>100)throw fail(422,'Narrow recurring calendar selection');
   const out=[];
@@ -103,9 +116,20 @@ export function createCalendarRecurrence(pool,{loadEvent,eventDto,account,bump,a
    const overrides=new Map(exceptions.map(r=>[r.occurrence_key,r]));
    // Two days account for viewer/event timezone boundary; moved rows are checked separately.
    const last=addDays(end,2),occurrences=expandRecurrence(s.anchor_time,s.rule,last),seen=new Set();
+   const attendance=await one(c,"SELECT to_regclass('dice_calendar.occurrence_attendance') IS NOT NULL AS ok");
+   const mine=x.attendee&&attendance.ok?new Map((await c.query('SELECT occurrence_key::text AS k,included,response FROM dice_calendar.occurrence_attendance WHERE event_id=$1 AND user_id=$2',[s.event_id,actor])).rows.map(a=>[a.k,a])):new Map();
    function append(k,t,r){
     if(!intersects(t,start,end,zone))return;
-    if(x.detail)out.push({...eventDto(x.r),time:t,kind:'event',occurrenceKey:k,occurrenceId:s.event_id+':'+k,seriesRevision:Number(s.revision),exceptionRevision:Number(r?.revision??0),canEdit:false,canEditOccurrence:!!x.edit&&[x.r.organizer_id,x.cal.owner_id].includes(actor)});
+    const own=mine.get(k),organizer=[x.r.organizer_id,x.cal.owner_id].includes(actor);
+    const calendarDetail=organizer||['detail','edit','manage'].includes(x.p)&&x.r.visibility!=='private';
+    const independentCalendar=organizer||!!x.p;
+    const excluded=own?.included===false;
+    if(excluded&&(!independentCalendar||invitationMode==='only'||invitationMode==='include'&&!calendarIds.includes(x.cal.id)))return;
+    const detail=excluded?calendarDetail:x.detail;
+    // An occurrence exclusion removes the invitation's detail grant. Only
+    // independently authorized calendar access remains, including busy-only.
+    if(!detail&&(projectFilter?.enabled||x.r.availability!=='busy'))return;
+    if(detail)out.push({...eventDto(x.r),time:t,kind:'event',myResponse:own?.included===false?null:own?.response??x.attendee?.response??null,occurrenceKey:k,occurrenceId:s.event_id+':'+k,seriesRevision:Number(s.revision),exceptionRevision:Number(r?.revision??0),canEdit:false,canEditOccurrence:!!x.edit&&[x.r.organizer_id,x.cal.owner_id].includes(actor)});
     else out.push({kind:'busy',time:t,availability:x.r.availability});
     if(out.length>500)throw fail(422,'Narrow recurring date range')
    }

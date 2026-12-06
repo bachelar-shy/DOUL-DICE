@@ -51,7 +51,7 @@ try{
  await external('calendar','calendar-recurrence-v1');await external('mail','mail-share-notes-v1');await external('mail','mail-draft-sources-v1');await external('mail','mail-attachments-v1');await external('mail','mail-attachment-encryption-v1');await q('CREATE EXTENSION btree_gist');await external('calendar','calendar-resources-reminders-v1');
  for(const f of ['calendar-recurrence-rule-updates-v1','calendar-resource-admin-v1','calendar-preferences-transfer-v1','calendar-approval-occurrence-v1'])await external('calendar',f);
  for(const f of ['mail-personal-organization-v1','mail-notification-retry-v1','mail-attachment-scan-v1','mail-auto-share-v1','mail-folders-smart-v1','mail-native-card-v1'])await external('mail',f);
- await schema('project-decision-schema-v1');await schema('project-decision-runtime-grants');await schema('project-work-advisories-v1');await schema('project-reviewed-task-handoff-v1');
+ await schema('project-decision-schema-v1');await schema('project-decision-runtime-grants');await schema('project-work-advisories-v1');await schema('project-reviewed-task-handoff-v1');await schema('project-work-assessment-claims-v2');await schema('project-obligation-reviews-v1');await schema('project-obligation-task-handoffs-v1');
  await schema('tasks-runtime-grants');
  await schema('calendar-event-checkin-v1');await schema('phase2-core-card-read-grants-v1');
  await schema('ai-schema-v1');
@@ -232,6 +232,38 @@ try{
  const provider=createProjectWorkProvider({service:engine,authorize:async()=>true,assess:async request=>{calls++;assert.ok(request.input.includes('ALPHA-01'));return {model_version:'synthetic-provider-v1',answers:assessment.answers}}});
  const providerResult=await provider.propose(providerInput);assert.equal(calls,1);assert.equal(providerResult.assessment_model,'synthetic-provider-v1');assert.equal(providerResult.may_mutate,false);
  pass('DP07 immutable advisory journal, idempotency, authorized provider boundary and synthetic model provenance');
+ {
+  // One durable provider attempt per actor/operation across independent bridge
+  // instances, with native source and exact project/task revision revalidation.
+  let invoked=0,release,entered;
+  const gate=new Promise(r=>release=r),started=new Promise(r=>entered=r);
+  const assessor=async()=>{invoked++;entered();await gate;return {model_version:'synthetic-claim-test',answers:assessment.answers}};
+  const p1=createProjectWorkProvider({service:engine,authorize:async()=>true,assess:assessor});
+  const p2=createProjectWorkProvider({service:engine,authorize:async()=>true,assess:assessor});
+  const payload={...providerInput,operationId:op()},first=p1.propose(payload);
+  await started;
+  try{await rejects(p2.propose({...payload,now:'2026-12-06T06:00:01Z'}),409);assert.equal(invoked,1)}finally{release()}
+  const committed=await first;
+  assert.equal((await p2.propose({...payload,now:'2026-12-06T06:01:00Z'})).id,committed.id);assert.equal(invoked,1);
+  await rejects(p2.propose({...payload,language:'vi'}),409);
+  await rejects(p2.propose({...payload,taskRefs:[]}),409);
+  let simultaneousCalls=0;
+  const immediate=async()=>{simultaneousCalls++;return {model_version:'synthetic-claim-test',answers:assessment.answers}};
+  const p3=createProjectWorkProvider({service:engine,authorize:async()=>true,assess:immediate}),p4=createProjectWorkProvider({service:engine,authorize:async()=>true,assess:immediate});
+  const parallelPayload={...payload,operationId:op()};
+  const parallel=await Promise.allSettled([p3.propose(parallelPayload),p4.propose(parallelPayload)]);
+  assert.equal(simultaneousCalls,1);assert.ok(parallel.some(x=>x.status==='fulfilled'));assert.ok(parallel.every(x=>x.status==='fulfilled'||x.reason.status===409));
+
+  await rejects(p2.propose({...payload,operationId:op(),taskRefs:[{task_id:task,revision:999}]}),409);assert.equal(invoked,1);
+  let failedCalls=0;
+  const failed=createProjectWorkProvider({service:engine,authorize:async()=>true,assess:async()=>{failedCalls++;throw Object.assign(Error('Synthetic uncertain response'),{status:503})}});
+  const uncertain={...payload,operationId:op()};
+  await rejects(failed.propose(uncertain),503);await rejects(failed.propose(uncertain),409);assert.equal(failedCalls,1);
+  await rejects(failed.propose({...uncertain,operationId:advisoryOp}),409);assert.equal(failedCalls,1);
+  await assert.rejects(q('DELETE FROM dice_project_decision.assessment_claims'),{code:'23514'});
+  pass('D-W2-02 durable provider command receipt, concurrent claim, completed replay, stale scope and unknown-response no-retry')
+ }
+
  const risk=await engine.getRiskReview(a,advisory.id,{asOf:'2026-12-07T06:00:00Z'});
  assert.equal(risk.project_id,P);assert.equal(risk.project_risk_complete,false);assert.equal(risk.may_mutate,false);
  assert.ok(risk.signals.some(x=>x.kind==='outstanding_deadline_review'&&x.task_id===task));
@@ -257,6 +289,43 @@ try{
   assert.equal((await engine.get(a,uiDecision.id)).review_history.at(-1).outcome,'unassigned')
  });
  pass('DP09 Chrome project selection/correction, authorized risk review and native draft handoff without operational writes');
+ {
+  const packet=await engine.getObligationReviews(a,advisory.id);
+  assert.equal(packet.source_hash,context.source_hash);assert.equal(packet.coverage_complete,false);assert.deepEqual(packet.items,[]);
+  const beforeCount=(await one('SELECT count(*)::int n FROM dice_tasks.items')).n;
+  const start=packet.source_text.indexOf('ALPHA-01');assert.ok(start>=0);const end=start+'ALPHA-01'.length;
+  const base={obligationId:op(),expectedRevision:0,start,end,disposition:'action',sourceHash:packet.source_hash,decisionRevision:2,projectRevision:packet.project_revision,confirm:true},key=op();
+  await rejects(engine.saveObligationReview(a,advisory.id,{...base,confirm:false},op()),400);
+  await rejects(engine.saveObligationReview(a,advisory.id,{...base,end:packet.source_text.length+1},op()),400);
+  await rejects(engine.saveObligationReview(a,advisory.id,{...base,sourceHash:'stale'},op()),409);
+  await rejects(engine.saveObligationReview(b,advisory.id,base,op()),404);
+  const saved=await engine.saveObligationReview(a,advisory.id,base,key);
+  assert.equal(saved.items[0].excerpt,'ALPHA-01');assert.equal(saved.items[0].revision,1);
+  assert.equal((await engine.saveObligationReview(a,advisory.id,base,key)).items[0].revision,1);
+  await rejects(engine.saveObligationReview(a,advisory.id,{...base,obligationId:op()},op()),409);
+  const change={...base,expectedRevision:1,disposition:'clarify'};
+  const parallel=await Promise.allSettled([engine.saveObligationReview(a,advisory.id,change,op()),engine.saveObligationReview(a,advisory.id,{...change,disposition:'deferred'},op())]);
+  assert.equal(parallel.filter(x=>x.status==='fulfilled').length,1);assert.ok(parallel.filter(x=>x.status==='rejected').every(x=>x.reason.status===409));
+  await assert.rejects(q('DELETE FROM dice_project_decision.obligation_reviews'),{code:'23514'});
+  assert.equal((await one('SELECT count(*)::int n FROM dice_tasks.items')).n,beforeCount);
+  await withDecisionBrowser({actor:a,service:engine,decisionId:decision.id,advisoryId:advisory.id,projectNames:{[P]:'Alpha Factory'}},async(page,baseURL)=>{
+   await page.goto(baseURL);await page.getByRole('button',{name:'Review individual source passages',exact:true}).click();
+   const dialog=page.locator('dialog[data-obligation-review][open]'),src=dialog.getByLabel('Original evidence (select passage)',{exact:true});
+   await page.waitForFunction(()=>document.querySelector('dialog textarea')?.value.includes('ALPHA-01'));
+   const text=await src.inputValue(),second=text.indexOf('BETA-02');assert.ok(second>=0);
+   await src.evaluate((el,range)=>{el.focus();el.setSelectionRange(range[0],range[1]);el.dispatchEvent(new Event('select'))},[second,second+7]);
+   await dialog.getByLabel('Review disposition',{exact:true}).selectOption('followup');
+   await dialog.getByLabel('I confirm the selected passage and disposition.',{exact:true}).check();
+   await dialog.getByRole('button',{name:'Save review item',exact:true}).click();
+   await dialog.locator('section').getByText('BETA-02',{exact:true}).waitFor();
+   const current=await engine.getObligationReviews(a,advisory.id);assert.equal(current.items.length,2);assert.ok(current.items.some(x=>x.excerpt==='BETA-02'&&x.disposition==='followup'));
+   if(process.env.DICE_WORKER2_CAPTURE_DIR)await page.screenshot({path:process.env.DICE_WORKER2_CAPTURE_DIR+'/decision-individual-review.png'});
+   await dialog.getByRole('button',{name:'Exit',exact:true}).click()
+  });
+  assert.equal((await one('SELECT count(*)::int n FROM dice_tasks.items')).n,beforeCount);
+  pass('D-W2-03 individual source span dispositions, revision and concurrent update, browser manual selection, no task writes')
+ }
+
 
 
 
@@ -374,8 +443,11 @@ try{
  await draftProvider({text:'Synthetic manual note',language:'en',now:'2026-12-06T09:00:00+07:00',categories:[]});
  const governedProvider=createCommonProjectAssessment({service:roleEngine,client:mockClient,budget,model:'fixture-approved-responses',approveSourceTransfer:async({actor,source})=>actor===a&&source.module==='mail'});
 
- const hAdvisory=await projectDecisionRoute(roleEngine,{actor:a,method:'POST',url:new URL('http://localhost/api/phase2/v1/project-decisions/'+handoffRun.id+'/assess'),body:async()=>({decisionRevision:2,projectId:P,language:'en',confirmProvider:true}),idempotencyKey:op()},{provider:governedProvider});
+ const assessmentOp=op();
+ const hAdvisory=await projectDecisionRoute(roleEngine,{actor:a,method:'POST',url:new URL('http://localhost/api/phase2/v1/project-decisions/'+handoffRun.id+'/assess'),body:async()=>({decisionRevision:2,projectId:P,language:'en',confirmProvider:true}),idempotencyKey:assessmentOp},{provider:governedProvider});
  assert.equal(hAdvisory.assessment_model,'fixture-approved-responses');
+ assert.equal((await governedProvider.propose({actor:a,decisionId:handoffRun.id,decisionRevision:2,projectId:P,language:'en',now:new Date().toISOString(),operationId:assessmentOp})).id,hAdvisory.id);
+
  assert.equal((await budget.status()).reserved.daily,2);
  assert.equal((await budget.status()).usage.find(x=>x.kind==='responses').received,2);
  assert.equal(await budget.reserve({kind:'decisions'}),false);
@@ -413,8 +485,42 @@ try{
   await form.getByLabel('I reviewed existing work candidates and confirm creation of a new task.',{exact:true}).check();await form.getByRole('button',{name:'Confirm task creation',exact:true}).click();
   await page.waitForFunction(()=>!!window.__createdTask);const id=await page.evaluate(()=>window.__createdTask);assert.equal((await nativeTasks.detail(a,id)).task.title,'Browser confirmed task');
  });
+ {
+  const packet=await roleEngine.getObligationReviews(a,hAdvisory.id);assert.ok(packet.source_text.length>6);
+  const payload={obligationId:op(),expectedRevision:0,start:0,end:5,disposition:'action',sourceHash:packet.source_hash,decisionRevision:packet.decision_revision,projectRevision:packet.project_revision,confirm:true};
+  const reviewed=await roleEngine.saveObligationReview(a,hAdvisory.id,payload,op()),item=reviewed.items.find(x=>x.id===payload.obligationId);
+  const request={...handoffPayload,title:'Obligation-confirmed fixture',obligation:{id:item.id,revision:item.revision}};
+  await rejects(roleEngine.createConfirmedTask(a,hAdvisory.id,{...request,obligation:{id:item.id,revision:2}},op(),nativeTasks),409);
+  await rejects(roleEngine.createConfirmedTask(a,hAdvisory.id,{...request,task_type:'followup'},op(),nativeTasks),409);
+  const count=Number((await one('SELECT count(*) n FROM dice_tasks.items')).n);
+  const operation=op(),created=await roleEngine.createConfirmedTask(a,hAdvisory.id,request,operation,nativeTasks);
+  assert.equal((await roleEngine.createConfirmedTask(a,hAdvisory.id,request,operation,nativeTasks)).created_task_id,created.created_task_id);
+  await rejects(roleEngine.createConfirmedTask(a,hAdvisory.id,request,op(),nativeTasks),409);
+  await rejects(roleEngine.saveObligationReview(a,hAdvisory.id,{...payload,expectedRevision:1,disposition:'deferred'},op()),409);
+  assert.equal(Number((await one('SELECT count(*) n FROM dice_tasks.items')).n),count+1);
+  const link=await roleEngine.getTaskHandoff(a,created.created_task_id);assert.deepEqual(link.obligation,{id:item.id,revision:1});
+  assert.equal((await roleEngine.getObligationReviews(a,hAdvisory.id)).items[0].task_handoff.task_id,created.created_task_id);
+  await assert.rejects(runtimePool.query('DELETE FROM dice_project_decision.obligation_task_handoffs'),{code:'42501'});
+  const rest={...payload,obligationId:op(),start:5,end:Math.min(15,packet.source_text.length),disposition:'followup'};
+  await roleEngine.saveObligationReview(a,hAdvisory.id,rest,op());
+  await withDecisionBrowser({actor:a,service:roleEngine,decisionId:handoffRun.id,advisoryId:hAdvisory.id,projectNames:{[P]:'Alpha Factory'},nativeTasks,enableConfirmedTask:true,taskCategories:[{id:p1.category_id,name:'Alpha Factory',project_id:P}]},async(page,base)=>{
+   await page.goto(base);await page.getByRole('button',{name:'Review individual source passages',exact:true}).click();
+   const dlg=page.locator('dialog[data-obligation-review][open]');await dlg.getByRole('button',{name:'Create reviewed task',exact:true}).click();
+   const form=page.locator('dialog[open]');assert.equal(await form.getByLabel('Task type',{exact:true}).inputValue(),'followup');
+   await form.getByLabel('Task title',{exact:true}).fill('Browser obligation task');
+   await form.getByLabel('Counterparty',{exact:true}).fill('Fixture colleague');
+   await form.getByLabel('Deadline (with time zone)',{exact:true}).fill(due);
+   await form.getByLabel('I reviewed existing work candidates and confirm creation of a new task.',{exact:true}).check();
+   await form.getByRole('button',{name:'Confirm task creation',exact:true}).click();
+   await page.waitForFunction(()=>!!window.__createdTask);
+   assert.equal((await nativeTasks.detail(a,await page.evaluate(()=>window.__createdTask))).task.title,'Browser obligation task');
+  });
+  assert.equal((await roleEngine.getObligationReviews(a,hAdvisory.id)).items.filter(x=>x.task_handoff?.task_id).length,2);
+  pass('D-W2-04 exact reviewed obligation to native private Task with one-per-item receipt, review freeze and Chrome follow-up')
+ }
  await roleEngine.review(a,handoffRun.id,{expected_revision:2,outcome:'unassigned',selected_projects:[]},op());
  await rejects(roleEngine.createConfirmedTask(a,hAdvisory.id,handoffPayload,op(),nativeTasks),409);
+ await rejects(roleEngine.getObligationReviews(a,hAdvisory.id),409);
  pass('DP11 Chrome explicit confirmation creates native Task, stale review blocks subsequent creation');
  await q('UPDATE dice_tasks.projects SET archived_at=now(),revision=revision+1 WHERE id=$1',[P]);
  assert.equal((await proj.overview(a,P)).sections.calendar.items.length,2);

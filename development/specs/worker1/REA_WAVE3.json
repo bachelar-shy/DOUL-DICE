@@ -1,0 +1,115 @@
+{
+  "baseline": "17bf76981e65bbc4ebb61c9268690d536bc9c2e4",
+  "source_ledgers": [
+    "development/specs/worker1/REA_RECONCILIATION.json",
+    "development/specs/worker1/REA_WAVE2.json"
+  ],
+  "reference_settings_inventory": ".data/rea-evidence/surface-reopen-detail-20261203/settings-section-inventory.json",
+  "source_file_sha256": {
+    "development/apps/web/index-v018.html": "2bcaf7c8c4bb5911652f681f2832eb0f6112a9e3fe68d448be86ae191bb5d072",
+    "development/apps/web/v018/common-settings-host.js": "2de4eb737f0f45486121c24a1b992263765915f2df07fc3814c96bc2f8f8c615",
+    "development/apps/web/v018/phase2-host.css": "5fab046d1277b23b6b05f263b1cdb52bdbfc0c125be943e589e75cf15729a39c",
+    "development/apps/web/v018/tasks-ui.js": "2cd2ab504959406112128537a080cecea1c9b1935445fcdc08b224e300b3aff7",
+    "development/apps/web/v018/tasks.css": "c965dd21175070af1008ad0d6c5326540e6514e3ddedf7d335d99e052598d91a",
+    "development/services/server.mjs": "88d30cb6149f0bb5af7d191c4aef938184bda5713ef9b95e5704f34d5ae8b928",
+    "development/services/tasks/native-view.mjs": "371c4fd09db4a2aed4f5176d699ce5e30f23b5b93af1831e5dbf314cdc1a94a0",
+    "development/tests/browser-native-tasks-check.mjs": "af283351351fbda2f3ad3b002f9d70c13bd10aa5761ac9762d9cc55ca04cf356",
+    "development/tests/browser-navigation-v018.mjs": "1bb02d21de6a2847a6a738d140cff4e5c181ce98043fc9597d071898bfd375a6",
+    "development/tests/postgres-tasks-v1.mjs": "9901b883b7b2e8af83d6f2f6dfc032415a5ca3e49bd0dd1848717d9233b78c6d",
+    "development/tests/worker1-common-ui-browser.mjs": "8e8ffc2d7d762cebbc0ab0c8a8c14458ef04b071790958a3ad857f964583e145",
+    "development/apps/web/v018/tasks-settings.js": "fa697fb065db821c674a1a669a27d119679766b6f50af054a93c6eb55293db5e",
+    "development/services/tasks/badge-counts.mjs": "091a72b2c7c48715f3284e04a400517aba3ed78e2bc98a37b2b5ee17a336caf3",
+    "development/tests/task-badge-pg-check.mjs": "e5c7cf6b8eb9f1de44591517696dc217558b734db133d56b287bd855b77c3104"
+  },
+  "evidence_directory": ".data/worker1-wave3",
+  "evidence_sha256": {
+    "admin-members-1920x847-en.jpg": "f1d564583ccef962d64c9054df98401780037c4dbfbb44c6c8f9733cbf3b0eeb",
+    "directory.log": "555645121d70a1261dfecefec71397441b4b96a182f14adb5bd6d850c8303891",
+    "navigation-baseline-visible-check.log": "2efee5f38e894c581c35497f4614ccfde80eda157d38a550d5ee55508b51c357",
+    "navigation-legacy-assertion.log": "a495bf920f8e866c59f3d00f7956cc75efcfe600e4831470196f931d0be6ec81",
+    "navigation-v018.log": "2c9fff8c59f64e74e5c18341b5a4852576d6aa278644eecfd1f807ca15c060ec",
+    "profile-v021.log": "66fa00d5af96c8cbb581bca9f05d79d5f1329ea9a8bff48246c391bd365cd1e4",
+    "shortcuts-v023.log": "8041c73e5ad18eac5dc995434a4bcbab90083b671f2990d2f8201ee98af177b4",
+    "standalone.log": "bd6c42b002cade3896e2af4ed2bcf23496dfd313c67a3e05a64bd6ebd0d31bfe",
+    "unit.log": "e42e82cf9b0e6477cfb22e15c3063564017c3da63ff7bab2a7bda68250a2c3a6",
+    "workflow-v008.log": "47bca886159d8defcf3cc3a678868e2f9496e0e9cc295d16647cfd8ff97f42af"
+  },
+  "candidate_cases": [
+    {
+      "id": "SETTINGS:SHORTCUTS-LIST-RESTORE",
+      "observed": [
+        "Shortcut list",
+        "Restore defaults",
+        "Send message"
+      ],
+      "implemented": "Actual web shortcuts documented; editable send binding reset via existing workflow preference, fixed shortcuts unchanged.",
+      "tests": [
+        "worker1 task badge independent of filter and reload, shortcut inventory and actual restore, filter editor cancel",
+        "workflow-v008.log",
+        "shortcuts-v023.log"
+      ],
+      "status": "bounded_candidate_pass",
+      "limits": "No general custom key mapping or native-global shortcut parity."
+    },
+    {
+      "id": "SETTINGS:EFFICIENCY-FILTER",
+      "observed": [
+        "Edit Filter"
+      ],
+      "implemented": "Shared settings opens existing authorized filter editor; cancellation preserves prior preference.",
+      "tests": [
+        "worker1 task badge independent of filter and reload, shortcut inventory and actual restore, filter editor cancel",
+        "workflow-v008.log"
+      ],
+      "status": "bounded_candidate_pass"
+    },
+    {
+      "id": "SETTINGS:TASKS-BADGE",
+      "observed": [
+        "Badge count",
+        "Overdue tasks",
+        "Tasks already overdue or due today"
+      ],
+      "implemented": "Task-owned preference component and server aggregate on nativeView, hidden/overdue/today-or-overdue modes; own active undeleted tasks in personal or accessible unarchived projects, Vietnam day boundary. Counts task records only, never original source contents or other owners. Existing own masked task records remain counted.",
+      "tests": [
+        "own task badge aggregate, precise Vietnam day boundary, archived/revoked project, no cross-owner or completed/deleted/hold count",
+        "worker1 task badge independent of filter and reload, shortcut inventory and actual restore, filter editor cancel"
+      ],
+      "status": "bounded_candidate_pass",
+      "limits": "Default hidden, browser/account-local preference, refreshed through existing Tasks view and visible-tab refresh, no daily reminder/default alert or independent desktop notification implementation."
+    },
+    {
+      "id": "CONTACT:EXISTING-DIRECTORY-PROFILE",
+      "tests": [
+        "directory.log",
+        "profile-v021.log"
+      ],
+      "status": "bounded_candidate_regression_pass",
+      "limits": "SQLite isolated fixture only; open-profile live authority revocation remains unresolved, no Contacts source change."
+    },
+    {
+      "id": "NAV:LEGACY-V018",
+      "status": "open",
+      "evidence": [
+        "navigation-legacy-assertion.log",
+        "navigation-v018.log",
+        "navigation-baseline-visible-check.log"
+      ],
+      "limits": "Old assertion counted hidden module buttons, updated to exact visible IDs and explicit hidden states. Following preexisting avatar/search geometry assertion fails both candidate and archived baseline with identical corrected test. Later navigation cases not reached. No product layout change or weakened geometry assertion."
+    }
+  ],
+  "tests": {
+    "unit": 149,
+    "native_task_integration": 38,
+    "directory": "pass",
+    "profile": "pass",
+    "workflow": "pass",
+    "shortcut": "pass",
+    "navigation": "fail_baseline_reproduced",
+    "phase2": "previous_calendar_gate_open_not_rerun"
+  },
+  "release_accepted": false,
+  "new_migrations": false,
+  "production_changes": false,
+  "original_parity_verified": false
+}

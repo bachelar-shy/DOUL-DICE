@@ -16,8 +16,8 @@
 <link rel="stylesheet" href="/ui/v018/parity.css"><link rel="stylesheet" href="/ui/v018/file-card.css"><link rel="stylesheet" href="/ui/v018/v016.css"><link rel="stylesheet" href="/ui/v018/v017.css"><link rel="stylesheet" href="/ui/v018/navigation.css"><link rel="stylesheet" href="/ui/v018/profile.css"><link rel="stylesheet" href="/ui/v018/contacts.css">
 <script defer src="/ui/v018/schedule-ui.js"></script><script defer src="/ui/v018/sync-workspace-ui.js"></script><script defer src="/ui/v018/activity-ui.js"></script><script defer src="/ui/v018/room-translation-ui.js"></script><script defer src="/ui/v018/text-preview-ui.js"></script><script defer src="/ui/v018/composer-menu.js"></script><script defer src="/ui/v018/navigation-ui.js"></script><script defer src="/ui/v018/init.js"></script>
 <link rel="stylesheet" href="/ui/v018/meeting.css"><script defer src="/ui/v018/meeting-ui.js"></script>
-<link rel="stylesheet" href="/ui/v018/tasks.css"><script defer src="/ui/v018/tasks-ui.js"></script><script defer src="/ui/v018/tasks-management-ui.js"></script>
-<link rel="stylesheet" href="/ui/v018/phase2-host.css"><script defer src="/ui/v018/phase2-host.js"></script>
+<link rel="stylesheet" href="/ui/v018/tasks.css"><script defer src="/ui/v018/tasks-ui.js"></script><script defer src="/ui/v018/tasks-management-ui.js"></script><script defer src="/ui/v018/tasks-settings.js"></script>
+<link rel="stylesheet" href="/ui/v018/phase2-host.css"><script defer src="/ui/v018/common-settings-frame.js"></script><script defer src="/ui/v018/common-settings-host.js"></script><script defer src="/ui/v018/phase2-host.js"></script>
 </head>
 <body>
 <div id="session-startup" role="status" aria-live="polite"><span data-i18n="Loading…">Loading…</span></div>
@@ -48,8 +48,7 @@
 </section>
 <div class="shell hidden" id="app">
  <nav class="rail" data-i18n-aria="Workspace navigation" aria-label="Workspace navigation">
-  <div class="dice-rail-brand"><img class="dice-logo-light" src="/ui/v018/dice-logo.svg" alt="dice"><img class="dice-logo-dark" src="/ui/v018/dice-logo-dark.svg" alt="dice"></div>
-  <div class="rail-top"><button type="button" class="rail-profile" id="rail-profile" data-i18n-aria="Current account" aria-label="Current account" aria-expanded="false"></button><button type="button" id="nav-create" class="icon-button" data-ui-icon="plus-circle" data-ui-label="New" aria-expanded="false">New</button></div>
+  <div class="rail-top"><button type="button" class="rail-profile" id="rail-profile" data-i18n-aria="Current account" aria-label="Current account" aria-expanded="false"></button><div class="dice-rail-brand"><img class="dice-logo-light" src="/ui/v018/dice-logo.svg" alt="dice"><img class="dice-logo-dark" src="/ui/v018/dice-logo-dark.svg" alt="dice"></div><button type="button" id="nav-create" class="icon-button" data-ui-icon="plus-circle" data-ui-label="New" aria-expanded="false">New</button></div>
   <button class="rail-search" id="rail-search" type="button" data-ui-icon="search" data-ui-label="Search" data-ui-text="true">Search</button>
   <div class="rail-menu">
    <button id="nav-messages" type="button" aria-current="page" data-ui-icon="messenger-solid" data-ui-label="Messenger" data-ui-text="true">Messenger</button>

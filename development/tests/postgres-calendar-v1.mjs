@@ -76,7 +76,7 @@ try{
   await page.getByRole('button',{name:/Browser fixture event/}).click();await page.getByLabel('Title',{exact:true}).fill('Browser edited event');await page.getByRole('button',{name:'Save',exact:true}).click();await page.getByRole('button',{name:/Browser edited event/}).waitFor();
   await page.getByRole('button',{name:'Month',exact:true}).click();await page.locator('[data-mode=month] .dc-day').last().waitFor();assert.equal(await page.locator('[data-mode=month] .dc-day').count(),42);
   await page.setViewportSize({width:1000,height:700});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  await page.goto(base+'?locale=ko&dark=1');await page.getByRole('button',{name:'이벤트 생성',exact:true}).waitFor();await page.getByRole('button',{name:/Browser edited event/}).waitFor();assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
+  await page.goto(base+'?locale=ko&dark=1');await page.getByRole('button',{name:'일정 만들기',exact:true}).waitFor();await page.getByRole('button',{name:/Browser edited event/}).waitFor();assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
   await page.goto(base+'?locale=vi');await page.getByRole('button',{name:'Tạo sự kiện',exact:true}).waitFor();
  });
  pass('I11 Chrome calendar create/edit, week/month, persisted refresh and KR/VI/EN theme sample');
@@ -422,5 +422,314 @@ try{
  assert.ok((await s.listEvents(a,{...range,projectId:null})).events.some(x=>x.id===recurring.id));
  assert.equal((await links.getLinks(a,recurring.id)).links.length,0);
  pass('I37 rename/archive/reactivation and membership revoke, project picker/browser and personal workflow retained');
+ // New settings schema is additive and the old beta API is still accepted.
+ await schema('calendar-view-options-v2');
+ const previous=await s.getViewPreferences(a),optionData={weekStart:1,duration:45,eventStyle:'text',dimPast:true,weekNumbers:true,secondaryZone:'Asia/Seoul',workingHours:{enabled:true,start:540,end:1080},defaultReminder:15};
+ const pref=await s.setViewPreferences(a,{zone:'Asia/Bangkok',defaultView:'week',expectedRevision:previous.revision,options:optionData},randomUUID());
+ assert.deepEqual(pref.options,optionData);assert.deepEqual((await s.getViewPreferences(a)).options,optionData);assert.equal((await s.getViewPreferences(f)).options,undefined);
+ await rejects(s.setViewPreferences(a,{zone:'Asia/Bangkok',defaultView:'week',expectedRevision:pref.revision,options:{...optionData,workingHours:{enabled:true,start:1080,end:540}}},randomUUID()),400);
+ await rejects(s.setViewPreferences(a,{zone:'Asia/Bangkok',defaultView:'week',expectedRevision:previous.revision,options:optionData},randomUUID()),409);
+ const oldClient=await s.setViewPreferences(a,{zone:'Asia/Bangkok',defaultView:'week',expectedRevision:pref.revision},randomUUID());assert.deepEqual(oldClient.options,optionData);
+ const already=await s.createEvent(a,cal.id,{title:'Fixture without default',time:timed},randomUUID());
+ assert.equal((await s.resources.getReminder(a,already.id)).reminder,null);
+ await withModuleBrowser({actor:a,route:x=>calendarRoute(s,x)},async(page,base)=>{
+  await page.goto(base+'?settings');await page.getByLabel('Default event duration',{exact:true}).selectOption('30');
+  await page.getByLabel('Default event alert',{exact:true}).selectOption('10');await page.getByLabel('Working hours start',{exact:true}).selectOption('600');
+  await page.getByRole('button',{name:'Save',exact:true}).click();await page.getByText('Saved',{exact:true}).waitFor();
+  await page.reload();await page.getByLabel('Default event alert',{exact:true}).waitFor();assert.equal(await page.getByLabel('Default event alert',{exact:true}).inputValue(),'10');
+  await page.goto(base+'?reference&actor='+a);await page.locator('.dc-secondary-zone').waitFor();assert.ok(await page.locator('.dc-nonworking').count()>0);
+  assert.ok((await page.locator('.dc-toolbar').innerText()).includes('W49'));
+  await page.getByRole('button',{name:'Create event',exact:true}).click();
+  const dialog=page.locator('dialog[open]');await dialog.getByLabel('Title',{exact:true}).fill('Fixture reminder from settings');
+  assert.equal(await dialog.getByLabel('Personal reminder',{exact:true}).inputValue(),'10');
+  await dialog.getByLabel('Start time',{exact:true}).fill('19:00');await dialog.getByLabel('End time',{exact:true}).fill('19:30');
+  await dialog.getByRole('button',{name:'Save',exact:true}).click();await dialog.waitFor({state:'hidden'});
+  await page.getByRole('button',{name:/Fixture reminder from settings/}).waitFor();
+  if(process.env.DICE_WORKER2_CAPTURE_DIR)await page.screenshot({path:process.env.DICE_WORKER2_CAPTURE_DIR+'/calendar-settings-applied.png'});
+ });
+ const added=(await s.listEvents(a,range)).events.find(x=>x.title==='Fixture reminder from settings');assert.ok(added);
+ assert.equal((await s.resources.getReminder(a,added.id)).reminder.minutesBefore,10);
+ assert.equal((await s.resources.getReminder(a,already.id)).reminder,null);
+ pass('I-W2-01 account preferences CAS and legacy compatibility; Chrome persistence, work-hours, week number and explicit default reminder');
+ const recipientCal=await s.ensurePersonal(f);
+ const invitationFixture=await s.createEvent(a,cal.id,{title:'Private invited fixture',visibility:'private',time:timed,attendees:[{userId:f,role:'required'}]},randomUUID());
+ assert.ok(!(await s.listCalendars(f)).calendars.some(x=>x.id===cal.id));
+ assert.ok(!(await s.listEvents(f,{...range,calendarIds:[recipientCal.id]})).events.some(x=>x.id===invitationFixture.id));
+ assert.ok((await s.listEvents(f,{...range,calendarIds:[recipientCal.id],invitationMode:'include'})).events.some(x=>x.id===invitationFixture.id&&x.myResponse==='pending'));
+ assert.ok((await s.listEvents(f,{...range,calendarIds:[],invitationMode:'only'})).events.some(x=>x.id===invitationFixture.id));
+ assert.ok(!(await s.listEvents(b,{...range,calendarIds:[],invitationMode:'only'})).events.some(x=>x.id===invitationFixture.id));
+ await s.rsvp(f,invitationFixture.id,{expectedRevision:1,response:'no'},randomUUID());
+ assert.equal((await s.listEvents(f,{...range,invitationMode:'only'})).events.find(x=>x.id===invitationFixture.id).myResponse,'no');
+ await withModuleBrowser({actor:f,route:x=>calendarRoute(s,x)},async(page,base)=>{
+  await page.goto(base+'?reference&actor='+f);
+  await page.getByRole('button',{name:/Private invited fixture/}).waitFor();
+  await page.getByText('Invitations',{exact:true}).locator('..').locator('input').uncheck();
+  await page.getByRole('button',{name:/Private invited fixture/}).waitFor({state:'detached'});
+ });
+ pass('I-W2-02 invitation-only access overlay with no calendar-level grant, RSVP state and Chrome selection');
+ // Excluded occurrence must not inherit the detail rights of a base invitation.
+ const limited=await s.createCalendar(a,{name:'Occurrence permission fixture',zone:'Asia/Bangkok'},randomUUID());
+ await s.setGrant(a,limited.id,f,{permission:'busy',expectedRevision:0},randomUUID());
+ const limitedSeries=await s.createEvent(a,limited.id,{title:'Restricted occurrence detail',time:timed,attendees:[{userId:f,role:'required'}]},randomUUID());
+ await s.recurrence.create(a,limitedSeries.id,{expectedRevision:1,rule:{frequency:'daily',count:2}},randomUUID());
+ await s.occurrence.setAttendance(a,limitedSeries.id,'2026-12-06',{...ver,userId:f,included:false,expectedRevision:0},randomUUID());
+ const masked=(await s.listEvents(f,{...range,calendarIds:[limited.id]})).events;
+ assert.equal(masked.length,1);assert.equal(masked[0].kind,'busy');assert.equal(masked[0].title,undefined);assert.equal(masked[0].id,undefined);
+ assert.equal((await s.listEvents(f,{...range,calendarIds:[limited.id],invitationMode:'only'})).events.filter(x=>x.id===limitedSeries.id).length,0);
+ await rejects(s.occurrence.get(f,limitedSeries.id,'2026-12-06'),404);
+ const movedTime={...timed,startsAt:'2026-12-06T09:30:00+07:00',endsAt:'2026-12-06T10:30:00+07:00'};
+ await s.recurrence.exception(a,limitedSeries.id,'2026-12-06',{state:'moved',...ver,expectedRevision:0,time:movedTime},randomUUID());
+ assert.ok(!(await s.recurrence.get(f,limitedSeries.id)).exceptions.some(x=>x.occurrenceKey==='2026-12-06'));
+ assert.equal((await s.occurrence.get(f,limitedSeries.id,'2026-12-07')).ownAttendance.included,true);
+ pass('I-W2-03 excluded occurrence cannot inherit series detail; independent busy-only scope and exception redaction');
+ {
+ await schema('calendar-attendee-lifecycle-v2');
+ const guestCal=await s.createCalendar(a,{name:'Guest lifecycle fixture',zone:'Asia/Bangkok'},randomUUID());
+ const guestTime={...timed,startsAt:'2026-12-06T14:00:00+07:00',endsAt:'2026-12-06T15:00:00+07:00'};
+ const guestEvent=await s.createEvent(a,guestCal.id,{title:'Guest edit fixture',visibility:'private',time:guestTime,attendees:[{userId:f,role:'required'}]},randomUUID());
+ const yes=await s.rsvp(f,guestEvent.id,{expectedRevision:1,response:'yes'},randomUUID());
+ assert.equal(yes.revision,2);
+ await s.resources.setReminder(f,guestEvent.id,{expectedRevision:0,minutesBefore:10,enabled:true},randomUUID());
+ const changeOp=randomUUID(),change={expectedRevision:1,patch:{attendees:[{userId:f,role:'optional'},{userId:b,role:'required'}]}};
+ const edited=await s.updateEvent(a,guestEvent.id,change,changeOp);
+ assert.equal(edited.revision,2);assert.equal(edited.attendees.find(x=>x.userId===f).response,'yes');
+ assert.equal(edited.attendees.find(x=>x.userId===f).role,'optional');
+ assert.equal((await s.updateEvent(a,guestEvent.id,change,changeOp)).revision,2);
+ await rejects(s.updateEvent(f,guestEvent.id,{expectedRevision:2,patch:{attendees:[]}},randomUUID()),403);
+ await rejects(s.updateEvent(a,guestEvent.id,{expectedRevision:1,patch:{attendees:[]}},randomUUID()),409);
+ const streamBefore=Number((await pool.query('SELECT revision FROM public.dice_core_stream WHERE user_id=$1',[f])).rows[0].revision);
+ const removed=await s.updateEvent(a,guestEvent.id,{expectedRevision:2,patch:{attendees:[{userId:b,role:'required'}]}},randomUUID());assert.equal(removed.attendees.length,1);
+ await rejects(s.getEvent(f,guestEvent.id),404);
+ assert.ok(!(await s.listEvents(f,{...range,invitationMode:'only'})).events.some(x=>x.id===guestEvent.id));
+ assert.ok(!(await s.searchEvents(f,{...range,query:'Guest edit fixture',invitationMode:'only'})).events.length);
+ assert.ok(Number((await pool.query('SELECT revision FROM public.dice_core_stream WHERE user_id=$1',[f])).rows[0].revision)>streamBefore);
+ const restored=await s.updateEvent(a,guestEvent.id,{expectedRevision:3,patch:{attendees:[{userId:b,role:'required'},{userId:f,role:'optional'}]}},randomUUID());
+ assert.equal(restored.attendees.find(x=>x.userId===f).response,'pending');assert.equal((await s.resources.getReminder(f,guestEvent.id)).reminder.enabled,false);
+ await rejects(s.rsvp(f,guestEvent.id,{expectedRevision:2,response:'yes'},randomUUID()),409);
+ await rejects(s.updateEvent(a,limitedSeries.id,{expectedRevision:1,scope:'series',patch:{attendees:[]}},randomUUID()),422);
+ const exportOwn=await s.exportCalendar(f,{...range,calendarIds:[recipientCal.id],includeDetails:true,invitationMode:'only'});
+ assert.ok(!exportOwn.content.includes('Guest edit fixture'));
+ pass('I-W2-04 revisioned single-event guest add/remove/role/reinvite, reminder invalidation, export ACL, active invitation scope');
+ const routeGuest=x=>x.url.pathname.endsWith('/test-directory')?Promise.resolve({people:[{id:b,name:'Fixture Member'},{id:f,name:'Fixture Outsider'}]}):calendarRoute(s,x);
+ await withModuleBrowser({actor:a,route:routeGuest},async(page,base)=>{
+  await page.goto(base+'?reference&directory&actor='+a);await page.getByRole('button',{name:/Guest edit fixture/}).click();
+  const detail=page.locator('.dc-event-detail[open]');await detail.waitFor();assert.equal(await detail.locator('input').count(),0);
+  await detail.getByRole('button',{name:'Edit',exact:true}).click();const editor=page.locator('.dc-event-editor[open]');await editor.waitFor();
+  await editor.getByLabel('Role for Fixture Member',{exact:true}).selectOption('optional');
+  await editor.getByRole('button',{name:'Remove Fixture Outsider',exact:true}).click();
+  await editor.getByRole('button',{name:'Save',exact:true}).click();await editor.waitFor({state:'hidden'});
+  await page.getByRole('button',{name:/Guest edit fixture/}).click();await detail.waitFor();assert.ok(!(await detail.innerText()).includes(f));
+  await detail.getByRole('button',{name:'Close',exact:true}).click();
+ });
+ const afterGuestUi=await s.getEvent(a,guestEvent.id);assert.equal(afterGuestUi.attendees.length,1);assert.equal(afterGuestUi.attendees[0].role,'optional');
+ const denseCal=await s.createCalendar(a,{name:'Dense display fixture',zone:'Asia/Bangkok'},randomUUID());
+ const denseTime={...timed,startsAt:'2026-12-06T16:00:00+07:00',endsAt:'2026-12-06T17:00:00+07:00'};
+ for(let i=0;i<6;i++)await s.createEvent(a,denseCal.id,{title:'Dense fixture '+i,time:denseTime},randomUUID());
+ await withModuleBrowser({actor:a,route:x=>calendarRoute(s,x)},async(page,base)=>{
+  await page.goto(base+'?reference&actor='+a);
+  const overflow=page.locator('.dc-day[data-date="2026-12-06"] .dc-overflow-events').filter({hasText:'(6)'});await overflow.waitFor();
+  for(const w of [1000,1400,1788]){await page.setViewportSize({width:w,height:850});assert.ok((await overflow.boundingBox()).width>70)}
+  await overflow.click();const list=page.locator('.dc-dense-dialog[open]');await list.waitFor();
+  assert.equal(await list.getByRole('button',{name:/Dense fixture/}).count(),6);
+  await list.getByRole('button',{name:/Dense fixture 3/}).click();await page.locator('.dc-event-detail[open]').getByRole('heading',{name:'Dense fixture 3',exact:true}).waitFor();
+  if(process.env.DICE_WORKER2_CAPTURE_DIR)await page.screenshot({path:process.env.DICE_WORKER2_CAPTURE_DIR+'/calendar-dense-detail.png'});
+ });
+ pass('I-W2-05 Chrome distinct read/edit, guest roles/removal and dense event inspection at three widths');
+ const colleagueCalendar=await s.createCalendar(b,{name:'Authorized colleague calendar',zone:'Asia/Bangkok'},randomUUID());
+ await s.setGrant(b,colleagueCalendar.id,a,{permission:'busy',expectedRevision:0},randomUUID());
+ await s.createEvent(b,colleagueCalendar.id,{title:'Private colleague title',visibility:'private',time:{...timed,startsAt:'2026-12-06T14:00:00+07:00',endsAt:'2026-12-06T15:00:00+07:00'}},randomUUID());
+ await withModuleBrowser({actor:a,route:routeGuest},async(page,base)=>{
+  await page.goto(base+'?reference&directory&actor='+a);
+  await page.getByRole('button',{name:'Create event',exact:true}).click();const editor=page.locator('.dc-event-editor[open]');
+  await editor.getByLabel('Search coworkers',{exact:true}).fill('Fixture Member');await editor.getByRole('button',{name:'Fixture Member',exact:true}).click();
+  await editor.getByLabel('Search coworkers',{exact:true}).fill('Fixture Outsider');await editor.getByRole('button',{name:'Fixture Outsider',exact:true}).click();
+  const member=editor.locator('[data-attendee-id="'+b+'"]'),outsider=editor.locator('[data-attendee-id="'+f+'"]');
+  await member.getByText('Partial coverage',{exact:true}).waitFor();await outsider.locator('[data-coverage=unknown]').waitFor();
+  assert.equal(await member.locator('.dc-availability-busy').count(),1);assert.ok(!(await editor.innerText()).includes('Private colleague title'));
+  await editor.getByRole('button',{name:'Cancel',exact:true}).click();
+ });
+ pass('I-W2-06 selected attendee availability shows partial authorized calendar intervals and unknown unshared person, never private event titles');
+ // Use a separate series, not the earlier exclusion fixture. Confirm entire
+ // series scope before changing the base guest list.
+ const seriesCal=await s.createCalendar(a,{name:'Series lifecycle fixture',zone:'Asia/Bangkok'},randomUUID());
+ const seriesEvent=await s.createEvent(a,seriesCal.id,{title:'Series editor fixture',visibility:'private',time:{...timed,startsAt:'2026-12-06T18:00:00+07:00',endsAt:'2026-12-06T19:00:00+07:00'},attendees:[{userId:f,role:'required'}]},randomUUID());
+ await s.recurrence.create(a,seriesEvent.id,{expectedRevision:1,rule:{frequency:'daily',count:3}},randomUUID());
+ const occ={expectedEventRevision:1,expectedSeriesRevision:1,expectedExceptionRevision:0};
+ await s.occurrence.setAttendance(f,seriesEvent.id,'2026-12-06',{...occ,expectedRevision:0,response:'yes'},randomUUID());
+ await s.occurrence.setReminder(f,seriesEvent.id,'2026-12-06',{...occ,expectedRevision:0,enabled:true,minutesBefore:15},randomUUID());
+ const full={scope:'series',expectedRevision:1,expectedSeriesRevision:1,confirmSeriesGuests:true,patch:{title:'Series reviewed fixture',attendees:[{userId:b,role:'optional'}]}};
+ await rejects(s.updateEvent(a,seriesEvent.id,{...full,expectedSeriesRevision:2},randomUUID()),409);
+ await rejects(s.updateEvent(a,seriesEvent.id,{...full,confirmSeriesGuests:false},randomUUID()),422);
+ const updatedSeries=await s.updateEvent(a,seriesEvent.id,full,randomUUID());assert.equal(updatedSeries.revision,2);
+ await rejects(s.occurrence.get(f,seriesEvent.id,'2026-12-06'),404);await rejects(s.recurrence.get(f,seriesEvent.id),404);
+ assert.equal((await s.occurrence.get(b,seriesEvent.id,'2026-12-06')).ownAttendance.role,'optional');
+ const reinvited=await s.updateEvent(a,seriesEvent.id,{...full,expectedRevision:2,patch:{attendees:[{userId:f,role:'required'},{userId:b,role:'optional'}]}},randomUUID());
+ assert.equal(reinvited.revision,3);
+ const restoredOccurrence=await s.occurrence.get(f,seriesEvent.id,'2026-12-06');assert.equal(restoredOccurrence.ownAttendance.response,'pending');assert.equal(restoredOccurrence.reminder.enabled,false);
+ await rejects(s.occurrence.setAttendance(f,seriesEvent.id,'2026-12-06',{...occ,expectedRevision:1,response:'yes'},randomUUID()),409);
+ const repeated=(await s.listEvents(a,{...range,endDateExclusive:'2026-12-09',calendarIds:[seriesCal.id]})).events;assert.equal(repeated.length,3);assert.ok(repeated.every(x=>x.id===seriesEvent.id&&x.title==='Series reviewed fixture'));
+ assert.equal((await s.recurrence.get(a,seriesEvent.id)).revision,1);
+ pass('I-W2-07 whole series guest scope, source and recurrence CAS, preserved occurrence IDs, reset old RSVP and reminders');
+ await withModuleBrowser({actor:a,route:routeGuest},async(page,base)=>{
+  await page.goto(base+'?reference&directory&actor='+a);
+  await page.getByRole('button',{name:/Series reviewed fixture/}).click();
+  await page.locator('dialog[open]').getByRole('button',{name:'Edit entire series',exact:true}).click();
+  const editor=page.locator('.dc-event-editor[open]');await editor.waitFor();assert.equal(await editor.getByLabel('Start time',{exact:true}).isDisabled(),true);
+  await editor.getByLabel('Title',{exact:true}).fill('Series editor saved');
+  await editor.getByRole('button',{name:'Remove Fixture Outsider',exact:true}).click();
+  await editor.getByLabel('Apply guest changes to the entire series, including past occurrences',{exact:true}).check();
+  await editor.getByRole('button',{name:'Save',exact:true}).click();await editor.waitFor({state:'hidden'});
+  await page.getByRole('button',{name:/Series editor saved/}).waitFor();
+  await page.getByRole('button',{name:'Scheduler',exact:true}).click();
+  await page.getByLabel('Find attendees',{exact:true}).fill('Fixture Member');await page.getByRole('button',{name:'Fixture Member',exact:true}).click();
+  await page.getByLabel('Find attendees',{exact:true}).fill('Fixture Outsider');await page.getByRole('button',{name:'Fixture Outsider',exact:true}).click();
+  await page.locator('.dc-availability-row[data-coverage=partial]').getByText('Fixture Member',{exact:false}).waitFor();
+  await page.locator('.dc-availability-row[data-coverage=unknown]').getByText('Fixture Outsider',{exact:false}).waitFor();
+  assert.ok(!(await page.locator('.dc-secondary-body').innerText()).includes('Private colleague title'));
+  await page.getByLabel('Proposed start time',{exact:true}).fill('15:30');await page.getByLabel('Proposed duration',{exact:true}).selectOption('45');
+  if(process.env.DICE_WORKER2_CAPTURE_DIR)await page.screenshot({path:process.env.DICE_WORKER2_CAPTURE_DIR+'/calendar-scheduler-review.png'});
+  await page.getByRole('button',{name:'Review event draft',exact:true}).click();await editor.waitFor();
+  assert.equal(await editor.getByLabel('Start time',{exact:true}).inputValue(),'15:30');assert.equal(await editor.getByLabel('End time',{exact:true}).inputValue(),'16:15');
+  await editor.getByLabel('Role for Fixture Member',{exact:true}).waitFor();await editor.getByLabel('Role for Fixture Outsider',{exact:true}).waitFor();
+  await editor.getByRole('button',{name:'Cancel',exact:true}).click()
+ });
+ assert.equal((await s.getEvent(a,seriesEvent.id)).title,'Series editor saved');await rejects(s.getEvent(f,seriesEvent.id),404);
+ pass('I-W2-08 Chrome explicit series edit and Scheduler selected coworkers, partial/unknown scope and reviewed prefilled draft');
+ await schema('calendar-event-references-v1');
+ const sharedEvent=await s.createEvent(a,seriesCal.id,{title:'Private reference fixture',visibility:'private',time:{...timed,startsAt:'2026-12-06T20:00:00+07:00',endsAt:'2026-12-06T21:00:00+07:00'},attendees:[{userId:b,role:'required'}]},randomUUID());
+ const refInput={confirm:true,hours:24,expectedRevision:1},refOp=randomUUID(),refLink=await s.createEventReference(a,sharedEvent.id,refInput,refOp);
+ assert.equal(refLink.grantsAccess,false);assert.equal((await s.createEventReference(a,sharedEvent.id,refInput,refOp)).id,refLink.id);
+ assert.equal((await s.resolveEventReference(b,refLink.id)).event.id,sharedEvent.id);
+ await rejects(s.resolveEventReference(f,refLink.id),404);await rejects(s.resolveEventReference(d,refLink.id),404);
+ await rejects(s.createEventReference(a,sharedEvent.id,{...refInput,hours:169},randomUUID()),400);
+ await rejects(s.createEventReference(a,seriesEvent.id,refInput,randomUUID()),404);
+ const occurrenceInput={confirm:true,hours:24,expectedRevision:4,occurrenceKey:'2026-12-07',expectedSeriesRevision:1,expectedExceptionRevision:0};
+ const occurrenceReference=await s.createEventReference(a,seriesEvent.id,occurrenceInput,randomUUID());
+ assert.equal((await s.resolveEventReference(b,occurrenceReference.id)).event.occurrenceKey,'2026-12-07');
+ await s.occurrence.setAttendance(a,seriesEvent.id,'2026-12-07',{expectedEventRevision:4,expectedSeriesRevision:1,expectedExceptionRevision:0,userId:b,included:false,expectedRevision:0},randomUUID());
+ await rejects(s.resolveEventReference(b,occurrenceReference.id),404);
+ await s.recurrence.exception(a,seriesEvent.id,'2026-12-07',{state:'moved',expectedEventRevision:4,expectedSeriesRevision:1,expectedRevision:0,time:{...timed,startsAt:'2026-12-07T19:00:00+07:00',endsAt:'2026-12-07T20:00:00+07:00'}},randomUUID());
+ await rejects(s.resolveEventReference(a,occurrenceReference.id),404);
+ // An attendee issuer loses all reference validity when removed, even for an owner recipient.
+ const issuedByGuest=await s.createEventReference(b,sharedEvent.id,refInput,randomUUID());
+ await s.updateEvent(a,sharedEvent.id,{expectedRevision:1,patch:{attendees:[]}},randomUUID());
+ await rejects(s.resolveEventReference(a,issuedByGuest.id),404);
+ await rejects(s.resolveEventReference(a,refLink.id),404);
+ assert.equal((await s.revokeEventReference(b,issuedByGuest.id,{confirm:true},randomUUID())).revoked,true);
+ const fresh=await s.createEventReference(a,sharedEvent.id,{...refInput,expectedRevision:2},randomUUID());
+ await pool.query("UPDATE dice_calendar.event_references SET created_at=now()-interval '2 hours',expires_at=now()-interval '1 hour' WHERE id=$1",[fresh.id]);
+ await rejects(s.resolveEventReference(a,fresh.id),404);
+ await assert.rejects(rolePool.query("UPDATE dice_calendar.event_references SET source_revision=1 WHERE id=$1",[fresh.id]),{code:'42501'});
+ pass('I-W2-09 authenticated expiring event and occurrence references, issuer/recipient native ACL, exact version and revocation');
+ await withModuleBrowser({actor:a,route:routeGuest},async(page,base)=>{
+  await page.goto(base+'?reference&references&actor='+a);
+  await page.getByRole('button',{name:/Private reference fixture/}).click();
+  await page.locator('.dc-event-detail[open]').getByRole('button',{name:'Create event reference',exact:true}).click();
+  const dialog=page.locator('dialog[open]');await dialog.getByRole('button',{name:'Create link',exact:true}).click();
+  const link=dialog.getByLabel('Event reference link',{exact:true});await link.waitFor();
+  const url=await link.inputValue(),id=new URL(url).searchParams.get('calendar-reference');assert.ok(id);
+  await page.goto(url);await page.locator('.dc-event-detail[open]').getByRole('heading',{name:'Private reference fixture',exact:true}).waitFor();
+  await s.revokeEventReference(a,id,{confirm:true},randomUUID());
+  await page.evaluate(()=>window.__calendarModule.revalidate());await page.locator('.dc-event-detail[open]').waitFor({state:'hidden'})
+ });
+ pass('I-W2-10 Chrome reference link creation, authenticated same-origin open and explicit revalidation after revoke');
+ await schema('calendar-series-splits-v1');
+ const splitCal=await s.createCalendar(a,{name:'Split fixture calendar',zone:'Asia/Bangkok'},randomUUID());
+ const splitEvent=await s.createEvent(a,splitCal.id,{title:'Future split fixture',visibility:'private',time:{...timed,startsAt:'2026-12-06T07:00:00+07:00',endsAt:'2026-12-06T08:00:00+07:00'},attendees:[{userId:b,role:'required'}]},randomUUID());
+ await s.recurrence.create(a,splitEvent.id,{expectedRevision:1,rule:{frequency:'daily',count:5}},randomUUID());
+ await s.rsvp(b,splitEvent.id,{expectedRevision:1,response:'yes'},randomUUID());
+ const splitInput={confirm:true,confirmNewInvitations:true,occurrenceKey:'2026-12-08',expectedEventRevision:1,expectedSeriesRevision:1};
+ const qSplit={...range,endDateExclusive:'2026-12-12',calendarIds:[splitCal.id]};
+ const original=(await s.listEvents(a,qSplit)).events.map(x=>x.occurrenceKey);
+ await rejects(s.splitSeries(b,splitEvent.id,splitInput,randomUUID()),403);
+ await rejects(s.splitSeries(a,splitEvent.id,{...splitInput,confirmNewInvitations:false},randomUUID()),400);
+ await rejects(s.splitSeries(a,splitEvent.id,{...splitInput,occurrenceKey:'2026-12-06'},randomUUID()),422);
+ const splitOp=randomUUID(),split=await s.splitSeries(a,splitEvent.id,splitInput,splitOp);
+ assert.equal(split.priorCount,2);assert.equal(split.nextCount,3);assert.equal((await s.splitSeries(a,splitEvent.id,splitInput,splitOp)).nextEventId,split.nextEventId);
+ const parts=(await s.listEvents(a,qSplit)).events.sort((x,y)=>x.occurrenceKey.localeCompare(y.occurrenceKey));
+ assert.deepEqual(parts.map(x=>x.occurrenceKey),original);
+ assert.deepEqual(parts.map(x=>x.id),[splitEvent.id,splitEvent.id,split.nextEventId,split.nextEventId,split.nextEventId]);
+ assert.equal((await s.getEvent(b,split.nextEventId)).attendees[0].response,'pending');
+ assert.equal((await s.getEvent(b,splitEvent.id)).attendees[0].response,'yes');
+ await rejects(s.occurrence.get(b,splitEvent.id,'2026-12-08'),404);
+ await rejects(s.recurrence.update(a,splitEvent.id,{expectedEventRevision:1,expectedSeriesRevision:2,rule:{frequency:'daily',count:5}},randomUUID()),422);
+ await assert.rejects(rolePool.query('DELETE FROM dice_calendar.series_splits'),{code:'42501'});
+ // A future exception is never silently moved, copied or orphaned.
+ const guarded=await s.createEvent(a,splitCal.id,{title:'Guarded split fixture',time:timed},randomUUID());
+ await s.recurrence.create(a,guarded.id,{expectedRevision:1,rule:{frequency:'daily',count:4}},randomUUID());
+ await s.recurrence.exception(a,guarded.id,'2026-12-09',{state:'cancelled',expectedEventRevision:1,expectedSeriesRevision:1,expectedRevision:0},randomUUID());
+ await rejects(s.splitSeries(a,guarded.id,splitInput,randomUUID()),422);
+ pass('I-W2-11 atomic series split, stable past occurrences, new consent and immutable boundary, future history guard');
+ // Exercise the actual host-mode action without changing the shared shell.
+ await withModuleBrowser({actor:a,route:routeGuest},async(page,base)=>{
+  const uiSeries=await s.createEvent(a,splitCal.id,{title:'Browser split fixture',time:{...timed,startsAt:'2026-12-05T22:00:00+07:00',endsAt:'2026-12-05T23:00:00+07:00'}},randomUUID());
+  await s.recurrence.create(a,uiSeries.id,{expectedRevision:1,rule:{frequency:'daily',count:3}},randomUUID());
+  await page.goto(base+'?reference&actor='+a);
+  await page.locator('.dc-day[data-date="2026-12-06"]').getByRole('button',{name:/Browser split fixture/}).click();
+  await page.locator('dialog[open]').getByRole('button',{name:'Split this and following events',exact:true}).click();
+  const dlg=page.locator('dialog[open]');await dlg.getByLabel('I confirm the split and new invitations',{exact:true}).check();
+  await dlg.getByRole('button',{name:'Confirm split',exact:true}).click();await dlg.waitFor({state:'hidden'});
+  assert.equal((await s.recurrence.get(a,uiSeries.id)).rule.count,1);
+ });
+ pass('I-W2-12 Chrome reviewed following-series split');
+ await schema('calendar-booking-offers-v1');
+ const offerCal=await s.createCalendar(a,{name:'Booking offer fixture',zone:'Asia/Bangkok'},randomUUID()),tomorrow=new Date(Date.now()+2*86400000).toISOString().slice(0,10);
+ const weekdays=Array.from({length:7},(_,i)=>({weekday:i+1,start:540,end:1020}));
+ const offerInput={calendarId:offerCal.id,recipientId:f,windows:weekdays,duration:30,validUntil:new Date(Date.now()+10*86400000).toISOString().slice(0,10),active:true,expectedRevision:0,confirm:true};
+ const offerOp=randomUUID(),off=await s.bookingOffers.set(a,offerInput,offerOp);assert.equal((await s.bookingOffers.set(a,offerInput,offerOp)).id,off.id);
+ assert.ok(!(await s.listCalendars(f)).calendars.some(x=>x.id===offerCal.id));
+ assert.equal((await s.bookingOffers.list(f)).offers[0].id,off.id);assert.ok(!(await s.bookingOffers.list(b)).offers.some(x=>x.id===off.id));
+ const propose={startsAt:tomorrow+'T10:00:00+07:00',endsAt:tomorrow+'T10:30:00+07:00',expectedOfferRevision:1,confirm:true};
+ await rejects(s.bookingOffers.request(b,off.id,propose,randomUUID()),404);
+ await rejects(s.bookingOffers.request(f,off.id,{...propose,endsAt:tomorrow+'T11:00:00+07:00'},randomUUID()),400);
+ const pending=await s.bookingOffers.request(f,off.id,propose,randomUUID());assert.equal(pending.state,'pending');
+ await rejects(s.bookingOffers.accept(f,pending.id,{expectedRevision:1,title:'Bad',confirm:true,acknowledgePartialAvailability:true},randomUUID()),403);
+ const overlap=await s.createEvent(a,offerCal.id,{title:'Private occupied',time:{allDay:false,zone:'Asia/Bangkok',startsAt:propose.startsAt,endsAt:propose.endsAt}},randomUUID());
+ const accept={expectedRevision:1,title:'Reviewed one-to-one',confirm:true,acknowledgePartialAvailability:true};
+ await rejects(s.bookingOffers.accept(a,pending.id,accept,randomUUID()),409);
+ await s.cancelEvent(a,overlap.id,{expectedRevision:1},randomUUID());
+ const acceptOp=randomUUID(),meeting=await s.bookingOffers.accept(a,pending.id,accept,acceptOp);
+ assert.equal((await s.bookingOffers.accept(a,pending.id,accept,acceptOp)).id,meeting.id);
+ await rejects(s.bookingOffers.accept(a,pending.id,accept,randomUUID()),409);
+ assert.equal((await s.getEvent(f,meeting.id)).title,accept.title);
+ assert.equal((await s.bookingOffers.list(f)).proposals.find(x=>x.id===pending.id).eventId,meeting.id);
+ await s.updateEvent(a,meeting.id,{expectedRevision:1,patch:{attendees:[]}},randomUUID());
+ assert.equal((await s.bookingOffers.list(f)).proposals.find(x=>x.id===pending.id).eventId,undefined);
+ const stale=await s.bookingOffers.request(f,off.id,{...propose,startsAt:tomorrow+'T11:00:00+07:00',endsAt:tomorrow+'T11:30:00+07:00'},randomUUID());
+ await s.bookingOffers.set(a,{...offerInput,expectedRevision:1,active:false},randomUUID());await rejects(s.bookingOffers.accept(a,stale.id,accept,randomUUID()),409);
+ pass('I-W2-13 internal named booking offer and owner-approved native event, no public calendar grant, conflict and stale offer protection');
+ // Real browser using directory, owner and recipient fixture actors.
+ await withModuleBrowser({actor:a,route:routeGuest},async(page,base)=>{
+  await page.goto(base+'?reference&directory&actor='+a);await page.getByRole('button',{name:'Scheduler',exact:true}).click();
+  await page.getByRole('button',{name:'Booking offers',exact:true}).click();const dlg=page.locator('dialog[open]');
+  await dlg.getByLabel('Recipient',{exact:true}).selectOption(f);
+  await dlg.locator('.dc-booking-offer-form select').first().selectOption(offerCal.id);
+  await dlg.getByLabel('Active offer',{exact:true}).check();
+  await dlg.getByRole('button',{name:'Save',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('dialog .dc-booking-offer-form input[type=checkbox]:last-of-type')!==null);
+  for(let i=0;i<20;i++){if((await s.bookingOffers.list(f)).offers.find(x=>x.id===off.id).active)break;await new Promise(r=>setTimeout(r,100))}
+  await dlg.getByRole('button',{name:'Close',exact:true}).click()
+ });
+ assert.equal((await s.bookingOffers.list(f)).offers.find(x=>x.id===off.id).active,true);
+ pass('I-W2-14 Chrome named booking availability settings persisted');
+ await schema('calendar-checkin-challenges-v1');
+ const codeRoom=await catalogAdmin.set(d,null,{name:'Code check-in fixture room',kind:'room',capacity:8,active:true,approvalRequired:false,expectedRevision:0},randomUUID());await catalogAdmin.setGrant(d,codeRoom.id,a,{enabled:true,expectedResourceRevision:1},randomUUID());
+ const stampNow=Date.now(),codeEvent=await s.createEvent(a,own2.id,{title:'Code check-in fixture',time:{allDay:false,zone:'Asia/Bangkok',startsAt:new Date(stampNow-30000).toISOString(),endsAt:new Date(stampNow+1800000).toISOString()}},randomUUID());
+ const codeBooking=await s.resources.reserve(a,codeEvent.id,{resourceId:codeRoom.id,expectedEventRevision:1},randomUUID()),codeOp=randomUUID(),codeInput={expectedRevision:1,confirm:true};
+ await rejects(s.resources.issueCheckInChallenge(f,codeBooking.id,codeInput,randomUUID()),404);
+ const code=await s.resources.issueCheckInChallenge(a,codeBooking.id,codeInput,codeOp);assert.deepEqual(await s.resources.issueCheckInChallenge(a,codeBooking.id,codeInput,codeOp),code);
+ assert.equal((await pool.query("SELECT expires_at<=issued_at+interval '5 minutes' AS valid FROM dice_calendar.resource_checkin_challenges WHERE id=$1",[code.challengeId])).rows[0].valid,true);await rejects(s.resources.checkIn(a,codeBooking.id,{expectedRevision:1,challengeId:randomUUID()},randomUUID()),409);
+ const redeemOp=randomUUID(),redeemed=await s.resources.checkIn(a,codeBooking.id,{expectedRevision:1,challengeId:code.challengeId},redeemOp);
+ assert.deepEqual(await s.resources.checkIn(a,codeBooking.id,{expectedRevision:1,challengeId:code.challengeId},redeemOp),redeemed);await rejects(s.resources.checkIn(a,codeBooking.id,{expectedRevision:1,challengeId:code.challengeId},randomUUID()),409);
+ assert.ok((await pool.query('SELECT consumed_at FROM dice_calendar.resource_checkin_challenges WHERE id=$1',[code.challengeId])).rows[0].consumed_at);
+ await assert.rejects(rolePool.query('DELETE FROM dice_calendar.resource_checkin_challenges'),{code:'42501'});
+ pass('I-W2-15 expiring actor-bound booking check-in code, current ACL, single use, transactional replay');
+
+
+
+
+
+
+ }
  console.log('CALENDAR_FIXTURE_OK')
 }finally{if(rolePool)await rolePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}

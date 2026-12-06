@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os';import {join} from 'node:path';import {DatabaseSy
 import {createDice} from '../services/server.mjs';import {createPostgresMessages} from '../services/postgres-messages.mjs';
 import {promisify} from 'node:util';
 import {createPostgresTasks} from '../services/tasks/postgres-tasks.mjs';
+import {createDocumentRepository} from '../services/documents/repository.mjs';
 const {Pool}=createRequire(import.meta.url)('pg'),run=promisify(execFile);
 const name='dice-native-task-qa-'+randomBytes(5).toString('hex'),password=randomBytes(24).toString('hex');
 const checks=[];function pass(s){checks.push(s);console.log('PASS '+s)}
@@ -39,6 +40,7 @@ try{
  await pool.query(await readFile(new URL('../infra/postgres/tasks-runtime-grants.sql',import.meta.url),'utf8'));
  await pool.query(await readFile(new URL('../infra/postgres/projects-links-schema-v1.sql',import.meta.url),'utf8'));
  await pool.query(await readFile(new URL('../infra/postgres/ai-schema-v1.sql',import.meta.url),'utf8'));
+ await pool.query(await readFile(new URL('../infra/postgres/documents-schema-v1.sql',import.meta.url),'utf8'));
  runtimePool=new Pool({host:'127.0.0.1',port:Number(address.split(':')[1]),user:'dice_runtime',password:runtimePassword,database:'dice_tasks_fixture',max:8,connectionTimeoutMillis:2000});runtimePool.on('error',()=>{});
  service=createPostgresTasks(runtimePool,{clock:()=>now,draftProvider:provider,projectLinks:true});
  assert.equal((await runtimePool.query('SELECT current_user AS u')).rows[0].u,'dice_runtime');
@@ -54,6 +56,7 @@ try{
  const p=await service.createProject(a,{code:'SYN-1',name:'Synthetic project',members:[b,c]});
  assert.ok((await service.catalog(b)).categories.some(x=>x.id===p.category_id));
  assert.ok(!(await service.catalog(d)).categories.some(x=>x.id===p.category_id));pass('project administration and member scope');
+ const {checkTaskBadgeCounts}=await import('./task-badge-pg-check.mjs');await checkTaskBadgeCounts({pool,actor:a,member:b,other:d,project:p.project_id,category:p.category_id,general,now,pass});
  const mk=(overrides={})=>({title:'Synthetic task',category:general,task_type:'action',preset:'2',create_request_id:randomUUID(),...overrides});
  const input=mk({title:'Private project task',category:p.category_id});
  const first=await service.command(b,'create',input),id=first.created_task_id;
@@ -199,7 +202,8 @@ try{
   service=createPostgresTasks(runtimePool,{clock:()=>now,draftProvider:provider,projectLinks:true,projectAdapters:phase2Fixture.projectAdapters});
  }
 
- svc=createDice({database,mode:'pilot',uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:true,nativeTasks:service,...(phase2Fixture?{phase2:phase2Fixture.phase2}:{})});
+ const documents=createDocumentRepository(runtimePool);
+ svc=createDice({database,mode:'pilot',uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:true,nativeTasks:service,documentService:documents,...(phase2Fixture?{phase2:phase2Fixture.phase2}:{})});
  const base=await svc.start();
  const request=async(path,token,status=200,data)=>{
   const response=await fetch(base+path,{method:data===undefined?'GET':'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(data===undefined?{}:{'Content-Type':'application/json'})},body:data===undefined?undefined:JSON.stringify(data),signal:AbortSignal.timeout(10000)});
@@ -208,6 +212,11 @@ try{
  const login=async user=>(await request('/api/auth/login',null,200,{user,password:pw})).token;
  const tokenA=await login(a),tokenB=await login(b),tokenD=await login(d);
  assert.equal((await request('/api/info')).tasks_native_api,true);
+ assert.equal((await request('/api/info')).documents_v1,true);
+ const docProject=await service.createProject(a,{code:'DOC-FIXTURE',name:'Document fixture',members:[b]});
+ const {checkDocuments}=await import('./documents-pg-check.mjs');
+ const documentProof=await checkDocuments({repo:documents,pool,runtimePool,request,actor:a,member:b,other:d,tokenA,tokenB,tokenD,project:docProject,pass});
+
  if(phase2Fixture){
   assert.equal((await request('/api/info')).phase2.mail,true);
   await request('/api/phase2/v1/mail/accounts',null,401);
@@ -378,6 +387,7 @@ try{
  assert.equal(dayView.active_page.total,101);assert.equal(dayView.tasks.length,1);
  const filteredSource=await service.view(b,new URLSearchParams('scope=all&q=unique%20late-page&source_room=fixture-room'));
  assert.ok(filteredSource.source_cards[browserSource.created_task_id]);assert.equal(filteredSource.tasks.length,1);
+ assert.deepEqual(found.badge_counts,dayView.badge_counts);assert.deepEqual((await request('/api/tasks/view?scope=all&q=unique%20late-page',tokenB)).badge_counts,found.badge_counts);
  pass('server-side search and calendar across pages, independent authorized source cards');
  const {checkCommonProjects}=await import('./common-projects-pg-check.mjs');
  await checkCommonProjects({pool,service,actor:a,member:b,other:d,now,pass,phase2Adapters:!!phase2Fixture});
@@ -421,6 +431,13 @@ try{
    const sql="SELECT count(*)::int AS n,md5(COALESCE(string_agg(to_jsonb(t)::text,'|' ORDER BY to_jsonb(t)::text),'')) AS digest FROM dice_projects."+t+" t";
    assert.deepEqual((await restored.query(sql)).rows,(await pool.query(sql)).rows,t)
   }
+  for(const t of ['schema_version','documents','versions']){
+   const sql="SELECT count(*)::int AS n,md5(COALESCE(string_agg(to_jsonb(t)::text,'|' ORDER BY to_jsonb(t)::text),'')) AS digest FROM dice_documents."+t+" t";
+   assert.deepEqual((await restored.query(sql)).rows,(await pool.query(sql)).rows,t)
+  }
+  const restoredDocuments=createDocumentRepository(restored);
+  assert.equal((await restoredDocuments.readVersion(documentProof.member,documentProof.id,1)).content_base64,documentProof.original);
+  await rejects(restoredDocuments.detail(d,documentProof.id),404);
   const serviceRestored=createPostgresTasks(restored,{clock:()=>now,projectLinks:true});assert.equal(await serviceRestored.ready(),true);
   const restoredCheck=await serviceRestored.detail(a,checkId);assert.equal(restoredCheck.task.status,'done');assert.equal(restoredCheck.requester_check.action_item_id,aid);
   await rejects(serviceRestored.detail(d,checkId),403);

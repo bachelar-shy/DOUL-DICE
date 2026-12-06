@@ -33,12 +33,29 @@ export function createResourceReminderService(pool,{account,loadEvent,command,re
    let r;try{r=await one(c,'INSERT INTO dice_calendar.resource_bookings(resource_id,event_id,source_revision,actor_id,starts_at,ends_at,occurrence_key) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *,occurrence_key::text AS occurrence_key',[d.resourceId,id,x.r.revision,actor,o.time.startsAt,o.time.endsAt,k])}catch(e){if(['23P01','23505'].includes(e.code))throw conflict();throw e}
    await record(c,actor,key,x.cal,x.r,'resource.occurrence_reserved',{bookingId:r.id,resourceId:r.resource_id,occurrenceKey:k});return {ref:{id:r.id},value:booking(r)}
   },ref=>getBooking(c,actor,ref.id))),
+  issueCheckInChallenge:(actor,id,input,op)=>tx(c=>command(c,actor,op,'resource.checkin_challenge',[id,input],async key=>{
+   await ready(c);if(!(await one(c,"SELECT to_regclass('dice_calendar.resource_checkin_challenges') IS NOT NULL AS ok")).ok)throw fail(503,'Check-in challenges unavailable');
+   if(input.confirm!==true)throw bad();const r=await one(c,'SELECT * FROM dice_calendar.resource_bookings WHERE id=$1',[uuid(id)]);if(!r)throw missing();const x=await native(c,actor,r.event_id,true,true);await resource(c,actor,r.resource_id);
+   if(r.released_at||x.r.state!=='confirmed'||rev(input.expectedRevision)!==Number(r.revision)||await one(c,'SELECT 1 FROM dice_calendar.resource_checkins WHERE booking_id=$1',[id]))throw conflict();
+   if(!await one(c,"SELECT 1 WHERE now()>=$1::timestamptz-interval '15 minutes' AND now()<$2::timestamptz",[r.starts_at,r.ends_at]))throw fail(422,'Outside check-in window');
+   const existing=await one(c,'SELECT * FROM dice_calendar.resource_checkin_challenges WHERE booking_id=$1 AND actor_id=$2 AND booking_revision=$3 AND event_revision=$4 AND consumed_at IS NULL AND expires_at>now() ORDER BY issued_at DESC LIMIT 1',[id,actor,r.revision,x.r.revision]);
+   const q=existing??await one(c,"INSERT INTO dice_calendar.resource_checkin_challenges(booking_id,actor_id,booking_revision,event_revision,expires_at) VALUES($1,$2,$3,$4,LEAST(now()+interval '5 minutes',$5::timestamptz)) RETURNING *",[id,actor,r.revision,x.r.revision,r.ends_at]);await record(c,actor,key,x.cal,x.r,'resource.checkin_challenge_issued',{bookingId:id,challengeId:q.id});return {ref:{id:q.id},value:{challengeId:q.id,bookingId:id,bookingRevision:Number(r.revision),expiresAt:iso(q.expires_at)}}
+  },async ref=>{
+   const q=await one(c,'SELECT * FROM dice_calendar.resource_checkin_challenges WHERE id=$1 AND actor_id=$2',[ref.id,actor]);if(!q)throw missing();
+   const r=await one(c,'SELECT * FROM dice_calendar.resource_bookings WHERE id=$1',[q.booking_id]);const x=await native(c,actor,r.event_id,false,true);await resource(c,actor,r.resource_id);
+   if(r.released_at||Number(q.booking_revision)!==Number(r.revision)||Number(q.event_revision)!==Number(x.r.revision)||q.consumed_at||!await one(c,'SELECT 1 WHERE $1::timestamptz>now()',[q.expires_at]))throw conflict();
+   return {challengeId:q.id,bookingId:r.id,bookingRevision:Number(r.revision),expiresAt:iso(q.expires_at)}
+  })),
   checkIn:(actor,id,input,op)=>tx(c=>command(c,actor,op,'resource.checkin',[id,input],async key=>{
    await ready(c);if(!(await one(c,"SELECT to_regclass('dice_calendar.resource_checkins') IS NOT NULL AS ready")).ready)throw fail(503,'Check-in unavailable');
    const r=await one(c,'SELECT * FROM dice_calendar.resource_bookings WHERE id=$1',[uuid(id)]);if(!r)throw missing();
    const x=await native(c,actor,r.event_id,true,true);await resource(c,actor,r.resource_id);
    if(r.released_at||rev(input.expectedRevision)!==Number(r.revision)||x.r.state!=='confirmed')throw conflict();
    if(!await one(c,"SELECT 1 WHERE now()>=$1::timestamptz-interval '15 minutes' AND now()<$2::timestamptz",[r.starts_at,r.ends_at]))throw fail(422,'Outside check-in window');
+   if(input.challengeId!==undefined){
+    if(!(await one(c,"SELECT to_regclass('dice_calendar.resource_checkin_challenges') IS NOT NULL AS ok")).ok)throw fail(503,'Check-in challenges unavailable');
+    const consumed=await one(c,'UPDATE dice_calendar.resource_checkin_challenges SET consumed_at=now() WHERE id=$1 AND booking_id=$2 AND actor_id=$3 AND booking_revision=$4 AND event_revision=$5 AND consumed_at IS NULL AND expires_at>now() RETURNING id',[uuid(input.challengeId),id,actor,r.revision,x.r.revision]);if(!consumed)throw conflict()
+   }
    const inserted=await one(c,'INSERT INTO dice_calendar.resource_checkins(booking_id,actor_id,booking_revision) VALUES($1,$2,$3) ON CONFLICT DO NOTHING RETURNING *',[id,actor,r.revision]);if(!inserted)throw conflict();
    await record(c,actor,key,x.cal,x.r,'resource.checked_in',{bookingId:id});
    return {ref:{id},value:{bookingId:id,checkedInAt:iso(inserted.checked_in_at),bookingRevision:Number(r.revision)}}

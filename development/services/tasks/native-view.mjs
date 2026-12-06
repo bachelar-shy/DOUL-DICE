@@ -4,6 +4,7 @@ import {loadTaskPreferences} from './task-preferences.mjs';
 import {visibleRules} from './recurrence-rules.mjs';
 import {parseViewQuery,filterViewRows} from './view-query.mjs';
 import {requesterCheckLink} from './requester-checks.mjs';
+import {ownTaskBadgeCounts} from './badge-counts.mjs';
 const iso=v=>v==null?null:new Date(v).toISOString();
 const local=v=>v==null?null:new Date(+new Date(v)+7*3600000).toISOString().slice(0,19)+'+07:00';
 const safePage=v=>Math.min(100000,Math.max(1,Number.isSafeInteger(Number(v))?Number(v):1));
@@ -82,7 +83,7 @@ export async function nativeView(c,actor,me,now,query,dto){
 
  const prefs=await loadTaskPreferences(c,actor,cats.map(x=>x.id));
  const candidates=me.role==='super_admin'?(await c.query('SELECT u.id,u.name FROM public.users u JOIN public.employee_profiles e ON e.user_id=u.id WHERE e.enabled=1 AND u.id<>$1 ORDER BY u.name,u.id LIMIT 201',[actor])).rows:[];
- const result={native:true,server_filtered:!!filter,source_cards_more:sourceCardsMore,calendar_counts:active.calendar_counts||{},me,now:local(now),categories:cats.map(x=>({...x,kind:x.project_id?'project':'general'})),project_categories:cats.filter(x=>x.project_id),tasks:active.rows,project_tasks:active.rows.filter(x=>x.project_id),active_page:{page:active.page,pages:active.pages,total:active.total},archive,deleted_history:deleted,assignments,source_sets,source_cards,assignment_candidates:candidates,...prefs,recurrence_rules:await visibleRules(c,actor,cats.map(x=>x.id))};
+ const result={native:true,badge_counts:await ownTaskBadgeCounts(c,actor,now),server_filtered:!!filter,source_cards_more:sourceCardsMore,calendar_counts:active.calendar_counts||{},me,now:local(now),categories:cats.map(x=>({...x,kind:x.project_id?'project':'general'})),project_categories:cats.filter(x=>x.project_id),tasks:active.rows,project_tasks:active.rows.filter(x=>x.project_id),active_page:{page:active.page,pages:active.pages,total:active.total},archive,deleted_history:deleted,assignments,source_sets,source_cards,assignment_candidates:candidates,...prefs,recurrence_rules:await visibleRules(c,actor,cats.map(x=>x.id))};
  const snapshot={...result};delete snapshot.now;
  result.task_revision=createHash('sha256').update(JSON.stringify(snapshot)).digest('hex');return result
 }

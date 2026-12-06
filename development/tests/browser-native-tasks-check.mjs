@@ -80,7 +80,9 @@ export async function checkNativeTaskBrowser({base,actor,credential,adminActor,a
   await p.locator('.task-row').filter({hasText:'Fixture browser attachment'}).click();
   await p.getByRole('heading',{name:'Source file versions',exact:true}).waitFor();
   await p.getByRole('button',{name:'fixture-drawing.txt',exact:true}).waitFor();
+  const {checkWorker1TaskPreferences}=await import('./worker1-common-ui-browser.mjs');await checkWorker1TaskPreferences(p);
   if(phase2Fixture){const {checkPhase2Workspace}=await import('./phase2-existing-host-fixture.mjs');await checkPhase2Workspace(p,phase2Fixture)}
+  else{const {checkStandaloneSettings}=await import('./worker1-common-ui-browser.mjs');await checkStandaloneSettings(p)}
   // Revoke the actual fixture token without using the browser sign-out handler.
   // A revoked session must never be restored even if tab storage still has it.
   await p.evaluate(async()=>{updateController?.abort();const r=await fetch('/api/auth/logout',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw Error('Fixture logout failed')});
@@ -112,6 +114,7 @@ export async function checkNativeTaskBrowser({base,actor,credential,adminActor,a
    assert.equal(adminLogins,1);
   }
   console.log('PASS admin session reload x2 without issuing new login');
+  const {checkWorker1Admin}=await import('./worker1-common-ui-browser.mjs');await checkWorker1Admin(ad);
   await ad.locator('#product-mode').click();await ad.locator('[data-product-page=taskprojects]').click();
   await ad.locator('tr').filter({has:ad.getByRole('cell',{name:'HTTP-1',exact:true})}).getByRole('cell',{name:'HTTP project',exact:true}).waitFor();
   await ad.getByRole('button',{name:'Create project',exact:true}).click();
@@ -149,7 +152,7 @@ export async function checkNativeTaskBrowser({base,actor,credential,adminActor,a
   await scoped.locator('#edit-fields [name=name]').fill('Fixture delegated category');
   await scoped.locator('#edit-form button[type=submit]').click();
   await scoped.getByRole('cell',{name:'Fixture delegated category',exact:true}).waitFor();
-  await scoped.close();
+  await checkWorker1Admin(scoped,{scoped:true});await scoped.close();
   console.log('PASS common Projects admin scoped manager actual browser authority');
 
   await projectRow.getByRole('button',{name:'Edit task project',exact:true}).click();

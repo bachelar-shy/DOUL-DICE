@@ -8,6 +8,18 @@ try{
  await Promise.all([a.goto(base),b.goto(base)]);await a.locator('[data-user=minh]').click();await b.locator('[data-user=jiwon]').click();await a.waitForFunction(()=>!entryPending&&readers.length===2);await b.waitForFunction(()=>!entryPending&&readers.length===2);
  await a.locator('#text').fill('Activity test text');await a.locator('#text').focus();await b.locator('#activity-typing').getByText(/Minh/).waitFor();
  await a.locator('#send').click();await b.locator('.bubble').getByText('Activity test text',{exact:true}).waitFor();await b.locator('#rail-profile').click();await b.locator('#inbox-open').click();await b.locator('#inbox-list').getByText('Activity test text',{exact:true}).waitFor();
+ await b.locator('#inbox-close').click();
+ await b.locator('#rail-profile').click();await b.locator('#settings-open').click();
+ await b.locator('#inbox-show-details').uncheck();await b.locator('#inbox-display-count').selectOption('dot');
+ await b.locator('#settings-close').click();await b.locator('#rail-profile').click();
+ await b.locator('#inbox-count.inbox-count-dot:not(.hidden)').waitFor();await b.locator('#inbox-open').click();
+ await b.locator('#inbox-list').getByText('You have received a message.',{exact:true}).first().waitFor();
+ assert.equal(await b.locator('#inbox-list').getByText('Activity test text',{exact:true}).count(),0);
+ await b.locator('#inbox-close').click();await b.locator('#rail-profile').click();await b.locator('#settings-open').click();
+ assert.equal(await b.locator('#inbox-show-details').isChecked(),false);
+ await b.locator('#inbox-show-details').check();await b.locator('#inbox-display-count').selectOption('number');await b.locator('#settings-close').click();
+ await b.locator('#rail-profile').click();await b.locator('#inbox-open').click();await b.locator('#inbox-list').getByText('Activity test text',{exact:true}).waitFor();
+ console.log('PASS actual inbox detail masking, dot/number display and preference restoration');
  await b.locator('#inbox-read-all').click();await b.waitForFunction(()=>document.getElementById('inbox-count').classList.contains('hidden'));await b.locator('#inbox-close').click();
  console.log('PASS typing activity and inbox read');
  const msg=b.locator('.message').filter({has:b.locator('.bubble').getByText('Activity test text',{exact:true})});
