@@ -18,7 +18,7 @@ function fromLocal(d,t,z){
  for(const delta of [-36,-12,0,12,36]){const sample=base+delta*3600000,local=f.format(new Date(sample)).replace(' ','T'),offset=Date.parse(local+':00Z')-sample;const candidate=base-offset;if(f.format(new Date(candidate)).replace(' ','T')===target)options.add(candidate)}
  if(options.size!==1)throw Error('ambiguous time');return new Date([...options][0]).toISOString()
 }
-export function mountCalendar(root,{api,locale='en',zone='Asia/Bangkok',now=()=>new Date(),loadTaskMilestones=null,onOpenTask=null,loadLinkedRecords=null,onOpenLinkedRecord=null,loadProjects=null}){
+export function mountCalendar(root,{api,locale='en',zone='Asia/Bangkok',now=()=>new Date(),loadTaskMilestones=null,onOpenTask=null,loadLinkedRecords=null,onOpenLinkedRecord=null,loadProjects=null,manageRelatedRecords=false}){
  const t=messages[locale]??messages.en;root.classList.add('dice-calendar-module');root.replaceChildren();let anchor=dayIn(now(),zone),mode='week',calendars=[],events=[],generation=0,disposed=false;
  const header=node('header',undefined,'dc-header'),section=node('h2',t.calendar),create=node('button',t.create,'dc-primary');create.type='button';header.append(section,create);
  const layout=node('div',undefined,'dc-layout'),sidebar=node('aside',undefined,'dc-sidebar'),main=node('section',undefined,'dc-main'),bar=node('div',undefined,'dc-toolbar'),label=node('strong'),status=node('div',undefined,'dc-status'),grid=node('div',undefined,'dc-grid');status.setAttribute('role','status');
@@ -102,8 +102,32 @@ export function mountCalendar(root,{api,locale='en',zone='Asia/Bangkok',now=()=>
  }
  async function linkedRecords(e){
   if(typeof loadLinkedRecords!=='function')return;
+  const copy=locale==='ko'?{manage:'관련 원본 연결',kind:'원본 유형',message:'메신저',meeting:'회의',source:'원본 선택',changed:'원본 변경됨',deliverables:'성과품 모듈 연동 대기'}:locale==='vi'?{manage:'Liên kết hồ sơ nguồn',kind:'Loại nguồn',message:'Tin nhắn',meeting:'Cuộc họp',source:'Chọn nguồn',changed:'Nguồn đã thay đổi',deliverables:'Đang chờ mô-đun hồ sơ'}:{manage:'Link related record',kind:'Source type',message:'Messenger',meeting:'Meetings',source:'Select source',changed:'Source changed',deliverables:'Deliverables integration unavailable'};
   const {d,form,err}=dialog(settings.links),out=node('section',t.loading);form.append(out,err,btn(t.close,()=>d.close()));
-  try{const r=await loadLinkedRecords({eventId:e.id,eventRevision:e.revision});if(!d.open)return;out.replaceChildren();for(const item of r.items??[]){const b=btn(item.module+' · '+item.title,()=>onOpenLinkedRecord?.(item.native_ref));b.disabled=typeof onOpenLinkedRecord!=='function';out.append(b)}if(!out.children.length)out.append(node('p',r.available===false?t.error:t.empty))}catch{if(d.open)out.textContent=t.error}
+  async function load(){const r=await loadLinkedRecords({eventId:e.id,eventRevision:e.revision});if(!d.open)return;
+   out.replaceChildren();for(const item of r.items??[]){const b=btn(item.module+' · '+item.title+(item.source_changed?' · '+copy.changed:''),()=>{d.close();onOpenLinkedRecord?.(item.native_ref)});b.disabled=typeof onOpenLinkedRecord!=='function';out.append(b)}
+   if(!out.children.length)out.append(node('p',r.available===false?t.error:t.empty));
+   if(r.deliverables_available===false)out.append(node('p',copy.deliverables))
+  }
+  try{
+   await load();if(!d.open||!manageRelatedRecords||!e.canManageRecurrence||typeof loadProjects!=='function')return;
+   const [catalog,related]=await Promise.all([loadProjects(),api('GET','/calendar/events/'+e.id+'/projects')]);if(!d.open)return;
+   const eligible=catalog.projects.filter(p=>!p.archived_at&&related.links.some(x=>x.active&&x.project_id===p.id));if(!eligible.length)return;
+   form.append(node('h4',copy.manage));
+   const project=selectField(form,pc.project,eligible.map(p=>[p.id,projectLabel(p)])),kind=selectField(form,copy.kind,[['messenger',copy.message],['meetings',copy.meeting]]),candidate=selectField(form,copy.source,[]),reason=field(form,pc.reason,'text');
+   reason.maxLength=500;
+   const action=selectField(form,copy.manage,[['link',pc.link],['unlink',pc.unlink]]);
+   let items=[],seq=0,busy=false;
+   const save=btn(t.save,async()=>{const r=items.find(x=>x.source_id===candidate.value);if(!r||!reason.value.trim()||busy)return;busy=true;save.disabled=true;try{
+    await api('POST','/calendar/events/'+e.id+'/related',{project_id:project.value,kind:kind.value,source_id:r.source_id,source_revision:r.current_revision,event_revision:e.revision,expected_revision:r.link?.revision??0,active:action.value==='link',reason:reason.value.trim()});
+    await load();await candidates();reason.value=''
+   }catch{err.textContent=t.invalid}finally{busy=false;save.disabled=!candidate.value}});form.append(save);
+   async function candidates(){const g=++seq;candidate.replaceChildren();items=[];save.disabled=true;try{
+    const r=await api('GET','/calendar/events/'+e.id+'/related/candidates?'+new URLSearchParams({projectId:project.value,kind:kind.value}));if(!d.open||g!==seq)return;items=r.items;
+    for(const x of items){const o=node('option',x.title+' · v'+x.current_revision+(x.link?.active?' · '+pc.link:''));o.value=x.source_id;candidate.append(o)}save.disabled=!candidate.value;
+   }catch{if(d.open&&g===seq)err.textContent=t.error}}
+   project.onchange=kind.onchange=()=>void candidates();await candidates()
+  }catch{if(d.open)out.textContent=t.error}
  }
  function drawSidebar(){sidebar.replaceChildren(node('h3',t.choose));if(typeof loadProjects==='function'){const p=selectField(sidebar,pc.project,[['all',pc.all],['unassigned',pc.none],...projects.map(p=>[p.id,projectLabel(p)])]);p.value=projectScope;p.onchange=()=>{projectScope=p.value;grid.replaceChildren();void refresh()}}for(const cal of calendars){const l=node('label',undefined,'dc-check'),cb=node('input');cb.type='checkbox';cb.checked=!excluded.has(cal.id);cb.onchange=()=>{if(cb.checked)excluded.delete(cal.id);else excluded.add(cal.id);void refresh()};l.append(cb,node('span',cal.name));sidebar.append(l);if(cal.permission==='manage')sidebar.append(btn(settings.grants+' · '+cal.name,()=>void calendarGrants(cal)))}sidebar.append(btn('+ '+t.newCalendar,()=>openCalendarForm()))}
  function openAvailability(){
