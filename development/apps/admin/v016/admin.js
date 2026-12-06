@@ -1,5 +1,7 @@
 // Admin UI localization; same preference key as the messenger. User data stays literal.
 const adminTranslations=Object.freeze({
+ ...{"Choose how to create the project":["\ud504\ub85c\uc81d\ud2b8 \uc0dd\uc131 \ubc29\ubc95 \uc120\ud0dd","Ch\u1ecdn c\u00e1ch t\u1ea1o d\u1ef1 \u00e1n"],"Step 1 of 2":["1/2 \ub2e8\uacc4","B\u01b0\u1edbc 1/2"],"Step 2 of 2":["2/2 \ub2e8\uacc4","B\u01b0\u1edbc 2/2"],"Use a template":["\ud15c\ud50c\ub9bf \uc0ac\uc6a9","D\u00f9ng m\u1eabu"],"Select a template after registration.":["\ub4f1\ub85d \ud6c4 \uc218\ud589 \ub2e8\uacc4 \ud15c\ud50c\ub9bf\uc744 \uc120\ud0dd\ud569\ub2c8\ub2e4.","Ch\u1ecdn m\u1eabu giai \u0111o\u1ea1n sau khi \u0111\u0103ng k\u00fd."],"Manually create project":["\uc9c1\uc811 \ud504\ub85c\uc81d\ud2b8 \uc0dd\uc131","T\u1ea1o d\u1ef1 \u00e1n th\u1ee7 c\u00f4ng"],"Create the project and configure phases manually.":["\ud504\ub85c\uc81d\ud2b8\ub97c \ub4f1\ub85d\ud558\uace0 \uc218\ud589 \ub2e8\uacc4\ub97c \uc9c1\uc811 \uc124\uc815\ud569\ub2c8\ub2e4.","\u0110\u0103ng k\u00fd v\u00e0 thi\u1ebft l\u1eadp giai \u0111o\u1ea1n th\u1ee7 c\u00f4ng."],"Contract-based generation is not available yet.":["\uacc4\uc57d\uc11c \uae30\ubc18 \uc790\ub3d9 \uc0dd\uc131\uc740 \uc544\uc9c1 \uc0ac\uc6a9\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4.","Ch\u01b0a h\u1ed7 tr\u1ee3 t\u1ea1o t\u1ef1 \u0111\u1ed9ng t\u1eeb h\u1ee3p \u0111\u1ed3ng."],"Only supported registration fields are shown. Client, category, start date and fee intake require further development.":["\ud604\uc7ac \ub4f1\ub85d \uac00\ub2a5\ud55c \ud56d\ubaa9\ub9cc \ud45c\uc2dc\ud569\ub2c8\ub2e4. \uace0\uac1d\u00b7\ubd84\ub958\u00b7\ucc29\uc218\uc77c\u00b7\uc6a9\uc5ed\ube44 \uc785\ub825\uc740 \ucd94\uac00 \uac1c\ubc1c\uc774 \ud544\uc694\ud569\ub2c8\ub2e4.","Ch\u1ec9 hi\u1ec3n th\u1ecb tr\u01b0\u1eddng \u0111\u00e3 h\u1ed7 tr\u1ee3. Kh\u00e1ch h\u00e0ng, ph\u00e2n lo\u1ea1i, ng\u00e0y b\u1eaft \u0111\u1ea7u v\u00e0 ph\u00ed c\u1ea7n ph\u00e1t tri\u1ec3n th\u00eam."],"Open created project":["\uc0dd\uc131\ub41c \ud504\ub85c\uc81d\ud2b8 \uc5f4\uae30","M\u1edf d\u1ef1 \u00e1n \u0111\u00e3 t\u1ea1o"],"Project created.":["\ud504\ub85c\uc81d\ud2b8\ub97c \uc0dd\uc131\ud588\uc2b5\ub2c8\ub2e4.","\u0110\u00e3 t\u1ea1o d\u1ef1 \u00e1n."],"Create":["\uc0dd\uc131","T\u1ea1o"],"Next":["\ub2e4\uc74c","Ti\u1ebfp theo"],"Back":["\uc774\uc804","Quay l\u1ea1i"]},
+
  "Project registration requests":["\ud504\ub85c\uc81d\ud2b8 \ub4f1\ub85d \uc694\uccad \ub0b4\uc5ed", "Y\u00eau c\u1ea7u \u0111\u0103ng k\u00fd d\u1ef1 \u00e1n"],
  "Requested by":["\uc694\uccad\uc790", "Ng\u01b0\u1eddi y\u00eau c\u1ea7u"],
  "Request reason":["\uc694\uccad \uc0ac\uc720", "L\u00fd do y\u00eau c\u1ea7u"],
@@ -1958,11 +1960,31 @@ function renderRegistrationRequests(content){
  }
  void load();
 }
+function createProjectWizard(people){
+ const d=$('edit'),form=$('edit-form'),body=$('edit-fields'),submit=form.querySelector('button[type=submit]'),cancel=$('edit-cancel');
+ let step=1,method='manual',busy=false,draft={code:'',name:'',members:[]};
+ const labelSubmit=key=>{submit.dataset.i18n=key;submit.textContent=tr(key)};
+ const choice=(value,title,description)=>{const l=make('label',null,'mono-intake-option'),i=make('input');i.type='radio';i.name='creation_method';i.value=value;i.checked=method===value;i.onchange=()=>{if(i.checked)method=value};const text=make('span');text.append(make('strong',tr(title)),make('small',tr(description)));l.append(i,text);return l};
+ function capture(){const fd=new FormData(form);draft={code:String(fd.get('code')??''),name:String(fd.get('name')??''),members:fd.getAll('members')}}
+ function draw(){
+  body.replaceChildren();$('edit-title').textContent=tr('Create project');showError('edit-error','');body.append(make('p',tr(step===1?'Step 1 of 2':'Step 2 of 2'),'mono-intake-step'));
+  if(step===1){body.append(make('p',tr('Choose how to create the project')),choice('template','Use a template','Select a template after registration.'),choice('manual','Manually create project','Create the project and configure phases manually.'),make('p',tr('Contract-based generation is not available yet.'),'note'));labelSubmit('Next');return}
+  for(const [name,title,max] of [['name','Project name',150],['code','Project code',80]]){const l=make('label',tr(title)),i=make('input');i.name=name;i.maxLength=max;i.required=true;i.value=draft[name];i.setAttribute('aria-label',tr(title));l.append(i);body.append(l)}
+  const l=make('label',tr('Project members')),members=make('select');members.name='members';members.multiple=true;members.size=Math.min(7,Math.max(3,people.length));members.setAttribute('aria-label',tr('Project members'));for(const x of people.filter(x=>x.enabled)){const o=new Option(x.name,x.id);o.selected=draft.members.includes(x.id);members.append(o)}l.append(members);body.append(l,make('p',tr('Only supported registration fields are shown. Client, category, start date and fee intake require further development.'),'note'),btn('Back',()=>{capture();step=1;draw()}));labelSubmit('Create')
+ }
+ function cancelGuard(e){if(busy)e.preventDefault()}
+ d.addEventListener('cancel',cancelGuard);d.addEventListener('close',()=>{d.removeEventListener('cancel',cancelGuard);submit.disabled=cancel.disabled=false;labelSubmit('Save')},{once:true});
+ form.onsubmit=async e=>{e.preventDefault();if(busy)return;if(step===1){step=2;draw();return}capture();busy=true;submit.disabled=cancel.disabled=true;
+  try{const r=await api(projectAdminPath(),draft);if(!/^[a-f0-9-]{36}$/i.test(r.project_id??''))throw Error('Request failed');const next=r.project_id,kind=method;d.close();notice=tr('Project created.');await openPage('taskprojects');if(page==='taskprojects'){const link=make('a',tr('Open created project'));link.href='/?dice_project='+encodeURIComponent(next)+'&project_start='+encodeURIComponent(kind);$('feedback').append(document.createTextNode(' '),link);$('feedback').hidden=false}}
+  catch(e){showError('edit-error',e)}finally{busy=false;submit.disabled=cancel.disabled=false}
+ };
+ draw();d.showModal()
+}
 function renderTaskProjectsAdmin(content,data){
  const people=data.accounts,global=data.scope!=='project';
  content.append(make('p',tr('Private task content is not available to administrators.'),'note'));
  if(!global)content.append(make('p',tr('Project managers may manage categories only.'),'note'));
- if(global)content.append(btn('Create project',()=>fields([{name:'code',label:'Project code',max:80},{name:'name',label:'Project name',max:150},{name:'members',label:'Project members',options:people.filter(x=>x.enabled).map(x=>[x.id,x.name+' / '+x.id]),multiple:true,value:[]}],v=>api(projectAdminPath(),v),'Create project'),'primary'));
+ if(global)content.append(btn('Create project',()=>registrationEnabled?createProjectWizard(people):fields([{name:'code',label:'Project code',max:80},{name:'name',label:'Project name',max:150},{name:'members',label:'Project members',options:people.filter(x=>x.enabled).map(x=>[x.id,x.name+' / '+x.id]),multiple:true,value:[]}],v=>api(projectAdminPath(),v),'Create project'),'primary'));
  content.append(table(['Project code','Project name','Project lifecycle','Project members','Actions'],data.projects.map(p=>{
   const list=make('div');for(const m of p.members){
    const row=make('div',null,'row-actions');row.append(make('span',m.name+' / '+m.user_id+' / '+tr(m.role==='manager'?'Project manager':'Project member')));

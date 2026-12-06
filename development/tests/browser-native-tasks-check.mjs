@@ -81,7 +81,7 @@ export async function checkNativeTaskBrowser({base,actor,credential,adminActor,a
   await p.getByRole('heading',{name:'Source file versions',exact:true}).waitFor();
   await p.getByRole('button',{name:'fixture-drawing.txt',exact:true}).waitFor();
   const {checkWorker1TaskPreferences}=await import('./worker1-common-ui-browser.mjs');await checkWorker1TaskPreferences(p);
-  if(phase2Fixture){const {checkPhase2Workspace}=await import('./phase2-existing-host-fixture.mjs');await checkPhase2Workspace(p,phase2Fixture);const {checkRegistrationBrowser}=await import('./lead-project-registration-check.mjs');const registrationAdmin=await newPage();try{await checkRegistrationBrowser({memberPage:p,adminPage:registrationAdmin,base,adminActor,adminCredential});const {checkProjectSetupBrowser}=await import('./lead-project-setup-check.mjs');await checkProjectSetupBrowser({memberPage:p,adminPage:registrationAdmin,base,adminActor,adminCredential});const {checkReaWorkflowsBrowser}=await import('./lead-project-rea-browser.mjs');await checkReaWorkflowsBrowser({memberPage:p,adminPage:registrationAdmin})}finally{await registrationAdmin.close()}}
+  if(phase2Fixture){const {checkPhase2Workspace}=await import('./phase2-existing-host-fixture.mjs');await checkPhase2Workspace(p,phase2Fixture);const {checkRegistrationBrowser}=await import('./lead-project-registration-check.mjs');const registrationAdmin=await newPage();try{await checkRegistrationBrowser({memberPage:p,adminPage:registrationAdmin,base,adminActor,adminCredential});const {checkProjectSetupBrowser}=await import('./lead-project-setup-check.mjs');await checkProjectSetupBrowser({memberPage:p,adminPage:registrationAdmin,base,adminActor,adminCredential});const {checkReaWorkflowsBrowser}=await import('./lead-project-rea-browser.mjs');await checkReaWorkflowsBrowser({memberPage:p,adminPage:registrationAdmin,base,adminActor,adminCredential})}finally{await registrationAdmin.close()}}
   else{const {checkStandaloneSettings}=await import('./worker1-common-ui-browser.mjs');await checkStandaloneSettings(p)}
   // Revoke the actual fixture token without using the browser sign-out handler.
   // A revoked session must never be restored even if tab storage still has it.
@@ -118,6 +118,7 @@ export async function checkNativeTaskBrowser({base,actor,credential,adminActor,a
   await ad.locator('#product-mode').click();await ad.locator('[data-product-page=taskprojects]').click();
   await ad.locator('tr').filter({has:ad.getByRole('cell',{name:'HTTP-1',exact:true})}).getByRole('cell',{name:'HTTP project',exact:true}).waitFor();
   await ad.getByRole('button',{name:'Create project',exact:true}).click();
+  if(phase2Fixture){await ad.getByRole('button',{name:'Next',exact:true}).click()}
   await ad.locator('#edit-fields [name=code]').fill('UI-PROJ');
   await ad.locator('#edit-fields [name=name]').fill('Native admin project');
   await ad.locator('#edit-fields [name=members]').selectOption([actor]);

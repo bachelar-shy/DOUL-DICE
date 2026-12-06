@@ -98,3 +98,10 @@ dialog.detail-drawer[open]{display:block}#employee-detail.detail-drawer{width:mi
  .feature-search-wrap{max-width:352px}
 }
 #feature-results{max-height:min(65dvh,480px);overflow:auto}
+/* MG-B01 two-step registration using the existing canonical admin API. */
+#edit-fields .mono-intake-step{color:#667085;font-size:13px;margin:4px 0}
+#edit-fields .mono-intake-option{display:flex;flex-direction:row;align-items:center;gap:12px;padding:13px;border:1px solid var(--line);border-radius:6px;margin:8px 0}
+#edit-fields .mono-intake-option input{width:16px;height:16px;min-height:0;flex:none;margin:0;accent-color:var(--accent)}
+#edit-fields .mono-intake-option span{display:grid;gap:4px}
+#edit-fields .mono-intake-option small{font-size:12px;color:#667085}
+#edit-fields .mono-intake-option:has(input:checked){border-color:var(--accent);background:#f0f5ff}

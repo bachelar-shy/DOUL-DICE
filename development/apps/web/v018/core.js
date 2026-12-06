@@ -583,7 +583,11 @@ async function activateSession(accessToken,authenticatedUser=null){
   catch{outboxReady=false}
   $('login').classList.add('hidden');$('app').classList.remove('hidden');finishWebStartup();applyPanels();
   if(target)choose(target);else{$('roomname').textContent=t('Create a chat to start');setStatus('Connected');$('app').classList.add('rooms-open');$('send').disabled=true;}
-  startUpdates();startActivity();if(!dedicatedChatId)followInitialLink()
+  startUpdates();startActivity();if(!dedicatedChatId){
+   const requested=initialSessionQuery.get('dice_project'),start=initialSessionQuery.get('project_start');
+   if(window.dicePhase2Capabilities?.projects===true&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requested??'')){window.diceInitialProject={id:requested.toLowerCase(),start:start==='template'?'template':'manual'};initialSessionQuery.delete('dice_project');initialSessionQuery.delete('project_start');showNavigation('projects')}
+   else followInitialLink()
+  }
 }
 async function login(id,password){
   if(loginBusy)return;loginBusy=true;

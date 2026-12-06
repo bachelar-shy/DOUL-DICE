@@ -148,3 +148,48 @@
 .rea-hours-legend [data-state=submitted]:before{background:color-mix(in srgb,#a8751e 40%,var(--surface))}
 .rea-hours-legend [data-state=approved]:before{background:color-mix(in srgb,#26945a 40%,var(--surface))}
 .rea-hours-legend [data-state=returned]:before{background:color-mix(in srgb,#bf4242 40%,var(--surface))}
+/* Monograph MG-A01/MG-C01: project navigation and aligned schedule surfaces. */
+.execution-guided .execution-sidebar nav{position:static;display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:5px 0;border-bottom:1px solid var(--line)}
+.execution-guided .execution-sidebar nav button{text-align:left}
+.execution-guided .execution-sidebar nav .execution-more-menu>summary{padding:8px 10px}
+.execution-guided .execution-sidebar .execution-more-items{position:static;box-shadow:none;min-width:0;max-width:100%;border:0;padding:0 0 0 8px}
+.execution-guided .execution-sidebar [hidden]{display:none!important}
+.execution-guided .execution-main>header{gap:8px}
+.dice-execution .mono-new-project{background:var(--accent,#3268db);color:#fff;border:0;padding:8px 13px;white-space:nowrap;font-weight:500}
+.mono-project-subnav{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line);overflow:auto;margin:0 0 10px}
+.dice-execution .mono-project-subnav button{border:0;border-bottom:2px solid transparent;border-radius:0;white-space:nowrap;padding:10px 8px;font-size:13px}
+.dice-execution .mono-project-subnav button[aria-pressed=true]{color:var(--accent-ink,var(--accent));border-bottom-color:var(--accent)}
+.mono-project-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:5px 0}
+.mono-project-controls input{min-width:160px;max-width:260px;flex:1}
+.mono-project-output{min-width:0}
+.mono-gantt-wrap{max-width:100%;overflow:auto;border:1px solid var(--line);border-radius:5px}
+.mono-gantt{min-width:950px;--mono-label:230px}
+.mono-gantt-head,.mono-gantt-row{display:grid;grid-template-columns:var(--mono-label) minmax(0,1fr);border-bottom:1px solid var(--line)}
+.mono-gantt-head{height:40px;background:var(--soft)}
+.mono-gantt-head>strong{padding:12px;position:sticky;left:0;z-index:3;background:var(--soft);font-size:12px}
+.mono-gantt-axis,.mono-gantt-track{position:relative;border-left:1px solid var(--line);overflow:hidden}
+.mono-gantt-axis span{position:absolute;text-align:center;font-size:10px;color:var(--muted);height:100%;border-right:1px solid var(--line);padding-top:12px;white-space:nowrap;overflow:hidden}
+.mono-gantt-axis .mono-current{background:var(--accent,#3268db);color:#fff}
+.dice-execution .mono-gantt-row .mono-project-label{border:0;border-radius:0;text-align:left;position:sticky;left:0;z-index:2;background:var(--surface);padding:8px 10px;min-height:50px;gap:4px}
+.mono-code-name{display:flex;gap:6px;align-items:center;min-width:0;width:100%}
+.mono-project-code{background:var(--soft);color:var(--accent-ink,var(--accent));padding:2px 5px;border-radius:3px;font-size:10px;flex:none;max-width:90px;overflow:hidden;text-overflow:ellipsis}
+.mono-code-name strong{font-weight:600;min-width:0;overflow-wrap:anywhere;font-size:12px}
+.mono-project-label small{font-size:10px;color:var(--muted)}
+.mono-gantt-track{min-height:49px;background:var(--surface)}
+.mono-gantt-line,.mono-today-line{position:absolute;inset:0 auto 0 0;width:1px;background:var(--line);pointer-events:none}
+.mono-today-line{background:var(--accent);z-index:2;opacity:.8}
+.dice-execution .mono-phase-bar{position:absolute;height:19px;min-height:19px;max-width:100%;padding:1px 6px;border-radius:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:15px;color:var(--ink);background:color-mix(in srgb,var(--accent,#3268db) 28%,var(--surface));border:1px solid color-mix(in srgb,var(--accent,#3268db) 55%,var(--line))}
+.dice-execution .mono-phase-bar[data-phase-state=complete]{background:color-mix(in srgb,#29946b 23%,var(--surface));border-color:#29946b}
+.dice-execution .mono-phase-bar[data-phase-state=on_hold]{background:var(--soft);border-style:dashed}
+.dice-execution .mono-milestone{position:absolute;bottom:1px;height:18px;min-height:18px;width:18px;padding:0;font-size:16px;transform:translateX(-50%);border:0;background:transparent;color:var(--accent-ink,var(--accent));z-index:3}
+.mono-empty-track{display:block;padding:15px 12px;font-size:11px;color:var(--muted)}
+.mono-timesheet-bar select{max-width:340px;min-width:180px}
+.mono-timesheet .rea-grid{width:100%;min-width:780px}
+.mono-timesheet .rea-grid tbody th{min-width:210px}
+.mono-time-phase{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.mono-time-phase strong{font-size:12px;padding-left:3px}.mono-time-phase small{font-size:10px;color:var(--muted)}
+.mono-timesheet .rea-grid td{min-width:62px}
+.mono-staffing .rea-grid tbody th{min-width:190px;max-width:230px}
+.mono-phase-allocation{border-radius:5px;background:color-mix(in srgb,var(--accent,#3268db) 16%,var(--surface));padding:9px;text-align:center}
+.mono-staff-person{padding-left:20px;font-size:12px}
+@media(max-width:650px){.execution-guided .execution-sidebar nav{flex-direction:row;flex-wrap:wrap}.mono-project-controls{flex-direction:column;align-items:stretch}.mono-project-controls input{max-width:none}}
