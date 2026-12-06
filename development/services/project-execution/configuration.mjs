@@ -37,8 +37,8 @@ export async function validateTemplateReview(c,p,version,checklist,discipline){
  if(results.size!==t.items.length||t.items.some(x=>!results.has(x.code)||x.required&&results.get(x.code)==='not_applicable'))throw bad();
  return t.id
 }
-export function createExecutionConfiguration(pool){
- const tx=fn=>withPgTransaction(pool,fn,{isolation:'SERIALIZABLE',maxAttempts:5}),write=fn=>writeConflict(tx,fn);
+export function createExecutionConfiguration(pool,{transaction=null}={}){
+ const tx=transaction??(fn=>withPgTransaction(pool,fn,{isolation:'SERIALIZABLE',maxAttempts:5})),write=fn=>writeConflict(tx,fn);
  return Object.freeze({
   profile:(actor,project)=>tx(async c=>{
    const p=await accessV6(c,actor,project);return {project_id:p.id,code:p.code,name:p.name,registry_revision:Number(p.revision),role:p.role,archived_at:p.archived_at?time(p.archived_at):null,profile:profileDto(await currentProfile(c,p.id))}

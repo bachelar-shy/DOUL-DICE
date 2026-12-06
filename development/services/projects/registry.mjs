@@ -46,6 +46,18 @@ export async function listMemberProjects(c,actor){
  const {rows}=await c.query('SELECT p.id,p.code,p.name,p.archived_at,p.revision,m.role FROM dice_tasks.projects p JOIN dice_tasks.project_members m ON m.project_id=p.id WHERE m.user_id=$1 ORDER BY p.name,p.id',[actor]);
  return rows.map(projectDto)
 }
+// The same atomic creator is used by both direct creation and approved requests.
+async function createCanonicalProject(c,actor,code,name,members){
+ admin(await account(c,actor));
+ const ids=[...new Set([actor,...members])].sort();for(const id of ids)await account(c,id);
+ const {rows:[p]}=await c.query('INSERT INTO dice_tasks.projects(code,name,created_by) VALUES($1,$2,$3) ON CONFLICT(code) DO NOTHING RETURNING *',[code,name,actor]);if(!p)throw conflict();
+ for(const id of ids)await c.query('INSERT INTO dice_tasks.project_members(project_id,user_id,role,added_by) VALUES($1,$2,$3,$4)',[p.id,id,id===actor?'manager':'member',actor]);
+ const {rows:[cat]}=await c.query('INSERT INTO dice_tasks.categories(project_id,name) VALUES($1,$2) RETURNING id',[p.id,name]);
+ await c.query('INSERT INTO dice_tasks.admin_events(actor_id,kind,target_id,details) VALUES($1,$2,$3,$4)',[actor,'project_created',p.id,JSON.stringify({members:ids})]);await bump(c,ids);
+ return {project_id:p.id,category_id:cat.id,revision:num(p.revision)}
+}
+const registrationDto=r=>({id:r.id,code:r.code,name:r.name,reason:r.reason,status:r.status,created_at:iso(r.created_at),reviewed_at:iso(r.reviewed_at),review_note:r.review_note,project_id:r.project_id,...(r.requester_name!==undefined?{requester_name:r.requester_name,requester_id:r.requester_id}:{})});
+const requestOffset=value=>{const n=Number(value??0);if(!Number.isSafeInteger(n)||n<0||n>100000)throw bad();return n};
 export function createProjectRegistry(pool){
  if(!pool||typeof pool.connect!=='function')throw Error('PostgreSQL pool required');
  const transaction=fn=>withPgTransaction(pool,fn,{isolation:'SERIALIZABLE'});
@@ -63,16 +75,37 @@ export function createProjectRegistry(pool){
    const {rows:categories}=await c.query('SELECT id,project_id,name,enabled,revision FROM dice_tasks.categories WHERE ($1::uuid[] IS NULL OR project_id=ANY($1)) ORDER BY project_id NULLS FIRST,name,id',[scope]);
    return {scope:scope===null?'organization':'project',projects:projects.map(p=>({...p,revision:num(p.revision),members:members.filter(m=>m.project_id===p.id)})),accounts:accounts.map(a=>({...a,enabled:Number(a.enabled)===1})),categories:categories.map(r=>({...r,revision:num(r.revision)}))}
   })},
-  async createProject(actor,data){object(data);const code=str(data.code,80),name=str(data.name,200);
+  async createProject(actor,data){object(data);const code=str(data.code,80),name=str(data.name,150);
    if(!Array.isArray(data.members)||data.members.length>200)throw bad();
    const members=[...new Set(data.members.map(x=>str(x,100)))];
-   return transaction(async c=>{admin(await account(c,actor));
-    const ids=[...new Set([actor,...members])].sort();for(const id of ids)await account(c,id);
-    const {rows:[p]}=await c.query('INSERT INTO dice_tasks.projects(code,name,created_by) VALUES($1,$2,$3) RETURNING *',[code,name,actor]);
-    for(const id of ids)await c.query('INSERT INTO dice_tasks.project_members(project_id,user_id,role,added_by) VALUES($1,$2,$3,$4)',[p.id,id,id===actor?'manager':'member',actor]);
-    const {rows:[cat]}=await c.query('INSERT INTO dice_tasks.categories(project_id,name) VALUES($1,$2) RETURNING id',[p.id,name]);
-    await c.query('INSERT INTO dice_tasks.admin_events(actor_id,kind,target_id,details) VALUES($1,$2,$3,$4)',[actor,'project_created',p.id,JSON.stringify({members:ids})]);await bump(c,ids);
-    return {project_id:p.id,category_id:cat.id,revision:num(p.revision)}
+   return transaction(c=>createCanonicalProject(c,actor,code,name,members))
+  },
+  async registration(actor,offset){return transaction(async c=>{
+   const me=await account(c,actor),skip=requestOffset(offset);
+   const {rows}=await c.query('SELECT * FROM dice_projects.registration_requests WHERE requester_id=$1 ORDER BY created_at DESC,id DESC LIMIT 51 OFFSET $2',[actor,skip]);
+   return {can_create:me.role==='super_admin',requests:rows.slice(0,50).map(registrationDto),next_offset:rows.length>50?skip+50:null}
+  })},
+  async requestRegistration(actor,data){object(data);const id=uuid(data.id),code=str(data.code,80),name=str(data.name,150),reason=str(data.reason,500);
+   return transaction(async c=>{
+    const me=await account(c,actor);if(me.role==='super_admin')throw conflict();
+    const {rows:[existing]}=await c.query('SELECT * FROM dice_projects.registration_requests WHERE id=$1',[id]);
+    if(existing){if(existing.requester_id!==actor||existing.code!==code||existing.name!==name||existing.reason!==reason)throw conflict();return registrationDto(existing)}
+    const {rows:[r]}=await c.query('INSERT INTO dice_projects.registration_requests(id,requester_id,code,name,reason) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING *',[id,actor,code,name,reason]);if(!r)throw conflict();
+    await c.query('INSERT INTO dice_tasks.admin_events(actor_id,kind,target_id,details) VALUES($1,$2,$3,$4)',[actor,'project_registration_requested',id,JSON.stringify({code})]);return registrationDto(r)
+   })
+  },
+  async adminRegistrationRequests(actor,offset){return transaction(async c=>{
+   admin(await account(c,actor));const skip=requestOffset(offset);
+   const {rows}=await c.query("SELECT r.*,u.name AS requester_name FROM dice_projects.registration_requests r JOIN public.users u ON u.id=r.requester_id ORDER BY (r.status='pending') DESC,r.created_at DESC,r.id DESC LIMIT 51 OFFSET $1",[skip]);
+   return {requests:rows.slice(0,50).map(registrationDto),next_offset:rows.length>50?skip+50:null}
+  })},
+  async reviewRegistration(actor,data){object(data);const id=uuid(data.id),decision=choice(data.decision,['approved','rejected']),note=str(data.note,500);
+   return transaction(async c=>{
+    admin(await account(c,actor));
+    const {rows:[old]}=await c.query('SELECT * FROM dice_projects.registration_requests WHERE id=$1 FOR UPDATE',[id]);if(!old)throw missing();if(old.status!=='pending'||old.requester_id===actor)throw conflict();
+    let created=null;if(decision==='approved')created=await createCanonicalProject(c,actor,old.code,old.name,[old.requester_id]);
+    const {rows:[r]}=await c.query('UPDATE dice_projects.registration_requests SET status=$2,reviewed_by=$3,reviewed_at=clock_timestamp(),review_note=$4,project_id=$5 WHERE id=$1 RETURNING *',[id,decision,actor,note,created?.project_id??null]);
+    await c.query('INSERT INTO dice_tasks.admin_events(actor_id,kind,target_id,details) VALUES($1,$2,$3,$4)',[actor,'project_registration_'+decision,id,JSON.stringify({project_id:r.project_id,note})]);await bump(c,[old.requester_id]);return registrationDto(r)
    })
   },
   async updateProject(actor,data){object(data);const id=uuid(data.id),expected=rev(data.expected_revision),name=str(data.name,200);

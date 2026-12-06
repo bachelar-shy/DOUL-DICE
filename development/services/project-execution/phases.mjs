@@ -80,9 +80,9 @@ async function mutate(c,actor,projectId,phaseId,input,opId){
  await bumpProjectUsers(c,members.map(x=>x.user_id));
  return after
 }
-export function createExecutionPhases(pool){
+export function createExecutionPhases(pool,{transaction=null}={}){
  if(!pool||typeof pool.connect!=='function')throw TypeError('PostgreSQL pool required');
- const tx=fn=>withPgTransaction(pool,fn,{isolation:'SERIALIZABLE',maxAttempts:5});
+ const tx=transaction??(fn=>withPgTransaction(pool,fn,{isolation:'SERIALIZABLE',maxAttempts:5}));
  // A concurrent operation ID collision across different project locks is a
  // conflict, not a successful replay. No data from the other project returned.
  const write=async fn=>{try{return await tx(fn)}catch(e){if(e.code==='23505'&&e.constraint==='phase_events_actor_id_operation_id_key')throw conflict();throw e}};

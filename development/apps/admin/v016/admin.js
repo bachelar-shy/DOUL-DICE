@@ -1,5 +1,19 @@
 // Admin UI localization; same preference key as the messenger. User data stays literal.
 const adminTranslations=Object.freeze({
+ "Project registration requests":["\ud504\ub85c\uc81d\ud2b8 \ub4f1\ub85d \uc694\uccad \ub0b4\uc5ed", "Y\u00eau c\u1ea7u \u0111\u0103ng k\u00fd d\u1ef1 \u00e1n"],
+ "Requested by":["\uc694\uccad\uc790", "Ng\u01b0\u1eddi y\u00eau c\u1ea7u"],
+ "Request reason":["\uc694\uccad \uc0ac\uc720", "L\u00fd do y\u00eau c\u1ea7u"],
+ "Requested at":["\uc694\uccad\uc77c", "Ng\u00e0y y\u00eau c\u1ea7u"],
+ "Review result":["\uac80\ud1a0 \uacb0\uacfc", "K\u1ebft qu\u1ea3 xem x\u00e9t"],
+ "Review note":["\uac80\ud1a0 \uc758\uacac", "\u00dd ki\u1ebfn xem x\u00e9t"],
+ "Approve project request":["\ud504\ub85c\uc81d\ud2b8 \ub4f1\ub85d \uc2b9\uc778", "Ph\u00ea duy\u1ec7t y\u00eau c\u1ea7u d\u1ef1 \u00e1n"],
+ "Reject project request":["\ud504\ub85c\uc81d\ud2b8 \ub4f1\ub85d \ubc18\ub824", "T\u1eeb ch\u1ed1i y\u00eau c\u1ea7u d\u1ef1 \u00e1n"],
+ "No project registration requests":["\ud504\ub85c\uc81d\ud2b8 \ub4f1\ub85d \uc694\uccad\uc774 \uc5c6\uc2b5\ub2c8\ub2e4.", "Ch\u01b0a c\u00f3 y\u00eau c\u1ea7u \u0111\u0103ng k\u00fd d\u1ef1 \u00e1n."],
+ "Previous requests":["\uc774\uc804 \ub0b4\uc5ed", "Y\u00eau c\u1ea7u tr\u01b0\u1edbc"],
+ "Next requests":["\ub2e4\uc74c \ub0b4\uc5ed", "Y\u00eau c\u1ea7u ti\u1ebfp theo"],
+ "Project registration request unavailable":["\ud504\ub85c\uc81d\ud2b8 \ub4f1\ub85d \uc694\uccad\uc744 \ubd88\ub7ec\uc62c \uc218 \uc5c6\uc2b5\ub2c8\ub2e4.", "Kh\u00f4ng th\u1ec3 t\u1ea3i y\u00eau c\u1ea7u \u0111\u0103ng k\u00fd d\u1ef1 \u00e1n."],
+ "Pending review":["\uac80\ud1a0 \ub300\uae30", "Ch\u1edd xem x\u00e9t"],
+
  "Search roles":["\uc5ed\ud560 \uac80\uc0c9", "T\u00ecm vai tr\u00f2"],
  "Role details":["\uc5ed\ud560 \uc0c1\uc138", "Chi ti\u1ebft vai tr\u00f2"],
  "View role details":["\uc5ed\ud560 \uc0c1\uc138 \ubcf4\uae30", "Xem chi ti\u1ebft vai tr\u00f2"],
@@ -1276,7 +1290,7 @@ function changeLanguage(value,save=false){
 }
 function flushLanguage(){if(pendingLanguage!==null&&!busy&&!document.querySelector('dialog[open]'))changeLanguage(pendingLanguage)}
 const $=id=>document.getElementById(id);
-let token='',identity=null,auth=null,mode='fixture',page='',departments=[],busy=false,pageEpoch=0,employeeFilters={query:'',status:'all',department:'all',activity:'all',role:'all'},notice='';
+let registrationEnabled=false;let token='',identity=null,auth=null,mode='fixture',page='',departments=[],busy=false,pageEpoch=0,employeeFilters={query:'',status:'all',department:'all',activity:'all',role:'all'},notice='';
 const titles={system:'Overview',employees:'Employees & roles',departments:'Departments',sessions:'Sessions',audit:'Audit log',messenger:'Messenger policies',orggroups:'User groups',orgunits:'Units',orgfields:'Field settings',capacity:'Group capacity exceptions',invitations:'Invitations',roles:'Administrator roles',scoped:'Scoped employees',governance:'Security policies',roomrules:'Room message rules',meetings:'Meeting management',resources:'Resources and reports',taskprojects:'Projects'};
 const required={system:'system',employees:'directory',departments:'org',sessions:'sessions',audit:'audit',messenger:'messenger_policy',orggroups:'org_extension',orgunits:'org_extension',orgfields:'org_extension',capacity:'org_group_policy',invitations:'invitations',roles:'role_admin',scoped:'scoped_directory',governance:'governance',roomrules:'governance',meetings:'meeting_admin',resources:'resource_admin',taskprojects:'tasks_admin'};
 const has=cap=>auth?.capabilities.includes(cap);
@@ -1339,7 +1353,7 @@ async function activateAdminSession(accessToken,authenticatedUser=null){
  saveAdminSession(accessToken);
  $('account').textContent=identity.name+' · '+roleName(auth.role);$('signout').hidden=false;$('login').hidden=true;$('console').hidden=false;finishAdminStartup();
  $('admin-modes').hidden=false;refreshAdminNavigation();
- await openPage(Object.keys(required).find(k=>has(required[k])))
+ const requested=new URLSearchParams(location.search).get('page');await openPage(requested==='taskprojects'&&has(required.taskprojects)?'taskprojects':Object.keys(required).find(k=>has(required[k])))
 }
 async function login(user,password){
  if(busy)return;busy=true;showError('login-error','');
@@ -1930,11 +1944,25 @@ function renderResources(content,r,retention){
 }
 
 function projectAdminPath(suffix=''){return has('projects_admin')?'/api/admin/projects'+suffix:'/api/admin/tasks/'+(suffix?suffix.slice(1):'projects')}
+function renderRegistrationRequests(content){
+ const box=make('section',null,'admin-section'),body=make('div'),foot=make('div',null,'row-actions');box.append(make('h2',tr('Project registration requests')),body,foot);content.append(box);const epoch=pageEpoch;let request=0;
+ async function load(offset=0){
+  const seq=++request;body.textContent=tr('Loading settings…');foot.replaceChildren();
+  try{const data=await api('/api/admin/projects/registration-requests?offset='+offset);if(page!=='taskprojects'||epoch!==pageEpoch||seq!==request)return;
+   body.replaceChildren();if(!data.requests.length)body.append(make('p',tr('No project registration requests'),'note'));
+   else body.append(table(['Requested at','Requested by','Project code','Project name','Request reason','Review result','Review note','Actions'],data.requests.map(r=>[
+    new Date(r.created_at).toLocaleString(adminLocale()),r.requester_name,r.code,r.name,r.reason,tr(r.status==='pending'?'Pending review':r.status==='approved'?'Approved':'Rejected'),r.review_note??'—',r.status==='pending'?actions(...[['approved','Approve project request'],['rejected','Reject project request']].map(([decision,label])=>btn(label,()=>fields([{name:'note',label:'Review note',max:500}],v=>api('/api/admin/projects/registration-requests',{id:r.id,decision,note:v.note}),label)))):'—'
+   ])));
+   if(offset>0)foot.append(btn('Previous requests',()=>void load(Math.max(0,offset-50))));if(data.next_offset!==null)foot.append(btn('Next requests',()=>void load(data.next_offset)));
+  }catch{if(page==='taskprojects'&&epoch===pageEpoch&&seq===request)body.textContent=tr('Project registration request unavailable')}
+ }
+ void load();
+}
 function renderTaskProjectsAdmin(content,data){
  const people=data.accounts,global=data.scope!=='project';
  content.append(make('p',tr('Private task content is not available to administrators.'),'note'));
  if(!global)content.append(make('p',tr('Project managers may manage categories only.'),'note'));
- if(global)content.append(btn('Create project',()=>fields([{name:'code',label:'Project code',max:80},{name:'name',label:'Project name',max:200},{name:'members',label:'Project members',options:people.filter(x=>x.enabled).map(x=>[x.id,x.name+' / '+x.id]),multiple:true,value:[]}],v=>api(projectAdminPath(),v),'Create project'),'primary'));
+ if(global)content.append(btn('Create project',()=>fields([{name:'code',label:'Project code',max:80},{name:'name',label:'Project name',max:150},{name:'members',label:'Project members',options:people.filter(x=>x.enabled).map(x=>[x.id,x.name+' / '+x.id]),multiple:true,value:[]}],v=>api(projectAdminPath(),v),'Create project'),'primary'));
  content.append(table(['Project code','Project name','Project lifecycle','Project members','Actions'],data.projects.map(p=>{
   const list=make('div');for(const m of p.members){
    const row=make('div',null,'row-actions');row.append(make('span',m.name+' / '+m.user_id+' / '+tr(m.role==='manager'?'Project manager':'Project member')));
@@ -1944,6 +1972,7 @@ function renderTaskProjectsAdmin(content,data){
   const eligible=people.filter(x=>x.enabled&&!p.members.some(m=>m.user_id===x.id));
   return [p.code,p.name,tr(p.archived_at?'Archived project':'Active project'),list,actions(global?btn('Edit task project',()=>fields([{name:'name',label:'Project name',value:p.name,max:200},{name:'state',label:'Project lifecycle',value:p.archived_at?'archived':'active',options:[['active',tr('Active project')],['archived',tr('Archived project')]]},{name:'reason',label:'Project state change reason',max:500,required:false}],v=>api(projectAdminPath(),{id:p.id,name:v.name,archived:v.state==='archived',expected_revision:p.revision,reason:v.reason}),'Edit task project')):null,global&&!p.archived_at&&eligible.length?btn('Add project member',()=>fields([{name:'user_id',label:'Employee',options:eligible.map(x=>[x.id,x.name+' / '+x.id]),value:eligible[0].id}],v=>api(projectAdminPath('/membership'),{project_id:p.id,user_id:v.user_id,enabled:true,expected_revision:p.revision}),'Add project member')):null)]
  })));
+ if(global&&registrationEnabled&&has('projects_admin'))renderRegistrationRequests(content);
  if(Array.isArray(data.categories)){
   const projects=data.projects.filter(p=>!p.archived_at),opts=[...(global?[['',tr('General category')]]:[]),...projects.map(p=>[p.id,p.code+' / '+p.name])];
   content.append(make('h2',tr('Task categories')));
@@ -2005,4 +2034,4 @@ window.addEventListener('storage',e=>{if(e.key===languageKey||e.key===null)chang
 window.addEventListener('languagechange',()=>{if(adminLanguage==='system')changeLanguage('system')});
 for(const d of document.querySelectorAll('dialog'))d.addEventListener('close',flushLanguage);
 applyAdminLabels();
-api('/api/info').then(info=>{mode=info.mode;$('fixture').hidden=mode!=='fixture';$('pilot').hidden=mode!=='pilot';applyAdminLabels();return restoreAdminSession()}).catch(e=>showError('login-error',e)).finally(finishAdminStartup)
+api('/api/info').then(info=>{mode=info.mode;registrationEnabled=info.project_execution===true;$('fixture').hidden=mode!=='fixture';$('pilot').hidden=mode!=='pilot';applyAdminLabels();return restoreAdminSession()}).catch(e=>showError('login-error',e)).finally(finishAdminStartup)

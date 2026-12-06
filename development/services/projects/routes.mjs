@@ -2,6 +2,15 @@ const missing=()=>Object.assign(Error('Not found'),{status:404});
 export async function projectRoute(projects,{actor,method,url,body}){
  const path=url.pathname;
  if(method==='GET'&&path==='/api/projects')return projects.list(actor);
+ if(path==='/api/projects/registration'){
+  if(method==='GET')return projects.registration(actor,url.searchParams.get('offset'));
+  if(method==='POST')return projects.requestRegistration(actor,await body())
+ }
+ if(path==='/api/admin/projects/registration-requests'){
+  if(method==='GET')return projects.adminRegistrationRequests(actor,url.searchParams.get('offset'));
+  if(method==='POST')return projects.reviewRegistration(actor,await body())
+ }
+
  const match=path.match(/^\/api\/projects\/([^/]+)\/(overview|messenger-link)$/);
  if(match&&method==='GET'&&match[2]==='overview')return projects.overview(actor,match[1],url.searchParams);
  if(match&&method==='GET'&&match[2]==='messenger-link')return projects.getMessengerLink(actor,match[1],url.searchParams);

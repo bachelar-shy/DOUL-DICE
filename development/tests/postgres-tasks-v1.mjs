@@ -39,6 +39,7 @@ try{
  await pool.query("GRANT USAGE ON SCHEMA public TO dice_runtime; GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO dice_runtime; GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO dice_runtime");
  await pool.query(await readFile(new URL('../infra/postgres/tasks-runtime-grants.sql',import.meta.url),'utf8'));
  await pool.query(await readFile(new URL('../infra/postgres/projects-links-schema-v1.sql',import.meta.url),'utf8'));
+ await pool.query(await readFile(new URL('../infra/postgres/project-registration-requests-v1.sql',import.meta.url),'utf8'));
  await pool.query(await readFile(new URL('../infra/postgres/ai-schema-v1.sql',import.meta.url),'utf8'));
  await pool.query(await readFile(new URL('../infra/postgres/documents-schema-v1.sql',import.meta.url),'utf8'));
  runtimePool=new Pool({host:'127.0.0.1',port:Number(address.split(':')[1]),user:'dice_runtime',password:runtimePassword,database:'dice_tasks_fixture',max:8,connectionTimeoutMillis:2000});runtimePool.on('error',()=>{});
@@ -202,7 +203,7 @@ try{
   service=createPostgresTasks(runtimePool,{clock:()=>now,draftProvider:provider,projectLinks:true,projectAdapters:phase2Fixture.projectAdapters});
  }
 
- let projectExecution=null;if(phase2Fixture){for(let v=1;v<=8;v++)await pool.query(await readFile(new URL('../infra/postgres/project-execution-schema-v'+v+'.sql',import.meta.url),'utf8'));const {createProjectExecutionHost}=await import('../services/project-execution/host.mjs');projectExecution=createProjectExecutionHost(runtimePool,{financeMode:'internal_records',workforceMode:'self_declared'});assert.equal(await projectExecution.ready(),true);await assert.rejects(runtimePool.query('UPDATE dice_project_execution.schema_version SET version=8'),{code:'42501'});}
+ let projectExecution=null;if(phase2Fixture){for(let v=1;v<=8;v++)await pool.query(await readFile(new URL('../infra/postgres/project-execution-schema-v'+v+'.sql',import.meta.url),'utf8'));await pool.query(await readFile(new URL('../infra/postgres/project-setup-receipts-v1.sql',import.meta.url),'utf8'));const {createProjectExecutionHost}=await import('../services/project-execution/host.mjs');projectExecution=createProjectExecutionHost(runtimePool,{financeMode:'internal_records',workforceMode:'self_declared'});assert.equal(await projectExecution.ready(),true);await assert.rejects(runtimePool.query('UPDATE dice_project_execution.schema_version SET version=8'),{code:'42501'});}
  const documents=createDocumentRepository(runtimePool);
  svc=createDice({database,mode:'pilot',uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:true,nativeTasks:service,documentService:documents,projectExecution,...(phase2Fixture?{phase2:phase2Fixture.phase2}:{})});
  const base=await svc.start();
@@ -212,6 +213,7 @@ try{
  };
  const login=async user=>(await request('/api/auth/login',null,200,{user,password:pw})).token;
  const tokenA=await login(a),tokenB=await login(b),tokenD=await login(d);
+ if(phase2Fixture){const {checkRegistration}=await import('./lead-project-registration-check.mjs');await checkRegistration({request,pool,runtimePool,member:b,tokenA,tokenB,tokenD,pass});const {checkProjectSetup}=await import('./lead-project-setup-check.mjs');await checkProjectSetup({service,base,request,pool,runtimePool,actor:a,member:b,tokenA,tokenB,tokenD,pass})}
  assert.equal((await request('/api/info')).tasks_native_api,true);
  assert.equal((await request('/api/info')).documents_v1,true);
  const docProject=await service.createProject(a,{code:'DOC-FIXTURE',name:'Document fixture',members:[b]});

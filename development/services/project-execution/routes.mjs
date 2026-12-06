@@ -17,9 +17,11 @@ import {createExecutionCorrespondence,executionCorrespondenceRoute} from './corr
 import {createExecutionFinanceReports,executionFinanceReportRoute} from './finance-reports.mjs';
 import {createExecutionWorkforce,executionWorkforceRoute} from './workforce.mjs';
 import {executionMeetingLinkRoute} from './meeting-links.mjs';
+import {createExecutionSetup,executionSetupRoute} from './setup.mjs';
 import {actorId,missing,uuid,bad} from './v3-common.mjs';
 export function createExecutionRoutes(pool,{enableFinanceDrafts=false,mailEvidence=null,enableWorkforce=false,meetingLinks=null}={}){
  const routes=[
+  [/^setup$/,executionSetupRoute,createExecutionSetup(pool)],
   ...(enableFinanceDrafts===true?[[/^contract-drafts\/[^/]+\/reports$/,executionFinanceReportRoute,createExecutionFinanceReports(pool)]]:[]),
   ...(enableWorkforce===true?[[/^workforce$/,executionWorkforceRoute,createExecutionWorkforce(pool)]]:[]),
   ...(meetingLinks?[[/^meeting-links(?:\/|$)/,executionMeetingLinkRoute,meetingLinks]]:[]),

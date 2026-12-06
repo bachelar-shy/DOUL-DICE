@@ -82,8 +82,8 @@ async function page(c,actor,project,options={},milestones=false){
  const {rows}=await c.query('SELECT '+select+" FROM dice_project_execution.plan_nodes n WHERE n.project_id=$1 AND ($2::uuid IS NULL OR n.id>$2) AND ($3::uuid IS NULL OR n.phase_id=$3) AND ($4::date IS NULL OR (n.kind='milestone' AND n.forecast_finish>=$4 AND n.forecast_finish<$5::date)) ORDER BY n.id LIMIT $6",[p.id,after,phase,start,end,limit+1]);
  const items=rows.slice(0,limit).map(dto);return {items,next_cursor:rows.length>limit?items[limit-1].id:null}
 }
-export function createExecutionPlan(pool){
- const tx=fn=>withPgTransaction(pool,fn,{isolation:'SERIALIZABLE',maxAttempts:5});
+export function createExecutionPlan(pool,{transaction=null}={}){
+ const tx=transaction??(fn=>withPgTransaction(pool,fn,{isolation:'SERIALIZABLE',maxAttempts:5}));
  const write=async fn=>{try{return await tx(fn)}catch(e){if(e.code==='23505'&&e.constraint==='plan_events_actor_id_operation_id_key')throw conflict();throw e}};
  return Object.freeze({
   list:(actor,project,options)=>tx(c=>page(c,actor,project,options)),

@@ -49,3 +49,21 @@
 #settings-dialog .ds-shortcut-table dd{margin:0;text-align:right}
 #settings-dialog .ds-shortcut-table kbd{padding:3px 5px;border:1px solid var(--line);border-radius:4px;white-space:normal}
 @media(max-width:680px){#settings-dialog .ds-shortcut-table{grid-template-columns:minmax(0,1fr)}#settings-dialog .ds-shortcut-table dd{text-align:left;margin-bottom:6px}}
+/* Project registration is a shared native dialog, not a second project registry. */
+.dice-registration-dialog{width:min(560px,calc(100vw - 24px));max-height:90vh;box-sizing:border-box}
+.dice-registration-dialog>.dialog-head{height:48px;min-height:48px;padding:0 16px;gap:10px}
+.dice-registration-dialog>.dialog-head h2{font-size:15px;margin:0;flex:1}
+.dice-registration-body{padding:16px 20px;overflow:auto;display:grid;gap:12px}
+.dice-registration-body h3{font-size:13px;margin:0}
+.dice-registration-body form{display:grid;gap:10px}
+.dice-registration-body form>.primary{justify-self:end;min-height:32px}
+.dice-registration-history{max-height:220px;overflow:auto}
+.dice-registration-record{padding:10px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.dice-registration-record-head{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.dice-registration-record p{font-size:12px;margin:5px 0}
+.dice-registration-record small,.dice-registration-state{font-size:11px;color:var(--muted)}
+.dice-registration-pages{display:flex;justify-content:flex-end;gap:8px}
+#tasks-projects .task-project-heading{display:flex;align-items:center;justify-content:space-between}
+#tasks-projects .task-project-add{height:26px;width:26px;padding:4px;justify-content:center;flex:none;border:0}
+#tasks-projects .task-project-add .icon{height:16px;width:16px}
+.dice-execution .execution-add-project{color:var(--accent-ink,var(--accent));border-color:var(--line)}

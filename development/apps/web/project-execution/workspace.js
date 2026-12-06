@@ -35,6 +35,16 @@ const meetingV8Labels={
  ko:{meetingLinks:'회의 연결 관리',meetingLinkNotice:'현재 접근 가능한 본인 주최 회의만 연결합니다. 연결은 원본 회의 공유 권한을 부여하지 않습니다.',linkMeeting:'회의 연결',unlinkMeeting:'회의 연결 해제',refreshMeeting:'회의 연결 갱신',linkCurrent:'유효',linkStale:'갱신 필요',notLinked:'미연결'},
  vi:{meetingLinks:'Liên kết cuộc họp',meetingLinkNotice:'Chỉ các cuộc họp do bạn chủ trì và hiện có quyền truy cập. Liên kết không chia sẻ cuộc họp gốc.',linkMeeting:'Liên kết cuộc họp',unlinkMeeting:'Hủy liên kết',refreshMeeting:'Làm mới liên kết',linkCurrent:'Hiện tại',linkStale:'Cần làm mới',notLinked:'Chưa liên kết'}
 };
+const guidedLabels={
+ en:{portfolio:'My projects',all:'All projects',activeOnly:'Active',archiveOnly:'Archived',searchProjects:'Find project',noProjects:'No accessible projects. Use Add project to register or request access.',selectProject:'Select a project to see its work and plan.',setup:'Set up project',setupReady:'Start here — configure your project',setupHelp:'Choose a template, edit its stages and select the deliverables you actually need. Dates are optional. Nothing is approved or issued automatically.',setupMember:'The project manager has not configured the plan yet. You can still use native Tasks.',template:'Project template',initialSetup:'Initial project setup',profileFields:'1. Project information',planFields:'2. Stages and deliverables',confirmFields:'3. Review and create',include:'Include',planItems:'Create work package and target milestone',qaDraft:'Create editable initial QA checklists',selectedPhases:'Selected stages',selectedDocs:'Selected deliverables',setupDone:'Initial setup saved',templateNote:'Suggested starting template, not a contractual or regulatory deliverable list. Review and remove items that do not apply.',noPhaseDate:'Dates not specified',overview:'Overview',projectWork:'Project tasks',createTask:'New project task',viewTasks:'Open Tasks',workHelp:'Tasks are read directly from the existing Tasks module. No separate entry or status update is required.',sourcePartial:'Showing up to 20 authorized records. Open Linked records for further pages.',dueDate:'Due date',taskStatus:'Status',notScheduled:'Not scheduled',setupType:'Choose the service scope',projectMember:'Member',projectManager:'Manager',moreTools:'Additional management',recentTasks:'Recent project tasks',workAreas:'Work areas',forecastTimeline:'Forecast timeline',noDates:'Enter stage dates to see a forecast timeline.',setupError:'Unable to apply setup. Check the selected stages, dates and current project state.',setupRequired:'Select at least one stage.',setupSave:'Create selected items',managerOnly:'Project manager can configure the project.',notApplicable:'Not selected',pendingSetup:'Setup required',readySetup:'Configured',actualData:'Authorized records only',unlinked:'No linked tasks yet',openTaskHelp:'Create tasks here or attach the project when creating a task in Tasks.',statusDone:'Completed',statusOpen:'Open'},
+ ko:{portfolio:'내 프로젝트',all:'전체 프로젝트',activeOnly:'진행 중',archiveOnly:'보관',searchProjects:'프로젝트 검색',noProjects:'참여 중인 프로젝트가 없습니다. 프로젝트 추가에서 등록 또는 등록 요청을 할 수 있습니다.',selectProject:'프로젝트를 선택해 업무와 수행계획을 확인하세요.',setup:'프로젝트 초기 설정',setupReady:'먼저 프로젝트 수행 체계를 설정하세요',setupHelp:'템플릿을 선택한 뒤 실제 수행 단계와 성과품을 수정·선택하세요. 일정은 미확정이면 비워 두세요. 자동 승인이나 발행은 이루어지지 않습니다.',setupMember:'아직 프로젝트 책임자가 수행계획을 설정하지 않았습니다. 기존 업무 메뉴는 사용할 수 있습니다.',template:'프로젝트 템플릿',initialSetup:'프로젝트 초기 설정',profileFields:'1. 기본정보',planFields:'2. 수행 단계 및 성과품',confirmFields:'3. 검토 및 등록',include:'포함',planItems:'업무 패키지 및 완료 목표 생성',qaDraft:'수정 가능한 초기 QA 체크리스트 생성',selectedPhases:'선택 단계',selectedDocs:'선택 성과품',setupDone:'초기 설정을 저장했습니다.',templateNote:'제안용 기본 양식입니다. 계약 및 인허가 기준이 확정된 성과품 목록이 아니므로 해당 없는 항목은 제외하세요.',noPhaseDate:'일정 미지정',overview:'개요',projectWork:'프로젝트 업무',createTask:'프로젝트 업무 등록',viewTasks:'업무 화면 열기',workHelp:'기존 업무 모듈의 데이터를 직접 조회합니다. 별도로 입력하거나 상태를 변경할 필요가 없습니다.',sourcePartial:'접근 가능한 기록을 최대 20개 표시합니다. 연결 기록에서 추가 내역을 확인하세요.',dueDate:'기한',taskStatus:'상태',notScheduled:'미정',setupType:'수행 유형 선택',projectMember:'구성원',projectManager:'책임자',moreTools:'추가 관리',recentTasks:'최근 프로젝트 업무',workAreas:'업무 바로가기',forecastTimeline:'예상 일정',noDates:'수행 단계의 일정을 입력하면 예상 일정표가 표시됩니다.',setupError:'초기 설정을 적용할 수 없습니다. 선택 항목·날짜·현재 프로젝트 상태를 확인하세요.',setupRequired:'수행 단계를 하나 이상 선택하세요.',setupSave:'선택 항목 등록',managerOnly:'프로젝트 책임자가 수행 체계를 설정할 수 있습니다.',notApplicable:'제외',pendingSetup:'설정 필요',readySetup:'설정됨',actualData:'접근 가능한 기록만 표시',unlinked:'연결된 업무가 없습니다.',openTaskHelp:'이곳에서 업무를 등록하거나 업무 메뉴에서 프로젝트를 지정하세요.',statusDone:'완료',statusOpen:'미완료'},
+ vi:{portfolio:'Dự án của tôi',all:'Tất cả dự án',activeOnly:'Đang thực hiện',archiveOnly:'Lưu trữ',searchProjects:'Tìm dự án',noProjects:'Chưa có dự án được phép truy cập. Thêm dự án để đăng ký hoặc gửi yêu cầu.',selectProject:'Chọn dự án để xem công việc và kế hoạch.',setup:'Thiết lập dự án',setupReady:'Bắt đầu bằng thiết lập dự án',setupHelp:'Chọn mẫu, chỉnh sửa giai đoạn và chọn hồ sơ thực sự cần thiết. Ngày có thể để trống. Không tự động phê duyệt hoặc phát hành.',setupMember:'Quản lý dự án chưa thiết lập kế hoạch. Bạn vẫn có thể dùng Công việc.',template:'Mẫu dự án',initialSetup:'Thiết lập ban đầu',profileFields:'1. Thông tin dự án',planFields:'2. Giai đoạn và hồ sơ',confirmFields:'3. Kiểm tra và tạo',include:'Bao gồm',planItems:'Tạo gói công việc và mốc hoàn thành',qaDraft:'Tạo danh mục QA ban đầu có thể chỉnh sửa',selectedPhases:'Giai đoạn đã chọn',selectedDocs:'Hồ sơ đã chọn',setupDone:'Đã lưu thiết lập.',templateNote:'Mẫu đề xuất, không phải danh mục theo hợp đồng hay pháp luật. Bỏ các mục không áp dụng.',noPhaseDate:'Chưa xác định ngày',overview:'Tổng quan',projectWork:'Công việc dự án',createTask:'Thêm công việc dự án',viewTasks:'Mở Công việc',workHelp:'Đọc trực tiếp dữ liệu Công việc hiện có. Không cần nhập hoặc cập nhật trạng thái lần nữa.',sourcePartial:'Hiển thị tối đa 20 hồ sơ được phép. Mở Hồ sơ liên kết để xem thêm.',dueDate:'Hạn',taskStatus:'Trạng thái',notScheduled:'Chưa có lịch',setupType:'Chọn phạm vi dịch vụ',projectMember:'Thành viên',projectManager:'Quản lý',moreTools:'Quản lý bổ sung',recentTasks:'Công việc gần đây',workAreas:'Lối tắt công việc',forecastTimeline:'Tiến độ dự kiến',noDates:'Nhập ngày giai đoạn để xem lịch dự kiến.',setupError:'Không thể áp dụng thiết lập. Kiểm tra mục chọn, ngày và trạng thái dự án.',setupRequired:'Chọn ít nhất một giai đoạn.',setupSave:'Tạo mục đã chọn',managerOnly:'Quản lý dự án có thể thiết lập.',notApplicable:'Không chọn',pendingSetup:'Cần thiết lập',readySetup:'Đã thiết lập',actualData:'Chỉ hồ sơ được phép',unlinked:'Chưa có công việc liên kết.',openTaskHelp:'Tạo công việc tại đây hoặc chọn dự án trong Công việc.',statusDone:'Hoàn thành',statusOpen:'Chưa hoàn thành'}
+};
+const wizardLabels={
+ en:{back:'Back',next:'Next',step:'Step',reviewSetup:'Review selected records',phaseDateInvalid:'Finish date must not precede start date.',basicInfoHelp:'Only information known now is needed. You can edit it later.',phaseDetails:'Edit stage details',selectedWork:'Work package and milestone',moreTools:'More'},
+ ko:{back:'이전',next:'다음',step:'단계',reviewSetup:'등록할 항목 확인',phaseDateInvalid:'완료일은 착수일보다 빠를 수 없습니다.',basicInfoHelp:'현재 확인된 정보만 입력하세요. 등록 후 수정할 수 있습니다.',phaseDetails:'단계 세부정보 수정',selectedWork:'업무 패키지 및 완료 목표',moreTools:'더 보기'},
+ vi:{back:'Quay lại',next:'Tiếp theo',step:'Bước',reviewSetup:'Kiểm tra mục sẽ tạo',phaseDateInvalid:'Ngày kết thúc không được trước ngày bắt đầu.',basicInfoHelp:'Chỉ nhập thông tin đã biết. Có thể sửa sau.',phaseDetails:'Sửa chi tiết giai đoạn',selectedWork:'Gói công việc và mốc',moreTools:'Thêm'}
+};
 const reportParents={claim:[],certification:['claim'],invoice:['certification'],credit:['invoice'],cash:[],allocation:['invoice','cash'],allocation_reversal:['allocation'],advance:[],advance_recovery:['certification','advance'],retention_hold:['certification'],retention_release:['certification','retention_hold'],deduction:['certification']};
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=String(text);return n};
 const button=(label,fn)=>{const b=el('button',label);b.type='button';b.addEventListener('click',fn);return b};
@@ -42,16 +52,32 @@ const option=(id,label)=>{const o=el('option',label);o.value=id;return o};
 const input=(type,value='',max)=>{const x=el('input');x.type=type;x.value=value;if(max)x.maxLength=max;return x};
 const select=items=>{const x=el('select');for(const [id,label] of items)x.append(option(id,label));return x};
 const nextDate=(date,days)=>{const d=new Date(date+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10)};
-export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',enableFinanceDrafts=false,enableCorrespondence=false,enableFinanceReports=false,enableWorkforce=false,enableMeetingLinks=false,openNativeSource=null}={}){
+export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',enableFinanceDrafts=false,enableCorrespondence=false,enableFinanceReports=false,enableWorkforce=false,enableMeetingLinks=false,openNativeSource=null,onAddProject=null,addProjectLabel='Add project',guidedWorkspace=false,onCreateTask=null,onViewTasks=null}={}){
  if(typeof api!=='function'||typeof actorId!=='string'||!actorId||typeof localDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(localDate))throw TypeError('Authenticated host and local date required');
- const t={...(dictionary[locale]||dictionary.en),...(extra[locale]||extra.en),...(planningLabels[locale]||planningLabels.en),...(extension[locale]||extension.en),...(packetLabels[locale]||packetLabels.en),...(v8Labels[locale]||v8Labels.en),...(meetingV8Labels[locale]||meetingV8Labels.en)};let disposed=false,generation=0,project=null,tab='plan',day=localDate,projects=[],dialog=null,selectedLedger=null,workforceScope='own';
+ const t={...(dictionary[locale]||dictionary.en),...(extra[locale]||extra.en),...(planningLabels[locale]||planningLabels.en),...(extension[locale]||extension.en),...(packetLabels[locale]||packetLabels.en),...(v8Labels[locale]||v8Labels.en),...(meetingV8Labels[locale]||meetingV8Labels.en),...(guidedLabels[locale]||guidedLabels.en),...(wizardLabels[locale]||wizardLabels.en)};let disposed=false,generation=0,project=null,tab=guidedWorkspace?'dashboard':'plan',day=localDate,projects=[],dialog=null,selectedLedger=null,workforceScope='own';
  const txt=v=>t[v]??v??'—',path=(p,s)=>'/api/projects/'+encodeURIComponent(p.id)+'/execution/'+s;
  root.classList.add('dice-execution');const top=el('header'),heading=el('h2',t.title),chooser=select([]),nav=el('nav'),notice=el('p'),panel=el('section');
  chooser.setAttribute('aria-label',t.project);notice.setAttribute('role','status');panel.setAttribute('aria-label',t.title);
- top.append(heading,chooser,button(t.refresh,()=>{void loadProjects()}));root.replaceChildren(top,nav,notice,panel);
- const tabs=['dashboard','profile','plan','reference','deliverables','packets','issues','people','weekly',...(enableWorkforce===true?['workforce']:[]),'sources',...(enableMeetingLinks===true?['meetingLinks']:[]),...(enableFinanceDrafts===true?['financeDrafts']:[])];
+ const sidebar=el('aside'),list=el('div'),search=input('search','',150),scope=select([['active',t.activeOnly],['all',t.all],['archived',t.archiveOnly]]),main=el('div'),add=typeof onAddProject==='function'?button('+ '+addProjectLabel,onAddProject):null;
+ if(add){add.className='execution-add-project';add.setAttribute('aria-label',addProjectLabel)}
+ if(guidedWorkspace){
+  root.classList.add('execution-guided');sidebar.className='execution-sidebar';main.className='execution-main';list.className='execution-project-list';search.setAttribute('aria-label',t.searchProjects);search.placeholder=t.searchProjects;scope.setAttribute('aria-label',t.all);
+  const sideHead=el('div');sideHead.className='execution-side-head';sideHead.append(el('h2',t.portfolio));if(add)sideHead.append(add);
+  sidebar.append(sideHead,search,scope,list);top.append(heading,chooser,button(t.refresh,()=>{void loadProjects()}));main.append(top,nav,notice,panel);root.replaceChildren(sidebar,main);
+  search.addEventListener('input',drawProjects);scope.addEventListener('change',drawProjects);
+ }else{top.append(heading,chooser);if(add)top.append(add);top.append(button(t.refresh,()=>{void loadProjects()}));root.replaceChildren(top,nav,notice,panel)}
+ const tabs=['dashboard',...(guidedWorkspace?['work']:[]),'plan','deliverables','issues','people','weekly','profile','reference','packets',...(enableWorkforce===true?['workforce']:[]),'sources',...(enableMeetingLinks===true?['meetingLinks']:[]),...(enableFinanceDrafts===true?['financeDrafts']:[])];
  const switchTab=k=>{if(tab!==k){selectedLedger=null;tab=k;void render()}};
- const navButtons={};for(const k of tabs){const b=button(t[k],()=>switchTab(k));navButtons[k]=b;nav.append(b)}
+ const navButtons={},secondary=el('details'),secondaryItems=el('div');secondary.className='execution-more-menu';secondary.append(el('summary',t.moreTools),secondaryItems);secondaryItems.className='execution-more-items';
+ for(const k of tabs){const secondaryTab=guidedWorkspace&&['profile','reference','packets','weekly','workforce','sources','meetingLinks','financeDrafts'].includes(k),b=button(k==='work'?t.projectWork:k==='dashboard'&&guidedWorkspace?t.overview:t[k],()=>{switchTab(k);if(secondaryTab)secondary.open=false});navButtons[k]=b;(secondaryTab?secondaryItems:nav).append(b)}if(guidedWorkspace)nav.append(secondary)
+
+ function chooseProject(id){selectedLedger=null;workforceScope='own';project=projects.find(x=>x.id===id)??null;if(project)chooser.value=project.id;if(guidedWorkspace)tab='dashboard';drawProjects();void render()}
+ function drawProjects(){
+  if(!guidedWorkspace)return;list.replaceChildren();const q=search.value.trim().toLocaleLowerCase(),matches=projects.filter(x=>(scope.value==='all'||(scope.value==='active'?!x.archived_at:!!x.archived_at))&&(!q||(x.code+' '+x.name).toLocaleLowerCase().includes(q)));
+  for(const p of matches){const b=button('',()=>chooseProject(p.id));b.className='execution-project-row';b.setAttribute('aria-label',p.code+' · '+p.name);b.setAttribute('aria-pressed',String(p.id===project?.id));b.append(el('strong',p.name),el('small',p.code+' · '+(p.archived_at?t.archiveOnly:p.role==='manager'?t.projectManager:t.projectMember)));list.append(b)}
+  if(!matches.length)list.append(el('p',projects.length?t.empty:t.noProjects));
+  heading.textContent=project?.name??t.title;
+ }
  function closeDialog(){if(dialog){dialog.close();dialog.remove();dialog=null}}
  const writable=()=>project&&!project.archived_at,manager=()=>writable()&&project.role==='manager';
  function field(form,label,node,required=false){const l=el('label');node.setAttribute('aria-label',label);node.required=required;l.append(el('span',label),node);form.append(l);return node}
@@ -96,6 +122,71 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',
   const {box,header}=section(panel,t.profile);if(manager())header.append(button(t.editProfile,()=>profileEdit(x)));
   const values=el('dl');values.className='execution-profile';for(const [key,value] of [[t.code,x.code],[t.name,x.name],[t.projectType,x.profile?.project_type],[t.location,x.profile?.location_label],[t.scope,x.profile?.service_scope],[t.note,x.profile?.note],[t.version,x.profile?.revision]])values.append(el('dt',key),el('dd',value??'—'));box.append(values)
  }
+ function setupEditor(state){
+  if(!manager()||!state?.can_apply)return;closeDialog();const profile=state.profile,p=project,g=generation,d=el('dialog'),form=el('form'),head=el('div'),progress=el('div'),body=el('div'),foot=el('div'),status=el('p');
+  dialog=d;d.className='execution-setup-dialog';d.setAttribute('aria-label',t.initialSetup);form.className='execution-setup-wizard';head.className='execution-wizard-head';head.append(el('h3',t.initialSetup),button(t.cancel,()=>{if(!busy)closeDialog()}));progress.className='execution-wizard-progress';body.className='execution-wizard-body';foot.className='execution-wizard-foot';status.setAttribute('role','alert');status.className='execution-wizard-error';
+  const steps=[el('section'),el('section'),el('section')];steps.forEach((x,i)=>{x.setAttribute('aria-label',[t.profileFields,t.planFields,t.confirmFields][i]);body.append(x)});
+  const marks=[t.profileFields,t.planFields,t.confirmFields].map(label=>{const e=el('span',label);progress.append(e);return e});
+  const back=button(t.back,()=>setStep(step-1)),next=button(t.next,()=>{if(validateStep(step))setStep(step+1)}),save=el('button',t.setupSave);save.type='submit';save.className='execution-wizard-primary';next.className='execution-wizard-primary';
+  foot.append(status,back,next,save);form.append(head,progress,body,foot);d.append(form);root.append(d);
+  let step=0,busy=false,op=crypto.randomUUID();const rows=[];
+  const base=steps[0];base.append(el('p',t.basicInfoHelp),el('p',t.templateNote));const tpl=field(base,t.template,select(state.templates.map(x=>[x.key,x.name])),true);
+  const prior=state.templates.find(x=>x.name===profile?.project_type);if(prior)tpl.value=prior.key;
+  const location=field(base,t.location,input('text',profile?.location_label??'',200)),scopeField=field(base,t.scope,area(profile?.service_scope,2000)),note=field(base,t.note,area(profile?.note,1000));
+  const holder=el('div'),summary=el('p'),review=el('div');holder.className='execution-setup-rows';summary.className='execution-setup-summary';steps[1].append(el('p',t.setupHelp),holder,summary);steps[2].append(el('h3',t.reviewSetup),el('p',t.templateNote),review);
+  const check=(label,checked)=>{const l=el('label'),x=input('checkbox');x.checked=checked;x.setAttribute('aria-label',label);l.className='execution-inline-check';l.append(x,el('span',label));return {l,x}};
+  const qa=check(t.qaDraft,false);steps[2].append(qa.l);
+  function counts(){const included=rows.filter(x=>x.use.checked);summary.textContent=t.selectedPhases+': '+included.length+' · '+t.selectedDocs+': '+included.reduce((n,x)=>n+x.docs.filter(d=>d.use.checked).length,0);return included}
+  function draw(){
+   rows.splice(0);holder.replaceChildren();const model=state.templates.find(x=>x.key===tpl.value);
+   for(const [idx,p] of model.phases.entries()){
+    const group=el('fieldset'),legend=el('legend'),enabled=check(t.include+' · '+p.name,true);legend.append(enabled.l);group.append(legend);
+    const details=el('details'),disclosure=el('summary',t.phaseDetails+' · '+p.deliverables.length+' '+t.deliverables);details.append(disclosure);details.open=idx===0;group.append(details);
+    const label=field(details,t.name+' '+(idx+1),input('text',p.name,200),true),dates=el('div');dates.className='execution-setup-dates';details.append(dates);
+    const start=field(dates,t.start+' '+(idx+1),input('date')),finish=field(dates,t.finish+' '+(idx+1),input('date')),make=check(t.planItems,true);details.append(make.l);
+    const docs=el('div');docs.className='execution-setup-docs';const items=[];details.append(el('h4',t.deliverables),docs);
+    for(const x of p.deliverables){const row=el('div'),selected=check(x.code+' · '+x.discipline_label,true),title=input('text',x.title,240);title.required=true;title.setAttribute('aria-label',x.code+' '+t.name);row.className='execution-setup-doc';row.append(selected.l,title);docs.append(row);items.push({key:x.key,use:selected.x,title});selected.x.onchange=()=>{title.disabled=!selected.x.checked;counts()}}
+    const update=()=>{for(const x of [label,start,finish,make.x,...items.flatMap(d=>[d.use,d.title])])x.disabled=!enabled.x.checked;for(const x of items)x.title.disabled=!enabled.x.checked||!x.use.checked;details.hidden=!enabled.x.checked;group.classList.toggle('execution-setup-excluded',!enabled.x.checked);counts()};enabled.x.onchange=update;
+    rows.push({key:p.key,use:enabled.x,name:label,start,finish,plan:make.x,docs:items,details});holder.append(group);
+   }counts()
+  }
+  tpl.onchange=draw;draw();
+  function validateStep(i){
+   status.textContent='';
+   if(i===0)return [...steps[0].querySelectorAll('input,select,textarea')].every(x=>x.reportValidity());
+   const chosen=counts();if(!chosen.length){status.textContent=t.setupRequired;return false}
+   for(const x of chosen){if(x.start.value&&x.finish.value&&x.start.value>x.finish.value){x.details.open=true;status.textContent=t.phaseDateInvalid;x.finish.focus();return false}
+    for(const input of [x.name,...x.docs.filter(d=>d.use.checked).map(d=>d.title)])if(!input.value.trim()||!input.checkValidity()){x.details.open=true;input.reportValidity();status.textContent=t.setupError;return false}
+   }return true
+  }
+  function setStep(i){
+   step=Math.max(0,Math.min(2,i));steps.forEach((x,j)=>x.hidden=j!==step);marks.forEach((x,j)=>{x.classList.toggle('current',j===step);x.classList.toggle('done',j<step);x.setAttribute('aria-current',j===step?'step':'false')});back.hidden=step===0;next.hidden=step===2;save.hidden=step!==2;status.textContent='';body.scrollTop=0;
+   if(step===2){review.replaceChildren(el('p',tpl.options[tpl.selectedIndex].textContent),el('p',location.value||'—'),el('p',scopeField.value||'—'));const selected=counts();table(review,[t.phase,t.start,t.finish,t.deliverables],selected.map(x=>[x.name.value,x.start.value||t.notScheduled,x.finish.value||t.notScheduled,x.docs.filter(d=>d.use.checked).map(d=>d.title.value).join(' / ')||'—']));review.append(el('p',summary.textContent))}
+  }
+  form.addEventListener('input',()=>{if(!busy)op=crypto.randomUUID()});form.noValidate=true;
+  form.onsubmit=async e=>{e.preventDefault();if(busy||step!==2||disposed||g!==generation||project?.id!==p.id)return;if(!validateStep(2)){setStep(1);return}busy=true;save.disabled=back.disabled=true;status.textContent=t.loading;
+   const payload={template:tpl.value,locale,expected_profile_revision:profile?.revision??0,location:location.value.trim()||null,scope:scopeField.value.trim()||null,note:note.value.trim()||null,phases:rows.filter(x=>x.use.checked).map(x=>({key:x.key,name:x.name.value,start:x.start.value||null,finish:x.finish.value||null,plan_items:x.plan.checked,deliverables:x.docs.filter(d=>d.use.checked).map(d=>({key:d.key,title:d.title.value}))})),qa:qa.x.checked};
+   try{await api('POST',path(p,'setup'),payload,{idempotencyKey:op});if(!disposed&&g===generation&&dialog===d){closeDialog();await render()}}
+   catch{if(dialog===d)status.textContent=t.setupError}finally{busy=false;save.disabled=back.disabled=false}
+  };d.addEventListener('cancel',e=>{e.preventDefault();if(!busy)closeDialog()});setStep(0);d.showModal()
+ }
+ function timeline(parent,phases,order=[]){
+  const arranged=[...phases].sort((a,b)=>{const ai=order.indexOf(a.id),bi=order.indexOf(b.id);return (ai<0?999:ai)-(bi<0?999:bi)||(a.forecast_start??'9999').localeCompare(b.forecast_start??'9999')||a.name.localeCompare(b.name)});
+  const valid=arranged.filter(x=>x.forecast_start&&x.forecast_finish),box=el('div');box.className='execution-timeline';parent.append(box);
+  if(!valid.length){box.append(el('p',t.noDates));return}
+  const min=Math.min(...valid.map(x=>Date.parse(x.forecast_start))),max=Math.max(...valid.map(x=>Date.parse(x.forecast_finish)))+86400000,span=max-min;
+  const axis=el('div');axis.className='execution-timeline-axis';axis.append(el('span',new Date(min).toISOString().slice(0,10)),el('span',new Date(max-86400000).toISOString().slice(0,10)));box.append(axis);
+  for(const p of arranged){const row=el('div'),name=el('div'),track=el('div');row.className='execution-timeline-row';name.append(el('strong',p.name),el('small',[p.forecast_start,p.forecast_finish].filter(Boolean).join(' – ')||t.noPhaseDate));track.className='execution-timeline-track';if(p.forecast_start&&p.forecast_finish){const bar=el('div');bar.className='execution-timeline-bar';bar.style.left=((Date.parse(p.forecast_start)-min)/span*100)+'%';bar.style.width=((Date.parse(p.forecast_finish)+86400000-Date.parse(p.forecast_start))/span*100)+'%';bar.title=p.name+' / '+txt(p.state);track.append(bar)}else track.append(el('small',t.notScheduled));row.append(name,track);box.append(row)}
+ }
+ async function projectTasks(target=panel,compact=false){
+  const p=project,g=generation,box=section(target,compact?t.recentTasks:t.projectWork);if(writable()&&typeof onCreateTask==='function')box.header.append(button(t.createTask,()=>onCreateTask(p.id)));if(typeof onViewTasks==='function')box.header.append(button(t.viewTasks,()=>onViewTasks(p.id)));
+  box.box.append(el('p',t.workHelp));const r=await api('GET','/api/projects/'+encodeURIComponent(p.id)+'/overview?limit=20');if(disposed||g!==generation||r.project?.id!==p.id)return;
+  const data=r.sections.tasks;if(!data?.available){box.box.append(el('p',t.unavailable));return}
+  const items=[...data.items].sort((a,b)=>Number(a.status==='done')-Number(b.status==='done')||String(a.due??'9999').localeCompare(String(b.due??'9999')));
+  if(items.length)table(box.box,[t.name,t.taskStatus,t.dueDate],items.slice(0,compact?5:20).map(x=>[x.title,x.status==='done'?t.statusDone:t.statusOpen,x.due?new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Bangkok'}).format(new Date(x.due)):t.notScheduled]));else box.box.append(el('p',t.unlinked),el('p',t.openTaskHelp));
+  if(data.next_cursor||data.limited||compact&&items.length>5)box.box.append(button(t.sources,()=>switchTab('sources')),el('small',t.sourcePartial));
+ }
+ async function work(){await projectTasks(panel)}
  function addPhase(){formDialog(t.addPhase,f=>({name:field(f,t.name,input('text','',200),true)}),(v,p,key)=>api('POST',path(p,'phases'),{name:v.name.value},{idempotencyKey:key}))}
  function editPhase(x){formDialog(t.editPlan,f=>({name:field(f,t.name,input('text',x.name,200),true),state:field(f,t.state,selected(stateOptions(),x.state)),start:field(f,t.start,input('date',x.forecast_start??'')),finish:field(f,t.finish,input('date',x.forecast_finish??'')),reason:field(f,t.reason,input('text','',500),true)}),(v,p,key)=>api('PATCH',path(p,'phases/'+x.id),{expected_revision:x.revision,name:v.name.value,state:v.state.value,forecast_start:v.start.value||null,forecast_finish:v.finish.value||null,reason:v.reason.value},{idempotencyKey:key}))}
  function phaseLabel(phases,id){return phases.find(p=>p.id===id)?.name??id}
@@ -123,6 +214,7 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',
  function editNode(x,snapshot){formDialog(t.editPlan,f=>{const start=field(f,t.start,input('date',x.forecast_start??''));start.disabled=x.kind==='milestone';return {name:field(f,t.name,input('text',x.name,200),true),state:field(f,t.state,selected(stateOptions(),x.state)),start,finish:field(f,t.finish,input('date',x.forecast_finish??'')),...relationFields(f,snapshot,x,null),reason:field(f,t.reason,input('text','',500),true)}},(v,p,key)=>api('PATCH',path(p,'plan-nodes/'+x.id),{expected_revision:x.revision,name:v.name.value,state:v.state.value,parent_id:v.parent.value||null,predecessor_ids:[...v.predecessors.selectedOptions].map(o=>o.value),forecast_start:v.start.value||null,forecast_finish:v.finish.value||null,reason:v.reason.value},{idempotencyKey:key}))}
  async function plan(){
   const p=project,g=generation,{snapshot}=await api('GET',path(p,'baselines/preview'));if(disposed||g!==generation||project.id!==p.id)return;
+  if(guidedWorkspace){const setup=await api('GET',path(p,'setup?locale='+encodeURIComponent(locale))).catch(()=>null);if(disposed||g!==generation)return;const view=section(panel,t.forecastTimeline);timeline(view.box,snapshot.phases,setup?.receipt?.result?.phase_order??[]);if(manager()&&setup?.can_apply)view.header.append(button(t.setup,()=>void setupEditor(setup)))}
   const phase=section(panel,t.phase);if(manager())phase.header.append(button(t.addPhase,addPhase));
   if(snapshot.phases.length)table(phase.box,[t.name,t.state,t.finish,t.edit],snapshot.phases.map(x=>[x.name,txt(x.state),x.forecast_finish,manager()?button(t.edit,()=>editPhase(x)):null]));else phase.box.append(el('p',t.empty));
   const planSection=section(panel,t.plan);if(manager())planSection.header.append(button(t.addNode,()=>addNode(snapshot)));
@@ -145,6 +237,15 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',
  }
  async function dashboard(){
   const p=project,g=generation,data=await api('GET',path(p,'dashboard?asOf='+encodeURIComponent(localDate)));if(disposed||g!==generation)return;
+  if(guidedWorkspace){
+   const [setup,planData,profileData]=await Promise.all([api('GET',path(p,'setup?locale='+encodeURIComponent(locale))).catch(()=>null),api('GET',path(p,'baselines/preview')),api('GET',path(p,'profile'))]);if(disposed||g!==generation)return;
+   const intro=el('div');intro.className='execution-overview-intro';intro.append(el('p',p.code+' · '+(profileData.profile?.project_type??t.projectType)+' · '+(p.role==='manager'?t.projectManager:t.projectMember)));
+   if(profileData.profile?.service_scope)intro.append(el('p',profileData.profile.service_scope));const actions=el('div');actions.className='execution-actions';if(manager())actions.append(button(t.editProfile,()=>profileEdit(profileData)));intro.append(actions);panel.append(intro);
+   if(!planData.snapshot.phases.length){const start=el('div');start.className='execution-start-card';start.append(el('h3',t.setupReady),el('p',manager()?t.setupHelp:t.setupMember));if(manager()&&setup?.can_apply)start.append(button(t.setup,()=>void setupEditor(setup)));else if(manager()&&!setup)start.append(el('p',t.unavailable));panel.append(start)}
+   const shortcut=section(panel,t.workAreas);const links=el('div');links.className='execution-shortcuts';for(const [k,label,help] of [['work',t.projectWork,''],['plan',t.plan,t.forecastTimeline],['deliverables',t.deliverables,''],['issues',t.issues,''],['people',t.people,'']]){const b=button('',()=>switchTab(k));b.setAttribute('aria-label',t.workAreas+' · '+label);b.append(el('strong',label));if(help)b.append(el('small',help));links.append(b)}shortcut.box.append(links);
+   const schedules=section(panel,t.forecastTimeline);schedules.header.append(button(t.plan,()=>switchTab('plan')));timeline(schedules.box,planData.snapshot.phases,setup?.receipt?.result?.phase_order??[]);
+   await projectTasks(panel,true);if(disposed||g!==generation)return;
+  }
   panel.append(el('p',t.asOf+' '+data.as_of),el('p',t.nativeNotIncluded));
   const planning=section(panel,t.recordedCounts);planning.header.append(button(t.plan,()=>switchTab('plan')),button(t.reference,()=>switchTab('reference')));const states=['planned','active','on_hold','complete'];table(planning.box,[t.state,t.phasesCount,t.nodesCount],states.map(k=>[txt(k),data.phases[k],data.plan_nodes[k]]));
   const exceptions=section(panel,t.milestone);table(exceptions.box,[t.name,t.recordedCounts],[[t.pastForecast,data.milestones.past_forecast],[t.undated,data.milestones.undated],[t.referenceVersion,data.latest_baseline_version??t.noReference]]);
@@ -266,7 +367,8 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',
   }catch(e){if(g===generation)notice.textContent=t.unavailable}
  }
  async function packets(){panel.append(el('p',t.noRelease));await listSection(panel,t.packets,'review-packets',[t.name,t.date,t.packetDetails],x=>[x.packet_name,x.created_at,button(t.packetDetails,()=>void packetDetails(x))],h=>{if(manager())h.append(button(t.preparePacket,()=>void preparePacket()))})}
- function addDeliverable(){formDialog(t.addDeliverable,f=>({code:field(f,t.code,input('text','',80),true),title:field(f,t.name,input('text','',240),true),discipline:field(f,t.discipline,input('text','',80),true)}),(v,p,key)=>api('POST',path(p,'deliverables'),{phase_id:null,code:v.code.value,title:v.title.value,discipline:v.discipline.value},{idempotencyKey:key}))}
+ async function addDeliverable(){try{const phases=await allOptions('phases');if(!phases)return;formDialog(t.addDeliverable,f=>({phase:field(f,t.phase,select([['',t.none??'—'],...phases.map(x=>[x.id,x.name])])),code:field(f,t.code,input('text','',80),true),title:field(f,t.name,input('text','',240),true),discipline:field(f,t.discipline,input('text','',80),true)}),(v,p,key)=>api('POST',path(p,'deliverables'),{phase_id:v.phase.value||null,code:v.code.value,title:v.title.value,discipline:v.discipline.value},{idempotencyKey:key}))}catch{notice.textContent=t.unavailable}}
+
  function addRevision(d){formDialog(t.newRevision,f=>({label:field(f,t.revision,input('text','',80),true),note:field(f,t.note,input('text','',500),true)}),(v,p,key)=>api('POST',path(p,'deliverables/'+d.id+'/revisions'),{expected_revision_no:d.current_revision?.revision_no??0,revision_label:v.label.value,declared_sha256:null,note:v.note.value},{idempotencyKey:key}))}
  async function openEvidence(d){
   if(!d.current_revision)return;closeDialog();const dlg=el('dialog');dialog=dlg;dlg.append(el('h3',t.file),el('p',t.noRelease));const content=el('div',t.loading);dlg.append(content,button(t.cancel,closeDialog));root.append(dlg);dlg.showModal();const p=project,g=generation;
@@ -332,14 +434,14 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',
  }
  async function render(){
   const g=++generation;closeDialog();panel.replaceChildren();for(const k of tabs)navButtons[k].setAttribute('aria-pressed',String(tab===k));
-  notice.textContent=project?.archived_at?t.archived:'';if(!project){panel.append(el('p',t.noProject));return}
-  try{await ({dashboard,profile,plan,reference,deliverables,packets,issues,people,weekly,workforce,sources,meetingLinks,financeDrafts}[tab])()}catch(e){if(!disposed&&g===generation){panel.replaceChildren(el('p',t.unavailable));if(tab==='workforce'&&workforceScope!=='own')panel.append(button(t.ownWorkforce,()=>{workforceScope='own';void render()}));if(tab==='financeDrafts'&&selectedLedger)panel.append(button(t.backContracts,()=>{selectedLedger=null;void render()}))}}
+  notice.textContent=project?.archived_at?t.archived:'';if(!project){panel.append(el('p',guidedWorkspace?t.noProjects:t.noProject));return}
+  try{await ({dashboard,work,profile,plan,reference,deliverables,packets,issues,people,weekly,workforce,sources,meetingLinks,financeDrafts}[tab])()}catch(e){if(!disposed&&g===generation){panel.replaceChildren(el('p',t.unavailable));if(tab==='workforce'&&workforceScope!=='own')panel.append(button(t.ownWorkforce,()=>{workforceScope='own';void render()}));if(tab==='financeDrafts'&&selectedLedger)panel.append(button(t.backContracts,()=>{selectedLedger=null;void render()}))}}
  }
  async function loadProjects(){
   const g=++generation;closeDialog();panel.replaceChildren(el('p',t.loading));
-  try{const r=await api('GET','/api/projects');if(disposed||g!==generation)return;projects=r.projects;const prior=project?.id;project=projects.find(x=>x.id===prior)??projects[0]??null;chooser.replaceChildren(...projects.map(x=>option(x.id,x.code+' · '+x.name)));chooser.disabled=!project;if(project)chooser.value=project.id;await render()}
+  try{const r=await api('GET','/api/projects');if(disposed||g!==generation)return;projects=r.projects;const prior=project?.id;project=projects.find(x=>x.id===prior)??projects.find(x=>!x.archived_at)??projects[0]??null;chooser.replaceChildren(...projects.map(x=>option(x.id,x.code+' · '+x.name)));chooser.disabled=!project;if(project)chooser.value=project.id;drawProjects();await render()}
   catch(e){if(!disposed&&g===generation){project=null;projects=[];chooser.replaceChildren();chooser.disabled=true;panel.replaceChildren(el('p',t.unavailable))}}
  }
- chooser.addEventListener('change',()=>{selectedLedger=null;workforceScope='own';project=projects.find(x=>x.id===chooser.value)??null;void render()});
- void loadProjects();return {dispose(){disposed=true;generation++;closeDialog();root.replaceChildren();root.classList.remove('dice-execution')}}
+ chooser.addEventListener('change',()=>chooseProject(chooser.value));
+ void loadProjects();return {dispose(){disposed=true;generation++;closeDialog();root.replaceChildren();root.classList.remove('dice-execution','execution-guided')}}
 }

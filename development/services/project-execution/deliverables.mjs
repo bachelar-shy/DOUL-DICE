@@ -60,8 +60,8 @@ async function packetManifest(c,p,items){
  }
  return {format:1,project_id:p,items:entries,purpose:'internal_candidate',release_authorized:false}
 }
-export function createExecutionDeliverables(pool){
- const tx=fn=>withPgTransaction(pool,fn,{isolation:'SERIALIZABLE',maxAttempts:5}),write=fn=>writeConflict(tx,fn);
+export function createExecutionDeliverables(pool,{transaction=null}={}){
+ const tx=transaction??(fn=>withPgTransaction(pool,fn,{isolation:'SERIALIZABLE',maxAttempts:5})),write=fn=>writeConflict(tx,fn);
  return Object.freeze({
   register:async(actor,project,raw,operation)=>{
    exact(raw,['phase_id','code','title','discipline']);
