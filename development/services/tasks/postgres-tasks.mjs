@@ -132,7 +132,42 @@ export function createPostgresTasks(pool,{clock=()=>new Date(),draftProvider=nul
  const ruleDeps={account,category,item,taskSources,bump,deadlineEvent,event};
  let timer=null,inflight=null;
  const tick=()=>{if(inflight)return inflight;inflight=(async()=>{let created=0,processed=0;for(let i=0;i<4;i++){const r=await transaction(c=>materializeRule(c,clock(),ruleDeps));if(!r.processed)break;processed++;created+=r.created}return {created,processed}})().finally(()=>{inflight=null});return inflight};
+ async function createTask(actor,data,rawSources,guard=null){
+   object(data);
+    const key=uuid(data.create_request_id),title=str(data.title,300),catId=uuid(data.category),kind=choice(data.task_type,['action','followup']),visibility=choice(data.visibility??'private',['private','project']),counterparty=str(data.actor??'',100,0),assigned=data.assign_employee?str(data.assign_employee,100):null,links=sources(rawSources);
+    if(assigned&&(kind!=='followup'||assigned===actor||data.promise_due))throw bad();
+    if(links.length&&visibility==='project')throw fail(400,'Message-linked work must be private in v1');
+    const fp=digest({title,catId,kind,visibility,counterparty,assigned,links,preset:data.preset,custom:data.custom??null,requested_due:data.requested_due??null,promise_due:data.promise_due??null});
+    return transaction(async c=>{
+     const me=await account(c,actor);if(assigned)admin(me);
+     // Lock the actor row for create idempotency, including concurrent retries.
+     await c.query('SELECT id FROM public.users WHERE id=$1 FOR NO KEY UPDATE',[actor]);
+     if(guard)await guard.before(c,{actor,key,categoryId:catId,kind,visibility,links,assigned});
+     const old=await receipt(c,actor,'create',key,fp);if(old){await item(c,old,actor);const {rows:[check]}=await c.query('SELECT x.check_item_id FROM dice_tasks.requester_checks x JOIN dice_tasks.assignments a ON a.id=x.assignment_id WHERE a.item_id=$1',[old]);const result={created_task_id:old,requester_check_id:check?.check_item_id??null,replayed:true};if(guard)await guard.after(c,result);return result}
+     const now=clock(),cat=await category(c,catId,actor,{write:true});
+     if(visibility==='project'&&!cat.project_id)throw bad();
+     let assigneeAccount=null;if(assigned){assigneeAccount=await account(c,assigned);await projectAccess(c,cat.project_id,assigned,{write:true})}
+     for(const link of links){await authorizeTaskSource(c,link.roomId,actor,link.messageId,{expectedRevision:link.revision});if(assigned)await authorizeTaskSource(c,link.roomId,assigned,link.messageId,{expectedRevision:link.revision})}
+     const due=assigned?future(data.requested_due,now):deadline(data,now);
+     const requested=!assigned&&kind==='followup'&&data.requested_due?future(data.requested_due,now):null;
+     const promise=!assigned&&kind==='followup'&&data.promise_due?future(data.promise_due,now):null;
+     const owner=assigned??actor;
+     const {rows:[r]}=await c.query('INSERT INTO dice_tasks.items(category_id,owner_id,created_by,title,kind,visibility,counterparty,due_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *',[catId,owner,actor,title,assigned?'action':kind,visibility,counterparty,due]);
+     let a=null;
+     if(assigned){({rows:[a]}=await c.query("INSERT INTO dice_tasks.assignments(item_id,requester_id,assignee_id,state,requested_due) VALUES($1,$2,$3,'pending',$4) RETURNING *",[r.id,actor,assigned,due]));await deadlineEvent(c,r.id,actor,'requested',due,a.id)}
+     else {await deadlineEvent(c,r.id,actor,kind==='followup'?'check':'execution',due);if(requested)await deadlineEvent(c,r.id,actor,'requested',requested);if(promise)await deadlineEvent(c,r.id,actor,'committed',promise)}
+     for(const link of links){
+      await c.query('INSERT INTO dice_tasks.message_links(item_id,room_id,message_id,edit_revision,linked_by) VALUES($1,$2,$3,$4,$5)',[r.id,link.roomId,link.messageId,link.revision||null,actor]);
+      await captureSourceFiles(c,r.id,actor,link,assigned);
+     }
+     const requesterCheck=a?await createRequesterCheck(c,{assignment:a,row:r,actor,checkDue:deadline(data,now),assigneeName:assigneeAccount.name,links},{deadlineEvent,event,captureSourceFiles}):null;
+     await event(c,r,actor,'created',{assignment_id:a?.id??null,requester_check_id:requesterCheck,...taskHistory({after:r,assignmentAfter:a})});await saveReceipt(c,actor,'create',key,fp,r.id);await bump(c,await audience(c,{...r,project_id:cat.project_id,assignment:a}));
+     const result={created_task_id:r.id,requester_check_id:requesterCheck,replayed:false};if(guard)await guard.after(c,result);return result
+    })
+ }
  service=Object.freeze({
+  // In-process only, not an exposed nativeTasksRoute action. Same transaction as source guard and Task insert.
+  createReviewedTask(actor,data,rawSources,guard){if(typeof guard?.before!=='function'||typeof guard?.after!=='function')throw bad();return createTask(actor,data,rawSources,guard)},
   tickRecurrences:tick,
   start(){if(recurrenceScheduler===true&&!timer){const run=()=>void tick().catch(()=>console.warn('Native Tasks recurrence tick failed'));timer=setInterval(run,60000);timer.unref();run()}},
   async close(){if(timer){clearInterval(timer);timer=null}if(inflight)await inflight.catch(()=>{})},
@@ -233,37 +268,7 @@ export function createPostgresTasks(pool,{clock=()=>new Date(),draftProvider=nul
   },
   async command(actor,operation,data,rawSources){
    object(data);
-   if(operation==='create'){
-    const key=uuid(data.create_request_id),title=str(data.title,300),catId=uuid(data.category),kind=choice(data.task_type,['action','followup']),visibility=choice(data.visibility??'private',['private','project']),counterparty=str(data.actor??'',100,0),assigned=data.assign_employee?str(data.assign_employee,100):null,links=sources(rawSources);
-    if(assigned&&(kind!=='followup'||assigned===actor||data.promise_due))throw bad();
-    if(links.length&&visibility==='project')throw fail(400,'Message-linked work must be private in v1');
-    const fp=digest({title,catId,kind,visibility,counterparty,assigned,links,preset:data.preset,custom:data.custom??null,requested_due:data.requested_due??null,promise_due:data.promise_due??null});
-    return transaction(async c=>{
-     const me=await account(c,actor);if(assigned)admin(me);
-     // Lock the actor row for create idempotency, including concurrent retries.
-     await c.query('SELECT id FROM public.users WHERE id=$1 FOR NO KEY UPDATE',[actor]);
-     const old=await receipt(c,actor,'create',key,fp);if(old){await item(c,old,actor);const {rows:[check]}=await c.query('SELECT x.check_item_id FROM dice_tasks.requester_checks x JOIN dice_tasks.assignments a ON a.id=x.assignment_id WHERE a.item_id=$1',[old]);return {created_task_id:old,requester_check_id:check?.check_item_id??null,replayed:true}}
-     const now=clock(),cat=await category(c,catId,actor,{write:true});
-     if(visibility==='project'&&!cat.project_id)throw bad();
-     let assigneeAccount=null;if(assigned){assigneeAccount=await account(c,assigned);await projectAccess(c,cat.project_id,assigned,{write:true})}
-     for(const link of links){await authorizeTaskSource(c,link.roomId,actor,link.messageId,{expectedRevision:link.revision});if(assigned)await authorizeTaskSource(c,link.roomId,assigned,link.messageId,{expectedRevision:link.revision})}
-     const due=assigned?future(data.requested_due,now):deadline(data,now);
-     const requested=!assigned&&kind==='followup'&&data.requested_due?future(data.requested_due,now):null;
-     const promise=!assigned&&kind==='followup'&&data.promise_due?future(data.promise_due,now):null;
-     const owner=assigned??actor;
-     const {rows:[r]}=await c.query('INSERT INTO dice_tasks.items(category_id,owner_id,created_by,title,kind,visibility,counterparty,due_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *',[catId,owner,actor,title,assigned?'action':kind,visibility,counterparty,due]);
-     let a=null;
-     if(assigned){({rows:[a]}=await c.query("INSERT INTO dice_tasks.assignments(item_id,requester_id,assignee_id,state,requested_due) VALUES($1,$2,$3,'pending',$4) RETURNING *",[r.id,actor,assigned,due]));await deadlineEvent(c,r.id,actor,'requested',due,a.id)}
-     else {await deadlineEvent(c,r.id,actor,kind==='followup'?'check':'execution',due);if(requested)await deadlineEvent(c,r.id,actor,'requested',requested);if(promise)await deadlineEvent(c,r.id,actor,'committed',promise)}
-     for(const link of links){
-      await c.query('INSERT INTO dice_tasks.message_links(item_id,room_id,message_id,edit_revision,linked_by) VALUES($1,$2,$3,$4,$5)',[r.id,link.roomId,link.messageId,link.revision||null,actor]);
-      await captureSourceFiles(c,r.id,actor,link,assigned);
-     }
-     const requesterCheck=a?await createRequesterCheck(c,{assignment:a,row:r,actor,checkDue:deadline(data,now),assigneeName:assigneeAccount.name,links},{deadlineEvent,event,captureSourceFiles}):null;
-     await event(c,r,actor,'created',{assignment_id:a?.id??null,requester_check_id:requesterCheck,...taskHistory({after:r,assignmentAfter:a})});await saveReceipt(c,actor,'create',key,fp,r.id);await bump(c,await audience(c,{...r,project_id:cat.project_id,assignment:a}));
-     return {created_task_id:r.id,requester_check_id:requesterCheck,replayed:false}
-    })
-   }
+   if(operation==='create')return createTask(actor,data,rawSources);
    if(rawSources!==undefined)throw bad();
    if(operation==='recurrence_rule_save'||operation==='recurrence_rule_state')return transaction(async c=>{await account(c,actor);return operation==='recurrence_rule_save'?saveRule(c,actor,data,clock(),ruleDeps):changeRule(c,actor,data,ruleDeps)});
    if(operation==='recurrence_create'){

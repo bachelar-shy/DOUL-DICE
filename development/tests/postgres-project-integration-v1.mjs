@@ -6,6 +6,9 @@ import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {promisify} from 'node:util';
+import {createPostgresTasks} from '../services/tasks/postgres-tasks.mjs';
+import {createApprovedWorkAssessor} from '../services/decision-engine/approved-assessor.mjs';
+import {projectDecisionRoute} from '../services/decision-engine/project-decision-routes.mjs';
 import {withDecisionBrowser} from './browser-project-decision-fixture.mjs';
 import {createProjectWorkProvider} from '../services/decision-engine/project-work-provider.mjs';
 import {createProjectDecisionService} from '../services/decision-engine/project-decision-service.mjs';
@@ -43,13 +46,13 @@ try{
  await external('common','projects-links-schema-v1');
  for(const m of ['calendar','mail']){await external(m,m+'-schema-v1');await external(m,m+'-project-links-v1')}
  await external('calendar','calendar-recurrence-v1');await external('mail','mail-share-notes-v1');await external('mail','mail-draft-sources-v1');await external('mail','mail-attachments-v1');await external('mail','mail-attachment-encryption-v1');await q('CREATE EXTENSION btree_gist');await external('calendar','calendar-resources-reminders-v1');
- for(const f of ['calendar-recurrence-rule-updates-v1','calendar-resource-admin-v1','calendar-preferences-transfer-v1'])await external('calendar',f);
- for(const f of ['mail-personal-organization-v1','mail-notification-retry-v1','mail-attachment-scan-v1','mail-auto-share-v1'])await external('mail',f);
- await schema('project-decision-schema-v1');await schema('project-decision-runtime-grants');await schema('project-work-advisories-v1');
+ for(const f of ['calendar-recurrence-rule-updates-v1','calendar-resource-admin-v1','calendar-preferences-transfer-v1','calendar-approval-occurrence-v1'])await external('calendar',f);
+ for(const f of ['mail-personal-organization-v1','mail-notification-retry-v1','mail-attachment-scan-v1','mail-auto-share-v1','mail-folders-smart-v1','mail-native-card-v1'])await external('mail',f);
+ await schema('project-decision-schema-v1');await schema('project-decision-runtime-grants');await schema('project-work-advisories-v1');await schema('project-reviewed-task-handoff-v1');
  await schema('tasks-runtime-grants');
  // Existing shared runtime capabilities needed for FOR SHARE and stream invalidation.
  // Fixture-only grants; not a change to production role privileges.
- await q('GRANT USAGE ON SCHEMA public TO dice_runtime;GRANT SELECT ON ALL TABLES IN SCHEMA public TO dice_runtime;GRANT UPDATE(enabled) ON public.employee_profiles TO dice_runtime;GRANT UPDATE(id) ON public.rooms TO dice_runtime;GRANT UPDATE(user_id) ON public.members TO dice_runtime;GRANT UPDATE(epoch) ON public.member_epochs TO dice_runtime;GRANT INSERT,UPDATE ON public.dice_core_stream TO dice_runtime');
+ await q('GRANT USAGE ON SCHEMA public TO dice_runtime;GRANT SELECT ON ALL TABLES IN SCHEMA public TO dice_runtime;GRANT UPDATE(enabled) ON public.employee_profiles TO dice_runtime;GRANT UPDATE(id) ON public.rooms,public.users TO dice_runtime;GRANT UPDATE(user_id) ON public.members TO dice_runtime;GRANT UPDATE(epoch) ON public.member_epochs TO dice_runtime;GRANT INSERT,UPDATE ON public.dice_core_stream TO dice_runtime');
  for(const m of ['calendar','mail'])await external(m,m+'-project-links-grants');
  runtimePool=new Pool({host:'127.0.0.1',port:Number(port.split(':')[1]),database:'dice_project_fixture',user:'dice_runtime',password:runtimePassword,max:5,connectionTimeoutMillis:2000});runtimePool.on('error',()=>{});
  assert.equal((await runtimePool.query('SELECT current_user AS u')).rows[0].u,'dice_runtime');
@@ -337,6 +340,37 @@ try{
 
 
 
+ // Same common runtime role and actual native Tasks transaction, not a callback-only draft.
+ const handoffRun=await roleEngine.propose(a,{module:'mail',object_id:attached.id,revision:1},op());
+ await roleEngine.review(a,handoffRun.id,{expected_revision:1,outcome:'selected',selected_projects:[{project_id:P,project_revision:pRev}]},op());
+ const mockClient={responses:{create:async body=>({status:'completed',model:'fixture-approved-responses',output_text:JSON.stringify({answers:assessment.answers})})}};
+ const governedProvider=createProjectWorkProvider({service:roleEngine,authorize:async()=>true,assess:createApprovedWorkAssessor({client:mockClient,model:'fixture-approved-responses',reserve:async()=>true})});
+ const hAdvisory=await projectDecisionRoute(roleEngine,{actor:a,method:'POST',url:new URL('http://localhost/api/phase2/v1/project-decisions/'+handoffRun.id+'/assess'),body:async()=>({decisionRevision:2,projectId:P,language:'en',confirmProvider:true}),idempotencyKey:op()},{provider:governedProvider});
+ assert.equal(hAdvisory.assessment_model,'fixture-approved-responses');
+ const nativeTasks=createPostgresTasks(runtimePool),due=new Date(Date.now()+86400000).toISOString();
+ const handoffPayload={title:'Manually confirmed work',category:p1.category_id,task_type:'action',due,decisionRevision:2,confirm:true,acknowledgeExisting:true};
+ await rejects(roleEngine.createConfirmedTask(a,hAdvisory.id,{...handoffPayload,confirm:false},op(),nativeTasks),400);
+ await rejects(roleEngine.createConfirmedTask(a,hAdvisory.id,{...handoffPayload,category:p2.category_id},op(),nativeTasks),409);
+ await rejects(roleEngine.createConfirmedTask(b,hAdvisory.id,handoffPayload,op(),nativeTasks),404);
+ const createOp=op(),createdTask=await roleEngine.createConfirmedTask(a,hAdvisory.id,handoffPayload,createOp,nativeTasks);
+ assert.equal((await roleEngine.createConfirmedTask(a,hAdvisory.id,handoffPayload,createOp,nativeTasks)).created_task_id,createdTask.created_task_id);
+ await rejects(roleEngine.createConfirmedTask(a,hAdvisory.id,{...handoffPayload,title:'Changed'},createOp,nativeTasks),409);
+ const nativeDetail=await nativeTasks.detail(a,createdTask.created_task_id);assert.equal(nativeDetail.task.title,handoffPayload.title);
+ assert.equal((await roleEngine.getTaskHandoff(a,createdTask.created_task_id)).source.object_id,attached.id);
+ await rejects(roleEngine.getTaskHandoff(b,createdTask.created_task_id),404);
+ await assert.rejects(runtimePool.query("UPDATE dice_project_decision.task_handoffs SET source_hash=repeat('a',64)"),{code:'42501'});
+ pass('DP10 governed provider adapter and atomic native Task creation, category guard, audit and replay');
+ await withDecisionBrowser({actor:a,service:roleEngine,decisionId:handoffRun.id,advisoryId:hAdvisory.id,projectNames:{[P]:'Alpha Factory'},nativeTasks,enableConfirmedTask:true,taskCategories:[{id:p1.category_id,name:'Alpha Factory',project_id:P}]},async(page,base)=>{
+  await page.goto(base);await page.getByRole('button',{name:'Create reviewed task',exact:true}).click();const form=page.locator('dialog[open]');
+  await form.getByLabel('Task title',{exact:true}).fill('Browser confirmed task');
+  await form.getByLabel('Deadline (with time zone)',{exact:true}).fill(due);
+  assert.equal(await form.getByRole('button',{name:'Confirm task creation',exact:true}).isDisabled(),true);
+  await form.getByLabel('I reviewed existing work candidates and confirm creation of a new task.',{exact:true}).check();await form.getByRole('button',{name:'Confirm task creation',exact:true}).click();
+  await page.waitForFunction(()=>!!window.__createdTask);const id=await page.evaluate(()=>window.__createdTask);assert.equal((await nativeTasks.detail(a,id)).task.title,'Browser confirmed task');
+ });
+ await roleEngine.review(a,handoffRun.id,{expected_revision:2,outcome:'unassigned',selected_projects:[]},op());
+ await rejects(roleEngine.createConfirmedTask(a,hAdvisory.id,handoffPayload,op(),nativeTasks),409);
+ pass('DP11 Chrome explicit confirmation creates native Task, stale review blocks subsequent creation');
  await q('UPDATE dice_tasks.projects SET archived_at=now(),revision=revision+1 WHERE id=$1',[P]);
  assert.equal((await proj.overview(a,P)).sections.calendar.items.length,2);
  await rejects(ci.setLink(a,e.id,P,{active:false,expected_revision:2,reason:'Archive denied'},op()),403);

@@ -162,6 +162,44 @@ export function createProjectDecisionService(pool,{assertProjectAccess,loadSourc
    return advisoryView(c,actor,row.id)
   })},
   getWorkAdvisory:(actor,id)=>tx(c=>advisoryView(c,actor,id)),
+  // Native task authority is supplied in-process, never selected by an HTTP caller.
+  async createConfirmedTask(actor,advisoryId,input,operationId,nativeTasks){
+   if(typeof nativeTasks?.createReviewedTask!=='function')throw fail(503,'Reviewed Task workflow unavailable');
+   const op=uuid(operationId);
+   if(!input||input.confirm!==true||typeof input.title!=='string'||!input.title.trim()||input.title.length>300||!['action','followup'].includes(input.task_type)||typeof input.due!=='string'||!input.due.trim()||input.acknowledgeExisting!==true)throw bad();
+   const catId=uuid(input.category),expected=number(input.decisionRevision,2);
+   const initial=await tx(async c=>{
+    const a=await advisoryView(c,actor,advisoryId);let links;
+    if(a.source.module==='messenger'){const m=await one(c,'SELECT room_id FROM public.messages WHERE id=$1',[a.source.object_id]);if(!m)throw missing();links=[{roomId:m.room_id,messageId:a.source.object_id,revision:a.source.revision}]}
+    return {links,project:a.project_id,hash:a.source_hash}
+   });
+   // No source text is auto-copied. The caller explicitly enters the title,
+   // deadline and follow-up counterparty; no delegation or project-public creation.
+   const data={create_request_id:op,title:input.title,category:catId,task_type:input.task_type,visibility:'private',preset:'custom',custom:input.due,actor:typeof input.actor==='string'?input.actor:''};
+   const fp=digest([advisoryId,expected,catId,data]);
+   let pinned=null;
+   return nativeTasks.createReviewedTask(actor,data,initial.links,{
+    before:async(c,normalized)=>{
+     if(!(await one(c,"SELECT to_regclass('dice_project_decision.task_handoffs') IS NOT NULL AS ok")).ok)throw fail(503,'Task handoff unavailable');
+     const a=await advisoryView(c,actor,advisoryId);
+     if(a.project_decision_revision!==expected||a.project_id!==initial.project||a.source_hash!==initial.hash||normalized.categoryId!==catId||normalized.visibility!=='private'||normalized.assigned)throw conflict();
+     const cat=await one(c,'SELECT project_id FROM dice_tasks.categories WHERE id=$1 AND enabled',[catId]);if(!cat||cat.project_id!==a.project_id)throw conflict();
+     const prior=await one(c,'SELECT * FROM dice_project_decision.task_handoffs WHERE actor_id=$1 AND operation_id=$2',[actor,op]);
+     if(prior&&(prior.advisory_id!==advisoryId||prior.fingerprint!==fp||prior.source_hash!==a.source_hash))throw conflict();
+     pinned={advisory:a,prior}
+    },
+    after:async(c,result)=>{
+     if(!pinned)throw conflict();
+     if(result.replayed){if(!pinned.prior||pinned.prior.task_id!==result.created_task_id)throw conflict();return}
+     if(pinned.prior)throw conflict();
+     await c.query('INSERT INTO dice_project_decision.task_handoffs(actor_id,operation_id,advisory_id,task_id,source_hash,fingerprint) VALUES($1,$2,$3,$4,$5,$6)',[actor,op,advisoryId,result.created_task_id,pinned.advisory.source_hash,fp])
+    }
+   })
+  },
+  async getTaskHandoff(actor,taskId){return tx(async c=>{
+   await access(c,null,actor);const r=await one(c,'SELECT * FROM dice_project_decision.task_handoffs WHERE actor_id=$1 AND task_id=$2',[actor,uuid(taskId)]);if(!r)throw missing();const a=await advisoryView(c,actor,r.advisory_id);if(a.source_hash!==r.source_hash)throw conflict();return {taskId,advisoryId:r.advisory_id,source:a.source,projectId:a.project_id}
+  })},
+
   async propose(actor,sourceInput,operationId){return tx(async c=>{
    const source=ref(sourceInput),op=uuid(operationId),s=await evidence(c,actor,source);
    await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['project-decision:'+actor+':'+op]);
