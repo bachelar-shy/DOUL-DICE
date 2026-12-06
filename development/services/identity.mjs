@@ -13,7 +13,7 @@ const validId=id=>typeof id==='string'&&/^[a-z][a-z0-9_-]{2,39}$/.test(id);
 const validPassword=validLegacyPassword;
 const demo=[{id:'minh',name:'Minh'},{id:'jiwon',name:'Jiwon'}];
 
-export function createIdentity(db,mode,{fixturePasswords=false,oidcRegistry=null}={}){
+export function createIdentity(db,mode,{fixturePasswords=false,oidcRegistry=null,nativeOidcRegistry=null}={}){
   if(!['fixture','pilot'].includes(mode))throw new Error('Invalid identity mode');
   db.exec(`
     CREATE TABLE IF NOT EXISTS credentials(user_id TEXT PRIMARY KEY REFERENCES users(id),salt TEXT NOT NULL,password_hash TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1);
@@ -24,6 +24,11 @@ export function createIdentity(db,mode,{fixturePasswords=false,oidcRegistry=null
     if(mode!=='fixture'||typeof oidcRegistry.verifyProof!=='function')throw Error('OIDC registry preview is fixture only');
     db.exec('CREATE TABLE IF NOT EXISTS auth_oidc_proofs(token_hash TEXT PRIMARY KEY REFERENCES auth_sessions(token_hash) ON DELETE CASCADE,proof TEXT NOT NULL)');
   }
+  if(nativeOidcRegistry){
+    if(mode!=='pilot'||typeof nativeOidcRegistry.verifyProof!=='function')throw Error('Native OIDC registry requires pilot mode');
+    db.exec('CREATE TABLE IF NOT EXISTS auth_native_oidc_proofs(token_hash TEXT PRIMARY KEY REFERENCES auth_sessions(token_hash) ON DELETE CASCADE,proof TEXT NOT NULL,issued_at INTEGER NOT NULL)');
+  }
+  const nativeOidcProofTable=!!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='auth_native_oidc_proofs'").get();
   const oidcProofTable=!!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='auth_oidc_proofs'").get();
   const attempts=new Map();
   let busy=0;
@@ -58,7 +63,15 @@ export function createIdentity(db,mode,{fixturePasswords=false,oidcRegistry=null
         catch{db.prepare('DELETE FROM auth_sessions WHERE token_hash=?').run(hash);throw fail(401,'Login required')}
       }
     }
-    return {id:session.user_id,hash,expires_at:session.expires_at,linkProof};
+    let nativeIssuedAt=null;
+    if(nativeOidcProofTable){
+      const row=db.prepare('SELECT proof,issued_at FROM auth_native_oidc_proofs WHERE token_hash=?').get(hash);
+      if(row){
+        try{const proof=JSON.parse(row.proof);if(!nativeOidcRegistry||nativeOidcRegistry.verifyProof(proof).diceId!==session.user_id||!Number.isFinite(proof.expiresAt)||proof.expiresAt<=Date.now())throw Error('Invalid link');nativeIssuedAt=row.issued_at}
+        catch{db.prepare('DELETE FROM auth_sessions WHERE token_hash=?').run(hash);throw fail(401,'Login required')}
+      }
+    }
+    return {id:session.user_id,hash,expires_at:session.expires_at,linkProof,nativeIssuedAt};
   }
   function fixtureLogin(data){
     if(mode!=='fixture')throw fail(404,'Not found');
@@ -275,6 +288,18 @@ export function createIdentity(db,mode,{fixturePasswords=false,oidcRegistry=null
     try{const session=issue(person,expiresAt);db.prepare('INSERT INTO auth_oidc_proofs VALUES(?,?)').run(digest(session.token),JSON.stringify(linkProof));db.exec('COMMIT');return session}
     catch(e){db.exec('ROLLBACK');throw e}
   }
+  function issueNativeOidc({diceId,expiresAt,linkProof}={}){
+    if(mode!=='pilot'||!nativeOidcRegistry||!Number.isFinite(expiresAt)||expiresAt<=Date.now())throw fail(403,'Native identity unavailable');
+    const checked=nativeOidcRegistry.verifyProof(linkProof);if(checked.diceId!==diceId)throw fail(403,'Native identity unavailable');
+    // First rollout supports only already enabled DICE accounts; never create
+    // a password, account or new privilege merely from an external identity.
+    return localTx(()=>{
+      const row=localAccount(diceId);if(row?.profile_enabled!==1||row?.credential_enabled!==1)throw fail(403,'Native identity unavailable');
+      const issuedAt=Date.now(),session=issue({id:row.id,name:row.name},expiresAt);
+      db.prepare('INSERT INTO auth_native_oidc_proofs VALUES(?,?,?)').run(digest(session.token),JSON.stringify({...linkProof,expiresAt}),issuedAt);
+      return session
+    })
+  }
   function taskIdentity(req){const s=bearer(req);return s.linkProof?oidcRegistry.verifyProof(s.linkProof,{requireTask:true}):null}
-  return {fixtureLogin,issueOidcFixture,taskIdentity,login,user:req=>bearer(req).id,sessionInfo:req=>{const s=bearer(req);return {id:s.id,expires_at:s.expires_at}},logout,provision,provisionBatch,sessionInventory,revokeSessions,sessionAudit,lifecycleInventory,stageRegistration,activateRegistration,stageInvitation,activateInvitation,resetEmployeePassword,setEmployeeAccess};
+  return {fixtureLogin,issueOidcFixture,issueNativeOidc,taskIdentity,login,user:req=>bearer(req).id,sessionInfo:req=>{const s=bearer(req);return {id:s.id,expires_at:s.expires_at,...(s.nativeIssuedAt===null?{}:{issued_at:s.nativeIssuedAt})}},logout,provision,provisionBatch,sessionInventory,revokeSessions,sessionAudit,lifecycleInventory,stageRegistration,activateRegistration,stageInvitation,activateInvitation,resetEmployeePassword,setEmployeeAccess};
 }

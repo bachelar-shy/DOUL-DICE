@@ -54,6 +54,7 @@
   "dependencies": {
     "jose": "6.2.19",
     "livekit-client": "2.26.2",
-    "livekit-server-sdk": "2.20.1"
+    "livekit-server-sdk": "2.20.1",
+    "openai": "7.71.0"
   }
 }
