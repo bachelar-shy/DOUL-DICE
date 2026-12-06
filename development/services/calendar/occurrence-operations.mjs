@@ -18,7 +18,10 @@ const rem=r=>r?{enabled:r.enabled,minutesBefore:r.minutes_before,revision:Number
 const current=(r,o)=>!!r&&Number(r.event_revision)===o.eventRevision&&Number(r.series_revision)===o.seriesRevision&&Number(r.exception_revision)===o.exceptionRevision;
 export function createOccurrenceOperations(pool,{account,loadEvent,command,record,bump}){
  const tx=fn=>withPgTransaction(pool,fn,{isolation:'SERIALIZABLE'});
- async function ctx(c,actor,id,key,write=false){await account(c,actor);if(!await occurrenceOpsReady(c))throw fail(503,'Occurrence operations unavailable');const x=await loadEvent(c,uuid(id),actor,write);if(!x.detail)throw missing();const o=await resolveOccurrence(c,x,key);return {x,o}}
+ async function ctx(c,actor,id,key,write=false){await account(c,actor);if(!await occurrenceOpsReady(c))throw fail(503,'Occurrence operations unavailable');const x=await loadEvent(c,uuid(id),actor,write);if(!x.detail)throw missing();const o=await resolveOccurrence(c,x,key);
+  const independent=[x.r.organizer_id,x.cal.owner_id].includes(actor)||['detail','edit','manage'].includes(x.p)&&x.r.visibility!=='private';
+  if(x.attendee&&!independent&&(await one(c,'SELECT included FROM dice_calendar.occurrence_attendance WHERE event_id=$1 AND occurrence_key=$2 AND user_id=$3',[id,o.occurrenceKey,actor]))?.included===false)throw write?denied():missing();
+  return {x,o}}
  const manages=(x,actor)=>!!x.edit&&[x.r.organizer_id,x.cal.owner_id].includes(actor);
  async function attendance(c,id,k,user){const base=await one(c,'SELECT * FROM dice_calendar.attendees WHERE event_id=$1 AND user_id=$2',[id,user]);if(!base)throw missing();return {base,row:await one(c,'SELECT * FROM dice_calendar.occurrence_attendance WHERE event_id=$1 AND occurrence_key=$2 AND user_id=$3',[id,k,user])}}
  async function get(c,actor,id,key){

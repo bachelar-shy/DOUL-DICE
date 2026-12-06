@@ -76,7 +76,7 @@ try{
   await page.getByRole('button',{name:/Browser fixture event/}).click();await page.getByLabel('Title',{exact:true}).fill('Browser edited event');await page.getByRole('button',{name:'Save',exact:true}).click();await page.getByRole('button',{name:/Browser edited event/}).waitFor();
   await page.getByRole('button',{name:'Month',exact:true}).click();await page.locator('[data-mode=month] .dc-day').last().waitFor();assert.equal(await page.locator('[data-mode=month] .dc-day').count(),42);
   await page.setViewportSize({width:1000,height:700});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  await page.goto(base+'?locale=ko&dark=1');await page.getByRole('button',{name:'이벤트 생성',exact:true}).waitFor();await page.getByRole('button',{name:/Browser edited event/}).waitFor();assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
+  await page.goto(base+'?locale=ko&dark=1');await page.getByRole('button',{name:'일정 만들기',exact:true}).waitFor();await page.getByRole('button',{name:/Browser edited event/}).waitFor();assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
   await page.goto(base+'?locale=vi');await page.getByRole('button',{name:'Tạo sự kiện',exact:true}).waitFor();
  });
  pass('I11 Chrome calendar create/edit, week/month, persisted refresh and KR/VI/EN theme sample');
@@ -422,5 +422,64 @@ try{
  assert.ok((await s.listEvents(a,{...range,projectId:null})).events.some(x=>x.id===recurring.id));
  assert.equal((await links.getLinks(a,recurring.id)).links.length,0);
  pass('I37 rename/archive/reactivation and membership revoke, project picker/browser and personal workflow retained');
+ // New settings schema is additive and the old beta API is still accepted.
+ await schema('calendar-view-options-v2');
+ const previous=await s.getViewPreferences(a),optionData={weekStart:1,duration:45,eventStyle:'text',dimPast:true,weekNumbers:true,secondaryZone:'Asia/Seoul',workingHours:{enabled:true,start:540,end:1080},defaultReminder:15};
+ const pref=await s.setViewPreferences(a,{zone:'Asia/Bangkok',defaultView:'week',expectedRevision:previous.revision,options:optionData},randomUUID());
+ assert.deepEqual(pref.options,optionData);assert.deepEqual((await s.getViewPreferences(a)).options,optionData);assert.equal((await s.getViewPreferences(f)).options,undefined);
+ await rejects(s.setViewPreferences(a,{zone:'Asia/Bangkok',defaultView:'week',expectedRevision:pref.revision,options:{...optionData,workingHours:{enabled:true,start:1080,end:540}}},randomUUID()),400);
+ await rejects(s.setViewPreferences(a,{zone:'Asia/Bangkok',defaultView:'week',expectedRevision:previous.revision,options:optionData},randomUUID()),409);
+ const oldClient=await s.setViewPreferences(a,{zone:'Asia/Bangkok',defaultView:'week',expectedRevision:pref.revision},randomUUID());assert.deepEqual(oldClient.options,optionData);
+ const already=await s.createEvent(a,cal.id,{title:'Fixture without default',time:timed},randomUUID());
+ assert.equal((await s.resources.getReminder(a,already.id)).reminder,null);
+ await withModuleBrowser({actor:a,route:x=>calendarRoute(s,x)},async(page,base)=>{
+  await page.goto(base+'?settings');await page.getByLabel('Default event duration',{exact:true}).selectOption('30');
+  await page.getByLabel('Default event alert',{exact:true}).selectOption('10');await page.getByLabel('Working hours start',{exact:true}).selectOption('600');
+  await page.getByRole('button',{name:'Save',exact:true}).click();await page.getByText('Saved',{exact:true}).waitFor();
+  await page.reload();await page.getByLabel('Default event alert',{exact:true}).waitFor();assert.equal(await page.getByLabel('Default event alert',{exact:true}).inputValue(),'10');
+  await page.goto(base+'?reference&actor='+a);await page.locator('.dc-secondary-zone').waitFor();assert.ok(await page.locator('.dc-nonworking').count()>0);
+  assert.ok((await page.locator('.dc-toolbar').innerText()).includes('W49'));
+  await page.getByRole('button',{name:'Create event',exact:true}).click();
+  const dialog=page.locator('dialog[open]');await dialog.getByLabel('Title',{exact:true}).fill('Fixture reminder from settings');
+  assert.equal(await dialog.getByLabel('Personal reminder',{exact:true}).inputValue(),'10');
+  await dialog.getByRole('button',{name:'Save',exact:true}).click();await dialog.waitFor({state:'hidden'});
+  await page.getByRole('button',{name:/Fixture reminder from settings/}).waitFor();
+  if(process.env.DICE_WORKER2_CAPTURE_DIR)await page.screenshot({path:process.env.DICE_WORKER2_CAPTURE_DIR+'/calendar-settings-applied.png'});
+ });
+ const added=(await s.listEvents(a,range)).events.find(x=>x.title==='Fixture reminder from settings');assert.ok(added);
+ assert.equal((await s.resources.getReminder(a,added.id)).reminder.minutesBefore,10);
+ assert.equal((await s.resources.getReminder(a,already.id)).reminder,null);
+ pass('I-W2-01 account preferences CAS and legacy compatibility; Chrome persistence, work-hours, week number and explicit default reminder');
+ const recipientCal=await s.ensurePersonal(f);
+ const invitationFixture=await s.createEvent(a,cal.id,{title:'Private invited fixture',visibility:'private',time:timed,attendees:[{userId:f,role:'required'}]},randomUUID());
+ assert.ok(!(await s.listCalendars(f)).calendars.some(x=>x.id===cal.id));
+ assert.ok(!(await s.listEvents(f,{...range,calendarIds:[recipientCal.id]})).events.some(x=>x.id===invitationFixture.id));
+ assert.ok((await s.listEvents(f,{...range,calendarIds:[recipientCal.id],invitationMode:'include'})).events.some(x=>x.id===invitationFixture.id&&x.myResponse==='pending'));
+ assert.ok((await s.listEvents(f,{...range,calendarIds:[],invitationMode:'only'})).events.some(x=>x.id===invitationFixture.id));
+ assert.ok(!(await s.listEvents(b,{...range,calendarIds:[],invitationMode:'only'})).events.some(x=>x.id===invitationFixture.id));
+ await s.rsvp(f,invitationFixture.id,{expectedRevision:1,response:'no'},randomUUID());
+ assert.equal((await s.listEvents(f,{...range,invitationMode:'only'})).events.find(x=>x.id===invitationFixture.id).myResponse,'no');
+ await withModuleBrowser({actor:f,route:x=>calendarRoute(s,x)},async(page,base)=>{
+  await page.goto(base+'?reference&actor='+f);
+  await page.getByRole('button',{name:/Private invited fixture/}).waitFor();
+  await page.getByText('Invitations',{exact:true}).locator('..').locator('input').uncheck();
+  await page.getByRole('button',{name:/Private invited fixture/}).waitFor({state:'detached'});
+ });
+ pass('I-W2-02 invitation-only access overlay with no calendar-level grant, RSVP state and Chrome selection');
+ // Excluded occurrence must not inherit the detail rights of a base invitation.
+ const limited=await s.createCalendar(a,{name:'Occurrence permission fixture',zone:'Asia/Bangkok'},randomUUID());
+ await s.setGrant(a,limited.id,f,{permission:'busy',expectedRevision:0},randomUUID());
+ const limitedSeries=await s.createEvent(a,limited.id,{title:'Restricted occurrence detail',time:timed,attendees:[{userId:f,role:'required'}]},randomUUID());
+ await s.recurrence.create(a,limitedSeries.id,{expectedRevision:1,rule:{frequency:'daily',count:2}},randomUUID());
+ await s.occurrence.setAttendance(a,limitedSeries.id,'2026-12-06',{...ver,userId:f,included:false,expectedRevision:0},randomUUID());
+ const masked=(await s.listEvents(f,{...range,calendarIds:[limited.id]})).events;
+ assert.equal(masked.length,1);assert.equal(masked[0].kind,'busy');assert.equal(masked[0].title,undefined);assert.equal(masked[0].id,undefined);
+ assert.equal((await s.listEvents(f,{...range,calendarIds:[limited.id],invitationMode:'only'})).events.filter(x=>x.id===limitedSeries.id).length,0);
+ await rejects(s.occurrence.get(f,limitedSeries.id,'2026-12-06'),404);
+ const movedTime={...timed,startsAt:'2026-12-06T09:30:00+07:00',endsAt:'2026-12-06T10:30:00+07:00'};
+ await s.recurrence.exception(a,limitedSeries.id,'2026-12-06',{state:'moved',...ver,expectedRevision:0,time:movedTime},randomUUID());
+ assert.ok(!(await s.recurrence.get(f,limitedSeries.id)).exceptions.some(x=>x.occurrenceKey==='2026-12-06'));
+ assert.equal((await s.occurrence.get(f,limitedSeries.id,'2026-12-07')).ownAttendance.included,true);
+ pass('I-W2-03 excluded occurrence cannot inherit series detail; independent busy-only scope and exception redaction');
  console.log('CALENDAR_FIXTURE_OK')
 }finally{if(rolePool)await rolePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}

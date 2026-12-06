@@ -1,3 +1,5 @@
+import {calendarSelectionPredicate} from './project-scope.mjs';
+import {validateViewOptions} from './view-options.mjs';
 import {calendarProjectFilter,calendarProjectPredicate} from './project-scope.mjs';
 import {exportCalendarProjection} from './ical-export.mjs';
 import {resolveOccurrence,assertOccurrenceVersion,createOccurrenceOperations} from './occurrence-operations.mjs';
@@ -51,17 +53,17 @@ export function createPostgresCalendar(pool,{authorizeResourceAdmin=null}={}){
  const read=(actor,fn)=>tx(async c=>{await account(c,actor);return fn(c)});
  const recurrence=createCalendarRecurrence(pool,{loadEvent,eventDto,account,bump,audience});
  async function preferenceReady(c){if(!(await one(c,"SELECT to_regclass('dice_calendar.view_preferences') IS NOT NULL AS ready")).ready)throw fail(503,'Calendar preferences unavailable')}
- const prefDto=r=>r?{zone:r.zone,defaultView:r.default_view,revision:Number(r.revision)}:{zone:null,defaultView:'week',revision:0};
+ const prefDto=r=>r?{zone:r.zone,defaultView:r.default_view,revision:Number(r.revision),...(r.display_options?{options:r.display_options}:{})}:{zone:null,defaultView:'week',revision:0};
  const transferDto=r=>({id:r.id,eventId:r.event_id,sourceRevision:Number(r.source_revision),fromUserId:r.from_user_id,toUserId:r.to_user_id,state:r.state,revision:Number(r.revision)});
  async function transfer(c,actor,id){await preferenceReady(c);const r=await one(c,'SELECT * FROM dice_calendar.organizer_transfers WHERE id=$1',[uuid(id)]);if(!r||![r.from_user_id,r.to_user_id].includes(actor))throw missing();const x=await loadEvent(c,r.event_id,actor);if(!x.detail)throw missing();return r}
  async function eventsInRange(c,actor,q){
    const [start,end,z]=range(q);const ids=q.calendarIds??[];if(!Array.isArray(ids)||ids.length>100)throw bad();
    const recurrenceEnabled=await recurrenceReady(c);
-   const projectFilter=await calendarProjectFilter(c,actor,q),args=[actor,start,end,z,ids.map(uuid)];if(projectFilter.enabled)args.push(projectFilter.projectId);
-   const {rows}=await c.query("SELECT "+eventCols+" FROM dice_calendar.events e JOIN dice_calendar.calendars cal ON cal.id=e.calendar_id WHERE e.state='confirmed' AND cal.archived_at IS NULL AND (cal.project_id IS NULL OR EXISTS(SELECT 1 FROM dice_tasks.project_members pm WHERE pm.project_id=cal.project_id AND pm.user_id=$1)) AND (cardinality($5::uuid[])=0 OR e.calendar_id=ANY($5::uuid[])) AND (cal.owner_id=$1 OR EXISTS(SELECT 1 FROM dice_calendar.calendar_grants g WHERE g.calendar_id=cal.id AND g.user_id=$1 AND g.revoked_at IS NULL) OR EXISTS(SELECT 1 FROM dice_calendar.attendees a WHERE a.event_id=e.id AND a.user_id=$1)) AND ((e.all_day AND e.start_date<$3::date AND e.end_date>$2::date) OR (NOT e.all_day AND e.starts_at<($3::date::timestamp AT TIME ZONE $4) AND e.ends_at>($2::date::timestamp AT TIME ZONE $4))) "+(recurrenceEnabled?" AND NOT EXISTS(SELECT 1 FROM dice_calendar.recurrence_series s WHERE s.event_id=e.id)":"")+(projectFilter.enabled?calendarProjectPredicate(1,6):"")+" ORDER BY COALESCE(e.starts_at,e.start_date::timestamp AT TIME ZONE $4),e.id LIMIT 501",args);
+   const invitationMode=choice(q.invitationMode??'off',['off','include','only']),selection=calendarSelectionPredicate(5,invitationMode),projectFilter=await calendarProjectFilter(c,actor,q),args=[actor,start,end,z,ids.map(uuid)];if(projectFilter.enabled)args.push(projectFilter.projectId);
+   const {rows}=await c.query("SELECT "+eventCols+" FROM dice_calendar.events e JOIN dice_calendar.calendars cal ON cal.id=e.calendar_id WHERE e.state='confirmed' AND cal.archived_at IS NULL AND (cal.project_id IS NULL OR EXISTS(SELECT 1 FROM dice_tasks.project_members pm WHERE pm.project_id=cal.project_id AND pm.user_id=$1)) AND "+selection+" AND (cal.owner_id=$1 OR EXISTS(SELECT 1 FROM dice_calendar.calendar_grants g WHERE g.calendar_id=cal.id AND g.user_id=$1 AND g.revoked_at IS NULL) OR EXISTS(SELECT 1 FROM dice_calendar.attendees a WHERE a.event_id=e.id AND a.user_id=$1)) AND ((e.all_day AND e.start_date<$3::date AND e.end_date>$2::date) OR (NOT e.all_day AND e.starts_at<($3::date::timestamp AT TIME ZONE $4) AND e.ends_at>($2::date::timestamp AT TIME ZONE $4))) "+(recurrenceEnabled?" AND NOT EXISTS(SELECT 1 FROM dice_calendar.recurrence_series s WHERE s.event_id=e.id)":"")+(projectFilter.enabled?calendarProjectPredicate(1,6):"")+" ORDER BY COALESCE(e.starts_at,e.start_date::timestamp AT TIME ZONE $4),e.id LIMIT 501",args);
    if(rows.length>500)throw fail(422,'Narrow calendar range');const out=[];
-   for(const r of rows){try{const x=await loadEvent(c,r.id,actor);if(x.detail)out.push({...eventDto(r),kind:'event',canEdit:!!x.edit});else if(r.availability==='busy')out.push(busyDto(r))}catch(e){if(![403,404].includes(e.status))throw e}}
-   if(recurrenceEnabled)out.push(...await recurrence.list(c,actor,{start,end,zone:z,calendarIds:ids.map(uuid),projectFilter}));
+   for(const r of rows){try{const x=await loadEvent(c,r.id,actor);if(x.detail)out.push({...eventDto(r),kind:'event',myResponse:x.attendee?.response??null,canEdit:!!x.edit});else if(r.availability==='busy')out.push(busyDto(r))}catch(e){if(![403,404].includes(e.status))throw e}}
+   if(recurrenceEnabled)out.push(...await recurrence.list(c,actor,{start,end,zone:z,calendarIds:ids.map(uuid),projectFilter,invitationMode}));
    if(out.length>500)throw fail(422,'Narrow calendar range');
    return {events:out}
 
@@ -71,6 +73,12 @@ export function createPostgresCalendar(pool,{authorizeResourceAdmin=null}={}){
    const d=eventInput(data),a=attendees(data.attendees);for(const g of a){if(g.userId===actor)throw bad();await account(c,g.userId);if(r.project_id)await project(c,r.project_id,g.userId)}
    const e=await one(c,'INSERT INTO dice_calendar.events(calendar_id,organizer_id,created_by,title,description,location,visibility,availability,all_day,zone,starts_at,ends_at,start_date,end_date) VALUES($1,$2,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *,start_date::text AS start_date,end_date::text AS end_date',[id,actor,...values(d)]);
    for(const g of a)await c.query('INSERT INTO dice_calendar.attendees(event_id,user_id,role) VALUES($1,$2,$3)',[e.id,g.userId,g.role]);
+   // Explicit personal reminder only; no external notifications or attendee defaults.
+   if(data.reminderMinutes!=null){
+    if(guard||d.all_day||!Number.isInteger(data.reminderMinutes)||data.reminderMinutes<0||data.reminderMinutes>10080)throw bad('Only a new timed personal reminder is supported');
+    if(!(await one(c,"SELECT to_regclass('dice_calendar.reminders') IS NOT NULL AS ok")).ok)throw fail(503,'Reminders unavailable');
+    await c.query('INSERT INTO dice_calendar.reminders(event_id,user_id,minutes_before) VALUES($1,$2,$3)',[e.id,actor,data.reminderMinutes])
+   }
    await record(c,actor,key,r,e,'event.created',{after:eventDto(e),attendees:a});const value=await eventDetail(c,e.id,actor);if(guard)await guard.after(c,{event:value,replayed:false});return {ref:{id:e.id},value}
   },async ref=>{const value=await eventDetail(c,ref.id,actor);if(guard){const {r,p}=await calendar(c,value.calendarId,actor,true);await guard.before(c,{calendar:r,permission:p});await guard.after(c,{event:value,replayed:true})}return value}));
  return {
@@ -83,7 +91,12 @@ export function createPostgresCalendar(pool,{authorizeResourceAdmin=null}={}){
   setViewPreferences:(actor,data,op)=>tx(c=>command(c,actor,op,'calendar.view_preferences',data,async key=>{
    await preferenceReady(c);const d=object(data),prior=await one(c,'SELECT * FROM dice_calendar.view_preferences WHERE user_id=$1',[actor]);
    if(rev(d.expectedRevision,0)!==Number(prior?.revision??0))throw conflict();
-   const r=await one(c,'INSERT INTO dice_calendar.view_preferences(user_id,zone,default_view) VALUES($1,$2,$3) ON CONFLICT(user_id) DO UPDATE SET zone=EXCLUDED.zone,default_view=EXCLUDED.default_view,revision=dice_calendar.view_preferences.revision+1 RETURNING *',[actor,zone(d.zone),choice(d.defaultView,['day','week','month','agenda'])]);
+   let r;
+   if(Object.hasOwn(d,'options')){
+    if(!(await one(c,"SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='dice_calendar' AND table_name='view_preferences' AND column_name='display_options') AS ok")).ok)throw fail(503,'Extended calendar preferences unavailable');
+    const options=validateViewOptions(d.options);
+    r=await one(c,'INSERT INTO dice_calendar.view_preferences(user_id,zone,default_view,display_options) VALUES($1,$2,$3,$4) ON CONFLICT(user_id) DO UPDATE SET zone=EXCLUDED.zone,default_view=EXCLUDED.default_view,display_options=EXCLUDED.display_options,revision=dice_calendar.view_preferences.revision+1 RETURNING *',[actor,zone(d.zone),choice(d.defaultView,['day','week','month','agenda']),JSON.stringify(options)])
+   }else r=await one(c,'INSERT INTO dice_calendar.view_preferences(user_id,zone,default_view) VALUES($1,$2,$3) ON CONFLICT(user_id) DO UPDATE SET zone=EXCLUDED.zone,default_view=EXCLUDED.default_view,revision=dice_calendar.view_preferences.revision+1 RETURNING *',[actor,zone(d.zone),choice(d.defaultView,['day','week','month','agenda'])]);
    await c.query('INSERT INTO dice_calendar.activity(actor_id,operation_id,kind,details) VALUES($1,$2,$3,$4)',[actor,key,'calendar.view_preferences',JSON.stringify({before:prefDto(prior),after:prefDto(r)})]);await bump(c,[actor]);return {ref:{actor},value:prefDto(r)}
   },async()=>prefDto(await one(c,'SELECT * FROM dice_calendar.view_preferences WHERE user_id=$1',[actor])))),
   listGrants:(actor,id)=>read(actor,async c=>{const {p}=await calendar(c,id,actor);if(p!=='manage')throw denied();const {rows}=await c.query('SELECT user_id,permission,revision,revoked_at FROM dice_calendar.calendar_grants WHERE calendar_id=$1 ORDER BY user_id LIMIT 201',[id]);if(rows.length>200)throw fail(422,'Too many calendar grants');return {grants:rows.map(r=>({userId:r.user_id,permission:r.revoked_at?'none':r.permission,revision:Number(r.revision)}))}}),
