@@ -220,7 +220,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
       if(method==='GET'&&url.pathname.startsWith('/ui/phase2/')){
         if(!phase2)throw fail(404,'Not found');
         const rel=url.pathname.slice('/ui/phase2/'.length),allowed=['calendar/calendar-ui.js','calendar/time-grid.js','calendar/calendar.css','mail/mail-ui.js','mail/mail.css','project-decision/review-ui.js','v018/phase2-host.js','v018/phase2-host.css'];
-        if(projectExecution)allowed.push('project-execution/workspace.js','project-execution/workspace.css');
+        if(projectExecution)allowed.push('project-execution/workspace.js','project-execution/workspace.css','project-execution/rea-workflows.js');
         if(!allowed.includes(rel))throw fail(404,'Not found');
         res.writeHead(200,{'Content-Type':rel.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(readFileSync(fileURLToPath(new URL('../apps/web/'+rel,import.meta.url))));return;
       }

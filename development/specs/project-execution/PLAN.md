@@ -1,4 +1,6 @@
 # K Projects — DOUL execution management baseline v0.1
+
+> **Owner direction update (2026-12-06):** [MONOGRAPH_REFERENCE_BASELINE.md](MONOGRAPH_REFERENCE_BASELINE.md) now controls primary product selection and UX/workflow reference priority. Monograph is the sole primary reference; all other products are gap-driven supplementary candidates. Historical multi-core research statements below remain evidence history, not the current development direction. Existing common contracts and safety/acceptance gates remain applicable.
 Date: 2026-12-06 ICT. Status: proposed functional/process model and staged engineering plan, not an approved SOP or implemented feature. Research covers eight products: core REA targets Monograph, Newforma Project Center (NPC), and Projectworks; five focused REA/comparison targets Total Synergy, BQE CORE, Milient Project Flow by Moment, Deltek PIM, and Mosaic. Scope expanded on 2026-12-06 following the owner instruction to continue after the eight-product recommendation. Focused scope is not a mandate for whole-product replication. Newforma Konekt and other standalone Newforma products remain excluded; NPC-linked components are in scope only when relevant to NPC workflows; release gates below are fail-closed.
 
 ## Product constraint — owner decision 2026-12-06
