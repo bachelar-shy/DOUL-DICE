@@ -47,6 +47,15 @@ async function target(c,room,actor,id){
  return r;
 }
 async function active(c,room,actor,id){const r=await target(c,room,actor,id);if(r.unavailable)throw fail(409,'Message unavailable');return r}
+// Project links reuse native room membership/epoch and sharing checks.
+export async function authorizeProjectRoom(c,room,actor,{manage=false}={}){
+ if(typeof room!=='string'||!room||room.length>200)throw fail(400,'Invalid source room');
+ await access(c,room,actor);
+ const {rows:[r]}=await c.query("SELECT r.id,r.name,r.kind,r.created_by,g.role FROM rooms r LEFT JOIN group_roles g ON g.room_id=r.id AND g.user_id=$2 WHERE r.id=$1",[room,actor]);
+ if(!r||r.kind!=='group'||(manage&&r.created_by!==actor&&r.role!=='admin'))throw fail(403,'Project room access unavailable');
+ if((await c.query('SELECT 1 FROM group_policies WHERE room_id=$1 AND restrict_sharing=1',[room])).rowCount)throw fail(403,'Sharing is restricted');
+ return {id:r.id,name:r.name}
+}
 // Same transaction as the task write; do not grant source access by task ownership.
 export async function authorizeTaskSource(c,room,actor,id,{expectedRevision}={}){
  if(typeof id!=='string'||!id||id.length>200||typeof room!=='string'||!room||room.length>200)throw fail(400,'Invalid source message');
@@ -137,6 +146,11 @@ const selectMessage=`SELECT m.seq,m.id,m.room_id,m.sender_id,m.client_id,COALESC
  LEFT JOIN users pu ON pu.id=p.sender_id
  LEFT JOIN message_edits pe ON pe.message_id=p.id AND pe.revision=(SELECT MAX(revision) FROM message_edits WHERE message_id=p.id)
  LEFT JOIN message_reply_quotes mq ON mq.message_id=m.id`;
+async function typedMailCardKind(c,id){
+ const {rows:[v]}=await c.query("SELECT CASE WHEN to_regclass('dice_mail.chat_card_refs') IS NULL THEN false ELSE has_column_privilege(current_user,to_regclass('dice_mail.chat_card_refs'),'kind','SELECT') AND has_column_privilege(current_user,to_regclass('dice_mail.chat_card_refs'),'chat_message_id','SELECT') END AS ok");
+ if(!v?.ok)return null;
+ const {rows:[r]}=await c.query('SELECT kind FROM dice_mail.chat_card_refs WHERE chat_message_id=$1',[id]);return r?.kind??null
+}
 async function project(c,row){
  const {quote_unavailable,...r}=row;
  for(const k of ['seq','revision','quote_start','quote_end','quote_revision','quote_source_revision'])if(r[k]!=null)r[k]=integer(r[k]);
@@ -156,7 +170,8 @@ async function project(c,row){
  const visibleSpans=a.spans.filter(s=>r.text.slice(s.start,s.end)===s.label);
  const {rows:names}=await c.query('SELECT id,name FROM users WHERE id=ANY($1::text[])',[a.mentions]);
  const mentions=a.mentions.filter(id=>a.spans.some(s=>s.user_id===id)?visibleSpans.some(s=>s.user_id===id):r.text.includes('@'+names.find(n=>n.id===id)?.name));
- return {...out,mentions,mention_spans:visibleSpans,format:r.revision?[]:a.format,...fileProjection,attachment:attachments.length?Object.fromEntries(Object.entries(attachments[0]).filter(([k])=>k!=='part')):null,forwarded};
+ const typed=await typedMailCardKind(c,r.id);
+ return {...out,...(typed?{typed_card_kind:typed}:{}),mentions,mention_spans:visibleSpans,format:r.revision?[]:a.format,...fileProjection,attachment:attachments.length?Object.fromEntries(Object.entries(attachments[0]).filter(([k])=>k!=='part')):null,forwarded};
 }
 async function get(c,actor,id){const {rows:[r]}=await c.query(selectMessage+' WHERE m.id=$2',[actor,id]);return project(c,r)}
 async function validateMentions(c,room,data){
@@ -177,6 +192,30 @@ async function validateMentions(c,room,data){
 async function draft(c,room,actor){
  const {rows:[d]}=await c.query('SELECT * FROM synced_drafts WHERE room_id=$1 AND user_id=$2',[room,actor]);
  return d?{version:integer(d.version),text:d.text,format:JSON.parse(d.format_json),mention_spans:JSON.parse(d.mentions_json),updated_at:integer(d.updated_at)}:{version:0,text:'',format:[],mention_spans:[],updated_at:0};
+}
+// In-process transactional extension, never a public send endpoint. Reuses the
+// native room lock and stream invalidation. The caller must validate and persist
+// the scoped typed reference and its source in the same transaction.
+export async function publishTypedMailCard(c,{actor,roomId,membershipEpoch,kind,ref,fallback}){
+ const expected=kind==='mail_share'?'Shared email':kind==='mail_assistant'?'Mail Assistant':null;
+ if(!expected||fallback!==expected||typeof ref!=='string'||!uuid.test(ref))throw fail(400,'Invalid typed card');
+ await access(c,roomId,actor,true,membershipEpoch);
+ if((await c.query('SELECT 1 FROM group_policies WHERE room_id=$1 AND restrict_sharing=1',[roomId])).rowCount)throw fail(403,'Sharing is restricted');
+ const {rows:[profile]}=await c.query('SELECT enabled FROM employee_profiles WHERE user_id=$1',[actor]);
+ if(kind==='mail_share'&&Number(profile?.enabled)!==1||kind==='mail_assistant'&&profile&&Number(profile.enabled)!==1)throw fail(403,'Account unavailable');
+ if(kind==='mail_assistant'){
+  const {rows:[b]}=await c.query("SELECT b.user_id,r.kind FROM dice_mail.bot_rooms b JOIN rooms r ON r.id=b.room_id WHERE b.room_id=$1 AND b.bot_actor_id=$2",[roomId,actor]);
+  const {rows:members}=await c.query('SELECT user_id FROM members WHERE room_id=$1',[roomId]);
+  if(!b||b.kind!=='direct'||members.length!==2||!members.some(x=>x.user_id===b.user_id)||!members.some(x=>x.user_id===actor))throw fail(403,'Private Mail Assistant room required');
+ }
+ await c.query('SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE',[actor]);
+ const id=randomUUID(),now=new Date().toISOString();
+ await c.query('INSERT INTO messages(id,room_id,sender_id,client_id,text,created_at) VALUES($1,$2,$3,$4,$5,$6)',[id,roomId,actor,randomUUID(),fallback,now]);
+ await c.query("INSERT INTO attachment_inventory VALUES($1,'[]','captured')",[id]);
+ await c.query("INSERT INTO room_events(room_id,message_id,event_type,created_at,revision) VALUES($1,$2,'message.created',$3,0)",[roomId,id,now]);
+ await c.query('INSERT INTO dice_mail.chat_card_refs(chat_message_id,room_id,kind,source_ref) VALUES($1,$2,$3,$4)',[id,roomId,kind,ref]);
+ await bump(c,roomId);
+ return {messageId:id}
 }
 export function createPostgresMessages(pool,{translationProvider=null}={}){
  const workspace=createPostgresWorkspace(pool,{onPreferenceChange:bumpUser}),tx=fn=>withPgTransaction(pool,fn);
@@ -272,6 +311,7 @@ export function createPostgresMessages(pool,{translationProvider=null}={}){
     await access(c,room,actor,true);
     const m=await active(c,room,actor,id);if(m.sender_id!==actor)throw fail(403,'Only the sender may edit this message');
     if((await c.query('SELECT 1 FROM forwarded_messages WHERE message_id=$1',[id])).rowCount)throw fail(409,'Forwarded content cannot be edited');
+    if(await typedMailCardKind(c,id))throw fail(409,'Typed email cards cannot be edited');
     const current=await get(c,actor,id),{rows:[old]}=await c.query('SELECT revision,text FROM message_edits WHERE message_id=$1 AND edit_id=$2',[id,data.edit_id]);
     if(old){if(old.text!==data.text||integer(old.revision)!==data.expected_revision+1)throw fail(409,'Edit idempotency conflict');return {message:current,replayed:true}}
     if(current.revision!==data.expected_revision)throw fail(409,'Message has changed; reload before editing');

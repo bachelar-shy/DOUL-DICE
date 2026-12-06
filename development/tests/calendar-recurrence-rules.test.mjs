@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {expandRecurrence as expand,ruleFor} from '../services/calendar/recurrence-rules.mjs';
+const allDay=(startDate,endDateExclusive)=>({allDay:true,zone:'Asia/Bangkok',startDate,endDateExclusive});
+test('monthly day 31 skips invalid dates; all-day span preserved',()=>{const x=expand(allDay('2026-01-31','2026-02-02'),{frequency:'monthly',count:3},'2026-06-01');assert.deepEqual(x.map(y=>y.occurrenceKey),['2026-01-31','2026-03-31','2026-05-31']);assert.equal(x[1].time.endDateExclusive,'2026-04-02')});
+test('weekly selected weekdays and interval are anchored on Monday',()=>{const x=expand(allDay('2026-12-07','2026-12-08'),{frequency:'weekly',interval:2,weekdays:[1,3],count:4},'2027-01-01');assert.deepEqual(x.map(y=>y.occurrenceKey),['2026-12-07','2026-12-09','2026-12-21','2026-12-23'])});
+test('local wall clock survives daylight saving, nonexistent time skipped',()=>{const t={allDay:false,zone:'America/New_York',startsAt:'2026-03-07T07:30:00.000Z',endsAt:'2026-03-07T08:30:00.000Z'};const x=expand(t,{frequency:'daily',count:3},'2026-03-12');assert.deepEqual(x.map(y=>y.occurrenceKey),['2026-03-07','2026-03-09','2026-03-10']);assert.equal(x[1].time.startsAt,'2026-03-09T06:30:00.000Z')});
+test('yearly leap date skips non-leap years',()=>{const x=expand(allDay('2024-02-29','2024-03-01'),{frequency:'yearly',count:3},'2033-01-01');assert.deepEqual(x.map(y=>y.occurrenceKey),['2024-02-29','2028-02-29','2032-02-29'])});
+test('invalid rule and unspecified termination fail closed',()=>{const t=allDay('2026-12-07','2026-12-08');assert.throws(()=>ruleFor({frequency:'weekly',weekdays:[2],count:4},t));assert.throws(()=>ruleFor({frequency:'daily'},t));assert.throws(()=>ruleFor({frequency:'daily',count:1,until:'2026-12-08'},t))});

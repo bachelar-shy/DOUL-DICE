@@ -1,0 +1,143 @@
+// Activated only by the authenticated PostgreSQL host capability flag.
+// Reuse the existing session and API; never keep a second bearer token.
+(()=>{
+ let capabilities={},mounted=null,version=0,mailModule=null;
+ const root=()=>document.getElementById('phase2-workspace');
+ const call=(method,path,data,options={})=>api('/api/phase2/v1'+path,method,data,method==='GET'?{}:{idempotencyKey:options.idempotencyKey??crypto.randomUUID()});
+ function style(path){const href='/ui/phase2/'+path;if(document.querySelector('link[href="'+href+'"]'))return;const l=document.createElement('link');l.rel='stylesheet';l.href=href;document.head.append(l)}
+ function localize(){const labels=uiLanguage()==='ko'?['일정','메일']:uiLanguage()==='vi'?['Lịch','Thư']:['Calendar','Mail'];for(const [i,k] of ['calendar','mail'].entries()){const b=document.getElementById('nav-'+k);b.textContent=labels[i];b.setAttribute('aria-label',labels[i])}}
+ const loadProjects=()=>api('/api/projects','GET');
+ const txt=()=>uiLanguage()==='ko'?{title:'제목',task:'프로젝트 업무 생성',event:'프로젝트 일정 생성',category:'업무 분류',cal:'캘린더',kind:'유형',action:'실행',followup:'후속 확인',actor:'상대방',due:'기한 (베트남 시간)',start:'시작 (베트남 시간)',end:'종료 (베트남 시간)',confirm:'원본과 등록 내용을 확인했습니다. 업무는 비공개로 등록됩니다.',existing:'기존 업무를 확인했습니다.',save:'등록 확정',cancel:'취소',done:'등록 완료',error:'접근할 수 없거나 정보가 변경되었습니다. 다시 확인하세요.'}:uiLanguage()==='vi'?{title:'Tiêu đề',task:'Tạo công việc dự án',event:'Tạo sự kiện dự án',category:'Danh mục',cal:'Lịch',kind:'Loại',action:'Thực hiện',followup:'Theo dõi',actor:'Đối tác',due:'Hạn (giờ Việt Nam)',start:'Bắt đầu (giờ Việt Nam)',end:'Kết thúc (giờ Việt Nam)',confirm:'Đã xác nhận nguồn và nội dung. Mục được tạo ở chế độ riêng tư.',existing:'Đã kiểm tra công việc hiện có.',save:'Xác nhận tạo',cancel:'Hủy',done:'Đã tạo',error:'Không thể truy cập hoặc dữ liệu đã thay đổi.'}:{title:'Title',task:'Create project task',event:'Create project event',category:'Task category',cal:'Calendar',kind:'Type',action:'Action',followup:'Follow-up',actor:'Counterparty',due:'Deadline (Vietnam time)',start:'Start (Vietnam time)',end:'End (Vietnam time)',confirm:'I reviewed the source and entered details. The new item will be private.',existing:'I reviewed existing work.',save:'Confirm creation',cancel:'Cancel',done:'Created',error:'Unavailable or changed. Refresh and review.'};
+ async function handoff(ref,kind){
+  const seq=version,l=txt(),isTask=kind==='task';
+  try{
+   const [directory,choices]=await Promise.all([loadProjects(),isTask?api('/api/tasks/catalog','GET'):call('GET','/calendars')]);
+   if(seq!==version)return;
+   const project=directory.projects.find(x=>x.id===ref.project_id&&!x.archived_at);
+   if(!project||project.revision!==ref.project_revision)throw Error('Changed project');
+   const options=isTask?choices.categories.filter(x=>x.project_id===ref.project_id):choices.calendars.filter(x=>x.projectId===ref.project_id&&x.permission==='manage'&&x.ownerId===person.id);
+   if(!options.length)throw Error('No eligible destination');
+   const d=document.createElement('dialog'),f=document.createElement('form'),h=document.createElement('h3');d.className='dm-compose';h.textContent=isTask?l.task:l.event;f.append(h);
+   const field=(label,el)=>{const w=document.createElement('label'),s=document.createElement('span');s.textContent=label;el.setAttribute('aria-label',label);w.append(s,el);w.className='dm-field';f.append(w);return el};
+   const input=(label,type='text')=>{const x=document.createElement('input');x.type=type;return field(label,x)};
+   const select=(label,rows)=>{const x=document.createElement('select');for(const r of rows){const o=document.createElement('option');o.value=r.id;o.textContent=r.name;x.append(o)}return field(label,x)};
+   const description=document.createElement('p');description.textContent=project.code+' · '+project.name+' · v'+ref.revision;f.append(description);
+   const title=input(l.title);title.required=true;title.maxLength=300;
+   const destination=select(isTask?l.category:l.cal,options);
+   const type=isTask?select(l.kind,[{id:'action',name:l.action},{id:'followup',name:l.followup}]):null;
+   const actor=isTask?input(l.actor):null;if(actor)actor.maxLength=100;
+   const start=input(isTask?l.due:l.start,'datetime-local');start.required=true;
+   const end=isTask?null:input(l.end,'datetime-local');if(end)end.required=true;
+   const confirm=input(l.confirm,'checkbox');confirm.required=true;
+   const reviewed=isTask?input(l.existing,'checkbox'):null;if(reviewed)reviewed.required=true;
+   const err=document.createElement('p');err.setAttribute('role','alert');
+   const cancel=document.createElement('button');cancel.type='button';cancel.textContent=l.cancel;cancel.onclick=()=>d.close();
+   const save=document.createElement('button');save.type='submit';save.className='dm-primary';save.textContent=l.save;f.append(err,cancel,save);d.append(f);root().append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();
+   const op=crypto.randomUUID();let payload=null,busy=false;
+   d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+   f.onsubmit=async e=>{
+    e.preventDefault();if(busy)return;
+    if(!payload){
+     if(type?.value==='followup'&&!actor.value.trim()){err.textContent=l.error;return}
+     if(end&&end.value<=start.value){err.textContent=l.error;return}
+     payload={confirm:true,source_version:ref.revision,relation_revision:ref.relation_revision,project_revision:ref.project_revision,title:title.value,...(isTask?{category:destination.value,task_type:type.value,actor:actor.value,due:start.value+'+07:00',acknowledgeExisting:true}:{calendar_id:destination.value,time:{allDay:false,zone:'Asia/Bangkok',startsAt:start.value+'+07:00',endsAt:end.value+'+07:00'}})};
+     for(const x of f.querySelectorAll('input,select'))x.disabled=true;
+    }
+    busy=true;save.disabled=true;cancel.disabled=true;
+    try{const result=await call('POST','/mail/messages/'+encodeURIComponent(ref.object_id)+'/projects/'+encodeURIComponent(ref.project_id)+(isTask?'/tasks':'/calendar-events'),payload,{idempotencyKey:op});
+     d.close();notify(l.done);
+     if(isTask){showNavigation('tasks');await loadTaskView();if(taskRows().some(r=>r.id===result.created_task_id)){taskSelected=result.created_task_id;renderTaskView()}}
+     else showNavigation('calendar')
+    }catch{err.textContent=l.error;save.disabled=false;cancel.disabled=false;busy=false}
+   }
+  }catch{notify(l.error)}
+ }
+ async function linkedRecords({eventId}){
+  const result=capabilities.calendar_related?await call('GET','/calendar/events/'+encodeURIComponent(eventId)+'/related'):{available:true,items:[]};
+  if(capabilities.mail_calendar_handoff)try{
+   const r=await call('GET','/mail/calendar-handoffs/'+encodeURIComponent(eventId));
+   result.items.push({module:'mail',title:'v'+r.source.revision,native_ref:{module:'mail',messageId:r.source.object_id}})
+  }catch(e){if(![403,404,409].includes(e.status))throw e}
+  return result
+ }
+ function openLinkedRecord(ref){
+  if(ref?.module==='messenger'){showNavigation('messages');void jumpToMessage(ref.roomId,ref.messageId,{focusTarget:true})}
+  else if(ref?.module==='mail'){window.diceOpenMailMessage=ref.messageId;showNavigation('mail')}
+  else if(ref?.module==='meetings')void appInfo.then(info=>{if(info.meetings)document.dispatchEvent(new CustomEvent('dice-open-related-meeting',{detail:{id:ref.meetingId}}));else notify(txt().error)})
+ }
+ async function open(view){
+  const seq=++version;mounted?.dispose?.();mounted=null;root().replaceChildren();
+  if(!capabilities[view]||!person)return;
+  try{
+   if(view==='calendar'){style('calendar/calendar.css');const m=await import('/ui/phase2/calendar/calendar-ui.js');if(seq!==version)return;
+    mounted=m.mountCalendar(root(),{api:call,locale:uiLanguage(),...(capabilities.project_links?{loadProjects}:{}),...((capabilities.calendar_related||capabilities.mail_calendar_handoff)?{loadLinkedRecords:linkedRecords,onOpenLinkedRecord:openLinkedRecord,manageRelatedRecords:!!capabilities.calendar_related}:{}),...(capabilities.task_milestones?{loadTaskMilestones:q=>call('GET','/calendar/task-milestones?'+new URLSearchParams(q)),onOpenTask:async id=>{showNavigation('tasks');await loadTaskView();if(taskRows().some(r=>r.id===id)){taskSelected=id;renderTaskView()}}}:{})});
+   }else if(view==='mail'){style('mail/mail.css');const m=mailModule??=await import('/ui/phase2/mail/mail-ui.js');let targets=[];
+    if(capabilities.chat_targets)targets=(await call('GET','/mail/chat-targets')).targets;
+    if(seq!==version)return;
+    const initialMessageId=window.diceOpenMailMessage??null;window.diceOpenMailMessage=null;mounted=m.mountMail(root(),{api:call,locale:uiLanguage(),initialMessageId,eligibleChatTargets:targets,...(capabilities.project_links?{loadProjects}:{}),...(capabilities.mail_task_handoff?{onCreateProjectTask:ref=>void handoff(ref,'task')}:{}),...(capabilities.mail_calendar_handoff?{onCreateProjectEvent:ref=>void handoff(ref,'event')}:{}),onShare:capabilities.chat_targets?async message=>{try{const fresh=(await call('GET','/mail/chat-targets')).targets;if(seq===version&&root().isConnected)m.openMailSharePicker(root(),{message,api:call,targets:fresh,locale:uiLanguage()})}catch{notify('Unavailable')}}:null});
+   }
+  }catch{if(seq===version)root().textContent=t('Unavailable')}
+ }
+ // Revalidate cards on the same core stream synchronization, not by trusting
+ // a cached subject. Limit work to visible cards and open viewers.
+ const cardOptions=(item,host)=>({api:call,chatMessageId:item.m.id,locale:uiLanguage(),
+  onOpenMail:id=>{window.diceOpenMailMessage=id;showNavigation('mail')},
+  onShare:capabilities.chat_targets?async value=>{
+   try{
+    // Only the authenticated mailbox owner/delegate can obtain the native
+    // message and its current share candidates. A shared card is not authority.
+    const [message,list]=await Promise.all([call('GET','/mail/messages/'+encodeURIComponent(value.messageId)),call('GET','/mail/chat-targets')]);
+    if(!host.isConnected||!typed(item)||item.m.typed_card_kind!=='mail_assistant'||host.querySelector('dialog[open]'))return;
+    mailModule.openMailSharePicker(host,{message,api:call,targets:list.targets,locale:uiLanguage()})
+   }catch{notify('Unavailable')}
+  }:null
+ });
+ function typed(item){return capabilities.mail&&['mail_share','mail_assistant'].includes(item.m.typed_card_kind)&&!item.m.hidden&&!item.m.recalled}
+ function visible(host){const b=host.getBoundingClientRect(),t=document.getElementById('timeline').getBoundingClientRect();return !!host.querySelector('dialog[open]')||b.bottom>=t.top-160&&b.top<=t.bottom+160&&b.width>0&&t.height>0}
+ async function refreshCard(item,{force=false}={}){
+  const host=item.contents.querySelector('.dice-native-mail-card');
+  if(!host||!typed(item))return;
+  if(!visible(host)){mailModule?.clearChatMailCard(host,uiLanguage());host.dataset.checked='0';return}
+  if(!force&&Date.now()-Number(host.dataset.checked||0)<2000)return;
+  if(host.dataset.pending==='1')return;
+  host.dataset.pending='1';
+  try{
+   style('mail/mail.css');const module=mailModule??=await import('/ui/phase2/mail/mail-ui.js');
+   if(!host.isConnected||!typed(item))return;
+   await module.mountChatMailCard(host,{...cardOptions(item,host),revalidate:true});
+   if(host.isConnected&&typed(item)){host.dataset.checked=String(Date.now());item.bubble.classList.add('hidden')}
+  }catch{if(host.isConnected)moduleUnavailable(host)}
+  finally{delete host.dataset.pending}
+ }
+ function moduleUnavailable(host){if(mailModule)mailModule.clearChatMailCard(host,uiLanguage());else host.textContent=t('Unavailable');host.dataset.checked='0'}
+ window.diceRenderMailCard=item=>{
+  const {contents,bubble}=item;
+  let host=contents.querySelector('.dice-native-mail-card');
+  if(!typed(item)){host?.remove();return}
+  if(!host){host=document.createElement('div');host.className='dice-native-mail-card';host.textContent=t('Loading…');contents.append(host)}
+  bubble.classList.add('hidden');void refreshCard(item);
+ };
+ let refreshing=false,scrollFrame=0;
+ window.diceRefreshMailCards=async ({offline=false,force=true}={})=>{
+  if(!capabilities.mail)return;
+  const entries=[...rendered.values()].filter(typed);
+  if(offline){for(const item of entries){const host=item.contents.querySelector('.dice-native-mail-card');if(host)moduleUnavailable(host)}return}
+  if(refreshing)return;
+  refreshing=true;
+  try{
+   const active=[];
+   for(const item of entries){const host=item.contents.querySelector('.dice-native-mail-card');if(!host)continue;
+    if(visible(host))active.push(item);else if(host.dataset.checked!=='0')moduleUnavailable(host)}
+   // No unbounded fan-out: at most four requests in flight.
+   for(let i=0;i<Math.min(active.length,48);i+=4)await Promise.all(active.slice(i,i+4).map(item=>refreshCard(item,{force})));
+   for(const item of active.slice(48)){const host=item.contents.querySelector('.dice-native-mail-card');if(host)moduleUnavailable(host)}
+  }finally{refreshing=false}
+ };
+ document.getElementById('timeline').addEventListener('scroll',()=>{if(scrollFrame)return;scrollFrame=requestAnimationFrame(()=>{scrollFrame=0;void window.diceRefreshMailCards({force:false})})},{passive:true});
+ appInfo.then(info=>{
+  capabilities=info?.phase2??{};window.dicePhase2Capabilities=capabilities;localize();
+  for(const k of ['calendar','mail']){const b=document.getElementById('nav-'+k);b.classList.toggle('hidden',!capabilities[k]);b.onclick=()=>showNavigation(k)}
+  document.addEventListener('dice-navigation-change',()=>{const view=document.getElementById('app').dataset.nav;void open(view)});
+  document.addEventListener('dice-language-change',()=>{localize();const view=document.getElementById('app').dataset.nav;if(capabilities[view])void open(view)});
+ });
+})();

@@ -1,0 +1,8 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {daySlots,moveTimed,moveAllDay} from '../apps/web/calendar/time-grid.js';
+const t=(a,b,id)=>({id,canEdit:true,time:{allDay:false,zone:'UTC',startsAt:'2026-12-06T'+a+':00Z',endsAt:'2026-12-06T'+b+':00Z'}});
+test('overlap lanes, half-open adjacency and all-day separation',()=>{const r=daySlots([t('09:00','10:00','a'),t('09:30','11:00','b'),t('11:00','12:00','c'),{time:{allDay:true,startDate:'2026-12-06',endDateExclusive:'2026-12-07'}}],'2026-12-06','UTC');assert.equal(r.allDay.length,1);assert.deepEqual(r.timed.map(x=>[x.lane,x.lanes]),[[0,2],[1,2],[0,1]])});
+test('cross-midnight clipping and viewer zone',()=>{const e=t('16:30','18:00','a');const a=daySlots([e],'2026-12-06','Asia/Bangkok').timed[0],b=daySlots([e],'2026-12-07','Asia/Bangkok').timed[0];assert.equal(a.start,1410);assert.equal(a.end,1440);assert.equal(b.start,0);assert.equal(b.end,60)});
+test('drag preserves duration and source zone; busy and read-only cannot move',()=>{const e=t('09:00','10:00','a'),resolve=(d,m)=>d+'T'+m+':00Z';assert.equal(moveTimed(e,'2026-12-07',660,'UTC',resolve).endsAt,'2026-12-07T12:00:00.000Z');assert.throws(()=>moveTimed({...e,canEdit:false},'2026-12-07',660,'UTC',resolve));assert.throws(()=>moveTimed({...e,kind:'busy'},'2026-12-07',660,'UTC',resolve))});
+
+test('all-day moves preserve exclusive range and reject read-only',()=>{const e={kind:'event',canEdit:true,time:{allDay:true,zone:'Asia/Bangkok',startDate:'2026-12-04',endDateExclusive:'2026-12-06'}};assert.equal(moveAllDay(e,'2026-12-07').endDateExclusive,'2026-12-09');assert.throws(()=>moveAllDay({...e,canEdit:false},'2026-12-07'));assert.throws(()=>moveAllDay(e,'2026-02-30'))});

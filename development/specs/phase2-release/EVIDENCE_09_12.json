@@ -1,0 +1,52 @@
+{
+  "status": "integration_candidate_not_release_approved",
+  "main": "1b4a5ad67b5a178e08bd6893bab7dac03e0c875f",
+  "merged_parent": "7766bd100451c043cd1f89ebc33c1ce811e61bac",
+  "feature_commits": {
+    "calendar": "075fe45d74250be0d14813ff67a7d90165577909",
+    "mail": "7be83a5405f887e5d35da374db20629494c9b8a8",
+    "project-decision": "74c6c862db4098d1d658547244d47b372c0eb8dc"
+  },
+  "common_contract": {
+    "source": "A-H working tree read only, not a published release",
+    "files": {
+      "development/services/projects/registry.mjs": "a0132d802590a150fc41806e59355442d79fd8d8b48d27e3377df053f5424e65",
+      "development/services/projects/overview.mjs": "9aeae41bd8a85acfd4692b80efb3a745708d29a63a089f74ed2f0a7974f6f3b9",
+      "development/infra/postgres/projects-links-schema-v1.sql": "54b1b71d3b2a5c2e6a7dad956f3c59d10bad65a80e825fc052b8af08bf94df60"
+    },
+    "overlapping_modified_paths": [
+      "development/apps/web/v018/core.js",
+      "development/services/postgres-messages.mjs",
+      "development/services/server.mjs",
+      "development/services/tasks/postgres-tasks.mjs"
+    ]
+  },
+  "qa": {
+    "unique_reference_cases": 155,
+    "subset_evidence_linked": 114,
+    "no_matched_fixture": 41,
+    "not_a_completion_rate": true
+  },
+  "passed": {
+    "merged_unit_tests": 140,
+    "calendar_pg_chrome_groups_feature_branch": 35,
+    "mail_pg_chrome_groups_rc": 32,
+    "project_module_route_integration_groups_rc": 27,
+    "native_tasks_regression_groups_rc": 30,
+    "existing_backup_restore_scenarios_rc": 5
+  },
+  "not_verified": [
+    "new Phase 2 full authenticated host browser flow, including real integrated viewport geometry and live card revocation invalidation",
+    "live Gmail, Google Calendar, Microsoft or AI accounts and actual external sends",
+    "full Phase 2 database paired backup restore and release migration rehearsal",
+    "A-H final committed implementation and K native project execution integration",
+    "production deployment, desktop installer and signed update"
+  ],
+  "notes": [
+    "Integrated host browser-test creation request blocked by tool safety control; no bypass attempted. Existing authenticated Tasks and isolated module browser tests passed.",
+    "NAS worktree creation failed; candidate located in independent Mac mini local worktree.",
+    "Existing recovery tests cover baseline core and native Tasks, not every Phase 2 schema.",
+    "No actual provider request, external mail send, production migration, deployment or change to main."
+  ],
+  "release_gate": "Keep Phase 2 off by default. Require committed A-H/K contracts, role/grant review, full migration and rollback rehearsal, authenticated host E2E, independent security review, approved external test account validation and remaining reference-case acceptance before production."
+}

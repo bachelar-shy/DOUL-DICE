@@ -1,0 +1,804 @@
+{
+  "status": "inherited design target; not implemented API",
+  "base": "/api/phase2/v1",
+  "operations": [
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/mail/accounts",
+      "operation_id": "listMailboxes",
+      "permission": "mailbox.discover",
+      "request": {},
+      "response": "MailboxCapability[]",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/mail/accounts/{mailboxId}/folders",
+      "operation_id": "listFolders",
+      "permission": "mailbox.read",
+      "request": {},
+      "response": "Folder[]",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/mail/accounts/{mailboxId}/messages",
+      "operation_id": "listMessages",
+      "permission": "mailbox.read",
+      "request": {
+        "folderId": "uuid?",
+        "labelId": "uuid?",
+        "query": "string?",
+        "unread": "boolean?",
+        "cursor": "opaque?",
+        "limit": "bounded",
+        "view": "thread|message"
+      },
+      "response": "Page<MailSummary>",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/mail/messages/{messageId}",
+      "operation_id": "getMail",
+      "permission": "mailbox.read",
+      "request": {},
+      "response": "MailDetail",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/mail/threads/{threadId}",
+      "operation_id": "getMailThread",
+      "permission": "mailbox.read",
+      "request": {},
+      "response": "MailThread",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/phase2/v1/mail/messages/{messageId}/state",
+      "operation_id": "setMailState",
+      "permission": "mailbox.read+provider.modify",
+      "request": {
+        "read": "boolean?",
+        "starred": "boolean?",
+        "folderIds": "uuid[]?",
+        "labelIds": "uuid[]?",
+        "action": "archive|trash|restore|spam|not_spam?"
+      },
+      "response": "MailState+SyncStatus",
+      "priority": "P0",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/mail/messages/{messageId}/attachments/{attachmentId}",
+      "operation_id": "getMailAttachment",
+      "permission": "mailbox.read+attachment.clean",
+      "request": {},
+      "response": "DownloadToken",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/mail/accounts/{mailboxId}/senders",
+      "operation_id": "listSenderIdentities",
+      "permission": "mailbox.send",
+      "request": {},
+      "response": "SenderIdentity[]",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/mail/drafts",
+      "operation_id": "createDraft",
+      "permission": "mailbox.send",
+      "request": {
+        "mailboxId": "uuid",
+        "senderIdentityId": "uuid",
+        "replyToMessageId": "uuid?",
+        "replyMode": "reply|reply_all|forward?",
+        "envelope": "MailEnvelope",
+        "contentRef": "uuid?"
+      },
+      "response": "Draft",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/phase2/v1/mail/drafts/{draftId}",
+      "operation_id": "updateDraft",
+      "permission": "draft.owner+mailbox.send",
+      "request": {
+        "envelope": "MailEnvelope",
+        "contentRef": "uuid",
+        "attachments": "UploadRef[]"
+      },
+      "response": "Draft",
+      "priority": "P0",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/mail/drafts/{draftId}/preview",
+      "operation_id": "previewDraft",
+      "permission": "draft.owner+mailbox.send",
+      "request": {
+        "revision": "int>0"
+      },
+      "response": "SafeMailPreview",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/phase2/v1/mail/drafts/{draftId}",
+      "operation_id": "discardDraft",
+      "permission": "draft.owner",
+      "request": {},
+      "response": "DiscardResult",
+      "priority": "P0",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/mail/drafts/{draftId}/send",
+      "operation_id": "sendDraft",
+      "permission": "draft.owner+mailbox.send+policy",
+      "request": {
+        "revision": "int>0",
+        "notBefore": "rfc3339?",
+        "confirmRecipientHash": "sha256"
+      },
+      "response": "AcceptedJob",
+      "priority": "P0",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/mail/send-jobs/{jobId}",
+      "operation_id": "getSendJob",
+      "permission": "mailbox.send+job.owner",
+      "request": {},
+      "response": "SendJob",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/mail/send-jobs/{jobId}/cancel",
+      "operation_id": "cancelScheduledSend",
+      "permission": "job.owner+mailbox.send",
+      "request": {
+        "reason": "string?"
+      },
+      "response": "SendJob",
+      "priority": "P0",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/mail/send-jobs/{jobId}/reconcile",
+      "operation_id": "reconcileSend",
+      "permission": "job.owner or scoped-operator",
+      "request": {},
+      "response": "SendJob",
+      "priority": "P0",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/mail/messages/{messageId}/shares",
+      "operation_id": "shareMail",
+      "permission": "mailbox.read+share+room.post",
+      "request": {
+        "sourceVersion": "int>0",
+        "roomIds": "text[]",
+        "note": "string?",
+        "attachmentIds": "uuid[]",
+        "confirmScope": "boolean"
+      },
+      "response": "ShareResult",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/mail/shares/{targetId}",
+      "operation_id": "getSharedMail",
+      "permission": "active_share+room_history+membership_epoch",
+      "request": {},
+      "response": "SharedMailDetail",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/mail/shares/{targetId}/attachments/{attachmentId}",
+      "operation_id": "getSharedAttachment",
+      "permission": "active_share+room_history+membership_epoch+attachment_scope+clean",
+      "request": {},
+      "response": "DownloadToken",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/mail/shares/{targetId}/revoke",
+      "operation_id": "revokeShare",
+      "permission": "share.actor or authorized-scoped-admin",
+      "request": {
+        "reason": "string"
+      },
+      "response": "ShareResult",
+      "priority": "P0",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/mail/shares/{targetId}/reply-draft",
+      "operation_id": "replyToSharedMail",
+      "permission": "share.read+authorized_sender",
+      "request": {
+        "mailboxId": "uuid",
+        "senderIdentityId": "uuid",
+        "mode": "reply|reply_all"
+      },
+      "response": "Draft",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/mail/shares/{targetId}/tasks",
+      "operation_id": "createTaskFromShare",
+      "permission": "share.read+task.create",
+      "request": {
+        "task": "ExistingTaskCreateContract",
+        "sourceVersion": "int>0"
+      },
+      "response": "TaskReference",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/mail/messages/{messageId}/calendar-proposal",
+      "operation_id": "proposeEventFromMail",
+      "permission": "mailbox.read+calendar.edit",
+      "request": {
+        "sourceVersion": "int>0",
+        "calendarId": "uuid"
+      },
+      "response": "EventProposal",
+      "priority": "P1",
+      "expected_revision": false,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/mail/assistant",
+      "operation_id": "getMailAssistant",
+      "permission": "self",
+      "request": {},
+      "response": "BotRoomReference",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/mail/accounts/{mailboxId}/notification-preferences",
+      "operation_id": "getMailNotificationPreferences",
+      "permission": "self+mailbox.read",
+      "request": {},
+      "response": "MailNotificationPreferences",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/phase2/v1/mail/accounts/{mailboxId}/notification-preferences",
+      "operation_id": "updateMailNotificationPreferences",
+      "permission": "self+mailbox.read",
+      "request": {
+        "newMailEnabled": "boolean",
+        "scope": "inbox|all",
+        "banner": "boolean",
+        "sound": "boolean",
+        "showPreview": "boolean"
+      },
+      "response": "MailNotificationPreferences",
+      "priority": "P0",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/mail/accounts/{mailboxId}/filters",
+      "operation_id": "listMailFilters",
+      "permission": "mailbox.manage",
+      "request": {},
+      "response": "MailFilter[]",
+      "priority": "P1",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/mail/accounts/{mailboxId}/filters",
+      "operation_id": "createMailFilter",
+      "permission": "mailbox.manage+action-policy",
+      "request": {
+        "conditions": "FilterCondition[]",
+        "actions": "FilterAction[]",
+        "stopAfterMatch": "boolean",
+        "enabled": "boolean"
+      },
+      "response": "MailFilter",
+      "priority": "P1",
+      "expected_revision": false,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/phase2/v1/mail/filters/{filterId}",
+      "operation_id": "updateMailFilter",
+      "permission": "mailbox.manage+action-policy",
+      "request": {
+        "conditions": "FilterCondition[]?",
+        "actions": "FilterAction[]?",
+        "enabled": "boolean?",
+        "stopAfterMatch": "boolean?"
+      },
+      "response": "MailFilter",
+      "priority": "P1",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/phase2/v1/mail/filters/{filterId}",
+      "operation_id": "deleteMailFilter",
+      "permission": "mailbox.manage",
+      "request": {},
+      "response": "DeleteResult",
+      "priority": "P1",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/mail/accounts/{mailboxId}/signatures",
+      "operation_id": "listSignatures",
+      "permission": "mailbox.send",
+      "request": {},
+      "response": "Signature[]",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/mail/accounts/{mailboxId}/signatures",
+      "operation_id": "createSignature",
+      "permission": "mailbox.send+self",
+      "request": {
+        "senderIdentityId": "uuid",
+        "name": "string",
+        "contentRef": "uuid"
+      },
+      "response": "Signature",
+      "priority": "P1",
+      "expected_revision": false,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/phase2/v1/mail/signatures/{signatureId}",
+      "operation_id": "updateSignature",
+      "permission": "signature.owner+mailbox.send",
+      "request": {
+        "name": "string?",
+        "contentRef": "uuid?"
+      },
+      "response": "Signature",
+      "priority": "P1",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/mail/templates",
+      "operation_id": "listTemplates",
+      "permission": "self",
+      "request": {},
+      "response": "Template[]",
+      "priority": "P1",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/mail/templates",
+      "operation_id": "createTemplate",
+      "permission": "self",
+      "request": {
+        "name": "string",
+        "contentRef": "uuid"
+      },
+      "response": "Template",
+      "priority": "P1",
+      "expected_revision": false,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/phase2/v1/mail/templates/{templateId}",
+      "operation_id": "updateTemplate",
+      "permission": "template.owner",
+      "request": {
+        "name": "string?",
+        "contentRef": "uuid?"
+      },
+      "response": "Template",
+      "priority": "P1",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/phase2/v1/mail/templates/{templateId}",
+      "operation_id": "deleteTemplate",
+      "permission": "template.owner",
+      "request": {},
+      "response": "DeleteResult",
+      "priority": "P1",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/mail/accounts/{mailboxId}/labels",
+      "operation_id": "createLabel",
+      "permission": "mailbox.modify",
+      "request": {
+        "name": "string",
+        "color": "palette?"
+      },
+      "response": "Label",
+      "priority": "P1",
+      "expected_revision": false,
+      "idempotency_key": true,
+      "external_effect": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/mail/accounts/{mailboxId}/folders",
+      "operation_id": "createFolder",
+      "permission": "mailbox.modify+capability",
+      "request": {
+        "name": "string",
+        "parentId": "uuid?"
+      },
+      "response": "Folder",
+      "priority": "P1",
+      "expected_revision": false,
+      "idempotency_key": true,
+      "external_effect": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/mail/accounts/{mailboxId}/import",
+      "operation_id": "importMail",
+      "permission": "mailbox.manage",
+      "request": {
+        "fileRef": "uuid",
+        "format": "pst|mbox|eml",
+        "dryRun": "boolean"
+      },
+      "response": "ImportJob",
+      "priority": "P2",
+      "expected_revision": false,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/integrations",
+      "operation_id": "listConnections",
+      "permission": "self",
+      "request": {},
+      "response": "ConnectionSummary[]",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/integrations/connect",
+      "operation_id": "beginProviderConsent",
+      "permission": "self+org.provider-policy",
+      "request": {
+        "provider": "google|microsoft",
+        "modules": "mail|calendar[]",
+        "returnTo": "allowlisted"
+      },
+      "response": "ConsentURL",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": true,
+      "external_effect": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/integrations/oauth/callback",
+      "operation_id": "completeProviderConsent",
+      "permission": "bound OAuth state+PKCE+verified issuer/subject",
+      "request": {
+        "state": "opaque",
+        "code": "opaque"
+      },
+      "response": "SafeRedirect",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/integrations/{connectionId}/resync",
+      "operation_id": "resyncConnection",
+      "permission": "connection.owner or scoped-operator",
+      "request": {
+        "module": "mail|calendar",
+        "collectionKey": "opaque"
+      },
+      "response": "SyncJob",
+      "priority": "P0",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/integrations/{connectionId}/revoke",
+      "operation_id": "revokeConnection",
+      "permission": "connection.owner",
+      "request": {
+        "reason": "string?"
+      },
+      "response": "ConnectionSummary",
+      "priority": "P0",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/admin/mail/health",
+      "operation_id": "mailIntegrationHealth",
+      "permission": "mail.operator:metadata-only",
+      "request": {},
+      "response": "SanitizedHealth",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/admin/mail/policies",
+      "operation_id": "getMailPolicies",
+      "permission": "mail.policy-admin",
+      "request": {},
+      "response": "MailPolicy",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/phase2/v1/admin/mail/policies",
+      "operation_id": "updateMailPolicies",
+      "permission": "mail.policy-admin",
+      "request": {
+        "allowedProviders": "string[]",
+        "externalSharing": "deny|explicit",
+        "retentionDays": "int",
+        "attachmentPolicy": "object"
+      },
+      "response": "MailPolicy",
+      "priority": "P0",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/phase2/v1/admin/mail/accounts/{mailboxId}/grants/{userId}",
+      "operation_id": "changeMailboxGrant",
+      "permission": "mailbox.manage+delegation-policy",
+      "request": {
+        "read": "boolean",
+        "send": "boolean",
+        "share": "boolean",
+        "manage": "boolean"
+      },
+      "response": "MailboxGrant",
+      "priority": "P1",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/admin/mail/audit",
+      "operation_id": "mailAudit",
+      "permission": "mail.audit-admin:metadata-only",
+      "request": {
+        "start": "rfc3339",
+        "end": "rfc3339",
+        "cursor": "opaque?"
+      },
+      "response": "Page<AuditMetadata>",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    }
+  ],
+  "rules": {
+    "authentication": "derive actor from validated DICE session; never accept actorId as authority from client",
+    "mutations": "client UUID Idempotency-Key; same actor, method, route, normalized payload fingerprint replays exact prior result; mismatched fingerprint -> 409. expectedRevision/If-Match required where marked. commit domain state, receipt and safe events together. no arbitrary retry of external sends",
+    "read": "no GET endpoint marks mail or chat read; mail state PATCH separate from existing viewport-based room_reads",
+    "pagination": "opaque cursor bound to filter, user and scope; enforce limit and authorization on every page",
+    "privacy": "no provider credentials, raw HTML, Bcc, private source mailbox content, or permanent attachment links in chat/streams/audit",
+    "errors": {
+      "400": "invalid request",
+      "401": "invalid session",
+      "403": "denied",
+      "404": "not found or hidden by ACL",
+      "409": "stale revision, conflicting operation, room collision or ambiguous send",
+      "413": "size limit",
+      "422": "unsupported capability/invalid recurrence",
+      "429": "rate limit with Retry-After",
+      "503": "provider temporarily unavailable"
+    },
+    "external_send": "202 AcceptedJob means queue acceptance only; never report delivered without delivery evidence; timeout after possible send -> uncertain, reconcile before any retry",
+    "oauth": "callback is special GET: authenticated state/PKCE binding, one-use authorization code; do not log code or secret; no new DICE login",
+    "authorization": "resource grants, provider capability, organization policy and fresh membership epoch checked independently"
+  },
+  "types": {
+    "EventTime": {
+      "timed": {
+        "startsAt": "RFC3339 instant",
+        "endsAt": "RFC3339 instant",
+        "zone": "IANA timezone",
+        "localStart": "local ISO for recurrence"
+      },
+      "allDay": {
+        "startDate": "YYYY-MM-DD",
+        "endDateExclusive": "YYYY-MM-DD",
+        "zone": "IANA timezone"
+      }
+    },
+    "Recurrence": {
+      "rule": "RFC5545 RRULE supported subset",
+      "occurrenceKey": "original local start or date with zone; immutable",
+      "scope": "single|following|series"
+    },
+    "MailEnvelope": {
+      "to": "Address[]",
+      "cc": "Address[]",
+      "bcc": "Address[] (private)",
+      "subject": "string",
+      "senderIdentityId": "uuid"
+    },
+    "ShareResult": {
+      "operationId": "uuid",
+      "targets": "{roomId, targetId?, chatMessageId?, state:posted|denied|failed}[]"
+    },
+    "SharedMailDetail": {
+      "targetId": "uuid",
+      "subject": "string",
+      "sender": "safe display",
+      "sentAt": "rfc3339?",
+      "preview": "safe text",
+      "content": "sanitized view",
+      "attachments": "per-share descriptors",
+      "sourceVersion": "int",
+      "revoked": "boolean"
+    },
+    "MailCardEnvelope": {
+      "schemaVersion": 1,
+      "kind": "mail_share|mail_assistant|calendar_share",
+      "ref": "opaque targetId/notificationId/eventLinkId only",
+      "fallback": "non-sensitive generic text; resolve ACL-gated card at display time"
+    },
+    "SendJob": {
+      "jobId": "uuid",
+      "state": "scheduled|queued|dispatching|accepted|uncertain|failed|cancelled|reconciled",
+      "recipientOutcomes": "optional authorized provider evidence",
+      "revision": "int"
+    },
+    "TaskMilestone": {
+      "taskId": "uuid",
+      "taskRevision": "int",
+      "milestoneKind": "execution|requested|proposed|committed|check",
+      "time": "date-only or RFC3339 according to Task source",
+      "readOnly": "true"
+    }
+  }
+}

@@ -3,7 +3,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import {createIdentity} from './identity.mjs';
 import {createOidcPreviewRoutes} from './task-integration/oidc-preview-routes.mjs';
+import {createNativeOidcRoutes} from './task-integration/native-oidc-routes.mjs';
 import {nativeTasksRoute} from './tasks/native-routes.mjs';
+import {projectRoute} from './projects/routes.mjs';
 import {createAdmin} from './admin.mjs';
 import {createGroupManagement} from './group-management.mjs';
 import {createRooms} from './rooms.mjs';
@@ -27,7 +29,8 @@ import {createTextPreview} from './text-preview.mjs';
 import {createTranslation,localTranslationProvider} from './translation.mjs';
 import {createEvents} from './events.mjs';
 import {createMessageState,messageFields,messageJoins,projectReplyQuote} from './message-state.mjs';
-import { readFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, mkdirSync, createReadStream, constants as fsConstants } from 'node:fs';
+import {pipeline} from 'node:stream/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -46,13 +49,14 @@ for(const name of ['v016.css','schedule-ui.js','sync-workspace-ui.js','activity-
 for(const name of ['v017.css','composer-menu.js','v016.css','schedule-ui.js','sync-workspace-ui.js','activity-ui.js','room-translation-ui.js','text-preview-ui.js','file-card.css','parity.css','increment.css','translation-ui.js','media-ui.js','draft-ui.js','management.css','mention-ui.js','group-ui.js','workspace.css','workspace-ui.js','format-ui.js','updates-ui.js','actions.css','actions-ui.js','workflow.css','workflow.js','shell.css','conversation.css','panels.css','social.css','i18n.js','icons.js','shell.js','timeline.js','panels.js','core.js','social.js','thread-ui.js','file-ui.js','init.js'])assets.set('/ui/v017/'+name,{path:fileURLToPath(new URL('../apps/web/v017/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
 for(const name of ['navigation.css','navigation-ui.js','v017.css','composer-menu.js','v016.css','schedule-ui.js','sync-workspace-ui.js','activity-ui.js','room-translation-ui.js','text-preview-ui.js','file-card.css','parity.css','increment.css','translation-ui.js','media-ui.js','draft-ui.js','management.css','mention-ui.js','group-ui.js','workspace.css','workspace-ui.js','format-ui.js','updates-ui.js','actions.css','actions-ui.js','workflow.css','workflow.js','shell.css','conversation.css','panels.css','social.css','i18n.js','icons.js','shell.js','timeline.js','panels.js','core.js','social.js','thread-ui.js','file-ui.js','init.js'])assets.set('/ui/v018/'+name,{path:fileURLToPath(new URL('../apps/web/v018/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
 for(const name of ['profile.css','profile-ui.js','contacts.css','meeting.css','meeting-ui.js','tasks.css','tasks-ui.js','tasks-management-ui.js'])assets.set('/ui/v018/'+name,{path:fileURLToPath(new URL('../apps/web/v018/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
+for(const name of ['phase2-host.js','phase2-host.css'])assets.set('/ui/v018/'+name,{path:fileURLToPath(new URL('../apps/web/v018/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
 for(const name of ['dice-logo.svg','dice-logo-dark.svg','dice-icon.svg','dice-touch-icon.png'])assets.set('/ui/v018/'+name,{path:fileURLToPath(new URL('../apps/web/v018/'+name,import.meta.url)),mime:name.endsWith('.png')?'image/png':'image/svg+xml'});
 for(const name of ['admin.css','admin.js'])assets.set('/admin-assets/'+name,{path:fileURLToPath(new URL('../apps/admin/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
 for(const name of ['admin.css','admin.js'])assets.set('/admin-assets/v012/'+name,{path:fileURLToPath(new URL('../apps/admin/v012/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
 for(const name of ['admin.css','admin.js'])assets.set('/admin-assets/v016/'+name,{path:fileURLToPath(new URL('../apps/admin/v016/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
 const fail = (status, message) => Object.assign(new Error(message), {status});
 
-export function createDice({database, port=0, mode='fixture',translationProvider=null,postgresWorkspace=null,postgresCore=null,postgresWebFixture=false,postgresPasswordIdentity=false,postgresDomainAdmin=false,meetingService=null,taskPreview=null,nativeTasks=null,oidcPreview=null,oidcRegistry=null,releaseVersion=null,uiVersion=mode==='fixture'?'v024':'v014'}={}) {
+export function createDice({database, port=0, mode='fixture',translationProvider=null,postgresWorkspace=null,postgresCore=null,postgresWebFixture=false,postgresPasswordIdentity=false,postgresDomainAdmin=false,meetingService=null,taskPreview=null,nativeTasks=null,phase2=null,oidcPreview=null,oidcRegistry=null,nativeOidc=null,desktopRelease=null,releaseVersion=null,uiVersion=mode==='fixture'?'v024':'v014'}={}) {
   if(!['v014','v015','v016','v017','v018','v019','v020','v021','v022','v023','v024'].includes(uiVersion)||mode==='pilot'&&!['v014','v019','v020','v021','v022','v023','v024'].includes(uiVersion))throw Error('Invalid preview UI version');
   const extendedProfiles=['v021','v022','v023','v024'].includes(uiVersion);
   const syncChatList=['v019','v020','v021','v022','v023','v024'].includes(uiVersion);
@@ -62,7 +66,10 @@ export function createDice({database, port=0, mode='fixture',translationProvider
   const release=releaseVersion??(meetingService?'0.0.25':uiVersion==='v024'?'0.0.24':uiVersion==='v023'?'0.0.23':uiVersion==='v022'?'0.0.22':extendedProfiles?'0.0.21':uiVersion==='v020'?'0.0.20':uiVersion==='v019'?'0.0.19':uiVersion==='v018'?'0.0.18':uiVersion==='v017'?'0.0.17':uiVersion==='v016'?'0.0.16':uiVersion==='v015'?'0.0.15':'0.0.14');
   if(!['fixture','pilot'].includes(mode))throw new Error('Invalid mode');
   if(taskPreview&&(mode!=='fixture'||postgresCore||postgresWorkspace||!['v018','v019','v020','v021','v022','v023','v024'].includes(uiVersion)))throw Error('Tasks preview is isolated SQLite fixture only');
+  if(phase2&&(!nativeTasks||mode!=='pilot'||!postgresCore||!postgresPasswordIdentity||!postgresDomainAdmin||uiVersion!=='v024'||typeof phase2.handle!=='function'||typeof phase2.ready!=='function'))throw Error('Phase 2 requires authenticated PostgreSQL native host');
   if(nativeTasks&&(mode!=='pilot'||!postgresCore||!postgresPasswordIdentity||!postgresDomainAdmin||taskPreview||uiVersion!=='v024'))throw Error('Native Tasks require authenticated PostgreSQL pilot');
+  if(nativeOidc&&(mode!=='pilot'||!postgresCore||!postgresPasswordIdentity||!postgresDomainAdmin||uiVersion!=='v024'||oidcPreview||!nativeOidc.registry))throw Error('Native OIDC requires authenticated PostgreSQL pilot');
+  if(desktopRelease&&(mode!=='pilot'||!postgresPasswordIdentity||typeof desktopRelease.metadata!=='function'))throw Error('Desktop release requires authenticated pilot');
   if(oidcPreview&&(mode!=='fixture'||postgresCore||postgresWorkspace||typeof oidcPreview!=='function'||!['v018','v019','v020','v021','v022','v023','v024'].includes(uiVersion)))throw Error('OIDC preview is isolated fixture only');
   // A separate authenticated, single-organization migration mode uses the
   // established password verifier against a dedicated identity-only SQLite DB.
@@ -107,7 +114,8 @@ export function createDice({database, port=0, mode='fixture',translationProvider
     db.exec('ALTER TABLE messages ADD COLUMN reply_to TEXT REFERENCES messages(id)');
   }
   if(oidcRegistry&&(!oidcPreview||mode!=='fixture'))throw Error('OIDC registry requires isolated preview');
-  const identity=createIdentity(db,mode,{fixturePasswords,oidcRegistry});
+  const identity=createIdentity(db,mode,{fixturePasswords,oidcRegistry,nativeOidcRegistry:nativeOidc?.registry});
+  const nativeOidcRoutes=nativeOidc?createNativeOidcRoutes({provider:nativeOidc,issue:async proof=>{await postgresCore.authorize(proof.diceId);const person=await postgresCore.profile(proof.diceId);const result=identity.issueNativeOidc(proof);return {...result,user:{id:person.id,name:person.name}}}}):null;
   const oidcRoutes=oidcPreview?createOidcPreviewRoutes({factory:oidcPreview,issue:identity.issueOidcFixture}):null;
   const hasPasswordUsers=db.prepare('SELECT 1 FROM credentials WHERE enabled=1 LIMIT 1');
   const admin=createAdmin(db,mode);
@@ -177,7 +185,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
   async function enforcePilotSession(req){
    if(!postgresPasswordIdentity||!postgresDomainAdmin)return;
    const s=identity.sessionInfo(req),seconds=await postgresCore.domainAdmin.sessionSeconds();
-   if(Date.now()>=s.expires_at-86400000+seconds*1000){identity.logout(req);throw fail(401,'Session expired by organization policy')}
+   if(Date.now()>=(s.issued_at??s.expires_at-86400000)+seconds*1000){identity.logout(req);throw fail(401,'Session expired by organization policy')}
   }
   let inviteWindow=0,inviteAttempts=0,inviteBusy=0;
   const server=http.createServer(async(req,res)=>{
@@ -189,6 +197,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
       const url=new URL(req.url,'http://127.0.0.1:'+actual);
       const method=req.method;
       if(oidcRoutes&&await oidcRoutes({req,res,url,method,body,json}))return;
+      if(nativeOidcRoutes&&await nativeOidcRoutes({req,res,url,method,body,json}))return;
       if(coreRoutes&&method==='GET'&&(url.pathname==='/admin'&&!postgresDomainAdmin||url.pathname==='/'&&!postgresWebFixture))throw fail(501,'PostgreSQL core fixture API only');
       if(method==='GET'&&url.pathname==='/'){
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'"+meetingCsp+"; media-src 'self' blob:; img-src 'self' blob:; frame-ancestors 'none'"});res.end(readFileSync(selectedWeb));return;
@@ -205,6 +214,12 @@ export function createDice({database, port=0, mode='fixture',translationProvider
       if(method==='GET'&&url.pathname==='/ui/v018/livekit-client.umd.js'&&meetingService){
         res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'private, max-age=3600','X-Content-Type-Options':'nosniff'});res.end(readFileSync(fileURLToPath(new URL('../node_modules/livekit-client/dist/livekit-client.umd.js',import.meta.url))));return;
       }
+      if(method==='GET'&&url.pathname.startsWith('/ui/phase2/')){
+        if(!phase2)throw fail(404,'Not found');
+        const rel=url.pathname.slice('/ui/phase2/'.length),allowed=['calendar/calendar-ui.js','calendar/time-grid.js','calendar/calendar.css','mail/mail-ui.js','mail/mail.css','project-decision/review-ui.js','v018/phase2-host.js','v018/phase2-host.css'];
+        if(!allowed.includes(rel))throw fail(404,'Not found');
+        res.writeHead(200,{'Content-Type':rel.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(readFileSync(fileURLToPath(new URL('../apps/web/'+rel,import.meta.url))));return;
+      }
       if(method==='GET'&&assets.has(url.pathname)){
         const asset=assets.get(url.pathname);res.writeHead(200,{'Content-Type':asset.mime,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(readFileSync(asset.path));return;
       }
@@ -212,7 +227,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
         if(coreRoutes){let ready=false;try{ready=await postgresCore.health()}catch{}json(res,ready?200:503,{service:'dice',mode:postgresPasswordIdentity?'loopback-postgres-password-pilot':'loopback-postgres-core-fixture',version:release,database:ready});return;}
         json(res,200,{service:'dice',mode:'loopback-'+mode,version:release,database:db.prepare('SELECT 1 AS ok').get().ok===1});return;
       }
-      if(method==='GET'&&url.pathname==='/api/info'){json(res,200,{mode,version:release,chat_list_sync:syncChatList,profile_directory:extendedProfiles,password_login:mode==='pilot'||fixturePasswords&&!!hasPasswordUsers.get(),...(meetingService?{meetings:true}:{}),...(taskPreview?{tasks_preview:true}:{}),...(nativeTasks?{tasks_native_api:true,tasks_native_drafts:nativeTasks.draftEnabled===true}:{}),...(oidcPreview?{oidc_preview:true}:{}),backend:coreRoutes?(postgresPasswordIdentity?'postgres-password-pilot':'postgres-core-fixture'):postgresWorkspace?'hybrid-workspace-fixture':'sqlite'});return;}
+      if(method==='GET'&&url.pathname==='/api/info'){json(res,200,{mode,version:release,chat_list_sync:syncChatList,profile_directory:extendedProfiles,password_login:mode==='pilot'||fixturePasswords&&!!hasPasswordUsers.get(),...(phase2?{phase2:phase2.capabilities}:{}),...(meetingService?{meetings:true}:{}),...(taskPreview?{tasks_preview:true}:{}),...(nativeTasks?{tasks_native_api:true,tasks_native_drafts:nativeTasks.draftEnabled===true,...(nativeTasks.projects?{projects_contract:1}:{})}:{}),...(oidcPreview?{oidc_preview:true}:{}),...(nativeOidc?{doul_sso:true}:{}),...(desktopRelease?{desktop_release:true}:{}),backend:coreRoutes?(postgresPasswordIdentity?'postgres-password-pilot':'postgres-core-fixture'):postgresWorkspace?'hybrid-workspace-fixture':'sqlite'});return;}
       if(method==='POST'&&url.pathname==='/api/dev/login'){
         json(res,200,identity.fixtureLogin(await body(req)));return;
       }
@@ -239,10 +254,35 @@ export function createDice({database, port=0, mode='fixture',translationProvider
         json(res,200,identity.logout(req,url.pathname.endsWith('logout-all')));return;
       }
       const id=identity.user(req);req.diceUser=id;await enforcePilotSession(req);
+      if(url.pathname.startsWith('/api/phase2/v1/')){
+        if(!phase2)throw fail(404,'Not found');
+        await postgresCore.authorize(id);
+        const result=await phase2.handle({actor:id,method,url,body:()=>body(req,262144),idempotencyKey:req.headers['idempotency-key']});
+        if(identity.user(req)!==id)throw fail(401,'Login required');
+        await postgresCore.authorize(id);json(res,200,result);return;
+      }
+      if(method==='GET'&&url.pathname==='/api/desktop/artifact'){
+        if(!desktopRelease)throw fail(404,'Not found');await postgresCore.authorize(id);
+        const a=await desktopRelease.artifact(url.searchParams.get('platform'));
+        if(identity.user(req)!==id)throw fail(401,'Login required');await postgresCore.authorize(id);
+        res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':a.size,'Content-Disposition':'attachment; filename="'+a.filename+'"','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Content-SHA256':a.sha256});
+        await pipeline(createReadStream(a.path,{flags:fsConstants.O_RDONLY|fsConstants.O_NOFOLLOW}),res).catch(()=>{res.destroy()});return
+      }
+      if(method==='GET'&&url.pathname==='/api/desktop/release'){
+        if(!desktopRelease)throw fail(404,'Not found');await postgresCore.authorize(id);
+        const data=desktopRelease.metadata({platform:url.searchParams.get('platform'),currentVersion:url.searchParams.get('version')});
+        json(res,200,data);return
+      }
       if(nativeTasks&&method==='GET'&&url.pathname==='/api/me'){
         await postgresCore.authorize(id);const me=await postgresCore.domainAdmin.me(id,true);
-        if(me.role==='super_admin')me.capabilities=[...me.capabilities,'tasks_admin'];
+        if(await nativeTasks.canManageProjects(id))me.capabilities=[...me.capabilities,'tasks_admin',...(nativeTasks.projects?['projects_admin']:[])];
         json(res,200,me);return;
+      }
+      if(nativeTasks?.projects&&(url.pathname==='/api/projects'||url.pathname.startsWith('/api/projects/')||url.pathname==='/api/admin/projects'||url.pathname.startsWith('/api/admin/projects/'))){
+        await postgresCore.authorize(id);
+        const result=await projectRoute(nativeTasks.projects,{actor:id,method,url,body:()=>body(req,32768)});
+        if(identity.user(req)!==id)throw fail(401,'Login required');
+        await postgresCore.authorize(id);json(res,200,result);return
       }
       if(nativeTasks&&(url.pathname.startsWith('/api/tasks/')||url.pathname.startsWith('/api/admin/tasks/'))){
         await postgresCore.authorize(id);
@@ -516,7 +556,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
     } catch(e){const policyStatus=e.code==='P2201'?403:e.code==='P2202'?409:undefined;const status=e.status??policyStatus??500;if(!res.headersSent)json(res,status,{error:e.status||policyStatus?e.message:'Internal error'});else res.end();}
   });
   return {
-    async start(){if(coreRoutes&&!await postgresCore.health())throw Error('PostgreSQL core schema not ready');if(nativeTasks&&!await nativeTasks.ready())throw Error('Native Tasks schema not ready');if(meetingService&&!await meetingService.schemaReady())throw Error('Meeting schema not ready');await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',resolve);});if(coreRoutes)postgresCore.start?.();else schedules.start();meetingService?.start();nativeTasks?.start?.();taskPreview?.start(ids=>updates.users(ids));return 'http://127.0.0.1:'+server.address().port;},
+    async start(){if(phase2&&!await phase2.ready())throw Error('Phase 2 schema not ready');if(coreRoutes&&!await postgresCore.health())throw Error('PostgreSQL core schema not ready');if(nativeTasks&&!await nativeTasks.ready())throw Error('Native Tasks schema not ready');if(meetingService&&!await meetingService.schemaReady())throw Error('Meeting schema not ready');await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',resolve);});if(coreRoutes)postgresCore.start?.();else schedules.start();meetingService?.start();nativeTasks?.start?.();taskPreview?.start(ids=>updates.users(ids));return 'http://127.0.0.1:'+server.address().port;},
     async close(){schedules.close();if(nativeTasks)await nativeTasks.close?.();if(taskPreview)await taskPreview.close();if(meetingService)await meetingService.close();if(coreRoutes)await postgresCore.close?.();updates.close();await new Promise(resolve=>server.close(resolve));db.close();},
     snapshot(path){db.prepare('VACUUM INTO ?').run(path);},
     provision:identity.provision,

@@ -1,0 +1,34 @@
+{
+  "source_worktree": "integration/native-tasks-next (uncommitted snapshot)",
+  "source_sha256": {
+    "development/services/postgres-messages.mjs": "50be4cd1fbcaff3ebe091a566b73f4cd293c7e456e16a8eff2f50b6e5eb75d26",
+    "development/services/tasks/postgres-tasks.mjs": "ea81845f2e14d3e7cd971136993294fa4c5b38007b0272cf92e278204da08db6",
+    "development/services/tasks/task-drafts.mjs": "898db05b415a7851d5d56d9300f47e5205420fb81f4763e9583b9678205e10b5",
+    "development/services/tasks/native-routes.mjs": "4ee49254dedbb9a00fac61eee8049d57d9e323124ba2386bc5af78c262b76423",
+    "development/services/projects/registry.mjs": "a0132d802590a150fc41806e59355442d79fd8d8b48d27e3377df053f5424e65",
+    "development/services/projects/overview.mjs": "9aeae41bd8a85acfd4692b80efb3a745708d29a63a089f74ed2f0a7974f6f3b9",
+    "development/services/projects/relations.mjs": "3cc6d8ed2ff55ef1b69cff2b467bfa7d7847c74dd9365729861ce8b703a2fdc3",
+    "development/services/projects/routes.mjs": "c3b5d4076aa989b388bd2e1cdc3d8a8c72ef0dd1f1654b40b08fc135959435e0",
+    "development/infra/postgres/projects-links-schema-v1.sql": "54b1b71d3b2a5c2e6a7dad956f3c59d10bad65a80e825fc052b8af08bf94df60",
+    "development/services/tasks/history-replay.mjs": "2a7e0151b7a6744ad26650e5151066940cf1bbcb2adc92232e1ff2c8137da1d0",
+    "development/services/decision-engine/project-context.mjs": "19c45ea4d827f2b70772ff3c4a0505836ae9d0fd40f40a3bb141ea3912a4928c",
+    "development/tests/task-history-replay.test.mjs": "68ce2a096bfe3ca27f4def1aad205e31cd0ae8147298b9287bded03b4fa5562f",
+    "development/tests/decision-project-context.test.mjs": "d98f59902593b68baacfa83dca25d345182ddea4e1baaa21c05547401dc00eb5"
+  },
+  "copied_or_merged": [
+    "development/services/postgres-messages.mjs",
+    "development/services/tasks/postgres-tasks.mjs",
+    "development/services/tasks/task-drafts.mjs",
+    "development/services/tasks/native-routes.mjs",
+    "development/services/projects/registry.mjs",
+    "development/services/projects/overview.mjs",
+    "development/services/projects/relations.mjs",
+    "development/services/projects/routes.mjs",
+    "development/infra/postgres/projects-links-schema-v1.sql",
+    "development/services/tasks/history-replay.mjs",
+    "development/services/decision-engine/project-context.mjs",
+    "development/tests/task-history-replay.test.mjs",
+    "development/tests/decision-project-context.test.mjs"
+  ],
+  "conflicts": []
+}
