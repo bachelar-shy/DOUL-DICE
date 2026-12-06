@@ -54,6 +54,12 @@ export function createCalendarRecurrence(pool,{loadEvent,eventDto,account,bump,a
    const keys=new Set(all.map(o=>o.occurrenceKey));
    const exceptions=(await c.query('SELECT occurrence_key::text AS key FROM dice_calendar.recurrence_exceptions WHERE event_id=$1',[id])).rows;
    if(exceptions.some(e=>!keys.has(e.key)))throw fail(422,'Rule would orphan existing occurrence history');
+   if((await one(c,"SELECT to_regclass('dice_calendar.occurrence_attendance') IS NOT NULL AS ok")).ok){
+    const used=(await c.query('SELECT occurrence_key::text AS key FROM dice_calendar.occurrence_attendance WHERE event_id=$1 UNION SELECT occurrence_key::text FROM dice_calendar.occurrence_reminders WHERE event_id=$1',[id])).rows;
+    if(used.some(e=>!keys.has(e.key)))throw fail(422,'Rule would orphan attendance or reminders');
+    if(await one(c,'SELECT 1 FROM dice_calendar.resource_bookings WHERE event_id=$1 AND released_at IS NULL',[id]))throw fail(422,'Release occurrence bookings before changing recurrence');
+   }
+
    if(fingerprint(rule)===fingerprint(s.rule))throw conflict();
    const r=await one(c,'UPDATE dice_calendar.recurrence_series SET rule=$2,revision=revision+1 WHERE event_id=$1 RETURNING *',[id,JSON.stringify(rule)]);
    return {before:seriesDto(s),value:seriesDto(r),ref:{id}}
@@ -68,6 +74,7 @@ export function createCalendarRecurrence(pool,{loadEvent,eventDto,account,bump,a
    if(!['cancelled','moved','original'].includes(d.state))throw bad();
    const prior=await one(c,'SELECT event_id,occurrence_key::text AS occurrence_key,state,replacement_time,revision FROM dice_calendar.recurrence_exceptions WHERE event_id=$1 AND occurrence_key=$2 FOR UPDATE',[id,k]);
    if(rev(d.expectedRevision,0)!==Number(prior?.revision??0)||!prior&&d.state==='original')throw conflict();
+   if((await one(c,"SELECT to_regclass('dice_calendar.occurrence_attendance') IS NOT NULL AS ok")).ok&&await one(c,'SELECT 1 FROM dice_calendar.resource_bookings WHERE event_id=$1 AND occurrence_key=$2 AND released_at IS NULL',[id,k]))throw fail(422,'Release occurrence bookings before changing this occurrence');
    const nextTime=d.state==='moved'?canonicalTime(d.time):null;
    if(d.state!=='moved'&&d.time!=null||nextTime&&(nextTime.allDay!==s.anchor_time.allDay||nextTime.zone!==s.anchor_time.zone))throw bad();
    if(nextTime&&Math.abs((Date.parse(anchorDay(nextTime))-Date.parse(k))/86400000)>366)throw bad('Occurrence move exceeds one year');

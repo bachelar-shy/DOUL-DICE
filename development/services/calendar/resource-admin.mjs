@@ -25,6 +25,14 @@ export function createResourceAdmin(pool,{authorizeAdmin}={}){
    const r=prior?await one(c,'UPDATE dice_calendar.resources SET name=$2,kind=$3,capacity=$4,active=$5,approval_required=$6,revision=revision+1 WHERE id=$1 RETURNING *',[id,name,kind,d.capacity,d.active,d.approvalRequired]):await one(c,'INSERT INTO dice_calendar.resources(name,kind,capacity,active,approval_required) VALUES($1,$2,$3,$4,$5) RETURNING *',[name,kind,d.capacity,d.active,d.approvalRequired]);
    return {resourceId:r.id,before:prior?dto(prior):null,value:dto(r),ref:{id:r.id}}
   },async ref=>{const r=await one(c,'SELECT * FROM dice_calendar.resources WHERE id=$1',[ref.id]);if(!r)throw missing();return dto(r)})),
+  setAutoRelease:(actor,id,input,op)=>tx(c=>apply(c,actor,op,'resource.auto_release_policy',[id,input],async()=>{
+   const r=await one(c,'SELECT * FROM dice_calendar.resources WHERE id=$1 FOR UPDATE',[uuid(id)]);if(!r)throw missing();
+   if(rev(input.expectedRevision)!==Number(r.revision))throw conflict();
+   const mins=input.minutes;if(mins!==null&&(!Number.isSafeInteger(mins)||mins<1||mins>120))throw bad();
+   if(await one(c,'SELECT 1 FROM dice_calendar.resource_bookings WHERE resource_id=$1 AND released_at IS NULL',[id]))throw fail(422,'Release existing reservations before changing auto-release policy');
+   const n=await one(c,'UPDATE dice_calendar.resources SET auto_release_after_minutes=$2,revision=revision+1 WHERE id=$1 RETURNING *',[id,mins]);
+   return {resourceId:id,before:{...dto(r),autoReleaseAfterMinutes:r.auto_release_after_minutes},value:{...dto(n),autoReleaseAfterMinutes:n.auto_release_after_minutes},ref:{id}}
+  },async ref=>{const r=await one(c,'SELECT * FROM dice_calendar.resources WHERE id=$1',[ref.id]);if(!r)throw missing();return {...dto(r),autoReleaseAfterMinutes:r.auto_release_after_minutes}})),
   setGrant:(actor,id,userId,input,op)=>tx(c=>apply(c,actor,op,'resource.grant',[id,userId,input],async()=>{
    const r=await one(c,'SELECT * FROM dice_calendar.resources WHERE id=$1 FOR UPDATE',[uuid(id)]);if(!r)throw missing();
    if(!await one(c,'SELECT 1 FROM public.employee_profiles WHERE user_id=$1 AND enabled=1',[string(userId,200)]))throw missing();

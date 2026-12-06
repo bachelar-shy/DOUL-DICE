@@ -1,9 +1,10 @@
 import {withPgTransaction} from '../postgres-workspace.mjs';
+import {resolveOccurrence,assertOccurrenceVersion,occurrenceOpsReady} from './occurrence-operations.mjs';
 import {hasSeries} from './recurrence-service.mjs';
 import {bad,denied,missing,conflict,fail,uuid,rev,object,instant} from './validation.mjs';
 const one=async(c,q,p=[])=>(await c.query(q,p)).rows[0]??null;
 const iso=x=>new Date(x).toISOString();
-const booking=r=>({id:r.id,resourceId:r.resource_id,eventId:r.event_id,sourceRevision:Number(r.source_revision),startsAt:iso(r.starts_at),endsAt:iso(r.ends_at),released:!!r.released_at,revision:Number(r.revision)});
+const booking=r=>({id:r.id,resourceId:r.resource_id,eventId:r.event_id,sourceRevision:Number(r.source_revision),startsAt:iso(r.starts_at),endsAt:iso(r.ends_at),occurrenceKey:r.occurrence_key?(r.occurrence_key instanceof Date?r.occurrence_key.toISOString().slice(0,10):String(r.occurrence_key).slice(0,10)):null,released:!!r.released_at,revision:Number(r.revision)});
 const reminder=r=>({eventId:r.event_id,minutesBefore:r.minutes_before,enabled:r.enabled,revision:Number(r.revision)});
 export async function resourceReady(c){return !!(await one(c,"SELECT to_regclass('dice_calendar.resource_bookings') IS NOT NULL AS ready")).ready}
 export async function activeBooking(c,id){return await resourceReady(c)&&!!await one(c,'SELECT 1 FROM dice_calendar.resource_bookings WHERE event_id=$1 AND released_at IS NULL',[id])}
@@ -14,17 +15,23 @@ export function createResourceReminderService(pool,{account,loadEvent,command,re
  async function resource(c,actor,id){const r=await one(c,'SELECT r.* FROM dice_calendar.resources r JOIN dice_calendar.resource_grants g ON g.resource_id=r.id AND g.user_id=$2 AND g.revoked_at IS NULL WHERE r.id=$1 AND r.active',[uuid(id),actor]);if(!r)throw missing();return r}
  async function native(c,actor,id,write=false,owner=false){const x=await loadEvent(c,uuid(id),actor,write);if(!x.detail||x.r.state==='cancelled'&&![x.r.organizer_id,x.cal.owner_id].includes(actor))throw missing();if(owner&&(!x.edit||![x.r.organizer_id,x.cal.owner_id].includes(actor)))throw denied();return x}
  async function single(c,x){if(x.r.state!=='confirmed'||x.r.all_day||await hasSeries(c,x.r.id))throw fail(422,'Only single timed events supported')}
- async function getBooking(c,actor,id){const r=await one(c,'SELECT * FROM dice_calendar.resource_bookings WHERE id=$1',[uuid(id)]);if(!r)throw missing();await native(c,actor,r.event_id);return booking(r)}
+ async function getBooking(c,actor,id){const r=await one(c,`SELECT b.*,to_jsonb(b)->>'occurrence_key' AS occurrence_key FROM dice_calendar.resource_bookings b WHERE id=$1`,[uuid(id)]);if(!r)throw missing();await native(c,actor,r.event_id);return booking(r)}
  return {
-  listResources:actor=>tx(async c=>{await account(c,actor);await ready(c);const {rows}=await c.query('SELECT r.id,r.name,r.kind,r.capacity FROM dice_calendar.resources r JOIN dice_calendar.resource_grants g ON g.resource_id=r.id WHERE g.user_id=$1 AND g.revoked_at IS NULL AND r.active ORDER BY r.name,r.id LIMIT 201',[actor]);if(rows.length>200)throw fail(422,'Narrow resources');return {resources:rows}}),
+  listResources:actor=>tx(async c=>{await account(c,actor);await ready(c);const {rows}=await c.query(`SELECT r.id,r.name,r.kind,r.capacity,COALESCE((to_jsonb(r)->>'approval_required')::boolean,false) AS "approvalRequired",COALESCE((to_jsonb(r)->>'revision')::int,1) AS revision FROM dice_calendar.resources r JOIN dice_calendar.resource_grants g ON g.resource_id=r.id WHERE g.user_id=$1 AND g.revoked_at IS NULL AND r.active ORDER BY r.name,r.id LIMIT 201`,[actor]);if(rows.length>200)throw fail(422,'Narrow resources');return {resources:rows}}),
   resourceBusy:(actor,id,q)=>tx(async c=>{await account(c,actor);await ready(c);await resource(c,actor,id);const start=instant(q.startsAt),end=instant(q.endsAt);if(end<=start||Date.parse(end)-Date.parse(start)>31*86400000)throw bad();const {rows}=await c.query('SELECT starts_at,ends_at FROM dice_calendar.resource_bookings WHERE resource_id=$1 AND released_at IS NULL AND starts_at<$3 AND ends_at>$2 ORDER BY starts_at LIMIT 501',[id,start,end]);if(rows.length>500)throw fail(422,'Narrow range');return {busy:rows.map(x=>({startsAt:iso(x.starts_at),endsAt:iso(x.ends_at)}))}}),
-  listBookings:(actor,id)=>tx(async c=>{await account(c,actor);await ready(c);await native(c,actor,id);return {bookings:(await c.query('SELECT * FROM dice_calendar.resource_bookings WHERE event_id=$1 ORDER BY id',[id])).rows.map(booking)}}),
+  listBookings:(actor,id)=>tx(async c=>{await account(c,actor);await ready(c);await native(c,actor,id);return {bookings:(await c.query(`SELECT b.*,to_jsonb(b)->>'occurrence_key' AS occurrence_key FROM dice_calendar.resource_bookings b WHERE event_id=$1 ORDER BY id`,[id])).rows.map(booking)}}),
   reserve:(actor,id,input,op)=>tx(c=>command(c,actor,op,'resource.reserve',[id,input],async key=>{
    await ready(c);const d=object(input),x=await native(c,actor,id,true,true);await single(c,x);const catalog=await resource(c,actor,d.resourceId);
    if(catalog.approval_required===true)throw fail(422,'Approval-controlled resource; direct booking unavailable');
    if(rev(d.expectedEventRevision)!==Number(x.r.revision))throw conflict();
    let r;try{r=await one(c,'INSERT INTO dice_calendar.resource_bookings(resource_id,event_id,source_revision,actor_id,starts_at,ends_at) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',[d.resourceId,id,x.r.revision,actor,x.r.starts_at,x.r.ends_at])}catch(e){if(['23P01','23505'].includes(e.code))throw conflict();throw e}
    await record(c,actor,key,x.cal,x.r,'resource.reserved',{bookingId:r.id,resourceId:r.resource_id});return {ref:{id:r.id},value:booking(r)}
+  },ref=>getBooking(c,actor,ref.id))),
+  reserveOccurrence:(actor,id,k,d,op)=>tx(c=>command(c,actor,op,'resource.occurrence_reserve',[id,k,d],async key=>{
+   await ready(c);if(!await occurrenceOpsReady(c))throw fail(503,'Occurrence booking unavailable');const x=await native(c,actor,id,true,true),o=await resolveOccurrence(c,x,k);assertOccurrenceVersion(o,d);
+   const catalog=await resource(c,actor,d.resourceId);if(o.time.allDay||catalog.approval_required===true)throw fail(422,'Timed direct-booking occurrence required');
+   let r;try{r=await one(c,'INSERT INTO dice_calendar.resource_bookings(resource_id,event_id,source_revision,actor_id,starts_at,ends_at,occurrence_key) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *,occurrence_key::text AS occurrence_key',[d.resourceId,id,x.r.revision,actor,o.time.startsAt,o.time.endsAt,k])}catch(e){if(['23P01','23505'].includes(e.code))throw conflict();throw e}
+   await record(c,actor,key,x.cal,x.r,'resource.occurrence_reserved',{bookingId:r.id,resourceId:r.resource_id,occurrenceKey:k});return {ref:{id:r.id},value:booking(r)}
   },ref=>getBooking(c,actor,ref.id))),
   checkIn:(actor,id,input,op)=>tx(c=>command(c,actor,op,'resource.checkin',[id,input],async key=>{
    await ready(c);if(!(await one(c,"SELECT to_regclass('dice_calendar.resource_checkins') IS NOT NULL AS ready")).ready)throw fail(503,'Check-in unavailable');

@@ -157,10 +157,27 @@ export function mountCalendar(root,{api,locale='en',zone='Asia/Bangkok',now=()=>
    form.append(err,btn(t.close,()=>d.close()))
   }catch{status.textContent=t.error}
  }
+ const occurrenceText=locale==='ko'?{settings:'회차별 참석 및 알림',include:'참석 포함',exclude:'이번 회차 제외',yes:'참석',no:'불참',maybe:'미정',stale:'변경된 일정을 확인하고 알림을 다시 설정하세요.',request:'승인 요청',pending:'승인 대기',cancel:'요청 취소'}:locale==='vi'?{settings:'Tham dự và nhắc từng lần',include:'Tham dự',exclude:'Loại khỏi lần này',yes:'Có',no:'Không',maybe:'Có thể',stale:'Xem lại lịch thay đổi và đặt lại nhắc.',request:'Yêu cầu duyệt',pending:'Chờ duyệt',cancel:'Hủy yêu cầu'}:{settings:'Occurrence attendance and reminder',include:'Include',exclude:'Exclude this occurrence',yes:'Accept',no:'Decline',maybe:'Tentative',stale:'Review changed time and set the reminder again.',request:'Request approval',pending:'Pending approval',cancel:'Cancel request'};
+ const occurrencePath=e=>'/calendar/events/'+e.id+'/occurrences/'+e.occurrenceKey;
+ function occurrenceVersions(e){return {expectedEventRevision:e.revision,expectedSeriesRevision:e.seriesRevision,expectedExceptionRevision:e.exceptionRevision}}
+ async function openOccurrenceSettings(e){
+  try{const path=occurrencePath(e),current=await api('GET',path+'/details');if(disposed)return;
+   const {d,form,err}=dialog(occurrenceText.settings),panel=node('section');form.append(panel,err,btn(t.close,()=>d.close()));
+   const versions={expectedEventRevision:current.eventRevision,expectedSeriesRevision:current.seriesRevision,expectedExceptionRevision:current.exceptionRevision};
+   async function change(part,data){try{await api('POST',path+'/'+part,{...versions,...data});d.close();void openOccurrenceSettings(e);void refresh()}catch{err.textContent=t.invalid}}
+   for(const g of current.attendees){const row=node('div',undefined,'dc-dialog-actions');row.append(node('span',g.userId+' · '+g.response));if(current.canManage)row.append(btn(g.included?occurrenceText.exclude:occurrenceText.include,()=>void change('attendance',{userId:g.userId,included:!g.included,expectedRevision:g.revision})));panel.append(row)}
+   if(current.ownAttendance?.included){const row=node('div',undefined,'dc-dialog-actions');for(const value of ['yes','no','maybe'])row.append(btn(occurrenceText[value],()=>void change('attendance',{response:value,expectedRevision:current.ownAttendance.revision})));panel.append(row)}
+   if(!current.time.allDay&&(current.canManage||current.ownAttendance?.included&&current.ownAttendance.response!=='no')){
+    const r=current.reminder,enabled=field(panel,extras.enabled,'checkbox',r?.enabled??true),minutes=field(panel,extras.minutes,'number',String(r?.minutesBefore??15));minutes.min='0';minutes.max='10080';if(r?.stale)panel.append(node('p',occurrenceText.stale));
+    panel.append(btn(t.save,()=>void change('reminder',{expectedRevision:r?.revision??0,enabled:enabled.checked,minutesBefore:Number(minutes.value)})))
+   }
+  }catch{status.textContent=t.error}
+ }
  function openOccurrence(e){
   const {d,form,err}=dialog(repeats.occ);form.append(node('strong',e.title),node('p',e.time.allDay?e.time.startDate:dayIn(e.time.startsAt,zone)+' '+timeIn(e.time.startsAt,zone)),node('p',e.description||''));
-  const actions=node('div',undefined,'dc-dialog-actions');actions.append(btn(t.close,()=>d.close()));
+  const actions=node('div',undefined,'dc-dialog-actions');actions.append(btn(t.close,()=>d.close()),btn(occurrenceText.settings,()=>{d.close();void openOccurrenceSettings(e)}));
   if(e.canEditOccurrence){
+   if(!e.time.allDay)actions.append(btn(extras.resources,()=>{d.close();void openResources(e)}));
    const b=btn(repeats.skip,async()=>{b.disabled=true;try{await occurrenceCommand(e,'cancelled');d.close();void refresh()}catch{err.textContent=t.invalid;b.disabled=false}});
    actions.append(btn(manageText.resize,()=>{d.close();resizeEvent(e)}),btn(manageText.rule,async()=>{try{const series=await api('GET','/calendar/events/'+e.id+'/recurrence');if(!d.open)return;d.close();openRecurrence(e,series)}catch{err.textContent=t.invalid}}),btn(repeats.move,()=>{d.close();moveOccurrence(e)}),btn(repeats.exceptions,()=>{d.close();void openExceptions(e)}),b);
    const entire=btn(repeats.series,()=>{d.close();const confirm=dialog(repeats.series);confirm.form.append(node('p',e.title));footer(confirm.form,confirm.d,confirm.err,()=>api('POST','/calendar/events/'+e.id+'/cancel',{expectedRevision:e.revision,scope:'series'}))});
@@ -173,10 +190,14 @@ export function mountCalendar(root,{api,locale='en',zone='Asia/Bangkok',now=()=>
   const {d,form,err}=dialog(extras.resources),panel=node('section',t.loading);form.append(panel,err,btn(t.close,()=>d.close()));
   async function load(){try{
    const [catalog,res]=await Promise.all([api('GET','/calendar/resources'),api('GET','/calendar/events/'+e.id+'/bookings')]);if(!d.open)return;panel.replaceChildren();
-   for(const r of res.bookings.filter(x=>!x.released)){const row=node('div',undefined,'dc-dialog-actions'),label=node('span',catalog.resources.find(c=>c.id===r.resourceId)?.name??extras.resources),release=btn(extras.release,async()=>{release.disabled=true;try{await api('POST','/calendar/bookings/'+r.id+'/release',{expectedRevision:r.revision});await load();void refresh()}catch{err.textContent=t.invalid;release.disabled=false}});const check=btn(locale==='ko'?'체크인':locale==='vi'?'Check-in':'Check in',async()=>{check.disabled=true;try{await api('POST','/calendar/bookings/'+r.id+'/check-in',{expectedRevision:r.revision});check.textContent='✓'}catch{err.textContent=t.invalid;check.disabled=false}});row.append(label,check,release);panel.append(row)}
+   for(const r of res.bookings.filter(x=>!x.released&&(x.occurrenceKey??null)===(e.occurrenceKey??null))){const row=node('div',undefined,'dc-dialog-actions'),label=node('span',catalog.resources.find(c=>c.id===r.resourceId)?.name??extras.resources),release=btn(extras.release,async()=>{release.disabled=true;try{await api('POST','/calendar/bookings/'+r.id+'/release',{expectedRevision:r.revision});await load();void refresh()}catch{err.textContent=t.invalid;release.disabled=false}});const check=btn(locale==='ko'?'체크인':locale==='vi'?'Check-in':'Check in',async()=>{check.disabled=true;try{await api('POST','/calendar/bookings/'+r.id+'/check-in',{expectedRevision:r.revision});check.textContent='✓'}catch{err.textContent=t.invalid;check.disabled=false}});row.append(label,check,release);panel.append(row)}
    if(!catalog.resources.length){panel.append(node('p',t.empty));return}
-   const choices=selectField(panel,extras.resources,catalog.resources.map(r=>[r.id,r.name]));
-   const reserve=btn(extras.reserve,async()=>{reserve.disabled=true;try{await api('POST','/calendar/events/'+e.id+'/bookings',{resourceId:choices.value,expectedEventRevision:e.revision});await load();void refresh()}catch{err.textContent=t.invalid;reserve.disabled=false}},'dc-primary');panel.append(reserve)
+   if(!e.occurrenceKey){try{const req=await api('GET','/calendar/events/'+e.id+'/resource-requests');if(!d.open)return;for(const item of req.requests.filter(x=>x.state==='pending')){const row=node('div',undefined,'dc-dialog-actions');row.append(node('span',(catalog.resources.find(c=>c.id===item.resourceId)?.name??extras.resources)+' · '+occurrenceText.pending),btn(occurrenceText.cancel,async()=>{try{await api('POST','/calendar/resource-requests/'+item.id,{state:'cancelled',expectedRevision:item.revision});await load()}catch{err.textContent=t.invalid}}));panel.append(row)}}catch{/* compatible pre-migration host */}}
+   const eligible=catalog.resources.filter(r=>!e.occurrenceKey||!r.approvalRequired);
+   if(!eligible.length){panel.append(node('p',t.empty));return}
+   const choices=selectField(panel,extras.resources,eligible.map(r=>[r.id,r.name]));
+   const reserve=btn(extras.reserve,async()=>{reserve.disabled=true;try{const selected=eligible.find(r=>r.id===choices.value);if(e.occurrenceKey)await api('POST',occurrencePath(e)+'/booking',{resourceId:choices.value,...occurrenceVersions(e)});else if(selected.approvalRequired)await api('POST','/calendar/events/'+e.id+'/resource-requests',{resourceId:choices.value,expectedEventRevision:e.revision,expectedResourceRevision:selected.revision});else await api('POST','/calendar/events/'+e.id+'/bookings',{resourceId:choices.value,expectedEventRevision:e.revision});await load();void refresh()}catch{err.textContent=t.invalid;reserve.disabled=false}},'dc-primary');
+   const label=()=>{reserve.textContent=eligible.find(r=>r.id===choices.value)?.approvalRequired?occurrenceText.request:extras.reserve};choices.onchange=label;label();panel.append(reserve)
   }catch{if(d.open)panel.textContent=t.error}}
   await load()
  }
@@ -188,8 +209,8 @@ export function mountCalendar(root,{api,locale='en',zone='Asia/Bangkok',now=()=>
  }
  async function openDueReminders(){
   const {d,form,err}=dialog(extras.due),panel=node('section',t.loading);form.append(panel,err,btn(t.close,()=>d.close()));
-  try{const r=await api('GET','/calendar/reminders/due');if(!d.open)return;panel.replaceChildren();if(!r.items.length)panel.append(node('p',t.empty));
-   for(const x of r.items){const row=node('div',undefined,'dc-dialog-actions'),label=node('span',x.title+' · '+dayIn(x.startsAt,zone)+' '+timeIn(x.startsAt,zone)),b=btn(extras.ack,async()=>{b.disabled=true;try{await api('POST','/calendar/events/'+x.eventId+'/reminder-ack',{eventRevision:x.eventRevision,reminderRevision:x.revision});row.remove();if(!panel.children.length)panel.append(node('p',t.empty))}catch{err.textContent=t.invalid;b.disabled=false}});row.append(label,b);panel.append(row)}
+  try{const r=await api('GET','/calendar/reminders/due');try{r.items.push(...(await api('GET','/calendar/occurrence-reminders/due')).items)}catch{}if(!d.open)return;panel.replaceChildren();if(!r.items.length)panel.append(node('p',t.empty));
+   for(const x of r.items){const row=node('div',undefined,'dc-dialog-actions'),label=node('span',x.title+' · '+dayIn(x.startsAt,zone)+' '+timeIn(x.startsAt,zone)),b=btn(extras.ack,async()=>{b.disabled=true;try{if(x.occurrenceKey)await api('POST','/calendar/events/'+x.eventId+'/occurrences/'+x.occurrenceKey+'/reminder-ack',{expectedRevision:x.revision});else await api('POST','/calendar/events/'+x.eventId+'/reminder-ack',{eventRevision:x.eventRevision,reminderRevision:x.revision});row.remove();if(!panel.children.length)panel.append(node('p',t.empty))}catch{err.textContent=t.invalid;b.disabled=false}});row.append(label,b);panel.append(row)}
   }catch{if(d.open)panel.textContent=t.error}
  }
  bar.append(btn(locale==='ko'?'일정 알림':locale==='vi'?'Lịch cần nhắc':'Due reminders',()=>void openDueReminders()));
@@ -203,4 +224,21 @@ export function mountCalendar(root,{api,locale='en',zone='Asia/Bangkok',now=()=>
    if(edit){actions.prepend(btn(settings.transfer,()=>{d.close();void organizerTransfer(e)}));if(typeof loadLinkedRecords==='function')actions.prepend(btn(settings.links,()=>{d.close();void linkedRecords(e)}));if(e.state==='confirmed'){actions.prepend(btn(manageText.resize,()=>{d.close();resizeEvent(e)}),btn(manageText.duplicate,()=>{d.close();lifecycle(e,'duplicate')}));if(e.canManageRecurrence)actions.prepend(btn(manageText.move,()=>{d.close();lifecycle(e,'move')}))}if(!e.time.allDay&&e.state==='confirmed'){actions.prepend(btn(extras.reminder,()=>{d.close();void openReminder(e)}));if(e.canManageRecurrence===true)actions.prepend(btn(extras.resources,()=>{d.close();void openResources(e)}))}if(e.canManageRecurrence===true)actions.prepend(btn(repeats.setup,()=>{d.close();openRecurrence(e)}));const cancelEvent=btn(t.delete,async()=>{cancelEvent.disabled=true;try{await api('POST','/calendar/events/'+e.id+'/cancel',{expectedRevision:e.revision});d.close();void refresh()}catch{err.textContent=t.invalid;cancelEvent.disabled=false}});actions.prepend(cancelEvent)}
  }
  create.addEventListener('click',()=>openEditor(null));void (async()=>{try{const p=await api('GET','/calendar/view-preferences');if(!disposed&&p.zone){zone=p.zone;mode=p.defaultView;anchor=dayIn(now(),zone)}}catch{}if(!disposed)void refresh()})();return {refresh,dispose(){disposed=true;generation++;root.replaceChildren();root.classList.remove('dice-calendar-module')}}
+}
+
+// Admin host mounts this panel only for an explicitly selected authorized resource.
+export function mountResourceApprovalPanel(root,{api,resourceId,locale='en'}){
+ const copy=locale==='ko'?{title:'회의실 승인 요청',approve:'승인',reject:'반려',empty:'승인 대기 없음',error:'승인 요청을 확인할 수 없습니다.',refresh:'새로고침'}:locale==='vi'?{title:'Yêu cầu duyệt phòng họp',approve:'Duyệt',reject:'Từ chối',empty:'Không có yêu cầu chờ',error:'Không thể tải yêu cầu.',refresh:'Làm mới'}:{title:'Room approval requests',approve:'Approve',reject:'Reject',empty:'No pending requests',error:'Unable to review requests.',refresh:'Refresh'};
+ let disposed=false,generation=0;
+ const node=(tag,text)=>{const x=document.createElement(tag);if(text!=null)x.textContent=text;return x},button=(text,fn)=>{const x=node('button',text);x.type='button';x.onclick=fn;return x};
+ async function refresh(){const g=++generation;root.replaceChildren(node('h2',copy.title),button(copy.refresh,()=>void refresh()));const list=node('section'),err=node('p');err.setAttribute('role','alert');root.append(list,err);
+  try{const data=await api('GET','/calendar/resources/'+encodeURIComponent(resourceId)+'/pending-requests');if(disposed||g!==generation)return;
+   if(!data.requests.length)list.append(node('p',copy.empty));
+   for(const r of data.requests){const row=node('div');row.append(node('p',r.requesterId+' · '+r.startsAt+' – '+r.endsAt));let locked=false;
+    const approve=button(copy.approve,()=>void decide('approved')),reject=button(copy.reject,()=>void decide('rejected'));
+    async function decide(state){if(locked)return;locked=true;approve.disabled=reject.disabled=true;try{await api('POST','/calendar/resource-requests/'+r.id,{state,expectedRevision:r.revision});await refresh()}catch{err.textContent=copy.error;locked=false;approve.disabled=reject.disabled=false}}
+    row.append(approve,reject);list.append(row)}
+  }catch{if(!disposed&&g===generation)err.textContent=copy.error}
+ }
+ void refresh();return {refresh,dispose(){disposed=true;generation++;root.replaceChildren()}}
 }

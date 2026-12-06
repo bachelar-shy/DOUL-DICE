@@ -48,3 +48,6 @@ See INCREMENT_06.md and increment-06-evidence.json for implementation, validatio
 
 ## Increment 07
 See INCREMENT_07.md and increment-07-evidence.json. Case-level QA reconciliation is recorded in backlog.json. This is fixture subset completion, not production readiness.
+
+## Increment 08
+See INCREMENT_08.md, increment-08-evidence.json and reconciliation_08 in backlog.json. Independently verified subsets only; no production activation.

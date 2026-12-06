@@ -25,8 +25,8 @@ try{
  for(const f of ['compatibility-schema-v15','core-schema-v16','workspace-schema-v17','stream-notify-v18','meetings-schema-v1','tasks-schema-v1','tasks-schema-v2','tasks-schema-v3','tasks-schema-v4','calendar-schema-v1'])await schema(f);
  for(const [id,role] of [[a,'member'],[b,'member'],[d,'super_admin'],[f,'member']]){await pool.query('INSERT INTO public.users(id,name) VALUES($1,$1)',[id]);await pool.query('INSERT INTO public.employee_profiles(user_id,role) VALUES($1,$2)',[id,role])}
  const rolePassword=randomBytes(24).toString('hex');await pool.query("CREATE ROLE dice_calendar_runtime LOGIN PASSWORD '"+rolePassword+"'");
- await schema('calendar-runtime-grants');await schema('calendar-recurrence-v1');await pool.query('CREATE EXTENSION btree_gist');await schema('calendar-resources-reminders-v1');await schema('calendar-recurrence-rule-updates-v1');await schema('calendar-resource-admin-v1');await schema('calendar-preferences-transfer-v1');rolePool=new Pool({...config,user:'dice_calendar_runtime',password:rolePassword});rolePool.on('error',()=>{});
- const s=createPostgresCalendar(rolePool);assert.equal(await s.ready(),true);
+ await schema('calendar-runtime-grants');await schema('calendar-recurrence-v1');await pool.query('CREATE EXTENSION btree_gist');await schema('calendar-resources-reminders-v1');await schema('calendar-recurrence-rule-updates-v1');await schema('calendar-resource-admin-v1');await schema('calendar-preferences-transfer-v1');await schema('calendar-approval-occurrence-v1');rolePool=new Pool({...config,user:'dice_calendar_runtime',password:rolePassword});rolePool.on('error',()=>{});
+ const s=createPostgresCalendar(rolePool,{authorizeResourceAdmin:async(c,actor)=>!!(await c.query("SELECT 1 FROM public.employee_profiles WHERE user_id=$1 AND role='super_admin'",[actor])).rows.length});assert.equal(await s.ready(),true);
  await assert.rejects(rolePool.query("UPDATE public.employee_profiles SET enabled=0"),{code:'42501'});
  await assert.rejects(rolePool.query("DELETE FROM dice_calendar.events"),{code:'42501'});
  await assert.rejects(rolePool.query("UPDATE dice_calendar.activity SET kind='bad'"),{code:'42501'});pass('I01 additive baseline and restricted module grants');
@@ -283,5 +283,66 @@ try{
   assert.equal((await s.getEvent(a,allDayMove.id)).time.endDateExclusive,'2026-12-08')
  });
  pass('I28 Chrome all-day drag, preserved duration and explicit duration editor');
+ const futureStart=new Date(Date.now()+3600000).toISOString(),futureEnd=new Date(Date.now()+7200000).toISOString();
+ const approvedRoom=await catalogAdmin.set(d,null,{name:'Review room',kind:'room',capacity:8,active:true,approvalRequired:true,expectedRevision:0},randomUUID());
+ const grantedRoom=await catalogAdmin.setGrant(d,approvedRoom.id,a,{enabled:true,expectedResourceRevision:1},randomUUID());
+ const approvalEvent=await s.createEvent(a,own2.id,{title:'Approval request fixture',time:{allDay:false,zone:'Asia/Bangkok',startsAt:futureStart,endsAt:futureEnd}},randomUUID());
+ const approvalPayload={resourceId:approvedRoom.id,expectedEventRevision:1,expectedResourceRevision:grantedRoom.resourceRevision},approvalOp=randomUUID();
+ const request=await s.approvals.request(a,approvalEvent.id,approvalPayload,approvalOp);assert.equal(request.state,'pending');
+ assert.equal((await s.approvals.request(a,approvalEvent.id,approvalPayload,approvalOp)).id,request.id);
+ assert.equal((await s.resources.listBookings(a,approvalEvent.id)).bookings.length,0);
+ await rejects(s.approvals.pending(b,approvedRoom.id),403);await rejects(s.approvals.decide(a,request.id,{state:'approved',expectedRevision:1},randomUUID()),403);
+ assert.equal((await s.approvals.pending(d,approvedRoom.id)).requests[0].id,request.id);
+ const approveOp=randomUUID(),approved=await s.approvals.decide(d,request.id,{state:'approved',expectedRevision:1},approveOp);assert.equal(approved.state,'approved');
+ assert.equal((await s.approvals.decide(d,request.id,{state:'approved',expectedRevision:1},approveOp)).bookingId,approved.bookingId);
+ const clashEvent=await s.createEvent(a,own2.id,{title:'Approval conflict fixture',time:{allDay:false,zone:'Asia/Bangkok',startsAt:futureStart,endsAt:futureEnd}},randomUUID());
+ const clashRequest=await s.approvals.request(a,clashEvent.id,approvalPayload,randomUUID());
+ await rejects(s.approvals.decide(d,clashRequest.id,{state:'approved',expectedRevision:1},randomUUID()),409);
+ assert.equal((await s.approvals.list(a,clashEvent.id)).requests[0].state,'pending');
+ await s.approvals.decide(a,clashRequest.id,{state:'cancelled',expectedRevision:1},randomUUID());
+ pass('I29 approval request and authorized review, idempotency and overlap rejection');
+ const autoRoom=await catalogAdmin.set(d,null,{name:'Auto release fixture',kind:'room',capacity:6,active:true,approvalRequired:false,expectedRevision:0},randomUUID());
+ const autoGrant=await catalogAdmin.setGrant(d,autoRoom.id,a,{enabled:true,expectedResourceRevision:1},randomUUID());
+ await catalogAdmin.setAutoRelease(d,autoRoom.id,{minutes:1,expectedRevision:autoGrant.resourceRevision},randomUUID());
+ const expired=await s.createEvent(a,own2.id,{title:'Unclaimed fixture',time:{allDay:false,zone:'Asia/Bangkok',startsAt:new Date(Date.now()-600000).toISOString(),endsAt:new Date(Date.now()+600000).toISOString()}},randomUUID());
+ const autoBooked=await s.resources.reserve(a,expired.id,{resourceId:autoRoom.id,expectedEventRevision:1},randomUUID());
+ await rejects(s.approvals.expireUnclaimed(a,autoRoom.id),403);assert.deepEqual((await s.approvals.expireUnclaimed(d,autoRoom.id)).released,[autoBooked.id]);assert.deepEqual((await s.approvals.expireUnclaimed(d,autoRoom.id)).released,[]);
+ const kept=await s.resources.reserve(a,expired.id,{resourceId:autoRoom.id,expectedEventRevision:1},randomUUID());await s.resources.checkIn(a,kept.id,{expectedRevision:1},randomUUID());assert.deepEqual((await s.approvals.expireUnclaimed(d,autoRoom.id)).released,[]);
+ pass('I30 authorized automatic-release tick and checked-in reservation protection');
+ const when=new Date(Date.now()+300000),localDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(when);
+ const recurringEvent=await s.createEvent(a,own2.id,{title:'Occurrence operations fixture',time:{allDay:false,zone:'Asia/Bangkok',startsAt:when.toISOString(),endsAt:new Date(+when+3600000).toISOString()},attendees:[{userId:b,role:'required'}]},randomUUID());
+ await s.recurrence.create(a,recurringEvent.id,{expectedRevision:1,rule:{frequency:'daily',count:4}},randomUUID());
+ const ver={expectedEventRevision:1,expectedSeriesRevision:1,expectedExceptionRevision:0};
+ const response=await s.occurrence.setAttendance(b,recurringEvent.id,localDay,{...ver,response:'yes',expectedRevision:0},randomUUID());assert.equal(response.response,'yes');assert.equal((await s.getEvent(b,recurringEvent.id)).attendees[0].response,'pending');
+ await rejects(s.occurrence.setAttendance(b,recurringEvent.id,localDay,{...ver,included:false,expectedRevision:1},randomUUID()),403);
+ await s.occurrence.setReminder(b,recurringEvent.id,localDay,{...ver,enabled:true,minutesBefore:15,expectedRevision:0},randomUUID());assert.ok((await s.occurrence.due(b)).items.some(x=>x.eventId===recurringEvent.id));
+ await s.occurrence.acknowledge(b,recurringEvent.id,localDay,{expectedRevision:1},randomUUID());assert.ok(!(await s.occurrence.due(b)).items.some(x=>x.eventId===recurringEvent.id));
+ await s.occurrence.setAttendance(a,recurringEvent.id,localDay,{...ver,userId:b,included:false,expectedRevision:1},randomUUID());await rejects(s.occurrence.setReminder(b,recurringEvent.id,localDay,{...ver,enabled:true,minutesBefore:15,expectedRevision:2},randomUUID()),403);
+ const occBooked=await s.resources.reserveOccurrence(a,recurringEvent.id,localDay,{...ver,resourceId:autoRoom.id},randomUUID()).catch(e=>{if(e.status===409)return null;throw e});
+ // Auto release fixture may overlap: use a different room for occurrence reservation.
+ const occRoom=await catalogAdmin.set(d,null,{name:'Occurrence room',kind:'room',capacity:5,active:true,approvalRequired:false,expectedRevision:0},randomUUID());await catalogAdmin.setGrant(d,occRoom.id,a,{enabled:true,expectedResourceRevision:1},randomUUID());
+ const ob=await s.resources.reserveOccurrence(a,recurringEvent.id,localDay,{...ver,resourceId:occRoom.id},randomUUID());assert.equal(ob.occurrenceKey,localDay);
+ await rejects(s.recurrence.exception(a,recurringEvent.id,localDay,{state:'cancelled',expectedEventRevision:1,expectedSeriesRevision:1,expectedRevision:0},randomUUID()),422);
+ await s.resources.release(a,ob.id,{expectedRevision:1},randomUUID());if(occBooked)await s.resources.release(a,occBooked.id,{expectedRevision:1},randomUUID());
+ await s.recurrence.exception(a,recurringEvent.id,localDay,{state:'cancelled',expectedEventRevision:1,expectedSeriesRevision:1,expectedRevision:0},randomUUID());await rejects(s.occurrence.get(b,recurringEvent.id,localDay),404);
+ pass('I31 per-occurrence response, exclusion, reminder/ack and native collision-safe booking');
+ const laterStart=new Date(Date.now()+10800000).toISOString(),laterEnd=new Date(Date.now()+14400000).toISOString();
+ const uiApprovalEvent=await s.createEvent(a,own2.id,{title:'Browser approval fixture',time:{allDay:false,zone:'Asia/Bangkok',startsAt:laterStart,endsAt:laterEnd}},randomUUID());
+ await withModuleBrowser({actor:a,route:x=>calendarRoute(s,x)},async(page,base)=>{
+  await page.goto(base+'?fixture-now='+encodeURIComponent(laterStart));await page.getByRole('button',{name:/Browser approval fixture/}).click();await page.getByRole('button',{name:'Resource booking',exact:true}).click();
+  const panel=page.locator('dialog[open]');await panel.getByLabel('Resource booking',{exact:true}).selectOption(approvedRoom.id);await panel.getByRole('button',{name:'Request approval',exact:true}).click();await panel.getByText('Review room · Pending approval',{exact:true}).waitFor()
+ });
+ await withModuleBrowser({actor:d,route:x=>calendarRoute(s,x)},async(page,base)=>{
+  await page.goto(base+'?approval-resource='+approvedRoom.id);await page.getByRole('button',{name:'Approve',exact:true}).click();await page.getByText('No pending requests',{exact:true}).waitFor()
+ });
+ assert.equal((await s.resources.listBookings(a,uiApprovalEvent.id)).bookings.length,1);
+ const uiOcc=await s.createEvent(a,own2.id,{title:'Browser occurrence settings',time:timed,attendees:[{userId:b,role:'required'}]},randomUUID());
+ await s.recurrence.create(a,uiOcc.id,{expectedRevision:1,rule:{frequency:'daily',count:2}},randomUUID());
+ await withModuleBrowser({actor:a,route:x=>calendarRoute(s,x)},async(page,base)=>{
+  await page.goto(base);await page.getByRole('button',{name:/Browser occurrence settings/}).first().click();await page.getByRole('button',{name:'Occurrence attendance and reminder',exact:true}).click();
+  await page.locator('dialog[open]').getByRole('button',{name:'Exclude this occurrence',exact:true}).click();await page.locator('dialog[open]').getByRole('button',{name:'Include',exact:true}).waitFor()
+ });
+ assert.equal((await s.occurrence.get(a,uiOcc.id,'2026-12-06')).attendees[0].included,false);
+ pass('I32 Chrome requester approval, admin review and recurring attendance operation');
  console.log('CALENDAR_FIXTURE_OK')
 }finally{if(rolePool)await rolePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}

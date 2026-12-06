@@ -1,3 +1,5 @@
+import {createOccurrenceOperations} from './occurrence-operations.mjs';
+import {createResourceApproval} from './resource-approval.mjs';
 import {withPgTransaction} from '../postgres-workspace.mjs';
 import {createResourceReminderService,activeBooking,enabledReminder} from './resource-reminder-service.mjs';
 import {createCalendarRecurrence,recurrenceReady,hasSeries} from './recurrence-service.mjs';
@@ -42,7 +44,7 @@ async function command(c,actor,op,action,payload,work,replay){
 function eventInput(data){object(data);if(data.recurrence!=null||data.resources?.length||data.meeting!=null||data.notifyGuests===true)throw fail(422,'Feature not available in this increment');return {title:string(data.title,300),description:string(data.description??'',10000,0),location:string(data.location??'',500,0),visibility:choice(data.visibility??'default',['default','private']),availability:choice(data.availability??'busy',['busy','free']),...time(data.time)}}
 function attendees(raw){if(raw===undefined)return [];if(!Array.isArray(raw)||raw.length>50)throw bad();const v=raw.map(x=>({userId:string(object(x).userId,200),role:choice(x.role??'required',['required','optional'])}));if(new Set(v.map(x=>x.userId)).size!==v.length)throw bad();return v}
 const values=x=>[x.title,x.description,x.location,x.visibility,x.availability,x.all_day,x.zone,x.starts_at,x.ends_at,x.start_date,x.end_date];
-export function createPostgresCalendar(pool){
+export function createPostgresCalendar(pool,{authorizeResourceAdmin=null}={}){
  const tx=fn=>withPgTransaction(pool,fn,{isolation:'SERIALIZABLE'});
  const read=(actor,fn)=>tx(async c=>{await account(c,actor);return fn(c)});
  const recurrence=createCalendarRecurrence(pool,{loadEvent,eventDto,account,bump,audience});
@@ -63,6 +65,8 @@ export function createPostgresCalendar(pool){
  }
  return {
   recurrence,
+  occurrence:createOccurrenceOperations(pool,{account,loadEvent,command,record,bump}),
+  approvals:createResourceApproval(pool,{account,loadEvent,command,record,bump,authorizeAdmin:authorizeResourceAdmin}),
   resources:createResourceReminderService(pool,{account,loadEvent,command,record,bump}),
   ready:async()=>{try{return !!await one(pool,'SELECT 1 FROM dice_calendar.schema_version WHERE version=1')}catch(e){if(e.code==='42P01'||e.code==='3F000')return false;throw e}},
   getViewPreferences:actor=>read(actor,async c=>{await preferenceReady(c);return prefDto(await one(c,'SELECT * FROM dice_calendar.view_preferences WHERE user_id=$1',[actor]))}),

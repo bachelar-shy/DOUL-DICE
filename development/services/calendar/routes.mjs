@@ -18,6 +18,15 @@ export async function calendarRoute(service,{actor,method,url,body,idempotencyKe
  if(method==='GET'&&path==='/calendar/events')return service.listEvents(actor,{startDate:url.searchParams.get('startDate'),endDateExclusive:url.searchParams.get('endDateExclusive'),zone:url.searchParams.get('zone'),calendarIds:url.searchParams.getAll('calendarId')});
  if(method==='GET'&&path==='/calendar/availability')return service.availability(actor,{startDate:url.searchParams.get('startDate'),endDateExclusive:url.searchParams.get('endDateExclusive'),zone:url.searchParams.get('zone'),calendarIds:url.searchParams.getAll('calendarId')});
  if(method==='GET'&&path==='/calendar/resources')return service.resources.listResources(actor);
+ if(method==='GET'&&path==='/calendar/occurrence-reminders/due')return service.occurrence.due(actor);
+ let occurrence=path.match(/^\/calendar\/events\/([^/]+)\/occurrences\/([^/]+)\/(details|attendance|reminder|reminder-ack|booking)$/);
+ if(occurrence){const [,id,k,part]=occurrence;if(method==='GET'&&part==='details')return service.occurrence.get(actor,id,k);if(method==='POST'){if(part==='attendance')return service.occurrence.setAttendance(actor,id,k,await body(),idempotencyKey);if(part==='reminder')return service.occurrence.setReminder(actor,id,k,await body(),idempotencyKey);if(part==='reminder-ack')return service.occurrence.acknowledge(actor,id,k,await body(),idempotencyKey);if(part==='booking')return service.resources.reserveOccurrence(actor,id,k,await body(),idempotencyKey)}}
+ let approval=path.match(/^\/calendar\/events\/([^/]+)\/resource-requests$/);
+ if(approval){if(method==='GET')return service.approvals.list(actor,approval[1]);if(method==='POST')return service.approvals.request(actor,approval[1],await body(),idempotencyKey)}
+ approval=path.match(/^\/calendar\/resource-requests\/([^/]+)$/);
+ if(approval&&method==='POST')return service.approvals.decide(actor,approval[1],await body(),idempotencyKey);
+ approval=path.match(/^\/calendar\/resources\/([^/]+)\/pending-requests$/);
+ if(approval&&method==='GET')return service.approvals.pending(actor,approval[1]);
  if(method==='GET'&&path==='/calendar/reminders/due')return service.resources.dueReminders(actor);
  let extra=path.match(/^\/calendar\/resources\/([^/]+)\/busy$/);
  if(extra&&method==='GET')return service.resources.resourceBusy(actor,extra[1],{startsAt:url.searchParams.get('startsAt'),endsAt:url.searchParams.get('endsAt')});
