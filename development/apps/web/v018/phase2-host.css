@@ -6,3 +6,10 @@
 .dice-native-mail-card{max-width:min(610px,100%);min-width:0;overflow-wrap:anywhere}
 #app:is([data-nav=calendar],[data-nav=mail]) .rail-menu{overflow-y:auto}
 @media(max-width:680px){#app:is([data-nav=calendar],[data-nav=mail]) #phase2-main{grid-column:1;grid-row:1;margin:0;border-radius:0}#phase2-main{padding-bottom:56px}}
+/* Explicit width is necessary inside flex message-content: the inline-size
+   query container cannot supply the intrinsic width of its own parent. */
+.message-content:has(>.dice-native-mail-card){width:min(607px,100%);min-width:0}
+.message-content>.dice-native-mail-card{width:100%;max-width:607px;min-width:0}
+/* Mail cards need the content width rather than the side-hover reservation.
+   The toolbar has an existing viewport-clamped overlay placement. */
+@media(max-width:1250px){.timeline[data-toolbar-room=wide]:not(.selecting) .message-content:has(>.dice-native-mail-card),.timeline:not(.selecting) .message-content:has(>.dice-native-mail-card){max-width:calc(100% - 39px)}}

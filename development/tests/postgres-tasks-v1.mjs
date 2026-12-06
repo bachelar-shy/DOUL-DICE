@@ -163,7 +163,14 @@ try{
  seed=createDice({database,mode:'pilot'});await seed.provisionBatch([a,b,c,d].map(id=>({id,name:id,password:pw})));await seed.start();await seed.close();seed=null;
  const db=new DatabaseSync(database);db.prepare("INSERT INTO dice_meta VALUES('identity_only','1')").run();db.close();
  const core=createPostgresMessages(runtimePool);
- svc=createDice({database,mode:'pilot',uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:true,nativeTasks:service});
+ let phase2Fixture=null;
+ if(process.env.DICE_PHASE2_HOST_FIXTURE==='1'){
+  const {setupPhase2HostFixture}=await import('./phase2-existing-host-fixture.mjs');
+  phase2Fixture=await setupPhase2HostFixture({pool,runtimePool,owner:a,recipient:b});
+  service=createPostgresTasks(runtimePool,{clock:()=>now,draftProvider:provider,projectLinks:true,projectAdapters:phase2Fixture.projectAdapters});
+ }
+
+ svc=createDice({database,mode:'pilot',uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:true,nativeTasks:service,...(phase2Fixture?{phase2:phase2Fixture.phase2}:{})});
  const base=await svc.start();
  const request=async(path,token,status=200,data)=>{
   const response=await fetch(base+path,{method:data===undefined?'GET':'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(data===undefined?{}:{'Content-Type':'application/json'})},body:data===undefined?undefined:JSON.stringify(data),signal:AbortSignal.timeout(10000)});
@@ -172,6 +179,17 @@ try{
  const login=async user=>(await request('/api/auth/login',null,200,{user,password:pw})).token;
  const tokenA=await login(a),tokenB=await login(b),tokenD=await login(d);
  assert.equal((await request('/api/info')).tasks_native_api,true);
+ if(phase2Fixture){
+  assert.equal((await request('/api/info')).phase2.mail,true);
+  await request('/api/phase2/v1/mail/accounts',null,401);
+  assert.ok((await request('/api/phase2/v1/calendars',tokenB)).calendars.some(x=>x.id===phase2Fixture.calendarId));
+  await request('/api/phase2/v1/mail/messages/'+phase2Fixture.sourceId,tokenB,404);
+  assert.equal((await request('/api/phase2/v1/mail/chat-cards/'+phase2Fixture.chatMessageId,tokenB)).subject,phase2Fixture.sharedSubject);
+  await request('/api/phase2/v1/mail/chat-cards/'+phase2Fixture.botChatId,tokenD,404);
+  assert.ok(Array.isArray((await request('/api/projects',tokenB)).projects));
+  pass('H01 real DICE HTTP session, scoped mail card and mailbox denial, common project API');
+ }
+
  assert.equal((await request('/api/info')).tasks_sample,undefined);
  await request('/api/tasks/access',null,401);
  await request('/api/dev/login',null,404,{user:a});
@@ -319,7 +337,7 @@ try{
 
  if(process.env.DICE_CHROME_PATH){
   const {checkNativeTaskBrowser}=await import('./browser-native-tasks-check.mjs');
-  await checkNativeTaskBrowser({base,actor:b,credential:pw,adminActor:a,adminCredential:pw});
+  await checkNativeTaskBrowser({base,actor:b,credential:pw,adminActor:a,adminCredential:pw,phase2Fixture});
  }
  await request('/api/auth/logout',tokenB,200,{});
  await request('/api/tasks/items',tokenB,401);

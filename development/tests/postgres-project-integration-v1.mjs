@@ -1,11 +1,9 @@
 import {createPhase2Routes} from '../services/phase2/routes.mjs';
 import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';
-import {randomBytes,randomUUID} from 'node:crypto';
+import {randomBytes,randomUUID,createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {readFile} from 'node:fs/promises';
-import {resolve} from 'node:path';
-import {pathToFileURL} from 'node:url';
 import {promisify} from 'node:util';
 import {createPostgresTasks} from '../services/tasks/postgres-tasks.mjs';
 import {createApprovedWorkAssessor} from '../services/decision-engine/approved-assessor.mjs';
@@ -14,19 +12,16 @@ import {withDecisionBrowser} from './browser-project-decision-fixture.mjs';
 import {createProjectWorkProvider} from '../services/decision-engine/project-work-provider.mjs';
 import {createProjectDecisionService} from '../services/decision-engine/project-decision-service.mjs';
 import {createProjectSourceLoader} from '../services/decision-engine/project-source-adapters.mjs';
-const roots={calendar:process.env.DICE_CALENDAR_WORKTREE,mail:process.env.DICE_MAIL_WORKTREE,common:process.env.DICE_PROJECT_CONTRACT_WORKTREE};
-if(Object.values(roots).some(x=>!x))throw Error('Explicit Calendar, Mail, common worktree roots required');
-const load=(key,path)=>import(pathToFileURL(resolve(roots[key],'development/services',path)));
-const {assertProjectAccess,createProjectRegistry}=await load('common','projects/registry.mjs');
-const {createProjectService}=await load('common','projects/overview.mjs');
-const {createPostgresCalendar}=await load('calendar','calendar/postgres-calendar.mjs');
-const {createCalendarProjectLinks,calendarProjectRoute}=await load('calendar','calendar/project-links.mjs');
-const {createTaskMilestoneProjection,taskMilestoneRoute}=await load('calendar','calendar/task-milestones.mjs');
-const {calendarRoute}=await load('calendar','calendar/routes.mjs');
-const {withModuleBrowser:withCalendarBrowser}=await import(pathToFileURL(resolve(roots.calendar,'development/tests/browser-calendar-fixture.mjs')));
-const {createPostgresMail}=await load('mail','mail/postgres-mail.mjs');
-const {createAttachmentCipher}=await load('mail','mail/attachment-crypto.mjs');
-const {createMailProjectLinks,mailProjectRoute}=await load('mail','mail/project-links.mjs');
+import {assertProjectAccess,createProjectRegistry} from '../services/projects/registry.mjs';
+import {createProjectService} from '../services/projects/overview.mjs';
+import {createPostgresCalendar} from '../services/calendar/postgres-calendar.mjs';
+import {createCalendarProjectLinks,calendarProjectRoute} from '../services/calendar/project-links.mjs';
+import {createTaskMilestoneProjection,taskMilestoneRoute} from '../services/calendar/task-milestones.mjs';
+import {calendarRoute} from '../services/calendar/routes.mjs';
+import {withModuleBrowser as withCalendarBrowser} from './browser-calendar-fixture.mjs';
+import {createPostgresMail} from '../services/mail/postgres-mail.mjs';
+import {createAttachmentCipher} from '../services/mail/attachment-crypto.mjs';
+import {createMailProjectLinks,mailProjectRoute} from '../services/mail/project-links.mjs';
 const {Pool}=createRequire(import.meta.url)('pg'),run=promisify(execFile);
 const name='dice-project-qa-'+randomBytes(6).toString('hex'),password=randomBytes(24).toString('hex');
 const a='fixture-owner',b='fixture-member',outsider='fixture-outsider',admin='fixture-admin',c='fixture-colleague';
@@ -39,7 +34,7 @@ try{
  for(let i=0;;i++){try{await pool.query('SELECT 1');break}catch(e){if(i>=60)throw e;await new Promise(r=>setTimeout(r,250))}}
  const q=(sql,args=[])=>pool.query(sql,args),one=async(sql,args=[])=>(await q(sql,args)).rows[0];
  const schema=async f=>q(await readFile(new URL('../infra/postgres/'+f+'.sql',import.meta.url),'utf8'));
- const external=async(key,f)=>q(await readFile(resolve(roots[key],'development/infra/postgres',f+'.sql'),'utf8'));
+ const external=async(key,f)=>schema(f);
  for(const f of ['compatibility-schema-v15','core-schema-v16','workspace-schema-v17','stream-notify-v18','meetings-schema-v1','tasks-schema-v1','tasks-schema-v2','tasks-schema-v3','tasks-schema-v4'])await schema(f);
  const runtimePassword=randomBytes(24).toString('hex');
  await q("CREATE ROLE dice_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD '"+runtimePassword+"'");
@@ -394,5 +389,40 @@ try{
  assert.equal((await dispatch(a,'/calendar/events/'+e.id+'/projects')).links.length,via.links.length);
  pass('H01 integrated route dispatch, fail-closed session and operation boundary, native source ACL');
 
+ // Full synthetic Phase 2 database backup/restore, in this fixture only.
+ assert.match(name,/^dice-project-qa-[a-f0-9]{12}$/);
+ const sourceDb=(await one('SELECT current_database() AS n')).n;
+ assert.equal(sourceDb,'dice_project_fixture');
+ const restoredName='dice_project_restore_fixture',archive='/tmp/dice-project-restore-fixture.pgdump';
+ const tables=async db=>(await db.query("SELECT schemaname,tablename FROM pg_tables WHERE schemaname='public' OR schemaname LIKE 'dice_%' ORDER BY schemaname,tablename")).rows;
+ const digest=async(db,t)=>{
+  const quote=x=>'"'+x.replaceAll('"','""')+'"';
+  const qualified=quote(t.schemaname)+'.'+quote(t.tablename);
+  const rows=(await db.query('SELECT to_jsonb(t)::text AS row FROM '+qualified+' t ORDER BY to_jsonb(t)::text COLLATE "C"')).rows;
+  return {count:rows.length,sha256:createHash('sha256').update(JSON.stringify(rows.map(x=>x.row))).digest('hex')}
+ };
+ const list=await tables(pool),before=[];
+ for(const t of list)before.push(await digest(pool,t));
+ await run('docker',['exec',name,'pg_dump','-U','postgres','-d',sourceDb,'-Fc','-f',archive],{timeout:30000});
+ await run('docker',['exec',name,'createdb','-U','postgres',restoredName],{timeout:10000});
+ await run('docker',['exec',name,'pg_restore','-U','postgres','-d',restoredName,'--exit-on-error',archive],{timeout:40000});
+ const restored=new Pool({host:'127.0.0.1',port:Number(port.split(':')[1]),database:restoredName,user:'postgres',password,max:2,connectionTimeoutMillis:2000});
+ const restoredRuntime=new Pool({host:'127.0.0.1',port:Number(port.split(':')[1]),database:restoredName,user:'dice_runtime',password:runtimePassword,max:2,connectionTimeoutMillis:2000});
+ try{
+  assert.deepEqual(await tables(restored),list);
+  for(const [i,t] of list.entries())assert.deepEqual(await digest(restored,t),before[i],t.schemaname+'.'+t.tablename);
+  const recoveredTasks=createPostgresTasks(restoredRuntime),recoveredMail=createPostgresMail(restored,{attachmentCipher});
+  assert.equal(await recoveredTasks.ready(),true);
+  assert.equal((await recoveredTasks.detail(a,createdTask.created_task_id)).task.title,handoffPayload.title);
+  await rejects(recoveredTasks.detail(b,createdTask.created_task_id),404);
+  assert.equal((await recoveredMail.getSharedAttachment(outsider,card.targetId,attachment.id)).base64,'YWJj');
+  await rejects(recoveredMail.getAttachment(outsider,attached.id,attachment.id),404);
+  await rejects(createPostgresMail(restored).getAttachment(a,attached.id,attachment.id),503);
+  await assert.rejects(restoredRuntime.query("UPDATE dice_project_decision.task_handoffs SET source_hash=repeat('b',64)"),{code:'42501'});
+  await assert.rejects(restored.query("DELETE FROM dice_calendar.event_versions"),{code:'23514'});
+  const priv=await restoredRuntime.query("SELECT has_column_privilege(current_user,'dice_mail.chat_card_refs','kind','SELECT') AS marker,has_column_privilege(current_user,'dice_mail.chat_card_refs','source_ref','SELECT') AS source");
+  assert.deepEqual(priv.rows[0],{marker:true,source:false});
+  pass('R01 restored '+list.length+' tables with exact SHA256 row digests; native Task ACL, shared attachment decryption, immutable history and restricted card grants');
+ }finally{await restoredRuntime.end();await restored.end()}
  console.log('PROJECT_INTEGRATION_FIXTURE_OK')
 }finally{if(runtimePool)await runtimePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}

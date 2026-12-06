@@ -15,20 +15,66 @@
    }else if(view==='mail'){style('mail/mail.css');const m=mailModule??=await import('/ui/phase2/mail/mail-ui.js');let targets=[];
     if(capabilities.chat_targets)targets=(await call('GET','/mail/chat-targets')).targets;
     if(seq!==version)return;
-    const initialMessageId=window.diceOpenMailMessage??null;window.diceOpenMailMessage=null;mounted=m.mountMail(root(),{api:call,locale:uiLanguage(),initialMessageId,eligibleChatTargets:targets,onShare:capabilities.chat_targets?message=>m.openMailSharePicker(root(),{message,api:call,targets,locale:uiLanguage()}):null});
+    const initialMessageId=window.diceOpenMailMessage??null;window.diceOpenMailMessage=null;mounted=m.mountMail(root(),{api:call,locale:uiLanguage(),initialMessageId,eligibleChatTargets:targets,onShare:capabilities.chat_targets?async message=>{try{const fresh=(await call('GET','/mail/chat-targets')).targets;if(seq===version&&root().isConnected)m.openMailSharePicker(root(),{message,api:call,targets:fresh,locale:uiLanguage()})}catch{notify('Unavailable')}}:null});
    }
   }catch{if(seq===version)root().textContent=t('Unavailable')}
  }
- window.diceRenderMailCard=async item=>{
-  const {m,contents,bubble}=item;
-  contents.querySelector('.dice-native-mail-card')?.remove();bubble.classList.remove('hidden');
-  if(!capabilities.mail||!['mail_share','mail_assistant'].includes(m.typed_card_kind)||m.hidden||m.recalled)return;
-  const host=document.createElement('div');host.className='dice-native-mail-card';contents.append(host);
-  try{style('mail/mail.css');const module=mailModule??=await import('/ui/phase2/mail/mail-ui.js');if(!host.isConnected||item.m.hidden||item.m.recalled)return;
-   const ok=await module.mountChatMailCard(host,{api:call,chatMessageId:m.id,locale:uiLanguage(),onOpenMail:id=>{window.diceOpenMailMessage=id;showNavigation('mail')}});
-   if(ok&&host.isConnected)bubble.classList.add('hidden')
-  }catch{if(host.isConnected)host.remove()}
+ // Revalidate cards on the same core stream synchronization, not by trusting
+ // a cached subject. Limit work to visible cards and open viewers.
+ const cardOptions=(item,host)=>({api:call,chatMessageId:item.m.id,locale:uiLanguage(),
+  onOpenMail:id=>{window.diceOpenMailMessage=id;showNavigation('mail')},
+  onShare:capabilities.chat_targets?async value=>{
+   try{
+    // Only the authenticated mailbox owner/delegate can obtain the native
+    // message and its current share candidates. A shared card is not authority.
+    const [message,list]=await Promise.all([call('GET','/mail/messages/'+encodeURIComponent(value.messageId)),call('GET','/mail/chat-targets')]);
+    if(!host.isConnected||!typed(item)||item.m.typed_card_kind!=='mail_assistant'||host.querySelector('dialog[open]'))return;
+    mailModule.openMailSharePicker(host,{message,api:call,targets:list.targets,locale:uiLanguage()})
+   }catch{notify('Unavailable')}
+  }:null
+ });
+ function typed(item){return capabilities.mail&&['mail_share','mail_assistant'].includes(item.m.typed_card_kind)&&!item.m.hidden&&!item.m.recalled}
+ function visible(host){const b=host.getBoundingClientRect(),t=document.getElementById('timeline').getBoundingClientRect();return !!host.querySelector('dialog[open]')||b.bottom>=t.top-160&&b.top<=t.bottom+160&&b.width>0&&t.height>0}
+ async function refreshCard(item,{force=false}={}){
+  const host=item.contents.querySelector('.dice-native-mail-card');
+  if(!host||!typed(item))return;
+  if(!visible(host)){mailModule?.clearChatMailCard(host,uiLanguage());host.dataset.checked='0';return}
+  if(!force&&Date.now()-Number(host.dataset.checked||0)<2000)return;
+  if(host.dataset.pending==='1')return;
+  host.dataset.pending='1';
+  try{
+   style('mail/mail.css');const module=mailModule??=await import('/ui/phase2/mail/mail-ui.js');
+   if(!host.isConnected||!typed(item))return;
+   await module.mountChatMailCard(host,{...cardOptions(item,host),revalidate:true});
+   if(host.isConnected&&typed(item)){host.dataset.checked=String(Date.now());item.bubble.classList.add('hidden')}
+  }catch{if(host.isConnected)moduleUnavailable(host)}
+  finally{delete host.dataset.pending}
+ }
+ function moduleUnavailable(host){if(mailModule)mailModule.clearChatMailCard(host,uiLanguage());else host.textContent=t('Unavailable');host.dataset.checked='0'}
+ window.diceRenderMailCard=item=>{
+  const {contents,bubble}=item;
+  let host=contents.querySelector('.dice-native-mail-card');
+  if(!typed(item)){host?.remove();return}
+  if(!host){host=document.createElement('div');host.className='dice-native-mail-card';host.textContent=t('Loading…');contents.append(host)}
+  bubble.classList.add('hidden');void refreshCard(item);
  };
+ let refreshing=false,scrollFrame=0;
+ window.diceRefreshMailCards=async ({offline=false,force=true}={})=>{
+  if(!capabilities.mail)return;
+  const entries=[...rendered.values()].filter(typed);
+  if(offline){for(const item of entries){const host=item.contents.querySelector('.dice-native-mail-card');if(host)moduleUnavailable(host)}return}
+  if(refreshing)return;
+  refreshing=true;
+  try{
+   const active=[];
+   for(const item of entries){const host=item.contents.querySelector('.dice-native-mail-card');if(!host)continue;
+    if(visible(host))active.push(item);else if(host.dataset.checked!=='0')moduleUnavailable(host)}
+   // No unbounded fan-out: at most four requests in flight.
+   for(let i=0;i<Math.min(active.length,48);i+=4)await Promise.all(active.slice(i,i+4).map(item=>refreshCard(item,{force})));
+   for(const item of active.slice(48)){const host=item.contents.querySelector('.dice-native-mail-card');if(host)moduleUnavailable(host)}
+  }finally{refreshing=false}
+ };
+ document.getElementById('timeline').addEventListener('scroll',()=>{if(scrollFrame)return;scrollFrame=requestAnimationFrame(()=>{scrollFrame=0;void window.diceRefreshMailCards({force:false})})},{passive:true});
  appInfo.then(info=>{
   capabilities=info?.phase2??{};window.dicePhase2Capabilities=capabilities;localize();
   for(const k of ['calendar','mail']){const b=document.getElementById('nav-'+k);b.classList.toggle('hidden',!capabilities[k]);b.onclick=()=>showNavigation(k)}

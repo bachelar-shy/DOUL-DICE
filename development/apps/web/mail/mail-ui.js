@@ -78,11 +78,38 @@ export async function openSharedMailViewer(root,{api,targetId,locale='en'}){
  return d
 }
 // A host supplies an actual core message ID, never guesses a card from fallback text.
-export async function mountChatMailCard(root,{api,chatMessageId,locale='en',onOpenMail=null,onShare=null,onMore=null}){
- const t=labels[locale]??labels.en;root.replaceChildren(node('span',t.loading));
- try{const value=await api('GET','/mail/chat-cards/'+encodeURIComponent(chatMessageId));if(value.chatMessageId!==chatMessageId)throw Error('Card mismatch');
-  root.replaceChildren(renderMailCard(value,{locale,onOpen:v=>{if(v.kind==='mail_share')void openSharedMailViewer(root,{api,targetId:v.targetId,locale});else if(typeof onOpenMail==='function')onOpenMail(v.messageId)},onShare:value.kind==='mail_assistant'&&typeof onShare==='function'?onShare:null,onMore:value.kind==='mail_assistant'&&typeof onMore==='function'?onMore:null}));return true
- }catch{root.replaceChildren(renderMailCard(null,{locale}));return false}
+// The same mounted card is revalidated on core stream changes. Keep an open
+// detail only while its exact scoped projection remains unchanged.
+const chatCardStates=new WeakMap();
+export function clearChatMailCard(root,locale='en'){
+ const previous=chatCardStates.get(root);if(previous)previous.cancelled=true;
+ chatCardStates.delete(root);
+ for(const d of root.querySelectorAll('dialog[open]'))d.close();
+ root.replaceChildren(renderMailCard(null,{locale}));
+}
+export async function mountChatMailCard(root,{api,chatMessageId,locale='en',onOpenMail=null,onShare=null,onMore=null,revalidate=false}){
+ const t=labels[locale]??labels.en,previous=chatCardStates.get(root);
+ if(previous?.pending&&previous.chatMessageId===chatMessageId)return previous.pending;
+ if(previous)previous.cancelled=true;
+ const state={chatMessageId,fingerprint:revalidate?previous?.fingerprint:null,cancelled:false,pending:null};
+ chatCardStates.set(root,state);
+ if(!revalidate||!state.fingerprint)root.replaceChildren(node('span',t.loading));
+ state.pending=(async()=>{
+  try{
+   const value=await api('GET','/mail/chat-cards/'+encodeURIComponent(chatMessageId));
+   if(value.chatMessageId!==chatMessageId)throw Error('Card mismatch');
+   if(state.cancelled||chatCardStates.get(root)!==state||!root.isConnected)return false;
+   const fingerprint=JSON.stringify([locale,value]);
+   if(state.fingerprint===fingerprint&&root.querySelector('.dm-card'))return true;
+   for(const d of root.querySelectorAll('dialog[open]'))d.close();
+   root.replaceChildren(renderMailCard(value,{locale,onOpen:v=>{if(v.kind==='mail_share')void openSharedMailViewer(root,{api,targetId:v.targetId,locale});else if(typeof onOpenMail==='function')onOpenMail(v.messageId)},onShare:value.kind==='mail_assistant'&&typeof onShare==='function'?onShare:null,onMore:value.kind==='mail_assistant'&&typeof onMore==='function'?onMore:null}));
+   state.fingerprint=fingerprint;return true
+  }catch{
+   if(!state.cancelled&&chatCardStates.get(root)===state&&root.isConnected)clearChatMailCard(root,locale);
+   return false
+  }finally{state.pending=null}
+ })();
+ return state.pending
 }
 export function mountMail(root,{api,locale='en',onShare=null,eligibleChatTargets=[],initialMessageId=null}){
  const t=labels[locale]??labels.en;

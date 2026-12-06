@@ -471,7 +471,7 @@ function refreshQuotes(m){
   }
 }
 function openEditor(id){
-  const item=rendered.get(id);if(!item||item.m.forwarded||item.m.hidden||item.m.recalled||item.m.sender_id!==person.id||item.contents.querySelector('.message-editor'))return;
+  const item=rendered.get(id);if(!item||item.m.forwarded||item.m.typed_card_kind||item.m.hidden||item.m.recalled||item.m.sender_id!==person.id||item.contents.querySelector('.message-editor'))return;
   const r=room,g=generation,revision=item.m.revision||0,original=item.m.text;
   const form=document.createElement('form');form.className='message-editor';
   const input=document.createElement('textarea');input.setAttribute('aria-label',t('Edit message'));input.maxLength=4000;input.value=original;
@@ -541,6 +541,7 @@ async function sync(){
      if(g!==generation)return;
     }
     await refreshSocial(g,r);if(g!==generation)return;
+    void window.diceRefreshMailCards?.({force:true});
     if(initialEntry&&reply?.pending&&!rendered.has(reply.id)){reply=null;updateComposer();saveDrafts()}
     if(!positionInitialHistory()&&follow)$('timeline').scrollTop=$('timeline').scrollHeight;
     if(g!==generation)return;
@@ -549,7 +550,7 @@ async function sync(){
     }
     const state=await api('/api/rooms/'+r+'/read');if(g!==generation)return;const changed=JSON.stringify(readers)!==JSON.stringify(state.readers);readers=state.readers;if(mentionSession&&changed)renderMentionPicker();renderReceipts();if(changed){if(sidePanel==='search')renderSenderFilter();if(sidePanel==='details')loadGroupInfo();}
     await refreshLabels();await refreshRooms();if(g===generation){refreshScheduled();pullSyncedDraft(r);if($('inbox-dialog').open)refreshInbox(true);queueFlaggedView()}if(sidePanel==='details'&&g===generation)loadGroupInfo();if(g===generation)setStatus('Connected · local test');
-  }catch(e){if(g===generation)setStatus('Offline / retrying')}finally{syncing=false;if(syncRequested){syncRequested=false;queueMicrotask(requestSync)}}
+  }catch(e){if(g===generation){setStatus('Offline / retrying');void window.diceRefreshMailCards?.({offline:true})}}finally{syncing=false;if(syncRequested){syncRequested=false;queueMicrotask(requestSync)}}
 }
 function choose(r){
   if(sending||dedicatedChatId&&r.id!==dedicatedChatId)return;

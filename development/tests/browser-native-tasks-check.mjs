@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 // Called inside postgres-tasks-v1, which owns a disposable database and server.
-export async function checkNativeTaskBrowser({base,actor,credential,adminActor,adminCredential}){
+export async function checkNativeTaskBrowser({base,actor,credential,adminActor,adminCredential,phase2Fixture=null}){
  const browser=await chromium.launch({headless:true,executablePath:process.env.DICE_CHROME_PATH});
  const errors=[];
  const newPage=async()=>{const p=await browser.newPage({viewport:{width:1500,height:900},locale:'en-US'});p.setDefaultTimeout(15000);p.on('pageerror',e=>errors.push(e.message));return p};
@@ -80,10 +80,15 @@ export async function checkNativeTaskBrowser({base,actor,credential,adminActor,a
   await p.locator('.task-row').filter({hasText:'Fixture browser attachment'}).click();
   await p.getByRole('heading',{name:'Source file versions',exact:true}).waitFor();
   await p.getByRole('button',{name:'fixture-drawing.txt',exact:true}).waitFor();
+  if(phase2Fixture){const {checkPhase2Workspace}=await import('./phase2-existing-host-fixture.mjs');await checkPhase2Workspace(p,phase2Fixture)}
   // Revoke the actual fixture token without using the browser sign-out handler.
   // A revoked session must never be restored even if tab storage still has it.
   await p.evaluate(async()=>{updateController?.abort();const r=await fetch('/api/auth/logout',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw Error('Fixture logout failed')});
-  await p.reload();await p.waitForFunction(()=>!savedWebSession()&&!loginBusy);
+  // An in-flight authorized request may independently observe the revocation
+  // and start the host's normal reload. Accept only the navigation abort from
+  // that race, then require the actual signed-out state below.
+  try{await p.reload()}catch(e){if(!String(e.message).includes('net::ERR_ABORTED'))throw e}
+  await p.waitForFunction(()=>!savedWebSession()&&!loginBusy);
   await p.locator('#login:not(.hidden)').waitFor();assert.equal(webLogins,1);
   await p.locator('#login-user').fill(actor);await p.locator('#login-password').fill(credential);await p.locator('#pilot-login button[type=submit]').click();
   await p.locator('#app:not(.hidden)').waitFor();assert.equal(webLogins,2);

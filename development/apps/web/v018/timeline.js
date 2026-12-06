@@ -44,7 +44,7 @@ function renderMessageUI(m){
  react.addEventListener('pointerleave',scheduleReactionClose);
  react.addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();const r=react.getBoundingClientRect();showReactionPicker(m.id,r.left,r.bottom+2);$('reaction-picker').querySelector('button')?.focus()}});
  actions.prepend(react);
- const forward=document.createElement('button');forward.type='button';forward.className='hover-forward';iconButton(forward,'forward','Forward');forward.onclick=()=>{if(!sharingRestricted()&&availableItem(m.id)?.m.forwarded?.kind!=='combined')openForward([m.id])};actions.append(forward);
+ const forward=document.createElement('button');forward.type='button';forward.className='hover-forward';iconButton(forward,'forward','Forward');forward.onclick=()=>{if(!sharingRestricted()&&!availableItem(m.id)?.m.typed_card_kind&&availableItem(m.id)?.m.forwarded?.kind!=='combined')openForward([m.id])};actions.append(forward);
  const thread=document.createElement('button');thread.type='button';iconButton(thread,'thread','Reply in thread');thread.onclick=()=>openThread(m.id);actions.append(thread);
  const more=document.createElement('button');more.type='button';iconButton(more,'more','More actions');more.onclick=e=>{const r=e.currentTarget.getBoundingClientRect();showMessageMenu(m.id,r.right,r.bottom+2,e.currentTarget)};actions.append(more);
  // Anchor to the visible content or individual attachment, not the entire row.
@@ -167,13 +167,13 @@ function showMessageMenu(id,x,y,anchor=null){
  const quoteRange=selectedReplyRange(item);
  const menu=$('message-menu');menu.replaceChildren();
  const actions=[['reply','Reply',()=>setReply(availableItem(id)?.m,quoteRange)],['messages','Reply in thread',()=>openThread(id)],['smile','React',()=>showReactionPicker(id,x,y)]];
- if(item.m.sender_id===person.id){if(!item.m.forwarded)actions.push(['edit','Edit',()=>openEditor(id)]);actions.push(['read','Read details',()=>showReadDetails(id)])}
- if(!sharingRestricted()&&item.m.forwarded?.kind!=='combined')actions.push(['forward','Forward',()=>openForward([id])]);
+ if(item.m.sender_id===person.id){if(!item.m.forwarded&&!item.m.typed_card_kind)actions.push(['edit','Edit',()=>openEditor(id)]);actions.push(['read','Read details',()=>showReadDetails(id)])}
+ if(!sharingRestricted()&&!item.m.typed_card_kind&&item.m.forwarded?.kind!=='combined')actions.push(['forward','Forward',()=>openForward([id])]);
  actions.push(['pin',isPinned(id)?'Unpin message':'Pin message',()=>toggleMessagePin(id,!isPinned(id))],['select','Multiselect',()=>startSelection(id)]);
  actions.push(['flag',isFlagged(id)?'Unflag message':'Flag message',()=>toggleFlag(id,!isFlagged(id))]);
- if(translationEnabled&&!item.surface.classList.contains('attachment-only')&&item.m.text.length<=2000&&item.m.forwarded?.kind!=='combined')actions.push(['messages','Translate',()=>translateMessage(id)]);
+ if(translationEnabled&&!item.m.typed_card_kind&&!item.surface.classList.contains('attachment-only')&&item.m.text.length<=2000&&item.m.forwarded?.kind!=='combined')actions.push(['messages','Translate',()=>translateMessage(id)]);
  if(!sharingRestricted())actions.push(['copy','Copy text',async()=>{try{if(sharingRestricted())return;await navigator.clipboard.writeText(rendered.get(id).m.text);notify('Copied')}catch(e){notify('Could not copy text')}}],['copy','Copy message link',()=>copyMessageLink(id)]);
- if(typeof tasksPreviewEnabled!=='undefined'&&tasksPreviewEnabled&&!sharingRestricted()&&item.m.forwarded?.kind!=='combined')actions.push(['select','Create task from message',()=>openTaskCreate({roomId:room,messageId:id,title:item.m.text,revision:item.m.revision??0})]);
+ if(typeof tasksPreviewEnabled!=='undefined'&&tasksPreviewEnabled&&!sharingRestricted()&&!item.m.typed_card_kind&&item.m.forwarded?.kind!=='combined')actions.push(['select','Create task from message',()=>openTaskCreate({roomId:room,messageId:id,title:item.m.text,revision:item.m.revision??0})]);
  actions.push(['trash','Delete for me',()=>confirmMessageAction(id,'hide')]);
  if(item.m.sender_id===person.id)actions.push(['recall','Recall message',()=>confirmMessageAction(id,'recall')]);
  for(const [ico,label,fn] of actions){const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');iconButton(b,ico,label,true);b.onclick=()=>{hideMessageMenu(true);fn()};menu.append(b)}

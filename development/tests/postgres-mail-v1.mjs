@@ -398,12 +398,32 @@ try{
  await rejects(nativeMail.getChatCard(b,nativeShare.chatMessageId),404);
  const core=createPostgresMessages(pool);const nativeHistory=await core.history(mr2,f,'0');assert.ok(nativeHistory.messages.some(m=>m.id===nativeShare.chatMessageId&&m.text==='Shared email'));
  assert.equal(nativeHistory.messages.find(m=>m.id===nativeShare.chatMessageId).typed_card_kind,'mail_share');
+ await rejects(core.forward(mr2,f,{ids:[nativeShare.chatMessageId],revisions:[0],destinations:[mr2],kind:'individual',comment:'',operation_id:randomUUID()}),409);
+ await rejects(core.edit(mr2,a,nativeShare.chatMessageId,{edit_id:randomUUID(),expected_revision:0,text:'Changed typed marker'}),409);
+ const coreSearch=await core.searchGlobal(f,new URLSearchParams({q:'Fixture typed card',scope:'messages'}));assert.equal(coreSearch.messages.length,0);
+ pass('J34 native card cannot be edited or forwarded through generic core; subject not exposed by core search');
+
  const nativeNotice=await nativeMail.publishNotification(nativeInput.notificationId);const noticeCard=await nativeMail.getChatCard(a,nativeNotice.chatMessageId);assert.equal(noticeCard.messageId,nativeInput.id);await rejects(nativeMail.getChatCard(f,nativeNotice.chatMessageId),404);
  assert.equal((await pool.query('SELECT count(*)::int n FROM dice_mail.chat_card_refs')).rows[0].n,2);
  await assert.rejects(pool.query("UPDATE dice_mail.chat_card_refs SET kind='mail_assistant' WHERE chat_message_id=$1",[nativeShare.chatMessageId]),{code:'23514'});
  await withModuleBrowser({actor:f,route:x=>mailRoute(nativeMail,x)},async(page,base)=>{await page.goto(base+'?chat-card='+nativeShare.chatMessageId);await page.getByRole('button',{name:'Fixture typed card',exact:true}).click();await page.locator('dialog[open]').getByText('Fixture plain text',{exact:true}).waitFor()});
  await withModuleBrowser({actor:a,route:x=>mailRoute(nativeMail,x)},async(page,base)=>{await page.goto(base+'?chat-card='+nativeNotice.chatMessageId);await page.getByRole('button',{name:'Fixture typed card',exact:true}).click();assert.equal(await page.evaluate(()=>window.__openedMail),nativeInput.id)});
- await nativeMail.revokeShare(a,nativeShare.targetId,{expectedRevision:1},randomUUID());await rejects(nativeMail.getChatCard(f,nativeShare.chatMessageId),404);
+ await withModuleBrowser({actor:f,route:x=>mailRoute(nativeMail,x)},async(page,base)=>{
+  await page.goto(base+'?chat-card='+nativeShare.chatMessageId);
+  await page.getByRole('button',{name:'Fixture typed card',exact:true}).click();
+  await page.locator('dialog[open]').getByText('Fixture plain text',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>window.__refreshCard()),true);
+  await page.locator('dialog[open]').getByText('Fixture plain text',{exact:true}).waitFor();
+  await nativeMail.revokeShare(a,nativeShare.targetId,{expectedRevision:1},randomUUID());
+  assert.equal(await page.evaluate(()=>window.__refreshCard()),false);
+  await page.getByText('Unavailable',{exact:true}).waitFor();
+  assert.equal(await page.locator('dialog[open]').count(),0);
+  assert.equal(await page.getByText('Fixture plain text',{exact:true}).count(),0);
+  assert.equal(await page.getByRole('button',{name:'Fixture typed card',exact:true}).count(),0);
+ });
+ await rejects(nativeMail.getChatCard(f,nativeShare.chatMessageId),404);
+ pass('J33 Chrome revalidation preserves valid viewer and removes card subject and open private detail after revocation');
+
  pass('J31 native transactional typed mail card publication, core history, scoped resolution and Chrome detail/deep-link');
  await withModuleBrowser({actor:a,route:x=>mailRoute(s,x)},async(page,base)=>{
   await page.goto(base);await page.getByRole('button',{name:'Personal folders',exact:true}).click();
