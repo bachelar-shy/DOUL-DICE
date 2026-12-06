@@ -29,6 +29,14 @@
           "J16"
         ],
         "remaining_acceptance": "Verified sender and new/reply draft selection; changing existing draft sender pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08",
+          "J16"
+        ],
+        "remaining_acceptance": "Verified sender and new/reply draft selection; changing existing draft sender pending."
       }
     },
     {
@@ -46,6 +54,14 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08",
+          "J14"
+        ],
+        "remaining_acceptance": "Recipient fields and fixture queue only; actual sends and separate send modes pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J08",
@@ -76,6 +92,15 @@
           "J24"
         ],
         "remaining_acceptance": "Bounded synthetic attachments and envelope validation; provider limits and large link attachments pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J18",
+          "J21",
+          "J24"
+        ],
+        "remaining_acceptance": "Bounded synthetic attachments and envelope validation; provider limits and large link attachments pending."
       }
     },
     {
@@ -93,6 +118,14 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J14",
+          "J16"
+        ],
+        "remaining_acceptance": "Plain-text reply/reply-all/forward draft; actual delivery and RFC threading pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J14",
@@ -119,6 +152,13 @@
         "J02"
       ],
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J02"
+        ],
+        "remaining_acceptance": "Native thread and message APIs; conversation mode UI pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J02"
@@ -151,6 +191,14 @@
           "J11"
         ],
         "remaining_acceptance": "Native state and read/star UI; archive/trash/spam full UI and provider sync pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J05",
+          "J11"
+        ],
+        "remaining_acceptance": "Native state and read/star UI; archive/trash/spam full UI and provider sync pending."
       }
     },
     {
@@ -171,6 +219,14 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Nested custom folders and real provider semantics pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J29",
+          "J32"
+        ],
+        "remaining_acceptance": "Nested private filing overlay, rename/reparent/order, explicit membership and safe empty-folder deactivation; native provider folders, drag and destructive subtree trash semantics remain."
       }
     },
     {
@@ -188,6 +244,14 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J22",
+          "J27"
+        ],
+        "remaining_acceptance": "Personal colored labels and classification; provider-wide labels pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J22",
@@ -216,6 +280,13 @@
           "J22"
         ],
         "remaining_acceptance": "Incoming exact sender or subject label filter; rule ordering/other actions and overlapping rule dedicated test pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J22"
+        ],
+        "remaining_acceptance": "Incoming exact sender or subject label filter; rule ordering/other actions and overlapping rule dedicated test pending."
       }
     },
     {
@@ -238,6 +309,15 @@
           "J27"
         ],
         "remaining_acceptance": "Personal unread/starred/label projections; full smart classification and real notifications pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J27",
+          "J30",
+          "J32"
+        ],
+        "remaining_acceptance": "Priority/Other, manual and explicit sender rule, future last-action hint, counts and notification suppression; original classifier accuracy, organization directory and provider synchronization remain."
       }
     },
     {
@@ -258,6 +338,14 @@
         "J02"
       ],
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J02",
+          "J27"
+        ],
+        "remaining_acceptance": "Folder/global and label search APIs; full provider/global search pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J02",
@@ -288,6 +376,15 @@
           "J21"
         ],
         "remaining_acceptance": "Small encrypted fixture files; large-file link and streaming pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J18",
+          "J20",
+          "J21"
+        ],
+        "remaining_acceptance": "Small encrypted fixture files; large-file link and streaming pending."
       }
     },
     {
@@ -308,6 +405,11 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Explicit attachment reuse into draft and outgoing send scanning pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Explicit attachment reuse into draft and outgoing send scanning pending."
       }
     },
     {
@@ -325,6 +427,13 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J24"
+        ],
+        "remaining_acceptance": "Synthetic scan blocked/unavailable denies download/share; real scan and quarantine release pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J24"
@@ -353,6 +462,14 @@
           "J27"
         ],
         "remaining_acceptance": "Saved signature selection; default/per-identity and rich signature policy pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J22",
+          "J27"
+        ],
+        "remaining_acceptance": "Saved signature selection; default/per-identity and rich signature policy pending."
       }
     },
     {
@@ -373,6 +490,11 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Automatic reply policy and provider delivery pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Automatic reply policy and provider delivery pending."
       }
     },
     {
@@ -390,6 +512,11 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Automatic forwarding policy and provider delivery pending."
+      },
+      "reconciliation_08": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Automatic forwarding policy and provider delivery pending."
@@ -416,6 +543,15 @@
           "J28"
         ],
         "remaining_acceptance": "Opt-in exact sender rules and synthetic job; live worker/provider and external policy pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J25",
+          "J28",
+          "J31"
+        ],
+        "remaining_acceptance": "Opt-in exact sender rules, disable and native transaction-compatible typed card writer; real scheduler/provider and external policy remain."
       }
     },
     {
@@ -444,6 +580,16 @@
           "J13"
         ],
         "remaining_acceptance": "Manual multi-target share with fixture publisher; native Messenger integration pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J12",
+          "J13",
+          "J31"
+        ],
+        "remaining_acceptance": "Manual share with native transactional writer, scoped card resolution and detail; production shell mount and native edit/forward behavior remain."
       }
     },
     {
@@ -461,6 +607,14 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J22",
+          "J27"
+        ],
+        "remaining_acceptance": "Personal contact catalog and selection; shared directory/contact sync pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J22",
@@ -489,6 +643,13 @@
           "J27"
         ],
         "remaining_acceptance": "Explicit saved contact selection; predictive autocomplete and org directory pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J27"
+        ],
+        "remaining_acceptance": "Explicit saved contact selection; predictive autocomplete and org directory pending."
       }
     },
     {
@@ -509,6 +670,11 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Native desktop default mail client registration pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native desktop default mail client registration pending."
       }
     },
     {
@@ -526,6 +692,11 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Complete keyboard shortcut mapping and verification pending."
+      },
+      "reconciliation_08": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Complete keyboard shortcut mapping and verification pending."
@@ -552,6 +723,14 @@
           "I27"
         ],
         "remaining_acceptance": "Internal grants; organization-wide/external policy pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I05",
+          "I27"
+        ],
+        "remaining_acceptance": "Internal grants; organization-wide/external policy pending."
       }
     },
     {
@@ -569,6 +748,11 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Actual email alias lifecycle/provider admin authority pending."
+      },
+      "reconciliation_08": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Actual email alias lifecycle/provider admin authority pending."
@@ -594,6 +778,13 @@
           "J26"
         ],
         "remaining_acceptance": "Delegation/revoke only; public mailbox handover/removal pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J26"
+        ],
+        "remaining_acceptance": "Delegation/revoke only; public mailbox handover/removal pending."
       }
     },
     {
@@ -614,6 +805,11 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Organization external recipient policy approval/integration pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Organization external recipient policy approval/integration pending."
       }
     },
     {
@@ -631,6 +827,11 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Mail retention/deletion/restore and provider reconciliation pending."
+      },
+      "reconciliation_08": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Mail retention/deletion/restore and provider reconciliation pending."
@@ -656,6 +857,13 @@
           "J24"
         ],
         "remaining_acceptance": "Synthetic quarantine fail-closed; real review/release and administration pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J24"
+        ],
+        "remaining_acceptance": "Synthetic quarantine fail-closed; real review/release and administration pending."
       }
     },
     {
@@ -673,6 +881,11 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Provider sending limits and approved policy pending."
+      },
+      "reconciliation_08": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Provider sending limits and approved policy pending."
@@ -696,6 +909,11 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Mailing-list approval and actual sending policy pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Mailing-list approval and actual sending policy pending."
       }
     },
     {
@@ -713,6 +931,11 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Real provider delivery audit/monitoring pending."
+      },
+      "reconciliation_08": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Real provider delivery audit/monitoring pending."
@@ -736,6 +959,11 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Encrypted per-device mail cache controls pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Encrypted per-device mail cache controls pending."
       }
     },
     {
@@ -752,6 +980,15 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I06",
+          "I22",
+          "I23"
+        ],
+        "remaining_acceptance": "Native CAS and stale rule/move; full concurrent integrated host verification pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "I06",
@@ -787,6 +1024,16 @@
           "I28"
         ],
         "remaining_acceptance": "Native date/instant, DST recurrence and geometry; complete cross-platform timezone verification pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I04",
+          "I12",
+          "I21",
+          "I28"
+        ],
+        "remaining_acceptance": "Native date/instant, DST recurrence and geometry; complete cross-platform timezone verification pending."
       }
     },
     {
@@ -803,6 +1050,11 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "External Calendar cursor expiration and deletion reconciliation pending."
+      },
+      "reconciliation_08": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "External Calendar cursor expiration and deletion reconciliation pending."
@@ -831,6 +1083,11 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Actual provider send ambiguous acceptance/reconciliation pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Actual provider send ambiguous acceptance/reconciliation pending."
       }
     },
     {
@@ -847,6 +1104,17 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I08",
+          "J09",
+          "J15",
+          "J26",
+          "DP03"
+        ],
+        "remaining_acceptance": "Disabled account/current source ACL; OAuth and token revocation pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "I08",
@@ -878,6 +1146,14 @@
           "K10"
         ],
         "remaining_acceptance": "Read-only native Task projection; live host and full date precision pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "IP03",
+          "K10"
+        ],
+        "remaining_acceptance": "Read-only native Task projection; live host and full date precision pending."
       }
     },
     {
@@ -901,6 +1177,17 @@
           "DP09"
         ],
         "remaining_acceptance": "Source evidence and explicit Task draft handoff; actual native creation/meeting minutes flow pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "DP01",
+          "DP04",
+          "DP09",
+          "DP10",
+          "DP11"
+        ],
+        "remaining_acceptance": "Explicit reviewed Task creation via native transaction, manually entered title/deadline, source journal and project checks; shared-card source and complete meeting minutes flow remain."
       }
     },
     {
@@ -917,6 +1204,11 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native offline/cross-device restart and recovery pending."
+      },
+      "reconciliation_08": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Native offline/cross-device restart and recovery pending."
@@ -961,6 +1253,26 @@
           "K09"
         ],
         "remaining_acceptance": "Fixture negative ACL gates; integrated live role and all routes pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I05",
+          "I08",
+          "I22",
+          "I29",
+          "I31",
+          "J07",
+          "J19",
+          "J24",
+          "J31",
+          "JP01",
+          "JP02",
+          "K09",
+          "DP10",
+          "DP11"
+        ],
+        "remaining_acceptance": "Extended isolated negative ACL and atomic task source guard; production host/role tests remain."
       }
     },
     {
@@ -989,6 +1301,21 @@
           "DP09"
         ],
         "remaining_acceptance": "Fixture web multilingual/responsive sample; full desktop/keyboard parity pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I11",
+          "I21",
+          "I32",
+          "J11",
+          "J12",
+          "J31",
+          "J32",
+          "DP09",
+          "DP11"
+        ],
+        "remaining_acceptance": "Extended fixture web multilingual/responsive and new UI checks; exact desktop parity and keyboard remain."
       }
     },
     {
@@ -1006,6 +1333,14 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J22",
+          "J27"
+        ],
+        "remaining_acceptance": "Personal plain-text templates and explicit application; rich/shared templates pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J22",
@@ -1032,6 +1367,11 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Rich-to-plain draft conversion and rich editor pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Rich-to-plain draft conversion and rich editor pending."
       }
     },
     {
@@ -1049,6 +1389,13 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08"
+        ],
+        "remaining_acceptance": "Explicit recipient hash on fixture queue; preview/send UX pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J08"
@@ -1074,6 +1421,11 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Actual per-recipient provider delivery outcomes pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Actual per-recipient provider delivery outcomes pending."
       }
     },
     {
@@ -1096,6 +1448,13 @@
           "J08"
         ],
         "remaining_acceptance": "Fixture scheduled job explicit offset; actual delivery worker/timezone UI pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08"
+        ],
+        "remaining_acceptance": "Fixture scheduled job explicit offset; actual delivery worker/timezone UI pending."
       }
     },
     {
@@ -1113,6 +1472,13 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08"
+        ],
+        "remaining_acceptance": "Fixture cancel returns to draft; real provider cancellation pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J08"
@@ -1141,6 +1507,14 @@
           "J26"
         ],
         "remaining_acceptance": "Delegated mailbox scope; actual public mailbox lifecycle/switching policy pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J15",
+          "J26"
+        ],
+        "remaining_acceptance": "Delegated mailbox scope; actual public mailbox lifecycle/switching policy pending."
       }
     },
     {
@@ -1158,6 +1532,13 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J20"
+        ],
+        "remaining_acceptance": "Browser download; native desktop opening and malware handling pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J20"
@@ -1183,6 +1564,11 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "PST/MBOX import authorization and provenance pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "PST/MBOX import authorization and provenance pending."
       }
     },
     {
@@ -1200,6 +1586,11 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Real provider account setup and supported OAuth/standard transport pending."
+      },
+      "reconciliation_08": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Real provider account setup and supported OAuth/standard transport pending."
@@ -1225,6 +1616,13 @@
           "J24"
         ],
         "remaining_acceptance": "Attachment scan gate; sender/security warning and real scanner pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J24"
+        ],
+        "remaining_acceptance": "Attachment scan gate; sender/security warning and real scanner pending."
       }
     },
     {
@@ -1242,6 +1640,11 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Encrypted offline cache policy and revocation pending."
+      },
+      "reconciliation_08": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Encrypted offline cache policy and revocation pending."
@@ -1275,6 +1678,18 @@
           "J23"
         ],
         "remaining_acceptance": "Fixture bot/notifications/preferences/retry; real delivery/native shell pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J03",
+          "J04",
+          "J09",
+          "J23",
+          "J30",
+          "J31"
+        ],
+        "remaining_acceptance": "Private notification card through native writer, read separation, retry and smart suppression; live inbound transport, actual scheduler and desktop delivery remain."
       }
     },
     {
@@ -1292,6 +1707,11 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "All-staff calendar scope/organization authorization pending."
+      },
+      "reconciliation_08": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "All-staff calendar scope/organization authorization pending."
@@ -1317,6 +1737,15 @@
           "I25"
         ],
         "remaining_acceptance": "Injected admin authority and resource grant; actual delegated admin UI/policy pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I25",
+          "I29",
+          "I32"
+        ],
+        "remaining_acceptance": "Scoped injected administrator authority, catalog grant and approval panel; actual organizational role mapping and deployment remain."
       }
     },
     {
@@ -1334,6 +1763,11 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "QR room check-in policy pending."
+      },
+      "reconciliation_08": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "QR room check-in policy pending."
@@ -1357,6 +1791,15 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Room reservation form and approval policy pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I25",
+          "I29",
+          "I32"
+        ],
+        "remaining_acceptance": "Single-event request form and approval policy; administrator-configurable form fields and recurring approvals remain."
       }
     },
     {
@@ -1379,6 +1822,14 @@
           "I25"
         ],
         "remaining_acceptance": "Active-booking deactivation guard; approved bulk reconciliation pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I25",
+          "I30"
+        ],
+        "remaining_acceptance": "Active-booking deactivation guard and configured unclaimed-release tick; bulk migration/reconciliation remains."
       }
     },
     {
@@ -1399,6 +1850,11 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "External sender warnings and provider metadata pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "External sender warnings and provider metadata pending."
       }
     },
     {
@@ -1416,6 +1872,11 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native host navigation defaults by platform/group pending."
+      },
+      "reconciliation_08": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Native host navigation defaults by platform/group pending."
@@ -1441,6 +1902,13 @@
           "J08"
         ],
         "remaining_acceptance": "Verified sender identity separated from login; actual DOUL Auth and aliases pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08"
+        ],
+        "remaining_acceptance": "Verified sender identity separated from login; actual DOUL Auth and aliases pending."
       }
     },
     {
@@ -1458,6 +1926,11 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Actual email calendar invitation generation and delivery pending."
+      },
+      "reconciliation_08": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Actual email calendar invitation generation and delivery pending."
@@ -1481,6 +1954,11 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "External RSVP from mail and provider reconciliation pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "External RSVP from mail and provider reconciliation pending."
       }
     },
     {
@@ -1498,6 +1976,11 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Mail-event sync policy and external provider required."
+      },
+      "reconciliation_08": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Mail-event sync policy and external provider required."
@@ -1520,6 +2003,11 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Transactional cross-provider send/event retry contract pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Transactional cross-provider send/event retry contract pending."
       }
     },
     {
@@ -1536,6 +2024,14 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J15",
+          "J26"
+        ],
+        "remaining_acceptance": "Delegated read revocation; offline cache revocation pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J15",
@@ -1567,6 +2063,17 @@
           "I25"
         ],
         "remaining_acceptance": "Actual concurrent exclusion and release; recurring/resource approval/QR pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I18",
+          "I25",
+          "I29",
+          "I30",
+          "I31"
+        ],
+        "remaining_acceptance": "Native exclusion, approval conflict, recurring direct room booking and release; approval-controlled recurrence and QR remain."
       }
     },
     {
@@ -1590,6 +2097,13 @@
           "J12"
         ],
         "remaining_acceptance": "Fixture picker entry; native host parity pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J12"
+        ],
+        "remaining_acceptance": "Fixture picker entry; native host parity pending."
       }
     },
     {
@@ -1605,6 +2119,14 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J12"
+        ],
+        "remaining_acceptance": "Eligible chat selection; individual-chat parity and native publisher pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J06",
@@ -1636,6 +2158,14 @@
           "J13"
         ],
         "remaining_acceptance": "Group target scope; actual project group policy adapter pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J13"
+        ],
+        "remaining_acceptance": "Group target scope; actual project group policy adapter pending."
       }
     },
     {
@@ -1657,6 +2187,14 @@
           "J12"
         ],
         "remaining_acceptance": "Atomic multi-chat selection and per-target isolation; native publisher pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J13",
+          "J12"
+        ],
+        "remaining_acceptance": "Atomic multi-chat selection and per-target isolation; native publisher pending."
       }
     },
     {
@@ -1672,6 +2210,14 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J13",
+          "J12"
+        ],
+        "remaining_acceptance": "Explicit note retained; native card appearance pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J13",
@@ -1701,6 +2247,13 @@
           "J12"
         ],
         "remaining_acceptance": "Picker selection/deselection and scoped confirmation; cancel/no-post dedicated test pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J12"
+        ],
+        "remaining_acceptance": "Picker selection/deselection and scoped confirmation; cancel/no-post dedicated test pending."
       }
     },
     {
@@ -1716,6 +2269,11 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native create-chat and share atomic integration pending."
+      },
+      "reconciliation_08": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Native create-chat and share atomic integration pending."
@@ -1745,6 +2303,16 @@
           "J12"
         ],
         "remaining_acceptance": "Typed fixture card DTO and rendering; core typed Messenger integration pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J11",
+          "J12",
+          "J31"
+        ],
+        "remaining_acceptance": "Native transaction-bound typed reference with core history and fixture UI; production Messenger mounting, edit/forward restrictions and exact original geometry remain."
       }
     },
     {
@@ -1768,6 +2336,14 @@
           "J17"
         ],
         "remaining_acceptance": "Fresh scoped modal reader; native independent window/deep link pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J17",
+          "J31"
+        ],
+        "remaining_acceptance": "Scoped card resolution and refetched modal detail; independent desktop window and host parity remain."
       }
     },
     {
@@ -1789,6 +2365,15 @@
           "J17"
         ],
         "remaining_acceptance": "Scoped denied/revoked content; provider deletion state pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J07",
+          "J17",
+          "J31"
+        ],
+        "remaining_acceptance": "Native typed resolver fails closed for revoked/unauthorized source; external provider deletion remains."
       }
     },
     {
@@ -1806,6 +2391,16 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J19",
+          "J20",
+          "J21",
+          "J24"
+        ],
+        "remaining_acceptance": "Explicit selected encrypted fixture download; real provider and scanner pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J19",
@@ -1834,6 +2429,13 @@
           "J18"
         ],
         "remaining_acceptance": "Fixture size limit; actual large-attachment policy pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J18"
+        ],
+        "remaining_acceptance": "Fixture size limit; actual large-attachment policy pending."
       }
     },
     {
@@ -1849,6 +2451,15 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J14",
+          "J15",
+          "J17"
+        ],
+        "remaining_acceptance": "Native draft authority separated from card grants; direct authorized card reply UI pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J14",
@@ -1877,6 +2488,14 @@
           "J26"
         ],
         "remaining_acceptance": "Read/send/delegation distinction; actual public mailbox restrictions pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J15",
+          "J26"
+        ],
+        "remaining_acceptance": "Read/send/delegation distinction; actual public mailbox restrictions pending."
       }
     },
     {
@@ -1892,6 +2511,11 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Actual external mail provider integration pending."
+      },
+      "reconciliation_08": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Actual external mail provider integration pending."
@@ -1924,6 +2548,15 @@
           "J14"
         ],
         "remaining_acceptance": "Bcc excluded from card/reply all; provider policy review pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J13",
+          "J14"
+        ],
+        "remaining_acceptance": "Bcc excluded from card/reply all; provider policy review pending."
       }
     },
     {
@@ -1947,6 +2580,14 @@
           "J07"
         ],
         "remaining_acceptance": "Current member epoch gate; native Messenger membership edge cases pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J07",
+          "J31"
+        ],
+        "remaining_acceptance": "Current membership and epoch checks; native live shell/cross-device checks remain."
       }
     },
     {
@@ -1962,6 +2603,14 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J07",
+          "J17"
+        ],
+        "remaining_acceptance": "Share revoke/ACL; provider deletion/move lifecycle pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J07",
@@ -1993,6 +2642,16 @@
           "J17"
         ],
         "remaining_acceptance": "Target-specific revoke and unavailable reader; native chat recall/delete integration pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J07",
+          "J13",
+          "J17",
+          "J31"
+        ],
+        "remaining_acceptance": "Revocation invalidates typed card; core recall/hide and cache lifecycle tests remain."
       }
     },
     {
@@ -2020,6 +2679,15 @@
           "J13"
         ],
         "remaining_acceptance": "Same-request replay and atomic rollback; real network ambiguous response pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J13",
+          "J31"
+        ],
+        "remaining_acceptance": "Transaction-bound typed reference and native receipt; ambiguous network and provider retry verification remain."
       }
     },
     {
@@ -2035,6 +2703,11 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Core card search/forward/notifications scope pending."
+      },
+      "reconciliation_08": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Core card search/forward/notifications scope pending."
@@ -2056,6 +2729,11 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Native Task creation from authorized shared mail pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native Task creation from authorized shared mail pending."
       }
     },
     {
@@ -2071,6 +2749,11 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native event creation from authorized shared mail pending."
+      },
+      "reconciliation_08": {
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Native event creation from authorized shared mail pending."
@@ -2095,6 +2778,15 @@
           "J28"
         ],
         "remaining_acceptance": "Exact sender opt-in settings and disable; production delivery pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J25",
+          "J28",
+          "J31"
+        ],
+        "remaining_acceptance": "Opt-in exact-sender rules and tested typed publication path; approved production dispatch remains."
       }
     },
     {
@@ -2110,6 +2802,13 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J25"
+        ],
+        "remaining_acceptance": "Disabled rule cancels pending job; actual policy-revocation and unavailable target dedicated test pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J25"
@@ -2135,6 +2834,13 @@
           "J25"
         ],
         "remaining_acceptance": "Bounded rule implementation; exact 300/5 caps and multiple-account policy need boundary tests."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J25"
+        ],
+        "remaining_acceptance": "Bounded rule implementation; exact 300/5 caps and multiple-account policy need boundary tests."
       }
     },
     {
@@ -2150,6 +2856,14 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J02",
+          "J25"
+        ],
+        "remaining_acceptance": "Source receipt and one job per source/room; provider retry and worker scheduling pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J02",
@@ -2183,6 +2897,16 @@
           "J25"
         ],
         "remaining_acceptance": "Version/source audit and per-target receipt; production audit review pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J13",
+          "J25",
+          "J31"
+        ],
+        "remaining_acceptance": "Immutable card reference, source/version and publication audit; actual production audit review remains."
       }
     },
     {
@@ -2207,6 +2931,14 @@
           "J12"
         ],
         "remaining_acceptance": "KR/VI/EN fixture card/picker; exact original hover/geometry and all desktop platforms pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J11",
+          "J12"
+        ],
+        "remaining_acceptance": "KR/VI/EN fixture card/picker; exact original hover/geometry and all desktop platforms pending."
       }
     },
     {
@@ -2222,6 +2954,14 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J07",
+          "J13"
+        ],
+        "remaining_acceptance": "Restricted group/epoch denied; external recipients require common policy."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J07",
@@ -2253,6 +2993,17 @@
           "J23"
         ],
         "remaining_acceptance": "Fixture incoming creates one private card; native badge/deep link and live provider pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J03",
+          "J04",
+          "J23",
+          "J30",
+          "J31"
+        ],
+        "remaining_acceptance": "Fixture incoming creates private native typed card and authorized deep-link callback; live provider, native badge and scheduler remain."
       }
     },
     {
@@ -2284,6 +3035,15 @@
           "J23"
         ],
         "remaining_acceptance": "Source replay, native publication replay and retry dedup; actual multi-provider arrivals pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J02",
+          "J04",
+          "J23"
+        ],
+        "remaining_acceptance": "Source replay, native publication replay and retry dedup; actual multi-provider arrivals pending."
       }
     },
     {
@@ -2306,6 +3066,16 @@
           "J23"
         ],
         "remaining_acceptance": "Scoped current access and private bot room; native mail deep link pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J04",
+          "J17",
+          "J23",
+          "J31"
+        ],
+        "remaining_acceptance": "Native notification card resolves exact mailbox message and current entitlement; full shell Mail navigation and provider deletion remain."
       }
     },
     {
@@ -2327,6 +3097,13 @@
         "J11"
       ],
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J04"
+        ],
+        "remaining_acceptance": "Independent mail and room read states in fixture; full cross-device badge sync pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J04"
@@ -2356,6 +3133,15 @@
           "J23"
         ],
         "remaining_acceptance": "Stored preferences and mute/retry; native desktop banner/sound/privacy preview pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J09",
+          "J23",
+          "J30"
+        ],
+        "remaining_acceptance": "Preferences and smart Other suppression; native banner/sound/privacy preview remain."
       }
     },
     {
@@ -2385,6 +3171,15 @@
           "J26"
         ],
         "remaining_acceptance": "Fixture mailbox identity, grants and revoke; real shared/multiple provider accounts pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J01",
+          "J15",
+          "J26"
+        ],
+        "remaining_acceptance": "Fixture mailbox identity, grants and revoke; real shared/multiple provider accounts pending."
       }
     },
     {
@@ -2403,6 +3198,11 @@
         "status": "open_no_matched_fixture",
         "test_groups": [],
         "remaining_acceptance": "Provider account/security/system notices and delivery policy pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Provider account/security/system notices and delivery policy pending."
       }
     },
     {
@@ -2418,6 +3218,14 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J03",
+          "J23"
+        ],
+        "remaining_acceptance": "Initial import excluded and bounded retries; offline/device convergence pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J03",
@@ -2445,6 +3253,15 @@
           "J25"
         ],
         "remaining_acceptance": "Separate explicit group rules and private bot scope; live host verification pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J04",
+          "J25",
+          "J31"
+        ],
+        "remaining_acceptance": "Separate manual/automatic group share and private bot notification, typed publication; live host verification remains."
       }
     },
     {
@@ -2469,6 +3286,14 @@
           "J23"
         ],
         "remaining_acceptance": "Responsive fixture card and privacy; original translation/hover/badge and OS notification pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J11",
+          "J23"
+        ],
+        "remaining_acceptance": "Responsive fixture card and privacy; original translation/hover/badge and OS notification pending."
       }
     },
     {
@@ -2483,6 +3308,13 @@
       "implementation": "open",
       "verification": "not implemented",
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J11"
+        ],
+        "remaining_acceptance": "Native compose fixture; exact original window and cancel parity pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J11"
@@ -2510,6 +3342,13 @@
           "J11"
         ],
         "remaining_acceptance": "Responsive fixture samples; full native shell widths pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J11"
+        ],
+        "remaining_acceptance": "Responsive fixture samples; full native shell widths pending."
       }
     },
     {
@@ -2530,6 +3369,15 @@
           "J20"
         ],
         "remaining_acceptance": "Scoped modal and attachment; exact reference card/native window/hover parity pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J17",
+          "J20",
+          "J31"
+        ],
+        "remaining_acceptance": "Actual native message publication and authorized card modal; original independent window and exact hover/geometry parity remain."
       }
     },
     {
@@ -2547,6 +3395,14 @@
         "J12"
       ],
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J12",
+          "J13"
+        ],
+        "remaining_acceptance": "Multi-target picker and note; original geometry and all cancel states pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J12",
@@ -2576,6 +3432,15 @@
           "J23"
         ],
         "remaining_acceptance": "Fixture bot card and retry; actual translated pair and hover parity pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J11",
+          "J23",
+          "J31"
+        ],
+        "remaining_acceptance": "Native bot typed reference and responsive fixture card; original translation pair, hover and notifications remain."
       }
     },
     {
@@ -2593,6 +3458,14 @@
         "J04"
       ],
       "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J04",
+          "J23"
+        ],
+        "remaining_acceptance": "Fixture inbound/read independence and retry; real provider and native badge transition pending."
+      },
+      "reconciliation_08": {
         "status": "fixture_subset_linked",
         "test_groups": [
           "J04",
@@ -2696,6 +3569,19 @@
       "remaining ledger acceptance"
     ],
     "module_pg_chrome_groups_passed": 28,
+    "unit_tests_passed": 91
+  },
+  "qa_reconciliation_08": {
+    "policy": "Retain reference/07 evidence. Updated case-level fixture subsets only; no complete production or Lark parity claim.",
+    "counts": {
+      "fixture_subset_linked": 82,
+      "open_no_matched_fixture": 34
+    },
+    "total": 116
+  },
+  "increment_08": {
+    "status": "verified subsets; milestone remains open",
+    "module_pg_chrome_groups_passed": 32,
     "unit_tests_passed": 91
   }
 }

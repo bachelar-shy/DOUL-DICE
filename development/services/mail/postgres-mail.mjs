@@ -1,3 +1,4 @@
+import {createFoldersSmart,foldersSmartReady,classifyIncoming,notificationAllowedBySmart} from './folders-smart.mjs';
 import {withPgTransaction} from '../postgres-workspace.mjs';
 import {replyDraftContent} from './reply-envelope.mjs';
 import {createPersonalOrganization,applyPersonalFilters,personalReady} from './personal-organization.mjs';
@@ -104,6 +105,7 @@ export function createPostgresMail(pool,{publishCard=null,attachmentCipher=null,
   })}
  return {
   autoShare:createAutoShareService(pool,{account,mailbox,message,version,roomAccess,command,activity,shareInTransaction}),
+  foldersSmart:createFoldersSmart(pool,{account,mailbox,message,version,command,bump}),
   personal:createPersonalOrganization(pool,{account,mailbox,message,command,bump}),
   ready:async()=>{try{return !!await one(pool,'SELECT 1 FROM dice_mail.schema_version WHERE version=1')}catch(e){if(['42P01','3F000'].includes(e.code))return false;throw e}},
   listMailboxes:actor=>read(actor,async c=>({mailboxes:(await c.query("SELECT m.id,m.address,m.provider,m.revision::int FROM dice_mail.mailboxes m LEFT JOIN dice_mail.mailbox_grants g ON g.mailbox_id=m.id AND g.user_id=$1 AND g.revoked_at IS NULL WHERE m.state='active' AND (m.owner_id=$1 OR g.can_read OR g.can_send) ORDER BY m.address,m.id",[actor])).rows})),
@@ -116,6 +118,11 @@ export function createPostgresMail(pool,{publishCard=null,attachmentCipher=null,
     if(!await personalReady(c))throw fail(503,'Labels unavailable');
     if(!await one(c,"SELECT 1 FROM dice_mail.personal_entries WHERE id=$1 AND mailbox_id=$2 AND user_id=$3 AND kind='label' AND active",[labelId,mbId,actor]))throw missing();
     params.push(labelId,actor);labels=' AND EXISTS(SELECT 1 FROM dice_mail.personal_labels l WHERE l.message_id=m.id AND l.label_id=$7 AND l.user_id=$8 AND l.active)'
+   }
+   if(q.customFolderId!=null||q.smartBucket!=null){
+    if(!await foldersSmartReady(c))throw fail(503,'Folders or Smart Inbox unavailable');
+    if(q.customFolderId!=null){const fid=uuid(q.customFolderId);if(!await one(c,'SELECT 1 FROM dice_mail.custom_folders WHERE id=$1 AND mailbox_id=$2 AND user_id=$3 AND active',[fid,mbId,actor]))throw missing();const n=params.length+1;params.push(fid,actor);labels+=' AND m.folder NOT IN (\'trash\',\'spam\') AND EXISTS(SELECT 1 FROM dice_mail.custom_folder_memberships f WHERE f.message_id=m.id AND f.folder_id=$'+n+' AND f.user_id=$'+(n+1)+')'}
+    if(q.smartBucket!=null){const bucket=choice(q.smartBucket,['priority','other']);if(!await one(c,'SELECT 1 FROM dice_mail.smart_preferences WHERE mailbox_id=$1 AND user_id=$2 AND enabled',[mbId,actor]))throw conflict();const n=params.length+1;params.push(actor,bucket);labels+=" AND m.folder='inbox' AND COALESCE((SELECT s.bucket FROM dice_mail.smart_classifications s WHERE s.message_id=m.id AND s.user_id=$"+n+"),'priority')=$"+(n+1)}
    }
    const {rows}=await c.query("SELECT m.*,v.version,v.subject,v.sender_address,v.body_text FROM dice_mail.messages m JOIN dice_mail.message_versions v ON v.message_id=m.id AND v.version=1 WHERE m.mailbox_id=$1 AND ($2='all' OR m.folder=$2) AND ($3='' OR strpos(lower(v.subject),lower($3))>0 OR strpos(lower(v.sender_address),lower($3))>0 OR strpos(lower(v.body_text),lower($3))>0) AND (NOT $4::boolean OR NOT m.is_read) AND (NOT $6::boolean OR m.is_starred)"+labels+" ORDER BY m.received_at DESC,m.id LIMIT $5",params);
    return {messages:rows.slice(0,limit).map(r=>summary(r,r)),more:rows.length>limit}
@@ -136,9 +143,10 @@ export function createPostgresMail(pool,{publishCard=null,attachmentCipher=null,
    await insertFixtureAttachments(c,m.id,1,attachments,attachmentCipher,attachmentScanner);
    let ordinal=0;for(const kind of ['to','cc','bcc'])for(const a of input[kind])await c.query('INSERT INTO dice_mail.recipients(message_id,version,ordinal,kind,address) VALUES($1,1,$2,$3,$4)',[m.id,ordinal++,kind,a]);
    if(!input.initialSync&&input.folder==='inbox')await applyPersonalFilters(c,mb,{id:m.id,sender:input.sender,subject:input.subject});
+   const smartBucket=input.folder==='inbox'&&!input.initialSync?await classifyIncoming(c,mb,m.id,input.sender):'priority';
    await queueAutoShares(c,mb,m.id,input);
    const p=await pref(c,mb.id,mb.owner_id);let notificationId=null;
-   if(!input.initialSync&&input.folder!=='sent'&&p.new_mail_enabled&&(p.scope==='all'||input.folder==='inbox'))notificationId=(await one(c,'INSERT INTO dice_mail.bot_notifications(mailbox_id,message_id,user_id,source_version) VALUES($1,$2,$3,1) RETURNING id',[mb.id,m.id,mb.owner_id])).id;
+   if(!input.initialSync&&smartBucket==='priority'&&!['sent','spam','trash'].includes(input.folder)&&p.new_mail_enabled&&(p.scope==='all'||input.folder==='inbox'))notificationId=(await one(c,'INSERT INTO dice_mail.bot_notifications(mailbox_id,message_id,user_id,source_version) VALUES($1,$2,$3,1) RETURNING id',[mb.id,m.id,mb.owner_id])).id;
    await activity(c,mb,null,null,'mail.received',{messageId:m.id,sourceVersion:1,initialSync:input.initialSync,notificationId});return {id:m.id,replayed:false,notificationId}
   }),
   setState:(actor,id,data,op)=>tx(c=>command(c,actor,op,'mail.state',[id,data],async key=>{
@@ -160,7 +168,7 @@ export function createPostgresMail(pool,{publishCard=null,attachmentCipher=null,
    const mb=await one(c,'SELECT * FROM dice_mail.mailboxes WHERE id=$1 FOR UPDATE',[i.mailbox_id]);
    const n=await one(c,'SELECT * FROM dice_mail.bot_notifications WHERE id=$1 FOR UPDATE',[id]);if(n.state!=='pending')return {id,state:n.state,chatMessageId:n.chat_message_id};
    if(mb.state!=='active'||mb.owner_id!==n.user_id)throw denied();await account(c,n.user_id);
-   const p=await pref(c,mb.id,n.user_id),m=await one(c,'SELECT folder FROM dice_mail.messages WHERE id=$1',[n.message_id]);if(!p.new_mail_enabled||p.scope==='inbox'&&m.folder!=='inbox'||['trash','spam','sent'].includes(m.folder)){await c.query("UPDATE dice_mail.bot_notifications SET state='cancelled' WHERE id=$1",[id]);return {id,state:'cancelled'}}
+   const p=await pref(c,mb.id,n.user_id),m=await one(c,'SELECT folder FROM dice_mail.messages WHERE id=$1',[n.message_id]);if(!p.new_mail_enabled||p.scope==='inbox'&&m.folder!=='inbox'||['trash','spam','sent'].includes(m.folder)||!await notificationAllowedBySmart(c,mb,n.message_id)){await c.query("UPDATE dice_mail.bot_notifications SET state='cancelled' WHERE id=$1",[id]);return {id,state:'cancelled'}}
    const b=await one(c,'SELECT * FROM dice_mail.bot_rooms WHERE user_id=$1',[n.user_id]);if(!b)throw fail(503,'Private bot room not provisioned');
    const a=(await c.query('SELECT user_id FROM public.members WHERE room_id=$1 ORDER BY user_id',[b.room_id])).rows.map(x=>x.user_id);
    if(a.length!==2||!a.includes(n.user_id)||!a.includes(b.bot_actor_id))throw denied();
@@ -171,6 +179,19 @@ export function createPostgresMail(pool,{publishCard=null,attachmentCipher=null,
   getNotification:(actor,id)=>read(actor,async c=>{const n=await one(c,"SELECT * FROM dice_mail.bot_notifications WHERE id=$1 AND user_id=$2 AND state='posted'",[uuid(id),actor]);if(!n||!await chatActive(c,n.room_id,actor,n.chat_message_id)||!await one(c,'SELECT 1 FROM public.members WHERE room_id=$1 AND user_id=$2',[n.room_id,actor]))throw missing();const {m,mb}=await message(c,n.message_id,actor);await account(c,mb.owner_id);const bot=await one(c,'SELECT bot_actor_id FROM dice_mail.bot_rooms WHERE user_id=$1 AND room_id=$2',[actor,n.room_id]);const members=(await c.query('SELECT user_id FROM public.members WHERE room_id=$1',[n.room_id])).rows.map(r=>r.user_id);if(!bot||members.length!==2||!members.includes(actor)||!members.includes(bot.bot_actor_id))throw missing();return {...card(m,await version(c,m.id,n.source_version)),kind:'mail_assistant',notificationId:id,chatMessageId:n.chat_message_id}}),
   shareMail:(actor,id,data,op)=>tx(c=>shareInTransaction(c,actor,id,data,op)),
   getSharedMail:(actor,id)=>read(actor,c=>shared(c,id,actor)),
+  getChatCard:(actor,chatMessageId)=>read(actor,async c=>{
+   if(typeof chatMessageId!=='string'||chatMessageId.length>200)throw bad();
+   if(!(await one(c,"SELECT to_regclass('dice_mail.chat_card_refs') IS NOT NULL AS ok")).ok)throw missing();
+   const r=await one(c,'SELECT x.* FROM dice_mail.chat_card_refs x JOIN public.members m ON m.room_id=x.room_id AND m.user_id=$2 WHERE x.chat_message_id=$1',[chatMessageId,actor]);
+   if(!r||!await chatActive(c,r.room_id,actor,chatMessageId)||await one(c,'SELECT 1 FROM public.group_policies WHERE room_id=$1 AND restrict_sharing=1',[r.room_id]))throw missing();
+   if(r.kind==='mail_share'){const v=await shared(c,r.source_ref,actor);if(v.chatMessageId!==chatMessageId)throw missing();const {bodyText,...preview}=v;return preview}
+   const n=await one(c,"SELECT * FROM dice_mail.bot_notifications WHERE id=$1 AND user_id=$2 AND state='posted' AND chat_message_id=$3",[r.source_ref,actor,chatMessageId]);if(!n)throw missing();
+   const {m,mb}=await message(c,n.message_id,actor);await account(c,mb.owner_id);
+   const bot=await one(c,'SELECT bot_actor_id FROM dice_mail.bot_rooms WHERE user_id=$1 AND room_id=$2',[actor,r.room_id]);const members=(await c.query('SELECT user_id FROM public.members WHERE room_id=$1',[r.room_id])).rows;
+   if(!bot||members.length!==2||!members.some(x=>x.user_id===bot.bot_actor_id)||!members.some(x=>x.user_id===actor))throw missing();
+   return {...card(m,await version(c,m.id,n.source_version)),kind:'mail_assistant',notificationId:n.id,chatMessageId,messageId:m.id}
+  }),
+
   getAttachment:(actor,messageId,attachmentId)=>read(actor,async c=>{
    const {mb}=await message(c,messageId,actor);await account(c,mb.owner_id);
    return readFixtureAttachment(c,attachmentId,await nativeAttachments(c,messageId,1),attachmentCipher)

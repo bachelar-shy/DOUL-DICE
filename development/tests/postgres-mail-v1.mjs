@@ -7,6 +7,7 @@ import {promisify} from 'node:util';
 import {createAttachmentCipher} from '../services/mail/attachment-crypto.mjs';
 import {createNotificationDispatcher} from '../services/mail/notification-dispatch.mjs';
 import {createMailboxAdministration} from '../services/mail/mailbox-administration.mjs';
+import {publishTypedMailCard,createPostgresMessages} from '../services/postgres-messages.mjs';
 import {createPostgresMail} from '../services/mail/postgres-mail.mjs';
 import {mailRoute} from '../services/mail/routes.mjs';
 import {withModuleBrowser} from './browser-mail-fixture.mjs';
@@ -44,7 +45,7 @@ try{
  await pool.query(await readFile(new URL('../infra/postgres/mail-draft-sources-v1.sql',import.meta.url),'utf8'));
  await pool.query(await readFile(new URL('../infra/postgres/mail-attachments-v1.sql',import.meta.url),'utf8'));
  await pool.query(await readFile(new URL('../infra/postgres/mail-attachment-encryption-v1.sql',import.meta.url),'utf8'));
- for(const f of ['mail-personal-organization-v1','mail-notification-retry-v1','mail-attachment-scan-v1','mail-auto-share-v1'])await pool.query(await readFile(new URL('../infra/postgres/'+f+'.sql',import.meta.url),'utf8'));
+ for(const f of ['mail-personal-organization-v1','mail-notification-retry-v1','mail-attachment-scan-v1','mail-auto-share-v1','mail-folders-smart-v1','mail-native-card-v1'])await pool.query(await readFile(new URL('../infra/postgres/'+f+'.sql',import.meta.url),'utf8'));
  // Only this disposable database grants its fake publisher core INSERT rights.
  await pool.query('GRANT INSERT ON public.messages,public.attachment_inventory,public.room_events TO dice_mail_runtime;GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO dice_mail_runtime');
  rolePool=new Pool({host:'127.0.0.1',port:Number(port.split(':')[1]),database:'dice_mail_fixture',user:'dice_mail_runtime',password:runtimePassword,max:8,connectionTimeoutMillis:2000});rolePool.on('error',()=>{});
@@ -362,5 +363,58 @@ try{
  });
  assert.ok((await s.autoShare.list(a,mb)).rules.some(x=>x.sender==='browser-rule@example.test'&&!x.enabled));
  pass('J28 Chrome explicit future auto-share consent, target choice and disable');
+ const fs=s.foldersSmart,rootFolder=await fs.setFolder(a,mb,null,{active:true,name:'Projects folder',parentId:null,position:0,expectedRevision:0},randomUUID());
+ const subFolder=await fs.setFolder(a,mb,null,{active:true,name:'Technical folder',parentId:rootFolder.id,position:0,expectedRevision:0},randomUUID());
+ await rejects(fs.setFolder(a,mb,rootFolder.id,{active:true,name:rootFolder.name,parentId:subFolder.id,position:0,expectedRevision:1},randomUUID()),400);
+ await rejects(fs.setFolder(b,mb2,null,{active:true,name:'Other folder',parentId:rootFolder.id,position:0,expectedRevision:0},randomUUID()),404);
+ const folderMail=await s.ingestFixture(mb,{...input,remoteMessageId:'folder-message',subject:'Fixture filed mail'});
+ const membership=await fs.moveMessage(a,folderMail.id,{folderId:subFolder.id,expectedRevision:0},randomUUID());assert.equal(membership.folderId,subFolder.id);
+ assert.equal((await s.getMessage(a,folderMail.id)).folder,'inbox');
+ assert.ok((await s.listMessages(a,mb,{folder:'all',customFolderId:subFolder.id})).messages.some(x=>x.id===folderMail.id));
+ await rejects(fs.setFolder(a,mb,subFolder.id,{active:false,expectedRevision:1},randomUUID()),422);
+ await rejects(s.listMessages(b,mb2,{folder:'all',customFolderId:subFolder.id}),404);
+ await fs.moveMessage(a,folderMail.id,{folderId:null,expectedRevision:1},randomUUID());
+ assert.equal((await s.listMessages(a,mb,{folder:'all',customFolderId:subFolder.id})).messages.length,0);
+ pass('J29 nested private folder tree, cycle prevention, explicit filing and non-destructive removal');
+ const smart=await fs.setSmart(a,mb,{enabled:true,expectedRevision:0},randomUUID());assert.equal(smart.enabled,true);
+ const smartSource=await s.ingestFixture(mb,{...input,remoteMessageId:'smart-source',sender:'newsletter@example.test'});
+ await fs.classify(a,smartSource.id,{bucket:'other',always:true,expectedRevision:1},randomUUID());
+ assert.equal((await s.publishNotification(smartSource.notificationId)).state,'cancelled');
+ const otherMail=await s.ingestFixture(mb,{...input,remoteMessageId:'smart-other',sender:'newsletter@example.test'});assert.equal(otherMail.notificationId,null);
+ assert.equal((await fs.getClassification(a,otherMail.id)).bucket,'other');
+ const priorityMail=await s.ingestFixture(mb,{...input,remoteMessageId:'smart-priority',sender:'unclassified@example.test'});assert.ok(priorityMail.notificationId);
+ assert.ok((await s.listMessages(a,mb,{folder:'inbox',smartBucket:'other'})).messages.some(m=>m.id===otherMail.id));
+ await fs.classify(a,otherMail.id,{bucket:'priority',always:false,expectedRevision:1},randomUUID());
+ const stillOther=await s.ingestFixture(mb,{...input,remoteMessageId:'smart-other-again',sender:'newsletter@example.test'});assert.equal(stillOther.notificationId,null);
+ assert.equal((await fs.getSmart(b,mb2)).enabled,false);
+ pass('J30 Smart Inbox manual/explicit sender classification, safe default and notification suppression');
+ // Actual native writer reuses core room locks/events/stream. Additional lock and
+ // write grants exist only in this disposable fixture.
+ await pool.query('GRANT UPDATE(id) ON public.rooms,public.users TO dice_mail_runtime;GRANT UPDATE(user_id) ON public.members TO dice_mail_runtime;GRANT UPDATE(epoch) ON public.member_epochs TO dice_mail_runtime');
+ const nativeMail=createPostgresMail(rolePool,{publishCard:publishTypedMailCard,attachmentCipher,attachmentScanner});
+ const nativeInput=await nativeMail.ingestFixture(mb,{...input,remoteMessageId:'typed-native-source',subject:'Fixture typed card',sender:'native-card@example.test'});
+ const nativeShare=await nativeMail.shareMail(a,nativeInput.id,{sourceVersion:1,targets:[target2],confirmScope:true},randomUUID());
+ const typed=await nativeMail.getChatCard(f,nativeShare.chatMessageId);assert.equal(typed.kind,'mail_share');assert.equal(typed.subject,'Fixture typed card');assert.ok(!Object.hasOwn(typed,'bodyText'));
+ await rejects(nativeMail.getChatCard(b,nativeShare.chatMessageId),404);
+ const core=createPostgresMessages(pool);const nativeHistory=await core.history(mr2,f,'0');assert.ok(nativeHistory.messages.some(m=>m.id===nativeShare.chatMessageId&&m.text==='Shared email'));
+ const nativeNotice=await nativeMail.publishNotification(nativeInput.notificationId);const noticeCard=await nativeMail.getChatCard(a,nativeNotice.chatMessageId);assert.equal(noticeCard.messageId,nativeInput.id);await rejects(nativeMail.getChatCard(f,nativeNotice.chatMessageId),404);
+ assert.equal((await pool.query('SELECT count(*)::int n FROM dice_mail.chat_card_refs')).rows[0].n,2);
+ await assert.rejects(pool.query("UPDATE dice_mail.chat_card_refs SET kind='mail_assistant' WHERE chat_message_id=$1",[nativeShare.chatMessageId]),{code:'23514'});
+ await withModuleBrowser({actor:f,route:x=>mailRoute(nativeMail,x)},async(page,base)=>{await page.goto(base+'?chat-card='+nativeShare.chatMessageId);await page.getByRole('button',{name:'Fixture typed card',exact:true}).click();await page.locator('dialog[open]').getByText('Fixture plain text',{exact:true}).waitFor()});
+ await withModuleBrowser({actor:a,route:x=>mailRoute(nativeMail,x)},async(page,base)=>{await page.goto(base+'?chat-card='+nativeNotice.chatMessageId);await page.getByRole('button',{name:'Fixture typed card',exact:true}).click();assert.equal(await page.evaluate(()=>window.__openedMail),nativeInput.id)});
+ await nativeMail.revokeShare(a,nativeShare.targetId,{expectedRevision:1},randomUUID());await rejects(nativeMail.getChatCard(f,nativeShare.chatMessageId),404);
+ pass('J31 native transactional typed mail card publication, core history, scoped resolution and Chrome detail/deep-link');
+ await withModuleBrowser({actor:a,route:x=>mailRoute(s,x)},async(page,base)=>{
+  await page.goto(base);await page.getByRole('button',{name:'Personal folders',exact:true}).click();
+  const dialog=page.locator('dialog[open]');await dialog.getByRole('button',{name:'New folder',exact:true}).click();
+  await dialog.getByLabel('Name',{exact:true}).fill('Browser folder');await dialog.getByLabel('Parent folder',{exact:true}).selectOption(rootFolder.id);await dialog.getByRole('button',{name:'Save',exact:true}).click();
+  await dialog.getByRole('button',{name:'Browser folder',exact:true}).waitFor();await dialog.getByRole('button',{name:'Close',exact:true}).click();
+  await page.getByRole('button',{name:/Fixture filed mail/}).click();await page.getByRole('button',{name:'Move to folder',exact:true}).click();
+  const created=(await fs.listFolders(a,mb)).folders.find(x=>x.name==='Browser folder');await page.locator('dialog[open]').getByLabel('Folder',{exact:true}).selectOption(created.id);await page.locator('dialog[open]').getByRole('button',{name:'Save',exact:true}).click();await page.locator('dialog[open]').waitFor({state:'hidden'});
+  await page.getByRole('button',{name:'Browser folder',exact:true}).click();await page.getByRole('button',{name:/Fixture filed mail/}).waitFor();
+  await page.getByRole('button',{name:/^Other \(\d+\)$/}).click();await page.getByRole('button',{name:/Fixture mail/}).first().waitFor();
+ });
+ assert.equal((await fs.getMembership(a,folderMail.id)).folderId,(await fs.listFolders(a,mb)).folders.find(x=>x.name==='Browser folder').id);
+ pass('J32 Chrome nested folder creation and explicit filing, Smart Inbox Other navigation');
  console.log('MAIL_FIXTURE_OK')
 }finally{if(rolePool)await rolePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}
