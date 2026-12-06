@@ -1,5 +1,13 @@
 // Admin UI localization; same preference key as the messenger. User data stays literal.
 const adminTranslations=Object.freeze({
+ "Work management":["\uc5c5\ubb34 \uad00\ub9ac","Qu\u1ea3n l\u00fd c\u00f4ng vi\u1ec7c"],
+ "Collapse navigation":["\ud0d0\uc0c9 \uba54\ub274 \uc811\uae30", "Thu g\u1ecdn \u0111i\u1ec1u h\u01b0\u1edbng"],
+ "Expand navigation":["\ud0d0\uc0c9 \uba54\ub274 \ud3bc\uce58\uae30", "M\u1edf r\u1ed9ng \u0111i\u1ec1u h\u01b0\u1edbng"],
+ "Navigation path":["\ud604\uc7ac \uba54\ub274 \uacbd\ub85c", "\u0110\u01b0\u1eddng d\u1eabn \u0111i\u1ec1u h\u01b0\u1edbng"],
+ "Clear selection":["\uc120\ud0dd \ud574\uc81c", "B\u1ecf ch\u1ecdn"],
+ "Loading settings\u2026":["\uc124\uc815\uc744 \ubd88\ub7ec\uc624\ub294 \uc911\u2026", "\u0110ang t\u1ea3i c\u00e0i \u0111\u1eb7t\u2026"],
+ "Setting unavailable or permission changed.":["\uc124\uc815\uc744 \uc0ac\uc6a9\ud560 \uc218 \uc5c6\uac70\ub098 \uad8c\ud55c\uc774 \ubcc0\uacbd\ub418\uc5c8\uc2b5\ub2c8\ub2e4.", "C\u00e0i \u0111\u1eb7t kh\u00f4ng kh\u1ea3 d\u1ee5ng ho\u1eb7c quy\u1ec1n \u0111\u00e3 thay \u0111\u1ed5i."],
+
  "Project managers may manage categories only.":["\ud504\ub85c\uc81d\ud2b8 \uad00\ub9ac\uc790\ub294 \ud574\ub2f9 \ud504\ub85c\uc81d\ud2b8\uc758 \uc5c5\ubb34 \ubd84\ub958\ub9cc \uad00\ub9ac\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4.", "Qu\u1ea3n l\u00fd d\u1ef1 \u00e1n ch\u1ec9 c\u00f3 th\u1ec3 qu\u1ea3n l\u00fd danh m\u1ee5c c\u1ee7a d\u1ef1 \u00e1n."],
  "Project manager":["\ud504\ub85c\uc81d\ud2b8 \uad00\ub9ac\uc790", "Qu\u1ea3n l\u00fd d\u1ef1 \u00e1n"],
  "Project member":["\ud504\ub85c\uc81d\ud2b8 \uad6c\uc131\uc6d0", "Th\u00e0nh vi\u00ean d\u1ef1 \u00e1n"],
@@ -1250,6 +1258,7 @@ function applyAdminLabels(){
  for(const e of document.querySelectorAll('[data-error-key]'))e.textContent=e.dataset.errorKey?localizedError(e.dataset.errorKey):'';
  $('admin-language').value=adminLanguage;
  $('feature-search').placeholder=tr('Find a setting');
+ if(auth){renderFeatureSearch();setAdminNavCollapsed(navCollapsed);if(page)renderAdminPath(page)}
  $('mode-note').textContent=tr(mode==='fixture'?'Private fixture preview — synthetic test accounts only.':'Isolated pilot account.');
  if(identity&&auth)$('account').textContent=identity.name+' · '+roleName(auth.role)
 }
@@ -1266,6 +1275,39 @@ let token='',identity=null,auth=null,mode='fixture',page='',departments=[],busy=
 const titles={system:'Overview',employees:'Employees & roles',departments:'Departments',sessions:'Sessions',audit:'Audit log',messenger:'Messenger policies',orggroups:'User groups',orgunits:'Units',orgfields:'Field settings',capacity:'Group capacity exceptions',invitations:'Invitations',roles:'Administrator roles',scoped:'Scoped employees',governance:'Security policies',roomrules:'Room message rules',meetings:'Meeting management',resources:'Resources and reports',taskprojects:'Projects'};
 const required={system:'system',employees:'directory',departments:'org',sessions:'sessions',audit:'audit',messenger:'messenger_policy',orggroups:'org_extension',orgunits:'org_extension',orgfields:'org_extension',capacity:'org_group_policy',invitations:'invitations',roles:'role_admin',scoped:'scoped_directory',governance:'governance',roomrules:'governance',meetings:'meeting_admin',resources:'resource_admin',taskprojects:'tasks_admin'};
 const has=cap=>auth?.capabilities.includes(cap);
+const productPages=['messenger','roomrules','capacity','meetings','taskprojects'];
+const organizationPages=['employees','departments','system','sessions','audit','roles','scoped','governance','resources','invitations','orggroups','orgunits','orgfields'];
+const modePages=mode=>mode==='product'?productPages:organizationPages;
+const navButtons=()=>[...$('nav').querySelectorAll('[data-page],[data-product-page],[data-org-page]')];
+const navPage=b=>b.dataset.page||b.dataset.productPage||b.dataset.orgPage;
+const availablePages=mode=>modePages(mode).filter(k=>has(required[k]));
+let navCollapsed=false;
+function refreshAdminNavigation(){
+ $('org-mode').hidden=!availablePages('org').length;
+ $('product-mode').hidden=!availablePages('product').length;
+ for(const b of navButtons())b.hidden=!has(required[navPage(b)]);
+ // Hide empty groups, not individual authorized destinations.
+ for(const h of $('nav').querySelectorAll('.nav-section>h2')){
+  let child=h.nextElementSibling,visible=false;
+  while(child&&child.tagName!=='H2'){if(child.matches('button')&&!child.hidden)visible=true;child=child.nextElementSibling}
+  h.hidden=!visible
+ }
+}
+function setAdminNavCollapsed(value){
+ navCollapsed=!!value;
+ $('console').classList.toggle('admin-nav-collapsed',navCollapsed);
+ const b=$('admin-nav-toggle'),label=navCollapsed?'Expand navigation':'Collapse navigation';
+ b.setAttribute('aria-expanded',String(!navCollapsed));b.setAttribute('aria-label',tr(label));b.title=tr(label);
+ b.textContent=navCollapsed?'›':'‹';
+ // Restore menu access from the control; no focusable offscreen elements.
+ $('nav').hidden=navCollapsed;
+}
+function renderAdminPath(next){
+ const product=productPages.includes(next),b=navButtons().find(x=>navPage(x)===next);
+ const group=b?(()=>{let h=b.previousElementSibling;while(h&&h.tagName!=='H2')h=h.previousElementSibling;return h&&!h.hidden?h.textContent:null})():null;
+ $('admin-breadcrumb').textContent=[tr(product?'Product settings':'Organization management'),group,tr(titles[next])].filter(Boolean).join(' / ');
+}
+
 const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
 const btn=(label,fn,cls)=>{const b=make('button',tr(label),cls);b.type='button';b.onclick=fn;return b};
 // Independent per-tab admin session; no stored password or session extension.
@@ -1291,9 +1333,7 @@ async function activateAdminSession(accessToken,authenticatedUser=null){
  if(!identity?.id)throw Error('Login required');
  saveAdminSession(accessToken);
  $('account').textContent=identity.name+' · '+roleName(auth.role);$('signout').hidden=false;$('login').hidden=true;$('console').hidden=false;finishAdminStartup();
- $('admin-modes').hidden=false;$('product-mode').hidden=![ 'messenger_policy','tasks_admin','meeting_admin','org_group_policy','governance'].some(has);
- $('org-mode').hidden=!['system','directory','org','sessions','audit','role_admin','scoped_directory','governance','resource_admin'].some(has);
- for(const b of $('nav').querySelectorAll('[data-page],[data-product-page],[data-org-page]'))b.hidden=!has(required[b.dataset.page||b.dataset.productPage||b.dataset.orgPage]);
+ $('admin-modes').hidden=false;refreshAdminNavigation();
  await openPage(Object.keys(required).find(k=>has(required[k])))
 }
 async function login(user,password){
@@ -1682,7 +1722,7 @@ function employeeManager(content,e){
  function syncSelection(){
   selectionCount.textContent=tr('Selected {n} employees',{n:selected.size});batchMove.disabled=selected.size===0;
   for(const [p,c] of rowChecks){c.checked=selected.has(p.id);c.disabled=!c.checked&&selected.size>=100}
-  if(headerCheck){const n=visibleEligible.filter(p=>selected.has(p.id)).length;headerCheck.checked=n>0&&n===visibleEligible.length;headerCheck.indeterminate=n>0&&n<visibleEligible.length;headerCheck.disabled=!visibleEligible.length||visibleEligible.length>100}
+  if(headerCheck){const n=visibleEligible.filter(p=>selected.has(p.id)).length;headerCheck.checked=n>0&&n===visibleEligible.length;headerCheck.indeterminate=n>0&&n<visibleEligible.length;headerCheck.disabled=!visibleEligible.length||(!headerCheck.checked&&selected.size+visibleEligible.filter(p=>!selected.has(p.id)).length>100)}
  }
  const workspace=make('div',null,'employee-workspace'),tree=make('section',null,'employee-departments'),treeHeading=make('h3',tr('Browse departments')),treeBody=make('div',null,'employee-department-list');
  tree.append(treeHeading,treeBody);workspace.append(tree,result);
@@ -1736,24 +1776,43 @@ function employeeManager(content,e){
    if(Object.hasOwn(p,'active_sessions')){activity.append(statusBadge(p.recently_active?'recent':p.active_sessions?'signed':'idle',p.recently_active?'Recently active':p.active_sessions?'Signed in':'No active session'));if(p.active_sessions>0)activity.append(make('small',tr(p.active_sessions===1?'{n} session':'{n} sessions',{n:p.active_sessions})))}
    return [user,memberships(p).map(deptName).join(', ')||tr('Unassigned'),p.job_title||'—',roleName(p.role),statusBadge(state,tr(statusText[state])),activity,actions(...employeeActionButtons(p))]
   }));employeeTable.classList.add('employee-table');result.replaceChildren(employeeTable);
-  if(canBatch){headerCheck=make('input');headerCheck.type='checkbox';headerCheck.className='member-check';headerCheck.setAttribute('aria-label',tr('Select visible employees'));headerCheck.onchange=()=>{if(headerCheck.checked){for(const p of visibleEligible)selected.add(p.id)}else selected.clear();syncSelection()};const h=employeeTable.querySelector('th');h.prepend(headerCheck)}
+  if(canBatch){headerCheck=make('input');headerCheck.type='checkbox';headerCheck.className='member-check';headerCheck.setAttribute('aria-label',tr('Select visible employees'));headerCheck.onchange=()=>{if(headerCheck.checked){if(selected.size+visibleEligible.filter(p=>!selected.has(p.id)).length<=100)for(const p of visibleEligible)selected.add(p.id)}else for(const p of visibleEligible)selected.delete(p.id);syncSelection()};const h=employeeTable.querySelector('th');h.prepend(headerCheck)}
   syncSelection()
  }
  render()
 }
 function activateMode(next){
- const product=['messenger','capacity','roomrules','meetings','taskprojects'].includes(next);$('org-nav').hidden=product;$('product-nav').hidden=!product;
+ const product=productPages.includes(next);$('org-nav').hidden=product;$('product-nav').hidden=!product;
  $('org-mode').setAttribute('aria-pressed',String(!product));$('product-mode').setAttribute('aria-pressed',String(product));
+ renderAdminPath(next);setAdminNavCollapsed(navCollapsed);
 }
 function renderFeatureSearch(){
- const q=$('feature-search').value.trim().toLowerCase(),box=$('feature-results');box.replaceChildren();box.hidden=!q;$('feature-search').setAttribute('aria-expanded',String(!!q));if(!q)return;
- for(const [id,label] of Object.entries(titles))if(has(required[id])&&(label.toLowerCase().includes(q)||tr(label).toLowerCase().includes(q))){const b=btn(label,()=>{$('feature-search').value='';renderFeatureSearch();openPage(id)});box.append(b)}
+ const q=$('feature-search').value.trim().normalize('NFKC').toLocaleLowerCase(),box=$('feature-results');
+ box.replaceChildren();box.hidden=!q||!auth;$('feature-search').setAttribute('aria-expanded',String(!box.hidden));if(box.hidden)return;
+ for(const [id,label] of Object.entries(titles))if(has(required[id])&&[label,tr(label)].some(v=>v.normalize('NFKC').toLocaleLowerCase().includes(q))){
+  const b=btn(label,()=>{closeFeatureSearch();void openPage(id);$('page-title').focus({preventScroll:true})});b.dataset.resultPage=id;
+  const group=make('small',tr(productPages.includes(id)?'Product settings':'Organization management'),'feature-result-group');
+  b.append(group);box.append(b)
+ }
  if(!box.children.length)box.append(make('p',tr('No matching settings'),'note'))
 }
-$('feature-search').oninput=renderFeatureSearch;$('feature-search').onkeydown=e=>{if(e.key==='Escape'){$('feature-search').value='';renderFeatureSearch()}else if(e.key==='Enter'){$('feature-results').querySelector('button')?.click()}};
-document.addEventListener('pointerdown',e=>{if(!$('feature-search-wrap').contains(e.target)){$('feature-search').value='';renderFeatureSearch()}});
-$('org-mode').onclick=()=>openPage(['employees','departments','system','sessions','audit','roles','scoped','governance','resources'].find(k=>has(required[k])));
-$('product-mode').onclick=()=>openPage(['messenger','taskprojects','meetings','roomrules','capacity'].find(k=>has(required[k])));
+function closeFeatureSearch({focus=false}={}){
+ $('feature-search').value='';renderFeatureSearch();if(focus)$('feature-search').focus()
+}
+$('feature-search').oninput=renderFeatureSearch;
+$('feature-search-wrap').addEventListener('keydown',e=>{
+ const results=[...$('feature-results').querySelectorAll('button')],i=results.indexOf(document.activeElement);
+ if(e.key==='Escape'&&!$('feature-results').hidden){e.preventDefault();closeFeatureSearch({focus:true});return}
+ if(e.key==='Enter'&&e.target===$('feature-search')&&results.length){e.preventDefault();results[0].click();return}
+ if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)&&results.length&&!$('feature-results').hidden){
+  e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?results.length-1:e.key==='ArrowDown'?Math.min(results.length-1,i+1):i<0?results.length-1:i-1;
+  (n<0?$('feature-search'):results[n]).focus()
+ }
+});
+document.addEventListener('pointerdown',e=>{if(!$('feature-search-wrap').contains(e.target))closeFeatureSearch()});
+$('admin-nav-toggle').onclick=()=>setAdminNavCollapsed(!navCollapsed);
+$('org-mode').onclick=()=>openPage(availablePages('org')[0]);
+$('product-mode').onclick=()=>openPage(availablePages('product')[0]);
 function renderMessengerPolicy(content,result){
  const p=result.policy;const form=make('form',null,'policy-form'),box=make('section',null,'policy-section');
  box.append(make('h2',tr('Organization-wide defaults')),make('p',tr(has('org_group_policy')?'Sender-only edit and recall rules remain in force. Group size exceptions are managed separately.':'Sender-only rules remain in force. Group-specific exceptions are not available yet.'),'note'));
@@ -1868,8 +1927,12 @@ function renderTaskProjectsAdmin(content,data){
  }
 }
 async function openPage(next){
- if(!next||!has(required[next]))return;if(next!=='invitations')oneTimeInvitation=null;closeDetails();activateMode(next);page=next;const epoch=++pageEpoch;$('page-title').textContent=tr(titles[page]);showError('error','');$('feedback').textContent=notice;$('feedback').hidden=!notice;notice='';const content=$('content');content.replaceChildren();
- for(const b of $('nav').querySelectorAll('[data-page],[data-product-page],[data-org-page]'))b.classList.toggle('active',(b.dataset.page||b.dataset.productPage||b.dataset.orgPage)===page);
+ if(!next||!has(required[next]))return;if(next!=='invitations')oneTimeInvitation=null;closeDetails();activateMode(next);page=next;const epoch=++pageEpoch;$('page-title').textContent=tr(titles[page]);showError('error','');$('feedback').textContent=notice;$('feedback').hidden=!notice;notice='';const content=$('content');content.replaceChildren();content.setAttribute('aria-busy','true');
+ const loading=make('p',tr('Loading settings…'),'admin-loading');loading.setAttribute('role','status');content.append(loading);
+ for(const b of navButtons()){const current=navPage(b)===page;b.classList.toggle('active',current);if(current)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
+ // Existing renderers append into content; clear the placeholder on the first
+ // render. Navigation epoch still protects late data and stale errors.
+ const ready=()=>{if(epoch===pageEpoch){loading.remove();content.removeAttribute('aria-busy')}};
  try{
   if(next==='system'){const stats=await api('/api/admin/system');if(page!==next||epoch!==pageEpoch)return;const grid=make('div',null,'metrics');for(const [k,l] of [['accounts','Accounts'],['active_sessions','Active sessions'],['rooms','Chats'],['messages','Messages'],['schema','Schema']]){const m=make('div',null,'metric');m.append(make('span',tr(l)),make('strong',stats[k]??'—'));grid.append(m)}content.append(grid,make('p',tr('Organization administration · {mode} environment.',{mode:tr(mode)}),'note'));const trLabel=stats.translation||{};const box=make('section',null,'admin-section');box.append(make('h2',tr('Translation service')),make('p',trLabel.enabled?tr('Local model — no external API'):tr('Disabled'), 'note'));const metrics=make('div',null,'metrics');for(const [key,label] of [['requests','Requests'],['cache_hits','Cache hits'],['failures','Failures'],['source_characters','Source characters']]){const m=make('div',null,'metric');m.append(make('span',tr(label)),make('strong',trLabel[key]||0));metrics.append(m)}box.append(metrics);content.append(box);return}
   if(['roles','scoped','governance','roomrules','meetings','resources'].includes(next)){
@@ -1894,7 +1957,8 @@ async function openPage(next){
   }
   if(next==='sessions'){const d=await api('/api/admin/sessions');if(page!==next||epoch!==pageEpoch)return;content.append(table(['Employee','Account','Active sessions','Latest expiry','Actions'],d.sessions.map(s=>[s.name,s.id,s.active_sessions,s.latest_expiry?new Date(s.latest_expiry).toLocaleString(adminLocale()):'—',sessionActions(s)])));return}
   if(next==='audit'){const d=await api('/api/admin/audit');if(page!==next||epoch!==pageEpoch)return;content.append(table(['Time','Actor','Action','Target','Details'],d.logs.map(l=>[new Date(l.created_at).toLocaleString(adminLocale()),l.actor_id,auditAction(l.action),l.target_id,make('span',JSON.stringify(l.details))])));return}
- }catch(e){if(page===next)showError('error',e)}
+ }catch(e){if(page===next&&epoch===pageEpoch)showError('error',e.status===403?'Setting unavailable or permission changed.':e)}
+ finally{ready()}
 }
 $('minh').onclick=()=>login('minh');$('jiwon').onclick=()=>login('jiwon');$('pilot').onsubmit=e=>{e.preventDefault();login($('username').value,$('password').value)};
 $('signout').onclick=async()=>{clearSavedAdminSession();try{await api('/api/auth/logout',{})}catch{}finally{token='';identity=null;auth=null;location.reload()}};$('refresh').onclick=()=>openPage(page);$('edit-cancel').onclick=()=>$('edit').close();

@@ -112,6 +112,7 @@ export async function checkNativeTaskBrowser({base,actor,credential,adminActor,a
    assert.equal(adminLogins,1);
   }
   console.log('PASS admin session reload x2 without issuing new login');
+  const {checkWorker1Admin}=await import('./worker1-common-ui-browser.mjs');await checkWorker1Admin(ad);
   await ad.locator('#product-mode').click();await ad.locator('[data-product-page=taskprojects]').click();
   await ad.locator('tr').filter({has:ad.getByRole('cell',{name:'HTTP-1',exact:true})}).getByRole('cell',{name:'HTTP project',exact:true}).waitFor();
   await ad.getByRole('button',{name:'Create project',exact:true}).click();
@@ -149,7 +150,7 @@ export async function checkNativeTaskBrowser({base,actor,credential,adminActor,a
   await scoped.locator('#edit-fields [name=name]').fill('Fixture delegated category');
   await scoped.locator('#edit-form button[type=submit]').click();
   await scoped.getByRole('cell',{name:'Fixture delegated category',exact:true}).waitFor();
-  await scoped.close();
+  await checkWorker1Admin(scoped,{scoped:true});await scoped.close();
   console.log('PASS common Projects admin scoped manager actual browser authority');
 
   await projectRow.getByRole('button',{name:'Edit task project',exact:true}).click();
