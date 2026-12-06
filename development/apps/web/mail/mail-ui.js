@@ -84,7 +84,7 @@ export async function mountChatMailCard(root,{api,chatMessageId,locale='en',onOp
   root.replaceChildren(renderMailCard(value,{locale,onOpen:v=>{if(v.kind==='mail_share')void openSharedMailViewer(root,{api,targetId:v.targetId,locale});else if(typeof onOpenMail==='function')onOpenMail(v.messageId)},onShare:value.kind==='mail_assistant'&&typeof onShare==='function'?onShare:null,onMore:value.kind==='mail_assistant'&&typeof onMore==='function'?onMore:null}));return true
  }catch{root.replaceChildren(renderMailCard(null,{locale}));return false}
 }
-export function mountMail(root,{api,locale='en',onShare=null,eligibleChatTargets=[]}){
+export function mountMail(root,{api,locale='en',onShare=null,eligibleChatTargets=[],initialMessageId=null}){
  const t=labels[locale]??labels.en;
  const replyLabels=locale==='ko'?{reply:'회신',reply_all:'전체 회신',forward:'전달',choose:'발신 계정 선택'}:locale==='vi'?{reply:'Trả lời',reply_all:'Trả lời tất cả',forward:'Chuyển tiếp',choose:'Chọn người gửi'}:{reply:'Reply',reply_all:'Reply all',forward:'Forward',choose:'Choose sender'};
  root.replaceChildren();root.classList.add('dice-mail-module');let mailbox='',folder='inbox',query='',selected=null,accounts=[],generation=0,detailGeneration=0,disposed=false;
@@ -231,5 +231,5 @@ export function mountMail(root,{api,locale='en',onShare=null,eligibleChatTargets
    form.onsubmit=async e=>{e.preventDefault();save.disabled=true;error.textContent='';try{const data={mailboxId:chosen,senderIdentityId:sender.value,envelope:{to:split(to.value),cc:split(cc.value),bcc:split(bcc.value),subject:subject.value},bodyText:body.value};if(current)await api('PATCH','/mail/drafts/'+current.id,{...data,expectedRevision:current.revision});else await api('POST','/mail/drafts',data);dialog.close();folder='drafts';selected=null;reader.textContent=t.draftSaved;void refresh()}catch{error.textContent=t.invalid;save.disabled=false}}
   }catch{status.textContent=t.error}
  }
- void refresh();return {refresh,dispose(){disposed=true;generation++;detailGeneration++;root.replaceChildren();root.classList.remove('dice-mail-module')}}
+ void (async()=>{await refresh();if(!initialMessageId||disposed)return;try{const v=await api('GET','/mail/messages/'+encodeURIComponent(initialMessageId));if(disposed||!accounts.some(x=>x.id===v.mailboxId))return;mailbox=v.mailboxId;accountSelect.value=mailbox;folder=v.folder;selected=null;await refresh();if(!disposed)await openMail(v.id)}catch{if(!disposed)status.textContent=t.unavailable}})();return {refresh,dispose(){disposed=true;generation++;detailGeneration++;root.replaceChildren();root.classList.remove('dice-mail-module')}}
 }

@@ -66,9 +66,9 @@ function invalidateWebSession(requestToken,{reload=true}={}){
  clearSavedWebSession();token='';
  if(reload&&person&&!$('app').classList.contains('hidden'))location.reload()
 }
-async function api(path,method='GET',data){
+async function api(path,method='GET',data,options={}){
   const requestToken=token;
-  const r=await fetch(path,{method,headers:{...(requestToken?{Authorization:'Bearer '+requestToken}:{}),...(data?{'Content-Type':'application/json'}:{})},...(data?{body:JSON.stringify(data)}:{})});
+  const r=await fetch(path,{method,headers:{...(requestToken?{Authorization:'Bearer '+requestToken}:{}),...(data?{'Content-Type':'application/json'}:{}),...(options.idempotencyKey?{'Idempotency-Key':options.idempotencyKey}:{})},...(data?{body:JSON.stringify(data)}:{})});
   if(r.status===401)invalidateWebSession(requestToken);
   const j=await r.json();if(!r.ok)throw Object.assign(Error(j.error||'Request failed'),{status:r.status});return j;
 }
@@ -621,12 +621,15 @@ $('new-chat').onclick=async()=>{
   try{people=(await api('/api/people')).people;renderPeople()}catch(e){$('chat-error').textContent=t(e.message)}
 };
 function showNavigation(view){
-  const isTasks=view==='tasks'&&typeof tasksPreviewEnabled!=='undefined'&&tasksPreviewEnabled,isContacts=view==='contacts';$('app').dataset.nav=isTasks?'tasks':isContacts?'contacts':'messages';applyWorkflowPreferences();
-  $('message-list-panel').classList.toggle('hidden',isContacts||isTasks);
+  const isTasks=view==='tasks'&&typeof tasksPreviewEnabled!=='undefined'&&tasksPreviewEnabled,isContacts=view==='contacts',isPhase2=['calendar','mail'].includes(view)&&window.dicePhase2Capabilities?.[view]===true;
+  $('app').dataset.nav=isPhase2?view:isTasks?'tasks':isContacts?'contacts':'messages';applyWorkflowPreferences();
+  $('message-list-panel').classList.toggle('hidden',isContacts||isTasks||isPhase2);
   $('contacts-panel').classList.toggle('hidden',!isContacts);
   if($('tasks-sidebar'))$('tasks-sidebar').classList.toggle('hidden',!isTasks);
   if($('tasks-main'))$('tasks-main').classList.toggle('hidden',!isTasks);
-  for(const id of ['nav-messages','nav-contacts','nav-tasks']){const el=$(id);if(!el)continue;if(id===(isTasks?'nav-tasks':isContacts?'nav-contacts':'nav-messages'))el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')}
+  if($('phase2-main'))$('phase2-main').classList.toggle('hidden',!isPhase2);
+  const active='nav-'+$('app').dataset.nav;
+  for(const id of ['nav-messages','nav-contacts','nav-tasks','nav-calendar','nav-mail']){const el=$(id);if(!el)continue;if(id===active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')}
   document.dispatchEvent(new Event('dice-navigation-change'));
 }
 function renderDirectory(){renderDirectoryUI()}

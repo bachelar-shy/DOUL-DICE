@@ -18,7 +18,7 @@ function renderMessageUI(m){
    if(existing.m.revision!==m.revision)clearMessageTranslation(existing);
    existing.m=m;renderFormatted(existing.bubble,m.recalled?t('Message recalled'):m.text,m.recalled||m.hidden?[]:m.format||[],m.recalled||m.hidden?[]:m.mention_spans||[]);existing.edited.textContent=m.revision?t('Edited'):'';
    if(existing.quote)existing.quote.textContent=replyQuoteLabel(m);
-   decorateMessage(existing);refreshQuotes(m);refreshReplySource(m);refreshQuoteDraftMarker(existing);if(typeof renderTaskSourceCards==='function')renderTaskSourceCards(existing);
+   decorateMessage(existing);refreshQuotes(m);refreshReplySource(m);refreshQuoteDraftMarker(existing);if(typeof renderTaskSourceCards==='function')renderTaskSourceCards(existing);window.diceRenderMailCard?.(existing);
    return;
  }
  $('timeline').querySelector('.timeline-welcome')?.remove();
@@ -102,7 +102,7 @@ function renderMessageUI(m){
  for(const event of ['pointerup','pointercancel','pointerleave'])block.addEventListener(event,cancelTouch);
  block.addEventListener('contextmenu',e=>{if(selectionMode||e.target.closest('.message-editor'))return;e.preventDefault();showMessageMenu(m.id,e.clientX,e.clientY)});
  block.addEventListener('keydown',e=>{if(!selectionMode&&(e.key==='ContextMenu'||e.shiftKey&&e.key==='F10')){e.preventDefault();const r=block.getBoundingClientRect();showMessageMenu(m.id,r.left+50,r.top+20)}});
- $('timeline').append(block);const item={m,block,receipt,bubble,surface,quote,edited,contents,meta,quoteDraftMarker};rendered.set(m.id,item);attachSocialControls(item);attachActionControls(item);item.flagMarker=textNode('div','flag-marker hidden','');item.contents.append(item.flagMarker);decorateMessage(item);refreshQuotes(m);refreshReplySource(m);refreshQuoteDraftMarker(item);if(typeof renderTaskSourceCards==='function')renderTaskSourceCards(item);
+ $('timeline').append(block);const item={m,block,receipt,bubble,surface,quote,edited,contents,meta,quoteDraftMarker};rendered.set(m.id,item);attachSocialControls(item);attachActionControls(item);item.flagMarker=textNode('div','flag-marker hidden','');item.contents.append(item.flagMarker);decorateMessage(item);refreshQuotes(m);refreshReplySource(m);refreshQuoteDraftMarker(item);if(typeof renderTaskSourceCards==='function')renderTaskSourceCards(item);window.diceRenderMailCard?.(item);
 }
 // The live room endpoint returns each current member once. A changed membership
 // intentionally changes the denominator for older messages on this client.

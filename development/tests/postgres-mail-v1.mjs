@@ -397,6 +397,7 @@ try{
  const typed=await nativeMail.getChatCard(f,nativeShare.chatMessageId);assert.equal(typed.kind,'mail_share');assert.equal(typed.subject,'Fixture typed card');assert.ok(!Object.hasOwn(typed,'bodyText'));
  await rejects(nativeMail.getChatCard(b,nativeShare.chatMessageId),404);
  const core=createPostgresMessages(pool);const nativeHistory=await core.history(mr2,f,'0');assert.ok(nativeHistory.messages.some(m=>m.id===nativeShare.chatMessageId&&m.text==='Shared email'));
+ assert.equal(nativeHistory.messages.find(m=>m.id===nativeShare.chatMessageId).typed_card_kind,'mail_share');
  const nativeNotice=await nativeMail.publishNotification(nativeInput.notificationId);const noticeCard=await nativeMail.getChatCard(a,nativeNotice.chatMessageId);assert.equal(noticeCard.messageId,nativeInput.id);await rejects(nativeMail.getChatCard(f,nativeNotice.chatMessageId),404);
  assert.equal((await pool.query('SELECT count(*)::int n FROM dice_mail.chat_card_refs')).rows[0].n,2);
  await assert.rejects(pool.query("UPDATE dice_mail.chat_card_refs SET kind='mail_assistant' WHERE chat_message_id=$1",[nativeShare.chatMessageId]),{code:'23514'});

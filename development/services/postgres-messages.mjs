@@ -137,6 +137,11 @@ const selectMessage=`SELECT m.seq,m.id,m.room_id,m.sender_id,m.client_id,COALESC
  LEFT JOIN users pu ON pu.id=p.sender_id
  LEFT JOIN message_edits pe ON pe.message_id=p.id AND pe.revision=(SELECT MAX(revision) FROM message_edits WHERE message_id=p.id)
  LEFT JOIN message_reply_quotes mq ON mq.message_id=m.id`;
+async function typedMailCardKind(c,id){
+ const {rows:[v]}=await c.query("SELECT CASE WHEN to_regclass('dice_mail.chat_card_refs') IS NULL THEN false ELSE has_column_privilege(current_user,to_regclass('dice_mail.chat_card_refs'),'kind','SELECT') AND has_column_privilege(current_user,to_regclass('dice_mail.chat_card_refs'),'chat_message_id','SELECT') END AS ok");
+ if(!v?.ok)return null;
+ const {rows:[r]}=await c.query('SELECT kind FROM dice_mail.chat_card_refs WHERE chat_message_id=$1',[id]);return r?.kind??null
+}
 async function project(c,row){
  const {quote_unavailable,...r}=row;
  for(const k of ['seq','revision','quote_start','quote_end','quote_revision','quote_source_revision'])if(r[k]!=null)r[k]=integer(r[k]);
@@ -156,7 +161,8 @@ async function project(c,row){
  const visibleSpans=a.spans.filter(s=>r.text.slice(s.start,s.end)===s.label);
  const {rows:names}=await c.query('SELECT id,name FROM users WHERE id=ANY($1::text[])',[a.mentions]);
  const mentions=a.mentions.filter(id=>a.spans.some(s=>s.user_id===id)?visibleSpans.some(s=>s.user_id===id):r.text.includes('@'+names.find(n=>n.id===id)?.name));
- return {...out,mentions,mention_spans:visibleSpans,format:r.revision?[]:a.format,...fileProjection,attachment:attachments.length?Object.fromEntries(Object.entries(attachments[0]).filter(([k])=>k!=='part')):null,forwarded};
+ const typed=await typedMailCardKind(c,r.id);
+ return {...out,...(typed?{typed_card_kind:typed}:{}),mentions,mention_spans:visibleSpans,format:r.revision?[]:a.format,...fileProjection,attachment:attachments.length?Object.fromEntries(Object.entries(attachments[0]).filter(([k])=>k!=='part')):null,forwarded};
 }
 async function get(c,actor,id){const {rows:[r]}=await c.query(selectMessage+' WHERE m.id=$2',[actor,id]);return project(c,r)}
 async function validateMentions(c,room,data){
@@ -296,6 +302,7 @@ export function createPostgresMessages(pool,{translationProvider=null}={}){
     await access(c,room,actor,true);
     const m=await active(c,room,actor,id);if(m.sender_id!==actor)throw fail(403,'Only the sender may edit this message');
     if((await c.query('SELECT 1 FROM forwarded_messages WHERE message_id=$1',[id])).rowCount)throw fail(409,'Forwarded content cannot be edited');
+    if(await typedMailCardKind(c,id))throw fail(409,'Typed email cards cannot be edited');
     const current=await get(c,actor,id),{rows:[old]}=await c.query('SELECT revision,text FROM message_edits WHERE message_id=$1 AND edit_id=$2',[id,data.edit_id]);
     if(old){if(old.text!==data.text||integer(old.revision)!==data.expected_revision+1)throw fail(409,'Edit idempotency conflict');return {message:current,replayed:true}}
     if(current.revision!==data.expected_revision)throw fail(409,'Message has changed; reload before editing');

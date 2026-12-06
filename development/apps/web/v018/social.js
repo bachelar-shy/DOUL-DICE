@@ -32,6 +32,7 @@ function showReactionPicker(id,x,y){
  picker.style.left=Math.max(4,Math.min(x,innerWidth-rect.width-4))+'px';picker.style.top=Math.max(4,Math.min(y,innerHeight-rect.height-4))+'px';
 }
 function wipeUnavailable(item,hidden,recalled){
+ item.contents.querySelector('.dice-native-mail-card')?.remove();
  const m=item.m;m.hidden=hidden;m.recalled=recalled;refreshQuoteDraftMarker(item);
  clearMessageTranslation(item);removeMessageMedia(m.id);closeTextPreview(m.id);closeFileInformation(m.id);closeReactionProfile(m.id);item.surface.classList.remove('attachment-only');
  m.text=hidden?'':'Message recalled';m.reply_text=null;m.reply_sender=null;m.attachment=null;m.mentions=[];

@@ -1,3 +1,4 @@
+import {createPhase2Routes} from '../services/phase2/routes.mjs';
 import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';
 import {randomBytes,randomUUID} from 'node:crypto';
@@ -50,6 +51,7 @@ try{
  for(const f of ['mail-personal-organization-v1','mail-notification-retry-v1','mail-attachment-scan-v1','mail-auto-share-v1','mail-folders-smart-v1','mail-native-card-v1'])await external('mail',f);
  await schema('project-decision-schema-v1');await schema('project-decision-runtime-grants');await schema('project-work-advisories-v1');await schema('project-reviewed-task-handoff-v1');
  await schema('tasks-runtime-grants');
+ await schema('calendar-event-checkin-v1');await schema('phase2-core-card-read-grants-v1');
  // Existing shared runtime capabilities needed for FOR SHARE and stream invalidation.
  // Fixture-only grants; not a change to production role privileges.
  await q('GRANT USAGE ON SCHEMA public TO dice_runtime;GRANT SELECT ON ALL TABLES IN SCHEMA public TO dice_runtime;GRANT UPDATE(enabled) ON public.employee_profiles TO dice_runtime;GRANT UPDATE(id) ON public.rooms,public.users TO dice_runtime;GRANT UPDATE(user_id) ON public.members TO dice_runtime;GRANT UPDATE(epoch) ON public.member_epochs TO dice_runtime;GRANT INSERT,UPDATE ON public.dice_core_stream TO dice_runtime');
@@ -379,6 +381,18 @@ try{
  pass('K02 archive retains authorized historical links but prevents association writes and active suggestions');
  const via=await calendarProjectRoute(ci,{actor:a,method:'GET',url:new URL('http://localhost/api/phase2/v1/calendar/events/'+e.id+'/projects')});assert.ok(via.links.length>=1);
  const mailVia=await mailProjectRoute(mi,{actor:a,method:'GET',url:new URL('http://localhost/api/phase2/v1/mail/threads/'+thread+'/projects')});assert.ok(mailVia.projects.length>=1);
- pass('K03 module route adapters work against common registry; no shared host edits');
+ pass('K03 module route adapters work against common registry');
+ const phase2=createPhase2Routes({calendar:cal,mail,calendarLinks:ci,mailLinks:mi,milestones:createTaskMilestoneProjection(pool,{assertProjectAccess}),decision:roleEngine,nativeTasks,schemaCheck:async()=>true});
+ assert.equal(await phase2.ready(),true);
+ const dispatch=(actor,path,method='GET',data={},idempotencyKey)=>phase2.handle({actor,method,url:new URL('http://localhost/api/phase2/v1'+path),body:async()=>data,idempotencyKey});
+ assert.ok((await dispatch(a,'/calendars')).calendars.some(x=>x.id===personal.id));
+ assert.ok((await dispatch(a,'/mail/accounts')).mailboxes.some(x=>x.id===mb));
+ await rejects(dispatch(null,'/mail/accounts'),401);
+ await rejects(dispatch(outsider,'/mail/messages/'+m1.id),404);
+ await rejects(dispatch(a,'/mail/messages/'+m1.id+'/state','PATCH',{expectedRevision:1,read:true}),400);
+ await rejects(dispatch(a,'/unknown'),404);
+ assert.equal((await dispatch(a,'/calendar/events/'+e.id+'/projects')).links.length,via.links.length);
+ pass('H01 integrated route dispatch, fail-closed session and operation boundary, native source ACL');
+
  console.log('PROJECT_INTEGRATION_FIXTURE_OK')
 }finally{if(runtimePool)await runtimePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}
