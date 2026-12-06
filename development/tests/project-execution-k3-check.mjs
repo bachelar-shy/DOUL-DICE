@@ -1,0 +1,131 @@
+import assert from 'node:assert/strict';
+import {randomUUID as op} from 'node:crypto';
+import {createExecutionDeliverables,executionDeliverableRoute} from '../services/project-execution/deliverables.mjs';
+import {createExecutionIssues,executionIssueRoute} from '../services/project-execution/issues.mjs';
+const rejects=(p,status)=>assert.rejects(p,{status});
+const pass=s=>console.log('PASS '+s);
+export async function checkExecutionK3({pool,runtimePool,schema,manager,member,admin,outsider,disabled,P,Q,phase,otherPhase,node,otherNode}){
+ const d=createExecutionDeliverables(runtimePool),issues=createExecutionIssues(runtimePool);
+ await rejects(d.list(member,P),503);await rejects(issues.list(member,P),503);
+ await schema('project-execution-schema-v4');
+ assert.deepEqual(await d.list(member,P),{items:[],next_cursor:null});
+ const reg={phase_id:phase,code:'AR-101',title:'General arrangement',discipline:'Architecture'};
+ const revBody={expected_revision_no:0,revision_label:'P01',declared_sha256:'a'.repeat(64),note:'Manual declared revision'};
+ const reviewBody={expected_decision_no:0,outcome:'pass',checklist:[{code:'DRAWING-INDEX',result:'pass',note:''},{code:'COORDINATION',result:'not_applicable',note:'Fixture scope'}],note:'Recorded internal review only'};
+ const issueBody={kind:'nonconformity',deliverable_revision_id:null,node_id:node,title:'Coordination check',description:'Synthetic fixture',severity:'high',owner_id:member,due_date:'2026-12-20',reason:'Raise issue'};
+ const q=(s,p=[])=>pool.query(s,p);
+ const update=(v,changes={})=>({title:v.title,description:v.description,severity:v.severity,owner_id:v.owner_id,due_date:v.due_date,state:v.state,resolution_note:v.resolution_note,expected_revision:v.revision,reason:'Fixture update',...changes});
+ let a,b,r1,q1,issue;
+ // Distinct project operations can run concurrently.
+ await Promise.all([
+  (async()=>{
+   const key=op();a=await d.register(manager,P,reg,key);
+   assert.deepEqual(await d.register(manager,P,reg,key),a);
+   await rejects(d.register(manager,P,{...reg,title:'Different'},key),409);
+   await rejects(d.register(manager,P,{...reg,code:'ar-101'},op()),409);
+   await rejects(d.register(manager,P,{...reg,code:'OTHER',phase_id:otherPhase},op()),404);
+   await rejects(d.register(member,P,{...reg,code:'MEMBER'},op()),403);
+   await rejects(d.list(outsider,P),403);await rejects(d.list(admin,P),403);
+   const rKey=op();r1=await d.addRevision(manager,P,a.id,revBody,rKey);
+   assert.equal(r1.source_verification,'unverified');
+   assert.deepEqual(await d.addRevision(manager,P,a.id,revBody,rKey),r1);
+   await rejects(d.addRevision(manager,P,a.id,{...revBody,revision_label:'P02'},op()),409);
+   await rejects(d.addRevision(manager,P,a.id,{...revBody,expected_revision_no:1,revision_label:'P01'},op()),409);
+   const qKey=op();q1=await d.review(manager,P,a.id,r1.id,reviewBody,qKey);
+   assert.deepEqual(await d.review(manager,P,a.id,r1.id,reviewBody,qKey),q1);
+   assert.equal(q1.release_authorized,false);
+   await rejects(d.review(manager,P,a.id,r1.id,{...reviewBody,expected_decision_no:1,checklist:[{code:'X',result:'fail',note:'Fail'}]},op()),400);
+   await rejects(d.review(manager,P,a.id,r1.id,{...reviewBody,expected_decision_no:1,checklist:[{code:'X',result:'pass',note:''},{code:'x',result:'pass',note:''}]},op()),400);
+   await rejects(d.review(member,P,a.id,r1.id,{...reviewBody,expected_decision_no:1},op()),403);
+   pass('K17 declared deliverable, immutable exact revisions, checklist validation, idempotent review and scoped ACL');
+  })(),
+  (async()=>{
+   b=await d.register(manager,Q,{...reg,phase_id:otherPhase},op());
+   const other=await d.addRevision(manager,Q,b.id,revBody,op());
+   await rejects(issues.create(manager,P,{...issueBody,node_id:otherNode,deliverable_revision_id:other.id},op()),404);
+   await rejects(issues.create(manager,Q,{...issueBody,node_id:otherNode},op()),404);
+   const body={...issueBody,node_id:otherNode,owner_id:manager,deliverable_revision_id:other.id};
+   const key=op(),v=await issues.create(manager,Q,body,key);
+   assert.deepEqual(await issues.create(manager,Q,body,key),v);
+   await rejects(issues.create(manager,Q,{...body,title:'Altered'},key),409);
+   await rejects(issues.list(member,Q),403);
+   pass('K18 parallel project isolation, same-project references and active assignee checks');
+  })()
+ ]);
+ const packetBody={name:'Internal review candidate',items:[{deliverable_id:a.id,revision_id:r1.id,review_id:q1.id}]};
+ const packetKey=op(),packet=await d.preparePacket(manager,P,packetBody,packetKey);
+ assert.equal(packet.release_authorized,false);assert.equal(packet.status,'internal_candidate');
+ assert.deepEqual(await d.preparePacket(manager,P,packetBody,packetKey),packet);
+ assert.equal((await d.getPacket(member,P,packet.id)).references_current,true);
+ assert.equal(packet.manifest.items[0].source_verification,'unverified');
+ const createKey=op();
+ issue=await issues.create(member,P,{...issueBody,deliverable_revision_id:r1.id},createKey);
+ assert.equal(issue.state,'open');
+ assert.deepEqual(await issues.create(member,P,{...issueBody,deliverable_revision_id:r1.id},createKey),issue);
+ await rejects(issues.create(member,P,{...issueBody,owner_id:manager},op()),403);
+ await rejects(issues.create(manager,P,{...issueBody,owner_id:disabled},op()),404);
+ await rejects(issues.create(manager,P,{...issueBody,owner_id:outsider},op()),404);
+ await rejects(issues.create(member,P,{...issueBody,due_date:'2026-02-30'},op()),400);
+ await rejects(d.preparePacket(manager,P,packetBody,op()),422);
+ assert.equal((await d.getPacket(member,P,packet.id)).references_current,false);
+ assert.equal((await d.getPacket(member,P,packet.id)).manifest_hash,packet.manifest_hash);
+ await rejects(issues.update(member,P,issue.id,update(issue,{owner_id:manager}),op()),403);
+ await rejects(issues.update(member,P,issue.id,update(issue,{severity:'critical'}),op()),403);
+ await rejects(issues.update(manager,P,issue.id,update(issue,{state:'verified',resolution_note:'Not resolved'}),op()),409);
+ await rejects(issues.update(member,P,issue.id,update(issue,{state:'resolved'}),op()),400);
+ const resolving=await issues.update(member,P,issue.id,update(issue,{state:'in_progress'}),op());
+ const resolved=await issues.update(member,P,issue.id,update(resolving,{state:'resolved',resolution_note:'Corrected in fixture'}),op());
+ await rejects(issues.update(member,P,issue.id,update(resolved,{state:'verified'}),op()),403);
+ await rejects(issues.update(manager,P,issue.id,update(resolved,{state:'verified',resolution_note:'Different correction'}),op()),409);
+ await rejects(d.preparePacket(manager,P,packetBody,op()),422);
+ const verified=await issues.update(manager,P,issue.id,update(resolved,{state:'verified'}),op());
+ assert.equal(verified.revision,4);
+ assert.equal((await issues.history(member,P,issue.id,{limit:2})).next_cursor,'3');
+ assert.deepEqual((await issues.history(member,P,issue.id,{before:3})).items.map(x=>x.revision),[2,1]);
+ assert.equal((await d.getPacket(member,P,packet.id)).references_current,true);
+ pass('K19 issue raise, self-owned resolution, manager verification, frozen packet blocked by unresolved issue');
+ const reop=op(),reopened=await issues.update(manager,P,issue.id,update(verified,{state:'in_progress',resolution_note:null}),reop);
+ assert.equal(reopened.revision,5);assert.deepEqual(await issues.update(manager,P,issue.id,update(verified,{state:'in_progress',resolution_note:null}),reop),reopened);
+ assert.equal((await d.getPacket(member,P,packet.id)).references_current,false);
+ const r2=await d.addRevision(manager,P,a.id,{...revBody,expected_revision_no:1,revision_label:'P02',declared_sha256:'b'.repeat(64)},op());
+ const listing=(await d.list(member,P)).items.find(x=>x.id===a.id);
+ assert.equal(listing.current_revision.id,r2.id);assert.equal(listing.current_review,null);assert.equal(listing.review_state,'pending');
+ await rejects(d.review(manager,P,a.id,r1.id,{...reviewBody,expected_decision_no:1},op()),409);
+ await rejects(d.preparePacket(manager,P,packetBody,op()),409);
+ const failReview=await d.review(manager,P,a.id,r2.id,{expected_decision_no:0,outcome:'rework',checklist:[{code:'Coordination',result:'fail',note:'Rework needed'}],note:'Fixture review'},op());
+ const newPacketBody={...packetBody,items:[{deliverable_id:a.id,revision_id:r2.id,review_id:failReview.id}]};
+ await rejects(d.preparePacket(manager,P,newPacketBody,op()),422);
+ const q2=await d.review(manager,P,a.id,r2.id,{...reviewBody,expected_decision_no:1},op());
+ await rejects(d.preparePacket(manager,P,{...newPacketBody,items:[{deliverable_id:a.id,revision_id:r2.id,review_id:q2.id}]},op()),422);
+ const resolvedAgain=await issues.update(member,P,issue.id,update(reopened,{state:'resolved',resolution_note:'Rechecked correction'}),op());
+ await issues.update(manager,P,issue.id,update(resolvedAgain,{state:'verified'}),op());
+ const newCandidate=await d.preparePacket(manager,P,{...newPacketBody,items:[{deliverable_id:a.id,revision_id:r2.id,review_id:q2.id}]},op());
+ assert.equal(newCandidate.manifest.items[0].revision_id,r2.id);
+ assert.equal((await d.getPacket(member,P,packet.id)).references_current,false);
+ assert.equal((await d.getPacket(member,P,packet.id)).manifest.items[0].revision_id,r1.id);
+ assert.equal((await d.reviewHistory(member,P,a.id,r2.id)).items.length,2);
+ pass('K20 reopened issues remain blockers across revisions; no inherited review; rework and immutable exact candidate');
+ const cases=await Promise.allSettled([
+  d.addRevision(manager,P,a.id,{...revBody,expected_revision_no:2,revision_label:'P03A'},op()),
+  d.addRevision(manager,P,a.id,{...revBody,expected_revision_no:2,revision_label:'P03B'},op())
+ ]);
+ assert.equal(cases.filter(x=>x.status==='fulfilled').length,1);
+ assert.equal(cases.find(x=>x.status==='rejected').reason.status,409);
+ assert.equal((await d.history(member,P,a.id)).items.length,3);
+ const issueList=await executionIssueRoute(issues,{actor:member,method:'GET',url:new URL('http://fixture/api/projects/'+P+'/execution/issues')});
+ assert.equal(issueList.items[0].id,issue.id);
+ const dList=await executionDeliverableRoute(d,{actor:member,method:'GET',url:new URL('http://fixture/api/projects/'+P+'/execution/deliverables')});
+ assert.equal(dList.items[0].id,a.id);
+ const get=await executionDeliverableRoute(d,{actor:member,method:'GET',url:new URL('http://fixture/api/projects/'+P+'/execution/review-packets/'+newCandidate.id)});
+ assert.equal(get.references_current,false);assert.equal(get.release_authorized,false);
+ await rejects(d.getPacket(member,P,op()),404);await rejects(d.getPacket(manager,Q,packet.id),404);
+ await rejects(d.history(manager,Q,a.id),404);
+ await assert.rejects(runtimePool.query('UPDATE dice_project_execution.deliverable_revisions SET note=$1 WHERE id=$2',['Changed',r1.id]),{code:'42501'});
+ await assert.rejects(q('UPDATE dice_project_execution.deliverable_reviews SET outcome=$1 WHERE id=$2',['reject',q1.id]),{code:'23514'});
+ await assert.rejects(q('DELETE FROM dice_project_execution.issue_versions WHERE issue_id=$1',[issue.id]),{code:'23514'});
+ await assert.rejects(q('DELETE FROM dice_project_execution.review_packets WHERE id=$1',[packet.id]),{code:'23514'});
+ await assert.rejects(q('INSERT INTO dice_project_execution.review_packet_items(project_id,packet_id,deliverable_id,revision_id,review_id) VALUES($1,$2,$3,$4,$5)',[P,packet.id,b.id,r2.id,q2.id]),{code:'23503'});
+ assert.equal((await q('SELECT count(*)::int AS n FROM dice_project_execution.review_packet_items')).rows[0].n,2);
+ pass('K21 concurrent revision collision, route adapters, typed reference integrity and restricted history');
+ return {d,issues,deliverable:a,revision:r1,issue,packet,reg,issueBody}
+}

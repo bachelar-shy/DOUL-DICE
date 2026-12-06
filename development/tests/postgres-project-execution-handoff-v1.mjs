@@ -1,0 +1,112 @@
+// K-owned supplemental check: execute the published integration fixture with one
+// exact hook. The shared tracked fixture is never edited. All data are disposable.
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {readFile,writeFile,unlink} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import {resolve} from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {createExecutionPhases} from '../services/project-execution/phases.mjs';
+import {createExecutionPlan} from '../services/project-execution/plan.mjs';
+import {createExecutionTaskLinks} from '../services/project-execution/task-links.mjs';
+import {createExecutionBaselines} from '../services/project-execution/baselines.mjs';
+import {createExecutionDeliverables} from '../services/project-execution/deliverables.mjs';
+import {createExecutionIssues} from '../services/project-execution/issues.mjs';
+import {checkExecutionK3} from './project-execution-k3-check.mjs';
+import {checkExecutionK4} from './project-execution-k4-check.mjs';
+import {createExecutionPeople} from '../services/project-execution/people.mjs';
+import {createExecutionFileRefs} from '../services/project-execution/file-refs.mjs';
+
+export async function checkExecutionHandoffs({pool,runtimePool,registry,nativeTasks,schema,actor,admin,member,outsider,project,mailProject,mailCategory,decisionTask,mailTask}){
+ const op=randomUUID;
+ const one=async(s,p=[]) => (await pool.query(s,p)).rows[0];
+ for(const f of ['project-execution-schema-v1','project-execution-schema-v2','project-execution-schema-v3'])await schema(f);
+ assert.equal((await one('SELECT count(*)::int AS n FROM dice_project_decision.task_handoffs WHERE task_id=$1',[decisionTask])).n,1);
+ assert.equal((await one('SELECT count(*)::int AS n FROM dice_mail.task_handoffs WHERE task_id=$1',[mailTask])).n,1);
+ // The archived Decision project cannot be mutated by the service. Seed
+ // hypothetical pre-existing relations as fixture-owner only, to test read ACL.
+ // This does not simulate a successful production write.
+ async function seed(p,task){
+  const phase=(await one("INSERT INTO dice_project_execution.phases(project_id,name,created_by,updated_by) VALUES($1,'Fixture previous phase',$2,$2) RETURNING id",[p,actor])).id;
+  const node=(await one("INSERT INTO dice_project_execution.plan_nodes(project_id,phase_id,kind,name,state,created_by,updated_by) VALUES($1,$2,'work_package','Fixture previous node','planned',$3,$3) RETURNING id",[p,phase,actor])).id;
+  await pool.query('INSERT INTO dice_project_execution.node_task_links(project_id,node_id,task_id,node_revision,task_revision,active,changed_by) VALUES($1,$2,$3,1,1,true,$4)',[p,node,task,actor]);
+  return node
+ }
+ const l=createExecutionTaskLinks(runtimePool),dNode=await seed(project,decisionTask),mNode=await seed(mailProject,mailTask);
+ assert.equal((await nativeTasks.detail(actor,decisionTask)).task.id,decisionTask);
+ assert.equal((await nativeTasks.detail(actor,mailTask)).task.id,mailTask);
+ assert.deepEqual(await l.list(actor,project,dNode),{items:[],next_cursor:null});
+ assert.deepEqual(await l.list(actor,mailProject,mNode),{items:[],next_cursor:null});
+ const current=await registry.get(admin,mailProject);
+ await registry.setProjectMemberRole(admin,{project_id:mailProject,user_id:actor,expected_revision:current.revision,role:'manager',reason:'Fixture K handoff test'});
+ const phases=createExecutionPhases(runtimePool),plan=createExecutionPlan(runtimePool);
+ const phase=await phases.create(actor,mailProject,{name:'Fixture active plan'},op());
+ const node=await plan.create(actor,mailProject,{phase_id:phase.id,kind:'work_package',name:'Fixture active package'},op());
+ const body={active:true,expected_revision:0,node_revision:1,task_revision:1,reason:'Fixture explicit link'};
+ await assert.rejects(l.change(actor,mailProject,node.id,mailTask,body,op()),{status:404});
+ const task=(await nativeTasks.command(actor,'create',{title:'Ordinary independent native fixture task',category:mailCategory,visibility:'project',task_type:'action',preset:'2',create_request_id:op()})).created_task_id;
+ const link=await l.change(actor,mailProject,node.id,task,body,op());
+ assert.equal((await l.list(actor,mailProject,node.id)).items[0].id,link.id);
+ const base=createExecutionBaselines(runtimePool),preview=await base.preview(actor,mailProject);
+ const confirmed=await base.confirm(actor,mailProject,{expected_latest_version:0,expected_snapshot_hash:preview.snapshot_hash,reason:'Fixture operational reference'},op());
+ const snapshot=(await base.get(actor,mailProject,confirmed.version)).snapshot;
+ assert.ok(!JSON.stringify(snapshot).includes(task)&&!JSON.stringify(snapshot).includes(mailTask));
+ console.log('PASS KX01 actual Mail/Decision handoff tables mask derived Task links, ordinary Task and baseline work with full common schema');
+ const disabled='fixture-k3-disabled',nonmemberAdmin='fixture-k3-other-admin';
+ await pool.query('INSERT INTO public.users(id,name) VALUES($1,$1)',[nonmemberAdmin]);
+ await pool.query("INSERT INTO public.employee_profiles(user_id,role) VALUES($1,'super_admin')",[nonmemberAdmin]);
+ await pool.query('INSERT INTO public.users(id,name) VALUES($1,$1)',[disabled]);
+ await pool.query("INSERT INTO public.employee_profiles(user_id,role) VALUES($1,'member')",[disabled]);
+ const p=await registry.createProject(admin,{code:'K3-COMBINED-A',name:'K3 combined fixture A',members:[actor,member,disabled]});
+ const q=await registry.createProject(admin,{code:'K3-COMBINED-B',name:'K3 combined fixture B',members:[actor]});
+ const P=p.project_id,Q=q.project_id;
+ await registry.setProjectMemberRole(admin,{project_id:P,user_id:actor,expected_revision:p.revision,role:'manager',reason:'K3 combined fixture'});
+ await registry.setProjectMemberRole(admin,{project_id:Q,user_id:actor,expected_revision:q.revision,role:'manager',reason:'K3 combined fixture'});
+ await pool.query('UPDATE public.employee_profiles SET enabled=0 WHERE user_id=$1',[disabled]);
+ const [pPhase,qPhase]=await Promise.all([phases.create(actor,P,{name:'Architecture'},op()),phases.create(actor,Q,{name:'Structure'},op())]);
+ const [pNode,qNode]=await Promise.all([plan.create(actor,P,{phase_id:pPhase.id,kind:'work_package',name:'A'},op()),plan.create(actor,Q,{phase_id:qPhase.id,kind:'work_package',name:'B'},op())]);
+ const k3=await checkExecutionK3({pool,runtimePool,schema,manager:actor,member,admin:nonmemberAdmin,outsider,disabled,P,Q,phase:pPhase.id,otherPhase:qPhase.id,node:pNode.id,otherNode:qNode.id});
+ assert.equal((await base.get(actor,mailProject,confirmed.version)).snapshot.project_id,mailProject);
+ assert.equal((await l.list(actor,mailProject,node.id)).items[0].id,link.id);
+ const k4=await checkExecutionK4({pool,runtimePool,schema,manager:actor,member,outsider,admin:nonmemberAdmin,disabled,P,Q,phase:pPhase.id,otherPhase:qPhase.id,k3});
+ assert.equal((await base.get(actor,mailProject,confirmed.version)).snapshot.project_id,mailProject);
+ return {project:P,member,outsider,packet:k3.packet.id,manifestHash:k3.packet.manifest_hash,issue:k3.issue.id,deliverable:k3.deliverable.id,workRecord:k4.record.id,fileRevision:k4.source.revision,fileRef:k4.source.refId,range:k4.range};
+}
+export async function checkRestoredK3(runtimePool,fixture){
+ const d=createExecutionDeliverables(runtimePool),i=createExecutionIssues(runtimePool);
+ const p=await d.getPacket(fixture.member,fixture.project,fixture.packet);
+ assert.equal(p.manifest_hash,fixture.manifestHash);assert.equal(p.release_authorized,false);assert.equal(p.references_current,false);
+ assert.ok((await d.list(fixture.member,fixture.project)).items.some(x=>x.id===fixture.deliverable));
+ assert.equal((await i.history(fixture.member,fixture.project,fixture.issue)).items[0].state,'verified');
+ await assert.rejects(d.getPacket(fixture.outsider,fixture.project,fixture.packet),{status:403});
+ await assert.rejects(runtimePool.query('DELETE FROM dice_project_execution.issue_versions'),{code:'42501'});
+ console.log('PASS KX02 restored K3 exact revision candidate, issue history and membership ACL');
+ const people=createExecutionPeople(runtimePool),files=createExecutionFileRefs(runtimePool);
+ const work=(await people.list(fixture.member,fixture.project,fixture.range)).items.find(x=>x.id===fixture.workRecord);
+ assert.equal(work.state,'approved');assert.equal(work.minutes,330);
+ assert.equal((await people.history(fixture.member,fixture.project,work.id)).items.length,6);
+ assert.deepEqual(await files.list(fixture.member,fixture.project,fixture.fileRevision),{items:[],next_cursor:null});
+ assert.equal((await runtimePool.query('SELECT count(*)::int AS n FROM dice_project_execution.revision_file_refs WHERE id=$1',[fixture.fileRef])).rows[0].n,1);
+ await assert.rejects(people.list(fixture.outsider,fixture.project,fixture.range),{status:403});
+ await assert.rejects(runtimePool.query('DELETE FROM dice_project_execution.work_versions'),{code:'42501'});
+ console.log('PASS KX03 restored approved work history and retained but inaccessible native file ref; restricted role');
+}
+
+async function run(){
+ const original=new URL('./postgres-project-integration-v1.mjs',import.meta.url);
+ const target=new URL('./.execution-handoff-fixture-'+randomUUID()+'.mjs',import.meta.url);
+ const anchor=' // Verify the actual combined fixture archive, including the new typed handoff';
+ let source=await readFile(original,'utf8');
+ assert.equal(source.split(anchor).length,2,'Common fixture changed; review hook before execution');
+ const invoke=" const k3Fixture=await checkExecutionHandoffs({pool,runtimePool,registry,nativeTasks,schema,actor:a,admin,member:b,outsider,project:P,mailProject:hp,mailCategory:eventProject.category_id,decisionTask:createdTask.created_task_id,mailTask:createdMailTask.created_task_id});\n";
+ const restoreAnchor="  pass('R02 combined restore ";
+ assert.equal(source.split(restoreAnchor).length,2,'Common restore fixture changed');
+ source="import {checkExecutionHandoffs,checkRestoredK3} from './postgres-project-execution-handoff-v1.mjs';\n"+source.replace(anchor,invoke+anchor).replace(restoreAnchor,"  await checkRestoredK3(restoredRuntime,k3Fixture);\n"+restoreAnchor);
+ await writeFile(target,source,{flag:'wx',mode:0o600});
+ try{
+  const result=spawnSync(process.execPath,[fileURLToPath(target)],{stdio:'inherit',timeout:115000});
+  if(result.error)throw result.error;
+  assert.equal(result.status,0,'Combined execution fixture failed');
+ }finally{await unlink(target)}
+}
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))await run();
