@@ -12,6 +12,7 @@ const iconPaths={
  bell:'<path d="M5 10a7 7 0 0 1 14 0v5l2 3H3l2-3zM9 21h6"/>',
 
   'plus-circle':'<circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/>',
+  camera:'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7l2-3h4l2 3"/><circle cx="12" cy="14" r="4"/>',
   image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="2"/><path d="m4 18 5-5 3 3 4-5 5 6"/>',
   refresh:'<path d="M19 10a7 7 0 1 0-1 7M19 4v6h-6"/>',
   translate:'<path d="M3 5h11M8 3v2m-3 3c1 4 4 6 8 8m-1-8c-1 4-4 6-9 8M13 21l4-10 4 10m-6-3h4"/>',

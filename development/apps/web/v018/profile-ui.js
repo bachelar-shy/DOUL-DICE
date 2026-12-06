@@ -24,7 +24,7 @@ function profileAvatarUrl(id,revision){
    if(!response.ok)throw Error('Profile photo unavailable');
    const blob=await response.blob();
    if(profileAvatarUrls.get(id)!==entry)return null;
-   entry.url=URL.createObjectURL(blob);
+   entry.blob=blob;entry.url=URL.createObjectURL(blob);
    return entry.url;
   }catch{
    if(profileAvatarUrls.get(id)===entry)profileAvatarUrls.delete(id);
@@ -73,73 +73,56 @@ function photoPreview(url){
  const img=document.createElement('img');
  img.className='profile-avatar-image';img.alt='';img.src=url;preview.replaceChildren(img);
 }
-async function resizeProfilePhoto(file){
- if(!['image/png','image/jpeg'].includes(file.type)||file.size>8*1024*1024)throw Error('Choose a PNG or JPEG photo up to 8 MB');
- const img=await createImageBitmap(file);
- try{
-  const size=Math.min(img.width,img.height);
-  const canvas=document.createElement('canvas');
-  canvas.width=canvas.height=Math.min(512,size);
-  canvas.getContext('2d').drawImage(img,(img.width-size)/2,(img.height-size)/2,size,size,0,0,canvas.width,canvas.height);
-  const png=canvas.toDataURL('image/png');
-  return png.length<=1398100?png:canvas.toDataURL('image/jpeg',0.9);
- }finally{img.close()}
-}
 function initProfileEditor(){
  const dialog=$('my-profile-dialog'),form=$('my-profile-form'),name=$('profile-name'),bio=$('profile-bio');
- const error=$('profile-error'),save=$('profile-save'),input=$('profile-photo-input'),remove=$('profile-photo-remove');
- let avatarChange,hasPhoto=false,loaded=false,decoding=0,saving=false;
+ const error=$('profile-error'),save=$('profile-save'),input=$('profile-photo-input'),remove=$('profile-photo-remove'),edit=$('profile-photo-edit'),choose=$('profile-photo-choose');
+ const crop=$('profile-crop-dialog'),canvas=$('profile-crop-canvas'),ctx=canvas.getContext('2d'),zoom=$('profile-crop-zoom'),apply=$('profile-crop-apply'),cropError=$('profile-crop-error');
+ const controls=['profile-crop-minus','profile-crop-plus','profile-crop-rotate','profile-crop-reset'].map($);
+ let avatarChange,hasPhoto=false,currentPhoto=null,currentPhotoBlob=null,pendingPhotoUrl=null,loaded=false,decoding=false,saving=false,cropRequest=0,bitmap=null,rotation=0,scale=1,panX=0,panY=0,drag=null;
  const sync=()=>{
-  remove.disabled=!loaded||!hasPhoto||decoding>0||saving;
-  save.disabled=!loaded||decoding>0||saving;
-  input.disabled=!loaded||saving;
-  name.disabled=bio.disabled=!loaded||saving;
+  const blocked=!loaded||saving||decoding||crop.open;
+  remove.disabled=blocked||!hasPhoto;edit.disabled=choose.disabled=blocked;save.disabled=blocked;input.disabled=!loaded||saving;name.disabled=bio.disabled=!loaded||saving||crop.open;
+  $('profile-cancel').disabled=$('profile-close').disabled=saving;
+  apply.disabled=!bitmap||decoding;zoom.disabled=!bitmap||decoding;for(const b of controls)b.disabled=!bitmap||decoding;
+  $('profile-crop-empty').hidden=!!bitmap;
  };
+ function clearPendingPhoto(){if(pendingPhotoUrl)URL.revokeObjectURL(pendingPhotoUrl);pendingPhotoUrl=null;currentPhotoBlob=null;currentPhoto=null}
+ function clearBitmap(){bitmap?.close();bitmap=null;ctx.clearRect(0,0,512,512);drag=null;}
+ function resetTransform(){rotation=0;scale=1;panX=panY=0;zoom.value='1'}
+ function draw(){
+  ctx.clearRect(0,0,512,512);if(!bitmap)return;
+  const swapped=rotation%2!==0,w=swapped?bitmap.height:bitmap.width,h=swapped?bitmap.width:bitmap.height,ratio=512/Math.min(w,h)*scale;
+  const bx=Math.max(0,(w*ratio-512)/2),by=Math.max(0,(h*ratio-512)/2);panX=Math.max(-bx,Math.min(bx,panX));panY=Math.max(-by,Math.min(by,panY));
+  ctx.save();ctx.fillStyle='#fff';ctx.fillRect(0,0,512,512);ctx.translate(256+panX,256+panY);ctx.rotate(rotation*Math.PI/2);ctx.scale(ratio,ratio);ctx.drawImage(bitmap,-bitmap.width/2,-bitmap.height/2);ctx.restore();
+ }
+ function setZoom(value){scale=Math.max(1,Math.min(4,Number(value)));zoom.value=String(scale);draw()}
+ function closeCrop(){cropRequest++;decoding=false;clearBitmap();cropError.textContent='';if(crop.open)crop.close();sync()}
+ function openCrop(){if(!crop.open){resetTransform();clearBitmap();cropError.textContent='';crop.showModal()}sync()}
+ async function loadCrop(file){
+  const request=++cropRequest,generation=profileDialogGeneration;decoding=true;cropError.textContent='';sync();let image;
+  try{
+   if(!file||!['image/png','image/jpeg'].includes(file.type)||file.size>8*1024*1024)throw Error('Choose a PNG or JPEG photo up to 8 MB');
+   image=await createImageBitmap(file);if(image.width*image.height>32000000)throw Error('Photo dimensions too large');
+   if(generation!==profileDialogGeneration||request!==cropRequest||!crop.open)return;
+   clearBitmap();bitmap=image;image=null;resetTransform();draw();
+  }catch(e){if(generation===profileDialogGeneration&&request===cropRequest&&crop.open)cropError.textContent=t(e.message==='Photo dimensions too large'||e.message==='Choose a PNG or JPEG photo up to 8 MB'?e.message:'Invalid profile photo')}
+  finally{image?.close();if(request===cropRequest&&generation===profileDialogGeneration){decoding=false;sync()}}
+ }
  $('my-profile-open').onclick=async()=>{
   if(!extendedProfiles||!person||dialog.open)return;
-  const generation=++profileDialogGeneration;
-  form.reset();avatarChange=undefined;error.textContent='';hasPhoto=false;loaded=false;decoding=0;saving=false;
-  photoPreview(null);sync();dialog.showModal();
-  try{
-   const {profile}=await api('/api/me/profile');
-   if(generation!==profileDialogGeneration)return;
-   name.value=profile.name;bio.value=profile.bio;
-   rememberProfileAvatars([profile]);hasPhoto=!!profile.avatar_updated_at;
-   const url=hasPhoto?await profileAvatarUrl(profile.id,profile.avatar_updated_at):null;
-   if(generation!==profileDialogGeneration)return;
-   photoPreview(url);loaded=true;
-  }catch(e){
-   if(generation===profileDialogGeneration)error.textContent=t(e.message);
-  }finally{if(generation===profileDialogGeneration){decoding=0;sync()}}
+  const generation=++profileDialogGeneration;form.reset();avatarChange=undefined;error.textContent='';hasPhoto=false;clearPendingPhoto();loaded=false;decoding=false;saving=false;photoPreview(null);sync();dialog.showModal();
+  try{const {profile}=await api('/api/me/profile');if(generation!==profileDialogGeneration||!dialog.open)return;name.value=profile.name;bio.value=profile.bio;rememberProfileAvatars([profile]);hasPhoto=!!profile.avatar_updated_at;const url=hasPhoto?await profileAvatarUrl(profile.id,profile.avatar_updated_at):null;if(generation!==profileDialogGeneration||!dialog.open)return;currentPhoto=url;currentPhotoBlob=profileAvatarUrls.get(profile.id)?.blob??null;photoPreview(url);loaded=true}
+  catch(e){if(generation===profileDialogGeneration)error.textContent=t(e.message)}finally{if(generation===profileDialogGeneration)sync()}
  };
- input.onchange=async()=>{
-  const file=input.files[0],generation=profileDialogGeneration;
-  if(!file)return;
-  const selection=++decoding;
-  error.textContent='';sync();
-  try{
-   const preview=await resizeProfilePhoto(file);
-   if(generation!==profileDialogGeneration||selection!==decoding)return;
-   avatarChange=preview.slice(preview.indexOf(',')+1);hasPhoto=true;photoPreview(preview);
-  }catch(e){if(generation===profileDialogGeneration&&selection===decoding)error.textContent=t(e.message||'Invalid profile photo')}
-  finally{if(generation===profileDialogGeneration&&selection===decoding){decoding=0;input.value='';sync()}}
- };
- remove.onclick=()=>{avatarChange=null;hasPhoto=false;photoPreview(null);sync()};
- name.oninput=()=>{if(!hasPhoto)photoPreview(null)};
- form.onsubmit=async e=>{
-  e.preventDefault();
-  if(!loaded||saving||decoding)return;
-  saving=true;error.textContent='';sync();
-  try{
-   const data={name:name.value,bio:bio.value};
-   if(avatarChange!==undefined)data.avatar=avatarChange;
-   const {profile}=await api('/api/me/profile','POST',data);
-   rememberProfileAvatars([profile]);updateMyProfile(profile);requestSync();dialog.close();
-  }catch(e){error.textContent=t(e.message)}
-  finally{saving=false;sync()}
- };
- $('profile-cancel').onclick=()=>{if(!saving)dialog.close()};
- dialog.addEventListener('cancel',event=>{if(saving)event.preventDefault()});
- dialog.addEventListener('close',()=>{profileDialogGeneration++;$('rail-profile').focus()});
+ edit.onclick=()=>{if(!loaded||saving)return;openCrop();if(currentPhotoBlob)void loadCrop(currentPhotoBlob)};
+ choose.onclick=()=>input.click();$('profile-crop-upload').onclick=()=>input.click();
+ input.onchange=()=>{const file=input.files[0];input.value='';if(!file||!dialog.open||saving)return;openCrop();void loadCrop(file)};
+ zoom.oninput=()=>setZoom(zoom.value);controls[0].onclick=()=>setZoom(scale-.15);controls[1].onclick=()=>setZoom(scale+.15);controls[2].onclick=()=>{rotation=(rotation+1)%4;panX=panY=0;draw()};controls[3].onclick=()=>{resetTransform();draw()};
+ canvas.onpointerdown=e=>{if(!bitmap||decoding||e.button!==0)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,px:panX,py:panY};canvas.setPointerCapture(e.pointerId);e.preventDefault()};canvas.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;const ratio=512/canvas.getBoundingClientRect().width;panX=drag.px+(e.clientX-drag.x)*ratio;panY=drag.py+(e.clientY-drag.y)*ratio;draw()};canvas.onpointerup=canvas.onpointercancel=()=>{drag=null};canvas.onlostpointercapture=()=>{drag=null};
+ canvas.onkeydown=e=>{const delta={ArrowLeft:[-12,0],ArrowRight:[12,0],ArrowUp:[0,-12],ArrowDown:[0,12]}[e.key];if(!bitmap||!delta)return;e.preventDefault();panX+=delta[0];panY+=delta[1];draw()};
+ apply.onclick=()=>{if(!bitmap||decoding||!dialog.open)return;draw();const png=canvas.toDataURL('image/png'),result=png.length<=1398100?png:canvas.toDataURL('image/jpeg',.9);avatarChange=result.slice(result.indexOf(',')+1);hasPhoto=true;clearPendingPhoto();const bytes=Uint8Array.from(atob(avatarChange),c=>c.charCodeAt(0));currentPhotoBlob=new Blob([bytes],{type:result.startsWith('data:image/png')?'image/png':'image/jpeg'});pendingPhotoUrl=URL.createObjectURL(currentPhotoBlob);currentPhoto=pendingPhotoUrl;photoPreview(currentPhoto);closeCrop()};
+ $('profile-crop-close').onclick=$('profile-crop-cancel').onclick=closeCrop;crop.addEventListener('cancel',e=>{e.preventDefault();closeCrop()});crop.addEventListener('close',()=>{if(!crop.open){cropRequest++;decoding=false;clearBitmap();sync();if(dialog.open)edit.focus()}});
+ remove.onclick=()=>{avatarChange=null;hasPhoto=false;clearPendingPhoto();photoPreview(null);sync()};name.oninput=()=>{if(!hasPhoto)photoPreview(null)};
+ form.onsubmit=async e=>{e.preventDefault();if(!loaded||saving||decoding||crop.open)return;saving=true;error.textContent='';sync();try{const data={name:name.value,bio:bio.value};if(avatarChange!==undefined)data.avatar=avatarChange;const {profile}=await api('/api/me/profile','POST',data);rememberProfileAvatars([profile]);updateMyProfile(profile);requestSync();dialog.close()}catch(e){error.textContent=t(e.message)}finally{saving=false;sync()}};
+ $('profile-cancel').onclick=$('profile-close').onclick=()=>{if(!saving&&!crop.open)dialog.close()};dialog.addEventListener('cancel',event=>{if(saving||crop.open)event.preventDefault()});dialog.addEventListener('close',()=>{profileDialogGeneration++;closeCrop();clearPendingPhoto();avatarChange=undefined;$('rail-profile').focus()});
 }
-
