@@ -25,7 +25,7 @@ try{
  for(const f of ['compatibility-schema-v15','core-schema-v16','workspace-schema-v17','stream-notify-v18','meetings-schema-v1','tasks-schema-v1','tasks-schema-v2','tasks-schema-v3','tasks-schema-v4','calendar-schema-v1'])await schema(f);
  for(const [id,role] of [[a,'member'],[b,'member'],[d,'super_admin'],[f,'member']]){await pool.query('INSERT INTO public.users(id,name) VALUES($1,$1)',[id]);await pool.query('INSERT INTO public.employee_profiles(user_id,role) VALUES($1,$2)',[id,role])}
  const rolePassword=randomBytes(24).toString('hex');await pool.query("CREATE ROLE dice_calendar_runtime LOGIN PASSWORD '"+rolePassword+"'");
- await schema('calendar-runtime-grants');await schema('calendar-recurrence-v1');await pool.query('CREATE EXTENSION btree_gist');await schema('calendar-resources-reminders-v1');await schema('calendar-recurrence-rule-updates-v1');await schema('calendar-resource-admin-v1');await schema('calendar-preferences-transfer-v1');await schema('calendar-approval-occurrence-v1');rolePool=new Pool({...config,user:'dice_calendar_runtime',password:rolePassword});rolePool.on('error',()=>{});
+ await schema('calendar-runtime-grants');await schema('calendar-recurrence-v1');await pool.query('CREATE EXTENSION btree_gist');await schema('calendar-resources-reminders-v1');await schema('calendar-recurrence-rule-updates-v1');await schema('calendar-resource-admin-v1');await schema('calendar-preferences-transfer-v1');await schema('calendar-approval-occurrence-v1');await schema('calendar-event-checkin-v1');rolePool=new Pool({...config,user:'dice_calendar_runtime',password:rolePassword});rolePool.on('error',()=>{});
  const s=createPostgresCalendar(rolePool,{authorizeResourceAdmin:async(c,actor)=>!!(await c.query("SELECT 1 FROM public.employee_profiles WHERE user_id=$1 AND role='super_admin'",[actor])).rows.length});assert.equal(await s.ready(),true);
  await assert.rejects(rolePool.query("UPDATE public.employee_profiles SET enabled=0"),{code:'42501'});
  await assert.rejects(rolePool.query("DELETE FROM dice_calendar.events"),{code:'42501'});
@@ -344,5 +344,28 @@ try{
  });
  assert.equal((await s.occurrence.get(a,uiOcc.id,'2026-12-06')).attendees[0].included,false);
  pass('I32 Chrome requester approval, admin review and recurring attendance operation');
+ const exportCal=await s.createCalendar(a,{name:'Export fixture',zone:'Asia/Bangkok'},randomUUID());
+ const exportedEvent=await s.createEvent(a,exportCal.id,{title:'Export sample, review; test',description:'Private description',time:timed},randomUUID());
+ const exportDay=await s.createEvent(a,exportCal.id,{title:'Export all day',time:{allDay:true,zone:'Asia/Bangkok',startDate:'2026-12-06',endDateExclusive:'2026-12-07'}},randomUUID());
+ const exported=await s.exportCalendar(a,{...range,calendarIds:[exportCal.id],includeDetails:false});
+ assert.equal(exported.eventCount,2);assert.ok(exported.content.includes('DTSTART:20261206T020000Z'));assert.ok(exported.content.includes('DTEND;VALUE=DATE:20261207'));assert.ok(!exported.content.includes('Private description'));
+ await s.setGrant(a,exportCal.id,b,{permission:'detail',expectedRevision:0},randomUUID());await rejects(s.exportCalendar(b,{...range,calendarIds:[exportCal.id],includeDetails:true}),403);
+ await rejects(s.exportCalendar(a,{...range,calendarIds:[],includeDetails:false}),400);
+ pass('I33 finite ICS export, exclusive date and UTC, selected owner scope and detail opt-in');
+ const checkinStart=new Date(Date.now()-60000),checkinEvent=await s.createEvent(a,own2.id,{title:'Attendee check-in fixture',time:{allDay:false,zone:'Asia/Bangkok',startsAt:checkinStart.toISOString(),endsAt:new Date(+checkinStart+3600000).toISOString()},attendees:[{userId:b,role:'required'}]},randomUUID());
+ const ckOp=randomUUID(),ck=await s.checkInEvent(b,checkinEvent.id,{expectedEventRevision:1},ckOp);assert.equal(ck.eventId,checkinEvent.id);assert.deepEqual(await s.checkInEvent(b,checkinEvent.id,{expectedEventRevision:1},ckOp),ck);
+ await rejects(s.checkInEvent(b,checkinEvent.id,{expectedEventRevision:1},randomUUID()),409);
+ await rejects(s.checkInEvent(a,checkinEvent.id,{expectedEventRevision:1},randomUUID()),403);
+ await rejects(s.checkInEvent(f,checkinEvent.id,{expectedEventRevision:1},randomUUID()),404);
+ await assert.rejects(rolePool.query('DELETE FROM dice_calendar.event_checkins'),{code:'42501'});
+ pass('I34 distinct attendee self check-in, revision pinning, replay and access control');
+ await withModuleBrowser({actor:a,route:x=>calendarRoute(s,x)},async(page,base)=>{
+  await page.goto(base);await page.getByRole('button',{name:/Export sample/}).waitFor();
+  await page.getByRole('button',{name:'Export calendar',exact:true}).click();
+  const d=page.locator('dialog[open]');assert.equal(await d.getByLabel('Include description and location',{exact:true}).isChecked(),false);
+  const download=page.waitForEvent('download');await d.getByRole('button',{name:'Export',exact:true}).click();
+  const file=await download;assert.equal(file.suggestedFilename(),'dice-calendar.ics');const contents=await readFile(await file.path(),'utf8');assert.ok(contents.includes('BEGIN:VCALENDAR'));assert.ok(!contents.includes('Private description'));
+ });
+ pass('I35 Chrome explicit finite ICS download and details excluded by default');
  console.log('CALENDAR_FIXTURE_OK')
 }finally{if(rolePool)await rolePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}

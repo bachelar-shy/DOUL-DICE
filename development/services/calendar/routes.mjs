@@ -15,6 +15,9 @@ export async function calendarRoute(service,{actor,method,url,body,idempotencyKe
  if(method==='GET'&&path==='/calendar/search')return service.searchEvents(actor,{query:url.searchParams.get('query'),startDate:url.searchParams.get('startDate'),endDateExclusive:url.searchParams.get('endDateExclusive'),zone:url.searchParams.get('zone'),calendarIds:url.searchParams.getAll('calendarId')});
  let lifecycle=path.match(/^\/calendar\/events\/([^/]+)\/(duplicate|move-calendar)$/);
  if(method==='POST'&&lifecycle)return lifecycle[2]==='duplicate'?service.duplicateEvent(actor,lifecycle[1],await body(),idempotencyKey):service.moveCalendar(actor,lifecycle[1],await body(),idempotencyKey);
+ if(method==='POST'&&path==='/calendar/export')return service.exportCalendar(actor,await body());
+ let check=path.match(/^\/calendar\/events\/([^/]+)\/check-in$/);
+ if(check&&method==='POST')return service.checkInEvent(actor,check[1],await body(),idempotencyKey);
  if(method==='GET'&&path==='/calendar/events')return service.listEvents(actor,{startDate:url.searchParams.get('startDate'),endDateExclusive:url.searchParams.get('endDateExclusive'),zone:url.searchParams.get('zone'),calendarIds:url.searchParams.getAll('calendarId')});
  if(method==='GET'&&path==='/calendar/availability')return service.availability(actor,{startDate:url.searchParams.get('startDate'),endDateExclusive:url.searchParams.get('endDateExclusive'),zone:url.searchParams.get('zone'),calendarIds:url.searchParams.getAll('calendarId')});
  if(method==='GET'&&path==='/calendar/resources')return service.resources.listResources(actor);

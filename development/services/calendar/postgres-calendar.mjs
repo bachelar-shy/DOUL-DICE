@@ -1,4 +1,5 @@
-import {createOccurrenceOperations} from './occurrence-operations.mjs';
+import {exportCalendarProjection} from './ical-export.mjs';
+import {resolveOccurrence,assertOccurrenceVersion,createOccurrenceOperations} from './occurrence-operations.mjs';
 import {createResourceApproval} from './resource-approval.mjs';
 import {withPgTransaction} from '../postgres-workspace.mjs';
 import {createResourceReminderService,activeBooking,enabledReminder} from './resource-reminder-service.mjs';
@@ -157,6 +158,30 @@ export function createPostgresCalendar(pool,{authorizeResourceAdmin=null}={}){
    return {events:out.events.filter(e=>e.kind==='event'&&[e.title,e.description,e.location].some(v=>String(v??'').normalize('NFKC').toLocaleLowerCase().includes(needle)))}
   }),
   listEvents:(actor,q)=>read(actor,c=>eventsInRange(c,actor,q)),
+  exportCalendar:(actor,q)=>read(actor,async c=>{
+   if(!Array.isArray(q.calendarIds)||!q.calendarIds.length||q.calendarIds.length>20||new Set(q.calendarIds).size!==q.calendarIds.length||typeof q.includeDetails!=='boolean')throw bad();
+   // Export is deliberately owner-only, not a grant-to-copy capability.
+   for(const id of q.calendarIds){const {r}=await calendar(c,id,actor);if(r.owner_id!==actor)throw denied()}
+   const data=await eventsInRange(c,actor,q);return exportCalendarProjection(data.events,{includeDetails:q.includeDetails})
+  }),
+  checkInEvent:(actor,id,d,op)=>tx(c=>command(c,actor,op,'event.checkin',[id,d],async key=>{
+   const x=await loadEvent(c,id,actor,true);
+   if(!(await one(c,"SELECT to_regclass('dice_calendar.event_checkins') IS NOT NULL AS ok")).ok)throw fail(503,'Event check-in unavailable');
+   if(!x.detail||!x.attendee||x.r.state!=='confirmed')throw denied();
+   const recurring=await hasSeries(c,id),k=recurring?d.occurrenceKey:'';
+   let t=eventDto(x.r).time,sr=0,er=0;
+   if(recurring){const o=await resolveOccurrence(c,x,k);assertOccurrenceVersion(o,d);t=o.time;sr=o.seriesRevision;er=o.exceptionRevision;
+    const a=await one(c,'SELECT included,response FROM dice_calendar.occurrence_attendance WHERE event_id=$1 AND occurrence_key=$2 AND user_id=$3',[id,k,actor]);if(a?.included===false||(a?.response??x.attendee.response)==='no')throw denied()
+   }else if(d.occurrenceKey!=null||rev(d.expectedEventRevision)!==Number(x.r.revision)||x.attendee.response==='no')throw conflict();
+   if(t.allDay||!await one(c,"SELECT 1 WHERE now()>=$1::timestamptz-interval '15 minutes' AND now()<$2::timestamptz",[t.startsAt,t.endsAt]))throw fail(422,'Outside event check-in window');
+   const r=await one(c,'INSERT INTO dice_calendar.event_checkins(event_id,occurrence_key,user_id,event_revision,series_revision,exception_revision) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING checked_in_at',[id,k,actor,x.r.revision,sr,er]);if(!r)throw conflict();
+   await record(c,actor,key,x.cal,x.r,'event.attendee_checked_in',{occurrenceKey:k||null,eventRevision:Number(x.r.revision),seriesRevision:sr,exceptionRevision:er});
+   return {ref:{id,k,rev:Number(x.r.revision),sr,er},value:{eventId:id,occurrenceKey:k||null,checkedInAt:iso(r.checked_in_at)}}
+  },async ref=>{const x=await loadEvent(c,ref.id,actor);if(!x.detail||!x.attendee||x.r.state!=='confirmed'||Number(x.r.revision)!==ref.rev)throw missing();
+   if(ref.k){const o=await resolveOccurrence(c,x,ref.k);if(o.seriesRevision!==ref.sr||o.exceptionRevision!==ref.er)throw conflict();const a=await one(c,'SELECT included,response FROM dice_calendar.occurrence_attendance WHERE event_id=$1 AND occurrence_key=$2 AND user_id=$3',[ref.id,ref.k,actor]);if(a?.included===false||(a?.response??x.attendee.response)==='no')throw denied()}else if(x.attendee.response==='no')throw denied();
+   const r=await one(c,'SELECT checked_in_at FROM dice_calendar.event_checkins WHERE event_id=$1 AND occurrence_key=$2 AND user_id=$3 AND event_revision=$4 AND series_revision=$5 AND exception_revision=$6',[ref.id,ref.k,actor,ref.rev,ref.sr,ref.er]);if(!r)throw missing();return {eventId:ref.id,occurrenceKey:ref.k||null,checkedInAt:iso(r.checked_in_at)}
+  })),
+
   availability:(actor,q)=>read(actor,async c=>{
    const [startDate,endDateExclusive,z]=range(q),raw=q.calendarIds;
    if(!Array.isArray(raw)||raw.length<1||raw.length>20)throw bad('Select visible calendars');
