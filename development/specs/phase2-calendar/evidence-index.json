@@ -1,0 +1,17 @@
+{
+  "baseline": "1b4a5ad67b5a178e08bd6893bab7dac03e0c875f",
+  "reference": {
+    "documents": 151,
+    "faq": 337,
+    "runtime_case_counts": {
+      "partial": 27,
+      "open": 118,
+      "verified_bounded": 10
+    },
+    "schema_fixture_tests": 21,
+    "source_ledger_sha256": "c5414b14b96d02c2bde10ea3136e3a84fca0b0e94bb85fe074b9ed579f05f92e",
+    "design_sha256": "8561358f8b436eb0e08b7dca5578410ccab68249fc59630799ee7c7d6d006bc7",
+    "schema_sha256": "b8042d5fb2ace90dc88c7fabf99a547bbddabc55dbc2b0f914df154fdfa09f28"
+  },
+  "note": "Raw evidence stays in private local research storage; inherited 21 tests were for prior design candidate, not this implementation."
+}

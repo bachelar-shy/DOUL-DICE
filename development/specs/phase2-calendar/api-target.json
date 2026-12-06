@@ -1,0 +1,712 @@
+{
+  "status": "inherited design target; not implemented API",
+  "base": "/api/phase2/v1",
+  "operations": [
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/calendar/preferences",
+      "operation_id": "getCalendarPreferences",
+      "permission": "self",
+      "request": {},
+      "response": "CalendarPreferences",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/phase2/v1/calendar/preferences",
+      "operation_id": "updateCalendarPreferences",
+      "permission": "self",
+      "request": {
+        "zone": "iana",
+        "weekStart": "0..6",
+        "defaultView": "day|week|month",
+        "reminderMinutes": "int>=0"
+      },
+      "response": "CalendarPreferences",
+      "priority": "P0",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/calendars",
+      "operation_id": "listCalendars",
+      "permission": "calendar.discover",
+      "request": {
+        "cursor": "opaque?",
+        "limit": "bounded"
+      },
+      "response": "Page<CalendarSummary>",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/calendars",
+      "operation_id": "createCalendar",
+      "permission": "calendar.create",
+      "request": {
+        "name": "string",
+        "kind": "personal|project|organization",
+        "zone": "iana",
+        "projectId": "uuid?"
+      },
+      "response": "Calendar",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/phase2/v1/calendars/{calendarId}",
+      "operation_id": "updateCalendar",
+      "permission": "calendar.manage",
+      "request": {
+        "name": "string?",
+        "zone": "iana?",
+        "archived": "boolean?"
+      },
+      "response": "Calendar",
+      "priority": "P0",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/calendars/{calendarId}/grants",
+      "operation_id": "listCalendarGrants",
+      "permission": "calendar.manage",
+      "request": {},
+      "response": "Grant[]",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/phase2/v1/calendars/{calendarId}/grants/{userId}",
+      "operation_id": "changeCalendarGrant",
+      "permission": "calendar.manage",
+      "request": {
+        "permission": "none|busy|detail|edit|manage"
+      },
+      "response": "Grant",
+      "priority": "P0",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/phase2/v1/calendars/{calendarId}/subscription",
+      "operation_id": "setCalendarSubscription",
+      "permission": "calendar.discover+self",
+      "request": {
+        "enabled": "boolean",
+        "color": "palette?"
+      },
+      "response": "Subscription",
+      "priority": "P0",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/calendar/events",
+      "operation_id": "listCalendarEvents",
+      "permission": "event.visible or freebusy-only",
+      "request": {
+        "start": "rfc3339",
+        "end": "rfc3339",
+        "zone": "iana",
+        "calendarIds": "uuid[]",
+        "cursor": "opaque?"
+      },
+      "response": "Page<EventSummary|BusySlot>",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/calendars/{calendarId}/events",
+      "operation_id": "createEvent",
+      "permission": "calendar.edit",
+      "request": {
+        "title": "string",
+        "time": "EventTime",
+        "recurrence": "Recurrence?",
+        "guestPolicy": "GuestPolicy",
+        "attendees": "Attendee[]",
+        "resources": "uuid[]",
+        "meeting": "MeetingIntent?",
+        "descriptionRef": "uuid?",
+        "location": "string?",
+        "visibility": "default|private|public",
+        "availability": "busy|free",
+        "notifyGuests": "boolean"
+      },
+      "response": "Event+BookingResults",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": true,
+      "external_effect": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/calendar/events/{eventId}",
+      "operation_id": "getEvent",
+      "permission": "event.detail",
+      "request": {
+        "occurrenceKey": "string?"
+      },
+      "response": "EventDetail",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/phase2/v1/calendar/events/{eventId}",
+      "operation_id": "updateEvent",
+      "permission": "event.edit",
+      "request": {
+        "scope": "single|following|series",
+        "occurrenceKey": "string?",
+        "patch": "EventPatch",
+        "notifyGuests": "boolean"
+      },
+      "response": "EventChange",
+      "priority": "P0",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/calendar/events/{eventId}/cancel",
+      "operation_id": "cancelEvent",
+      "permission": "event.organizer/edit",
+      "request": {
+        "scope": "single|following|series",
+        "occurrenceKey": "string?",
+        "notifyGuests": "boolean"
+      },
+      "response": "EventChange",
+      "priority": "P0",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/calendar/events/{eventId}/duplicate",
+      "operation_id": "duplicateEvent",
+      "permission": "event.detail+target.edit",
+      "request": {
+        "calendarId": "uuid",
+        "occurrenceKey": "string?",
+        "time": "EventTime",
+        "includeGuests": "boolean"
+      },
+      "response": "Event",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/calendar/events/{eventId}/move",
+      "operation_id": "moveEvent",
+      "permission": "source.edit+target.edit",
+      "request": {
+        "calendarId": "uuid",
+        "scope": "series|single"
+      },
+      "response": "Event",
+      "priority": "P0",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/calendar/events/{eventId}/transfer",
+      "operation_id": "transferOrganizer",
+      "permission": "event.organizer",
+      "request": {
+        "userId": "text",
+        "scope": "series|single"
+      },
+      "response": "TransferRequest",
+      "priority": "P1",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/calendar/events/{eventId}/rsvp",
+      "operation_id": "respondEvent",
+      "permission": "event.attendee:self",
+      "request": {
+        "response": "yes|no|maybe",
+        "occurrenceKey": "string?",
+        "scope": "single|series"
+      },
+      "response": "AttendeeResponse",
+      "priority": "P0",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/calendar/freebusy",
+      "operation_id": "freeBusy",
+      "permission": "calendar.busy",
+      "request": {
+        "userIds": "text[]",
+        "start": "rfc3339",
+        "end": "rfc3339",
+        "zone": "iana"
+      },
+      "response": "BusySlot[]",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/calendar/events/{eventId}/share",
+      "operation_id": "shareEvent",
+      "permission": "event.detail+room.post",
+      "request": {
+        "revision": "int>0",
+        "roomIds": "text[]",
+        "note": "string?",
+        "occurrenceKey": "string?"
+      },
+      "response": "ShareResult",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/calendar/resources",
+      "operation_id": "listResources",
+      "permission": "resource.discover",
+      "request": {
+        "start": "rfc3339?",
+        "end": "rfc3339?",
+        "cursor": "opaque?"
+      },
+      "response": "Page<Resource>",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/calendar/events/{eventId}/bookings",
+      "operation_id": "bookResource",
+      "permission": "event.edit+resource.reserve",
+      "request": {
+        "resourceId": "uuid",
+        "occurrenceKey": "string",
+        "slot": "TimeRange",
+        "answers": "object?"
+      },
+      "response": "Booking",
+      "priority": "P0",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/calendar/bookings/{bookingId}/transition",
+      "operation_id": "transitionBooking",
+      "permission": "resource.scoped-admin or organizer",
+      "request": {
+        "action": "approve|reject|release|cancel|check_in",
+        "reason": "string?"
+      },
+      "response": "Booking",
+      "priority": "P1",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/calendar/events/{eventId}/check-in",
+      "operation_id": "checkInEvent",
+      "permission": "event.attendee:self",
+      "request": {
+        "occurrenceKey": "string",
+        "token": "opaque?"
+      },
+      "response": "Attendance",
+      "priority": "P1",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/calendar/task-projection",
+      "operation_id": "listTaskDeadlines",
+      "permission": "task.view",
+      "request": {
+        "start": "rfc3339",
+        "end": "rfc3339",
+        "zone": "iana",
+        "projectId": "uuid?"
+      },
+      "response": "TaskMilestone[]",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/calendar/events/{eventId}/task-link",
+      "operation_id": "linkTaskToEvent",
+      "permission": "event.edit+task.view",
+      "request": {
+        "taskId": "uuid",
+        "taskRevision": "int>0"
+      },
+      "response": "TaskLink",
+      "priority": "P0",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/calendar/scheduler",
+      "operation_id": "listBookingPages",
+      "permission": "self",
+      "request": {},
+      "response": "BookingPage[]",
+      "priority": "P1",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/calendar/scheduler",
+      "operation_id": "createBookingPage",
+      "permission": "calendar.edit",
+      "request": {
+        "calendarId": "uuid",
+        "zone": "iana",
+        "durationMinutes": "5..1440",
+        "availability": "AvailabilityRules"
+      },
+      "response": "BookingPage",
+      "priority": "P1",
+      "expected_revision": false,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/phase2/v1/calendar/scheduler/{pageId}",
+      "operation_id": "updateBookingPage",
+      "permission": "booking_page.owner",
+      "request": {
+        "active": "boolean?",
+        "availability": "AvailabilityRules?"
+      },
+      "response": "BookingPage",
+      "priority": "P1",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/calendar/import",
+      "operation_id": "importCalendar",
+      "permission": "calendar.edit",
+      "request": {
+        "calendarId": "uuid",
+        "fileRef": "uuid",
+        "dryRun": "boolean"
+      },
+      "response": "ImportJob",
+      "priority": "P1",
+      "expected_revision": false,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/calendar/export",
+      "operation_id": "exportCalendar",
+      "permission": "calendar.detail+export-policy",
+      "request": {
+        "calendarId": "uuid",
+        "start": "rfc3339",
+        "end": "rfc3339"
+      },
+      "response": "DownloadToken",
+      "priority": "P1",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/mail/messages/{messageId}/calendar-proposal",
+      "operation_id": "proposeEventFromMail",
+      "permission": "mailbox.read+calendar.edit",
+      "request": {
+        "sourceVersion": "int>0",
+        "calendarId": "uuid"
+      },
+      "response": "EventProposal",
+      "priority": "P1",
+      "expected_revision": false,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/integrations",
+      "operation_id": "listConnections",
+      "permission": "self",
+      "request": {},
+      "response": "ConnectionSummary[]",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/integrations/connect",
+      "operation_id": "beginProviderConsent",
+      "permission": "self+org.provider-policy",
+      "request": {
+        "provider": "google|microsoft",
+        "modules": "mail|calendar[]",
+        "returnTo": "allowlisted"
+      },
+      "response": "ConsentURL",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": true,
+      "external_effect": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/integrations/oauth/callback",
+      "operation_id": "completeProviderConsent",
+      "permission": "bound OAuth state+PKCE+verified issuer/subject",
+      "request": {
+        "state": "opaque",
+        "code": "opaque"
+      },
+      "response": "SafeRedirect",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/integrations/{connectionId}/resync",
+      "operation_id": "resyncConnection",
+      "permission": "connection.owner or scoped-operator",
+      "request": {
+        "module": "mail|calendar",
+        "collectionKey": "opaque"
+      },
+      "response": "SyncJob",
+      "priority": "P0",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": true
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/integrations/{connectionId}/revoke",
+      "operation_id": "revokeConnection",
+      "permission": "connection.owner",
+      "request": {
+        "reason": "string?"
+      },
+      "response": "ConnectionSummary",
+      "priority": "P0",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": true
+    },
+    {
+      "method": "GET",
+      "path": "/api/phase2/v1/admin/calendar/policies",
+      "operation_id": "getCalendarPolicies",
+      "permission": "calendar.policy-admin",
+      "request": {},
+      "response": "CalendarPolicy",
+      "priority": "P0",
+      "expected_revision": false,
+      "idempotency_key": false,
+      "external_effect": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/phase2/v1/admin/calendar/policies",
+      "operation_id": "updateCalendarPolicies",
+      "permission": "calendar.policy-admin",
+      "request": {
+        "externalSharing": "deny|explicit",
+        "defaultGrant": "none|busy|detail",
+        "roomPolicy": "object"
+      },
+      "response": "CalendarPolicy",
+      "priority": "P0",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/phase2/v1/admin/calendar/resources",
+      "operation_id": "createResource",
+      "permission": "resource.admin",
+      "request": {
+        "name": "string",
+        "zone": "iana",
+        "capacity": "int",
+        "policy": "object"
+      },
+      "response": "Resource",
+      "priority": "P1",
+      "expected_revision": false,
+      "idempotency_key": true,
+      "external_effect": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/phase2/v1/admin/calendar/resources/{resourceId}",
+      "operation_id": "updateResource",
+      "permission": "resource.scoped-admin",
+      "request": {
+        "active": "boolean?",
+        "policy": "object?",
+        "capacity": "int?"
+      },
+      "response": "Resource",
+      "priority": "P1",
+      "expected_revision": true,
+      "idempotency_key": true,
+      "external_effect": false
+    }
+  ],
+  "rules": {
+    "authentication": "derive actor from validated DICE session; never accept actorId as authority from client",
+    "mutations": "client UUID Idempotency-Key; same actor, method, route, normalized payload fingerprint replays exact prior result; mismatched fingerprint -> 409. expectedRevision/If-Match required where marked. commit domain state, receipt and safe events together. no arbitrary retry of external sends",
+    "read": "no GET endpoint marks mail or chat read; mail state PATCH separate from existing viewport-based room_reads",
+    "pagination": "opaque cursor bound to filter, user and scope; enforce limit and authorization on every page",
+    "privacy": "no provider credentials, raw HTML, Bcc, private source mailbox content, or permanent attachment links in chat/streams/audit",
+    "errors": {
+      "400": "invalid request",
+      "401": "invalid session",
+      "403": "denied",
+      "404": "not found or hidden by ACL",
+      "409": "stale revision, conflicting operation, room collision or ambiguous send",
+      "413": "size limit",
+      "422": "unsupported capability/invalid recurrence",
+      "429": "rate limit with Retry-After",
+      "503": "provider temporarily unavailable"
+    },
+    "external_send": "202 AcceptedJob means queue acceptance only; never report delivered without delivery evidence; timeout after possible send -> uncertain, reconcile before any retry",
+    "oauth": "callback is special GET: authenticated state/PKCE binding, one-use authorization code; do not log code or secret; no new DICE login",
+    "authorization": "resource grants, provider capability, organization policy and fresh membership epoch checked independently"
+  },
+  "types": {
+    "EventTime": {
+      "timed": {
+        "startsAt": "RFC3339 instant",
+        "endsAt": "RFC3339 instant",
+        "zone": "IANA timezone",
+        "localStart": "local ISO for recurrence"
+      },
+      "allDay": {
+        "startDate": "YYYY-MM-DD",
+        "endDateExclusive": "YYYY-MM-DD",
+        "zone": "IANA timezone"
+      }
+    },
+    "Recurrence": {
+      "rule": "RFC5545 RRULE supported subset",
+      "occurrenceKey": "original local start or date with zone; immutable",
+      "scope": "single|following|series"
+    },
+    "MailEnvelope": {
+      "to": "Address[]",
+      "cc": "Address[]",
+      "bcc": "Address[] (private)",
+      "subject": "string",
+      "senderIdentityId": "uuid"
+    },
+    "ShareResult": {
+      "operationId": "uuid",
+      "targets": "{roomId, targetId?, chatMessageId?, state:posted|denied|failed}[]"
+    },
+    "SharedMailDetail": {
+      "targetId": "uuid",
+      "subject": "string",
+      "sender": "safe display",
+      "sentAt": "rfc3339?",
+      "preview": "safe text",
+      "content": "sanitized view",
+      "attachments": "per-share descriptors",
+      "sourceVersion": "int",
+      "revoked": "boolean"
+    },
+    "MailCardEnvelope": {
+      "schemaVersion": 1,
+      "kind": "mail_share|mail_assistant|calendar_share",
+      "ref": "opaque targetId/notificationId/eventLinkId only",
+      "fallback": "non-sensitive generic text; resolve ACL-gated card at display time"
+    },
+    "SendJob": {
+      "jobId": "uuid",
+      "state": "scheduled|queued|dispatching|accepted|uncertain|failed|cancelled|reconciled",
+      "recipientOutcomes": "optional authorized provider evidence",
+      "revision": "int"
+    },
+    "TaskMilestone": {
+      "taskId": "uuid",
+      "taskRevision": "int",
+      "milestoneKind": "execution|requested|proposed|committed|check",
+      "time": "date-only or RFC3339 according to Task source",
+      "readOnly": "true"
+    }
+  }
+}

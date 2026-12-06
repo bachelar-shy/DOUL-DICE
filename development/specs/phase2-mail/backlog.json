@@ -1,0 +1,4479 @@
+{
+  "track": "J",
+  "baseline": "1b4a5ad67b5a178e08bd6893bab7dac03e0c875f",
+  "source_ledger_sha256": "c5414b14b96d02c2bde10ea3136e3a84fca0b0e94bb85fe074b9ed579f05f92e",
+  "scope_note": "Shared admin/integration obligations intentionally present in both ledgers; no raw REA artifacts or employee data. Partial evidence is not parity.",
+  "cases": [
+    {
+      "id": "M01",
+      "domain": "mail",
+      "scenario": "Compose and switch sending identity",
+      "acceptance_check": "Only authorized personal, alias or public mailbox addresses may be selected.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488219",
+      "reference_runtime_status": "partial",
+      "runtime_limit": "compose with sender selection observed; switching identity not tested",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488219",
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J08",
+        "J11"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08",
+          "J16"
+        ],
+        "remaining_acceptance": "Verified sender and new/reply draft selection; changing existing draft sender pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08",
+          "J16"
+        ],
+        "remaining_acceptance": "Verified sender and new/reply draft selection; changing existing draft sender pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08",
+          "J16"
+        ],
+        "remaining_acceptance": "Verified sender and new/reply draft selection; changing existing draft sender pending."
+      }
+    },
+    {
+      "id": "M02",
+      "domain": "mail",
+      "scenario": "Send using To, Cc, Bcc and separate sends",
+      "acceptance_check": "Recipient visibility and actual send intent differ; no Bcc exposure.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488219",
+      "reference_runtime_status": "partial",
+      "runtime_limit": "recipient controls visually observed; sending not tested",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488219",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08",
+          "J14"
+        ],
+        "remaining_acceptance": "Recipient fields and fixture queue only; actual sends and separate send modes pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08",
+          "J14"
+        ],
+        "remaining_acceptance": "Recipient fields and fixture queue only; actual sends and separate send modes pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08",
+          "J14"
+        ],
+        "remaining_acceptance": "Recipient fields and fixture queue only; actual sends and separate send modes pending."
+      }
+    },
+    {
+      "id": "M03",
+      "domain": "mail",
+      "scenario": "Validate invalid recipient and oversized attachment",
+      "acceptance_check": "Preserve draft and show errors before sending.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488219",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488219",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J18",
+          "J21",
+          "J24"
+        ],
+        "remaining_acceptance": "Bounded synthetic attachments and envelope validation; provider limits and large link attachments pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J18",
+          "J21",
+          "J24"
+        ],
+        "remaining_acceptance": "Bounded synthetic attachments and envelope validation; provider limits and large link attachments pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J18",
+          "J21",
+          "J24"
+        ],
+        "remaining_acceptance": "Bounded synthetic attachments and envelope validation; provider limits and large link attachments pending."
+      }
+    },
+    {
+      "id": "M04",
+      "domain": "mail",
+      "scenario": "Reply, forward, edit quoted history",
+      "acceptance_check": "Original message remains immutable; outgoing message is distinct.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "381266620461",
+      "reference_runtime_status": "partial",
+      "runtime_limit": "reply and forward controls present; no new reply sent",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/381266620461",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J14",
+          "J16"
+        ],
+        "remaining_acceptance": "Plain-text reply/reply-all/forward draft; actual delivery and RFC threading pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J14",
+          "J16"
+        ],
+        "remaining_acceptance": "Plain-text reply/reply-all/forward draft; actual delivery and RFC threading pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J14",
+          "J16"
+        ],
+        "remaining_acceptance": "Plain-text reply/reply-all/forward draft; actual delivery and RFC threading pending."
+      }
+    },
+    {
+      "id": "M05",
+      "domain": "mail",
+      "scenario": "Switch between conversation and individual mail views",
+      "acceptance_check": "Changing view does not mutate message identity.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488423",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488423",
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J02"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J02"
+        ],
+        "remaining_acceptance": "Native thread and message APIs; conversation mode UI pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J02"
+        ],
+        "remaining_acceptance": "Native thread and message APIs; conversation mode UI pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J02"
+        ],
+        "remaining_acceptance": "Native thread and message APIs; conversation mode UI pending."
+      }
+    },
+    {
+      "id": "M06",
+      "domain": "mail",
+      "scenario": "Flag/read/archive/trash/spam operations",
+      "acceptance_check": "Message/folder/label changes independent of original MIME content.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "731587302040",
+      "reference_runtime_status": "partial",
+      "runtime_limit": "test mail read transition only; archive/trash/spam remain open",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/731587302040",
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J05",
+        "J11"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J05",
+          "J11"
+        ],
+        "remaining_acceptance": "Native state and read/star UI; archive/trash/spam full UI and provider sync pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J05",
+          "J11"
+        ],
+        "remaining_acceptance": "Native state and read/star UI; archive/trash/spam full UI and provider sync pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J05",
+          "J11"
+        ],
+        "remaining_acceptance": "Native state and read/star UI; archive/trash/spam full UI and provider sync pending."
+      }
+    },
+    {
+      "id": "M07",
+      "domain": "mail",
+      "scenario": "Nested folder and platform/provider limitations",
+      "acceptance_check": "Gmail and web folder support must be capability-driven.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488153",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488153",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Nested custom folders and real provider semantics pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J29",
+          "J32"
+        ],
+        "remaining_acceptance": "Nested private filing overlay, rename/reparent/order, explicit membership and safe empty-folder deactivation; native provider folders, drag and destructive subtree trash semantics remain."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J29",
+          "J32"
+        ],
+        "remaining_acceptance": "Nested private filing overlay, rename/reparent/order, explicit membership and safe empty-folder deactivation; native provider folders, drag and destructive subtree trash semantics remain."
+      }
+    },
+    {
+      "id": "M08",
+      "domain": "mail",
+      "scenario": "Create colored labels and classify messages",
+      "acceptance_check": "Label membership is independent of physical folder placement.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "360047319414",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360047319414",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J22",
+          "J27"
+        ],
+        "remaining_acceptance": "Personal colored labels and classification; provider-wide labels pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J22",
+          "J27"
+        ],
+        "remaining_acceptance": "Personal colored labels and classification; provider-wide labels pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J22",
+          "J27"
+        ],
+        "remaining_acceptance": "Personal colored labels and classification; provider-wide labels pending."
+      }
+    },
+    {
+      "id": "M09",
+      "domain": "mail",
+      "scenario": "Multiple filter rules match same email",
+      "acceptance_check": "Rules run in specified order; terminal filter stops subsequent rules.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "360047954413",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360047954413",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J22"
+        ],
+        "remaining_acceptance": "Incoming exact sender or subject label filter; rule ordering/other actions and overlapping rule dedicated test pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J22"
+        ],
+        "remaining_acceptance": "Incoming exact sender or subject label filter; rule ordering/other actions and overlapping rule dedicated test pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J22"
+        ],
+        "remaining_acceptance": "Incoming exact sender or subject label filter; rule ordering/other actions and overlapping rule dedicated test pending."
+      }
+    },
+    {
+      "id": "M10",
+      "domain": "mail",
+      "scenario": "Smart Inbox classification and notification",
+      "acceptance_check": "Manual reclassification and notification behavior are separately tested.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "360047376594",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360047376594",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J27"
+        ],
+        "remaining_acceptance": "Personal unread/starred/label projections; full smart classification and real notifications pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J27",
+          "J30",
+          "J32"
+        ],
+        "remaining_acceptance": "Priority/Other, manual and explicit sender rule, future last-action hint, counts and notification suppression; original classifier accuracy, organization directory and provider synchronization remain."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J27",
+          "J30",
+          "J32"
+        ],
+        "remaining_acceptance": "Priority/Other, manual and explicit sender rule, future last-action hint, counts and notification suppression; original classifier accuracy, organization directory and provider synchronization remain."
+      }
+    },
+    {
+      "id": "M11",
+      "domain": "mail",
+      "scenario": "Search within folder versus global scope",
+      "acceptance_check": "Search scope and access rights explicit.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488361",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488361",
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J02"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J02",
+          "J27"
+        ],
+        "remaining_acceptance": "Folder/global and label search APIs; full provider/global search pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J02",
+          "J27"
+        ],
+        "remaining_acceptance": "Folder/global and label search APIs; full provider/global search pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J02",
+          "J27"
+        ],
+        "remaining_acceptance": "Folder/global and label search APIs; full provider/global search pending."
+      }
+    },
+    {
+      "id": "M12",
+      "domain": "mail",
+      "scenario": "Regular attachment versus large link attachment",
+      "acceptance_check": "Large link lifetime differs; expired link fails without misleading download state.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488003",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488003",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J18",
+          "J20",
+          "J21"
+        ],
+        "remaining_acceptance": "Small encrypted fixture files; large-file link and streaming pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J18",
+          "J20",
+          "J21"
+        ],
+        "remaining_acceptance": "Small encrypted fixture files; large-file link and streaming pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J18",
+          "J20",
+          "J21"
+        ],
+        "remaining_acceptance": "Small encrypted fixture files; large-file link and streaming pending."
+      }
+    },
+    {
+      "id": "M13",
+      "domain": "mail",
+      "scenario": "Copy attachment into another mail or draft",
+      "acceptance_check": "Attachment copy does not expose private unauthorized content.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488003",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488003",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Explicit attachment reuse into draft and outgoing send scanning pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Explicit attachment reuse into draft and outgoing send scanning pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Explicit attachment reuse into draft and outgoing send scanning pending."
+      }
+    },
+    {
+      "id": "M14",
+      "domain": "mail",
+      "scenario": "Blocked attachment",
+      "acceptance_check": "Quarantine/blocked attachment state must be visible without unsafe content execution.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048487931",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048487931",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J24"
+        ],
+        "remaining_acceptance": "Synthetic scan blocked/unavailable denies download/share; real scan and quarantine release pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J24"
+        ],
+        "remaining_acceptance": "Synthetic scan blocked/unavailable denies download/share; real scan and quarantine release pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J24"
+        ],
+        "remaining_acceptance": "Synthetic scan blocked/unavailable denies download/share; real scan and quarantine release pending."
+      }
+    },
+    {
+      "id": "M15",
+      "domain": "mail",
+      "scenario": "Select and manage signatures",
+      "acceptance_check": "Signature choice tied to sender identity and compose context.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "475860775577",
+      "reference_runtime_status": "partial",
+      "runtime_limit": "default signature visually observed; signature management not tested",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/475860775577",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J22",
+          "J27"
+        ],
+        "remaining_acceptance": "Saved signature selection; default/per-identity and rich signature policy pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J22",
+          "J27"
+        ],
+        "remaining_acceptance": "Saved signature selection; default/per-identity and rich signature policy pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J22",
+          "J27"
+        ],
+        "remaining_acceptance": "Saved signature selection; default/per-identity and rich signature policy pending."
+      }
+    },
+    {
+      "id": "M16",
+      "domain": "mail",
+      "scenario": "Configure automatic reply",
+      "acceptance_check": "Rule lifecycle, sender scope and provider support separate from manual sends.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "265353363919",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/265353363919",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Automatic reply policy and provider delivery pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Automatic reply policy and provider delivery pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Automatic reply policy and provider delivery pending."
+      }
+    },
+    {
+      "id": "M17",
+      "domain": "mail",
+      "scenario": "Configure auto-forwarding",
+      "acceptance_check": "Explicit authorized recipients, stop and error states.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488155",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488155",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Automatic forwarding policy and provider delivery pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Automatic forwarding policy and provider delivery pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Automatic forwarding policy and provider delivery pending."
+      }
+    },
+    {
+      "id": "M18",
+      "domain": "mail",
+      "scenario": "Automatically share email into chats",
+      "acceptance_check": "Original mailbox ACL does not automatically grant every chat member access.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "683690662662",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/683690662662",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J25",
+          "J28"
+        ],
+        "remaining_acceptance": "Opt-in exact sender rules and synthetic job; live worker/provider and external policy pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J25",
+          "J28",
+          "J31"
+        ],
+        "remaining_acceptance": "Opt-in exact sender rules, disable and native transaction-compatible typed card writer; real scheduler/provider and external policy remain."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J25",
+          "J28",
+          "J31"
+        ],
+        "remaining_acceptance": "Opt-in exact sender rules, disable and native transaction-compatible typed card writer; real scheduler/provider and external policy remain."
+      }
+    },
+    {
+      "id": "M19",
+      "domain": "mail",
+      "scenario": "Share email manually to chat",
+      "acceptance_check": "Explicit content sharing action and attribution required.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048487985",
+      "reference_runtime_status": "partial",
+      "runtime_limit": "picker selection/cancel and existing shared card; new share posting not tested",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048487985",
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J06",
+        "J12"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J12",
+          "J13"
+        ],
+        "remaining_acceptance": "Manual multi-target share with fixture publisher; native Messenger integration pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J12",
+          "J13",
+          "J31"
+        ],
+        "remaining_acceptance": "Manual share with native transactional writer, scoped card resolution and detail; production shell mount and native edit/forward behavior remain."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J12",
+          "J13",
+          "J31"
+        ],
+        "remaining_acceptance": "Manual share with native transactional writer, scoped card resolution and detail; production shell mount and native edit/forward behavior remain."
+      }
+    },
+    {
+      "id": "M20",
+      "domain": "mail",
+      "scenario": "Manage email contacts",
+      "acceptance_check": "Internal directory and user-maintained external contacts are distinct.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488224",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488224",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J22",
+          "J27"
+        ],
+        "remaining_acceptance": "Personal contact catalog and selection; shared directory/contact sync pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J22",
+          "J27"
+        ],
+        "remaining_acceptance": "Personal contact catalog and selection; shared directory/contact sync pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J22",
+          "J27"
+        ],
+        "remaining_acceptance": "Personal contact catalog and selection; shared directory/contact sync pending."
+      }
+    },
+    {
+      "id": "M21",
+      "domain": "mail",
+      "scenario": "Select recipients from contacts",
+      "acceptance_check": "Recipient selection and actual email address validation separate.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488502",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488502",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J27"
+        ],
+        "remaining_acceptance": "Explicit saved contact selection; predictive autocomplete and org directory pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J27"
+        ],
+        "remaining_acceptance": "Explicit saved contact selection; predictive autocomplete and org directory pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J27"
+        ],
+        "remaining_acceptance": "Explicit saved contact selection; predictive autocomplete and org directory pending."
+      }
+    },
+    {
+      "id": "M22",
+      "domain": "mail",
+      "scenario": "Choose default mail client",
+      "acceptance_check": "Desktop integration independent of backend mail authority.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488482",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488482",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native desktop default mail client registration pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native desktop default mail client registration pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native desktop default mail client registration pending."
+      }
+    },
+    {
+      "id": "M23",
+      "domain": "mail",
+      "scenario": "Keyboard shortcuts",
+      "acceptance_check": "Focus and platform-specific conflicts require runtime test.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "390311495566",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/390311495566",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Complete keyboard shortcut mapping and verification pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Complete keyboard shortcut mapping and verification pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Complete keyboard shortcut mapping and verification pending."
+      }
+    },
+    {
+      "id": "A01",
+      "domain": "admin",
+      "scenario": "Organization calendar sharing policy",
+      "acceptance_check": "Policy upper bound overrides individual grant.",
+      "priority": "P1",
+      "basis": "public-doc-derived",
+      "source_document_id": "465288365707",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/465288365707",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I05",
+          "I27"
+        ],
+        "remaining_acceptance": "Internal grants; organization-wide/external policy pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I05",
+          "I27"
+        ],
+        "remaining_acceptance": "Internal grants; organization-wide/external policy pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I05",
+          "I27"
+        ],
+        "remaining_acceptance": "Internal grants; organization-wide/external policy pending."
+      }
+    },
+    {
+      "id": "A02",
+      "domain": "admin",
+      "scenario": "Assign and remove business email alias",
+      "acceptance_check": "Alias authority separate from employee ID.",
+      "priority": "P1",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488059",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488059",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Actual email alias lifecycle/provider admin authority pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Actual email alias lifecycle/provider admin authority pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Actual email alias lifecycle/provider admin authority pending."
+      }
+    },
+    {
+      "id": "A03",
+      "domain": "admin",
+      "scenario": "Public mailbox removal and handover",
+      "acceptance_check": "Explicit data transfer, retention and address lifecycle.",
+      "priority": "P1",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488196",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488196",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J26"
+        ],
+        "remaining_acceptance": "Delegation/revoke only; public mailbox handover/removal pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J26"
+        ],
+        "remaining_acceptance": "Delegation/revoke only; public mailbox handover/removal pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J26"
+        ],
+        "remaining_acceptance": "Delegation/revoke only; public mailbox handover/removal pending."
+      }
+    },
+    {
+      "id": "A04",
+      "domain": "admin",
+      "scenario": "Restrict external recipients",
+      "acceptance_check": "Denied external send must not silently dispatch.",
+      "priority": "P1",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488293",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488293",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Organization external recipient policy approval/integration pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Organization external recipient policy approval/integration pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Organization external recipient policy approval/integration pending."
+      }
+    },
+    {
+      "id": "A05",
+      "domain": "admin",
+      "scenario": "Mail data deletion and restoration",
+      "acceptance_check": "DICE requires explicit delegated authority, audit and retention policy; do not assume Lark policy applies.",
+      "priority": "P1",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488268",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488268",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Mail retention/deletion/restore and provider reconciliation pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Mail retention/deletion/restore and provider reconciliation pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Mail retention/deletion/restore and provider reconciliation pending."
+      }
+    },
+    {
+      "id": "A06",
+      "domain": "admin",
+      "scenario": "Quarantine review and release",
+      "acceptance_check": "Review, approve/reject, expiry and audit distinct states.",
+      "priority": "P1",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488483",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488483",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J24"
+        ],
+        "remaining_acceptance": "Synthetic quarantine fail-closed; real review/release and administration pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J24"
+        ],
+        "remaining_acceptance": "Synthetic quarantine fail-closed; real review/release and administration pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J24"
+        ],
+        "remaining_acceptance": "Synthetic quarantine fail-closed; real review/release and administration pending."
+      }
+    },
+    {
+      "id": "A07",
+      "domain": "admin",
+      "scenario": "Provider/plan sending limit",
+      "acceptance_check": "Capability-driven limits; no copied subscription limits.",
+      "priority": "P1",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488497",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488497",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Provider sending limits and approved policy pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Provider sending limits and approved policy pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Provider sending limits and approved policy pending."
+      }
+    },
+    {
+      "id": "A08",
+      "domain": "admin",
+      "scenario": "Mailing-list approval",
+      "acceptance_check": "Approval for selected mailing-list policy distinct from general send.",
+      "priority": "P1",
+      "basis": "public-doc-derived",
+      "source_document_id": "920701241992",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/920701241992",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Mailing-list approval and actual sending policy pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Mailing-list approval and actual sending policy pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Mailing-list approval and actual sending policy pending."
+      }
+    },
+    {
+      "id": "A09",
+      "domain": "admin",
+      "scenario": "Mail delivery history",
+      "acceptance_check": "Record delivery and failure metadata; do not claim delivered on provider acceptance alone.",
+      "priority": "P1",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488154",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488154",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Real provider delivery audit/monitoring pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Real provider delivery audit/monitoring pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Real provider delivery audit/monitoring pending."
+      }
+    },
+    {
+      "id": "A10",
+      "domain": "admin",
+      "scenario": "Mail caching controls",
+      "acceptance_check": "Local cache retention, revocation and security policies.",
+      "priority": "P1",
+      "basis": "public-doc-derived",
+      "source_document_id": "924733577078",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/924733577078",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Encrypted per-device mail cache controls pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Encrypted per-device mail cache controls pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Encrypted per-device mail cache controls pending."
+      }
+    },
+    {
+      "id": "X01",
+      "domain": "integration",
+      "scenario": "Concurrent calendar edits with stale version",
+      "acceptance_check": "Detect stale writes, reconcile or require conflict resolution.",
+      "priority": "P0",
+      "basis": "independent-DICE-design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I06",
+          "I22",
+          "I23"
+        ],
+        "remaining_acceptance": "Native CAS and stale rule/move; full concurrent integrated host verification pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I06",
+          "I22",
+          "I23"
+        ],
+        "remaining_acceptance": "Native CAS and stale rule/move; full concurrent integrated host verification pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I06",
+          "I22",
+          "I23"
+        ],
+        "remaining_acceptance": "Native CAS and stale rule/move; full concurrent integrated host verification pending."
+      }
+    },
+    {
+      "id": "X02",
+      "domain": "integration",
+      "scenario": "DST, all-day and timezone boundary",
+      "acceptance_check": "Store local date and IANA zone as needed; repeated or missing local times handled.",
+      "priority": "P0",
+      "basis": "independent-DICE-design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [
+        "T01",
+        "T02",
+        "T03"
+      ],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I04",
+          "I12",
+          "I21",
+          "I28"
+        ],
+        "remaining_acceptance": "Native date/instant, DST recurrence and geometry; complete cross-platform timezone verification pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I04",
+          "I12",
+          "I21",
+          "I28"
+        ],
+        "remaining_acceptance": "Native date/instant, DST recurrence and geometry; complete cross-platform timezone verification pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I04",
+          "I12",
+          "I21",
+          "I28"
+        ],
+        "remaining_acceptance": "Native date/instant, DST recurrence and geometry; complete cross-platform timezone verification pending."
+      }
+    },
+    {
+      "id": "X03",
+      "domain": "integration",
+      "scenario": "External calendar sync cursor expired or event deleted",
+      "acceptance_check": "Rebuild scoped state without resurrecting tombstones or duplicates.",
+      "priority": "P0",
+      "basis": "independent-DICE-design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "External Calendar cursor expiration and deletion reconciliation pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "External Calendar cursor expiration and deletion reconciliation pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "calendar-provider-change-plan.test.mjs",
+          "mail-provider-change-plan.test.mjs"
+        ],
+        "remaining_acceptance": "Synthetic Google/MS incremental pages and expired cursor handling; no actual provider data, deletion, or full resync persistence."
+      }
+    },
+    {
+      "id": "X04",
+      "domain": "integration",
+      "scenario": "Send response lost after external acceptance",
+      "acceptance_check": "Reconcile by provider-supported ID before retry; no blind duplicate send.",
+      "priority": "P0",
+      "basis": "independent-DICE-design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [
+        "T14",
+        "T15"
+      ],
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J08"
+      ],
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Actual provider send ambiguous acceptance/reconciliation pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Actual provider send ambiguous acceptance/reconciliation pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "mail-provider-change-plan.test.mjs"
+        ],
+        "remaining_acceptance": "Unknown/partial send outcomes produce reconciliation-required, never automatic retry; actual send worker and provider reconciliation remain."
+      }
+    },
+    {
+      "id": "X05",
+      "domain": "integration",
+      "scenario": "OAuth revoked or employee disabled",
+      "acceptance_check": "Stop provider jobs, revoke grants; apply approved retention and audit policy.",
+      "priority": "P0",
+      "basis": "independent-DICE-design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I08",
+          "J09",
+          "J15",
+          "J26",
+          "DP03"
+        ],
+        "remaining_acceptance": "Disabled account/current source ACL; OAuth and token revocation pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I08",
+          "J09",
+          "J15",
+          "J26",
+          "DP03"
+        ],
+        "remaining_acceptance": "Disabled account/current source ACL; OAuth and token revocation pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I08",
+          "J09",
+          "J15",
+          "J26",
+          "DP03"
+        ],
+        "remaining_acceptance": "Disabled account/current source ACL; OAuth and token revocation pending."
+      }
+    },
+    {
+      "id": "X06",
+      "domain": "integration",
+      "scenario": "Task deadline shown on calendar",
+      "acceptance_check": "Source task remains authoritative; display is a projection and update uses Task API.",
+      "priority": "P0",
+      "basis": "independent-DICE-design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "IP03",
+          "K10"
+        ],
+        "remaining_acceptance": "Read-only native Task projection; live host and full date precision pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "IP03",
+          "K10"
+        ],
+        "remaining_acceptance": "Read-only native Task projection; live host and full date precision pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "IP03",
+          "K10"
+        ],
+        "remaining_acceptance": "Read-only native Task projection; live host and full date precision pending."
+      }
+    },
+    {
+      "id": "X07",
+      "domain": "integration",
+      "scenario": "Create task from mail and meeting",
+      "acceptance_check": "Create authorized source link without copying private content to unrelated users.",
+      "priority": "P0",
+      "basis": "independent-DICE-design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "DP01",
+          "DP04",
+          "DP09"
+        ],
+        "remaining_acceptance": "Source evidence and explicit Task draft handoff; actual native creation/meeting minutes flow pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "DP01",
+          "DP04",
+          "DP09",
+          "DP10",
+          "DP11"
+        ],
+        "remaining_acceptance": "Explicit reviewed Task creation via native transaction, manually entered title/deadline, source journal and project checks; shared-card source and complete meeting minutes flow remain."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "DP01",
+          "DP04",
+          "DP09",
+          "DP10",
+          "DP11"
+        ],
+        "remaining_acceptance": "Explicit reviewed Task creation via native transaction, manually entered title/deadline, source journal and project checks; shared-card source and complete meeting minutes flow remain."
+      }
+    },
+    {
+      "id": "X08",
+      "domain": "integration",
+      "scenario": "Cross-device offline restart",
+      "acceptance_check": "Recover pending work and sync without duplication.",
+      "priority": "P0",
+      "basis": "independent-DICE-design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native offline/cross-device restart and recovery pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native offline/cross-device restart and recovery pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native offline/cross-device restart and recovery pending."
+      }
+    },
+    {
+      "id": "X09",
+      "domain": "integration",
+      "scenario": "Negative ACL search/attachment/link test",
+      "acceptance_check": "No cross-mailbox, private-calendar, or project information leak.",
+      "priority": "P0",
+      "basis": "independent-DICE-design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [
+        "T06",
+        "T09",
+        "T10",
+        "T12",
+        "T13",
+        "T16"
+      ],
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J01",
+        "J06",
+        "J07"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I05",
+          "I08",
+          "I22",
+          "J07",
+          "J19",
+          "J24",
+          "JP01",
+          "JP02",
+          "K09"
+        ],
+        "remaining_acceptance": "Fixture negative ACL gates; integrated live role and all routes pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I05",
+          "I08",
+          "I22",
+          "I29",
+          "I31",
+          "J07",
+          "J19",
+          "J24",
+          "J31",
+          "JP01",
+          "JP02",
+          "K09",
+          "DP10",
+          "DP11"
+        ],
+        "remaining_acceptance": "Extended isolated negative ACL and atomic task source guard; production host/role tests remain."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I05",
+          "I08",
+          "I22",
+          "I29",
+          "I31",
+          "J07",
+          "J19",
+          "J24",
+          "J31",
+          "JP01",
+          "JP02",
+          "K09",
+          "DP10",
+          "DP11"
+        ],
+        "remaining_acceptance": "Extended isolated negative ACL and atomic task source guard; production host/role tests remain."
+      }
+    },
+    {
+      "id": "X10",
+      "domain": "integration",
+      "scenario": "KR/VI/EN, web/macOS/Windows, keyboard and layout",
+      "acceptance_check": "Verify actual controlled original and DICE candidate with equivalent initial state.",
+      "priority": "P0",
+      "basis": "independent-DICE-design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J11"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I11",
+          "I21",
+          "J11",
+          "J12",
+          "DP09"
+        ],
+        "remaining_acceptance": "Fixture web multilingual/responsive sample; full desktop/keyboard parity pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I11",
+          "I21",
+          "I32",
+          "J11",
+          "J12",
+          "J31",
+          "J32",
+          "DP09",
+          "DP11"
+        ],
+        "remaining_acceptance": "Extended fixture web multilingual/responsive and new UI checks; exact desktop parity and keyboard remain."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I11",
+          "I21",
+          "I32",
+          "J11",
+          "J12",
+          "J31",
+          "J32",
+          "DP09",
+          "DP11"
+        ],
+        "remaining_acceptance": "Extended fixture web multilingual/responsive and new UI checks; exact desktop parity and keyboard remain."
+      }
+    },
+    {
+      "id": "M24",
+      "domain": "mail",
+      "scenario": "Manage and use reusable email templates",
+      "acceptance_check": "Create, preview, apply, edit and delete named templates; verify supported platform and resulting draft contents.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "509812486735",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/509812486735",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J22",
+          "J27"
+        ],
+        "remaining_acceptance": "Personal plain-text templates and explicit application; rich/shared templates pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J22",
+          "J27"
+        ],
+        "remaining_acceptance": "Personal plain-text templates and explicit application; rich/shared templates pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J22",
+          "J27"
+        ],
+        "remaining_acceptance": "Personal plain-text templates and explicit application; rich/shared templates pending."
+      }
+    },
+    {
+      "id": "M25",
+      "domain": "mail",
+      "scenario": "Convert rich-text draft to plain text",
+      "acceptance_check": "User receives warning before removing formatting, images and tables; irreversible loss must not occur on cancel.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "906141426547",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/906141426547",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Rich-to-plain draft conversion and rich editor pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Rich-to-plain draft conversion and rich editor pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Rich-to-plain draft conversion and rich editor pending."
+      }
+    },
+    {
+      "id": "M26",
+      "domain": "mail",
+      "scenario": "Preview draft before send",
+      "acceptance_check": "Preview displays sending identity, visible recipients, subject, content and attachments; preview does not initiate send.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "899287955080",
+      "reference_runtime_status": "partial",
+      "runtime_limit": "preview button visually observed, not clicked",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/899287955080",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08"
+        ],
+        "remaining_acceptance": "Explicit recipient hash on fixture queue; preview/send UX pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08"
+        ],
+        "remaining_acceptance": "Explicit recipient hash on fixture queue; preview/send UX pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08"
+        ],
+        "remaining_acceptance": "Explicit recipient hash on fixture queue; preview/send UX pending."
+      }
+    },
+    {
+      "id": "M27",
+      "domain": "mail",
+      "scenario": "Display per-recipient delivery outcomes",
+      "acceptance_check": "Mixed recipient outcomes do not collapse to a single sent flag; server delivery, retry and bounce are distinguishable.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488386",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488386",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Actual per-recipient provider delivery outcomes pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Actual per-recipient provider delivery outcomes pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "mail-provider-change-plan.test.mjs"
+        ],
+        "remaining_acceptance": "Bounded per-recipient normalized synthetic outcomes with unknown states retained; actual provider delivery telemetry remains."
+      }
+    },
+    {
+      "id": "M28",
+      "domain": "mail",
+      "scenario": "Schedule email with explicit timezone",
+      "acceptance_check": "A scheduled item is persisted with requested instant and zone and listed as scheduled; reference documents app-only support.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488088",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488088",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08"
+        ],
+        "remaining_acceptance": "Fixture scheduled job explicit offset; actual delivery worker/timezone UI pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08"
+        ],
+        "remaining_acceptance": "Fixture scheduled job explicit offset; actual delivery worker/timezone UI pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08"
+        ],
+        "remaining_acceptance": "Fixture scheduled job explicit offset; actual delivery worker/timezone UI pending."
+      }
+    },
+    {
+      "id": "M29",
+      "domain": "mail",
+      "scenario": "Cancel scheduled send",
+      "acceptance_check": "Cancel before dispatch moves email back to Drafts; it must not be sent after cancellation succeeds.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488088",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488088",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08"
+        ],
+        "remaining_acceptance": "Fixture cancel returns to draft; real provider cancellation pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08"
+        ],
+        "remaining_acceptance": "Fixture cancel returns to draft; real provider cancellation pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08"
+        ],
+        "remaining_acceptance": "Fixture cancel returns to draft; real provider cancellation pending."
+      }
+    },
+    {
+      "id": "M30",
+      "domain": "mail",
+      "scenario": "Switch to authorized public mailbox",
+      "acceptance_check": "Authorized members can select a public mailbox and operate within its scope; nonmembers cannot access mailbox content.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "671843066574",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/671843066574",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J15",
+          "J26"
+        ],
+        "remaining_acceptance": "Delegated mailbox scope; actual public mailbox lifecycle/switching policy pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J15",
+          "J26"
+        ],
+        "remaining_acceptance": "Delegated mailbox scope; actual public mailbox lifecycle/switching policy pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J15",
+          "J26"
+        ],
+        "remaining_acceptance": "Delegated mailbox scope; actual public mailbox lifecycle/switching policy pending."
+      }
+    },
+    {
+      "id": "M31",
+      "domain": "mail",
+      "scenario": "Open attachment using local desktop app",
+      "acceptance_check": "Explicit user action opens a supported local app; unsupported formats and failure are distinguishable; this does not authorize mail attachment mutation.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "121472951350",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/121472951350",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J20"
+        ],
+        "remaining_acceptance": "Browser download; native desktop opening and malware handling pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J20"
+        ],
+        "remaining_acceptance": "Browser download; native desktop opening and malware handling pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J20"
+        ],
+        "remaining_acceptance": "Browser download; native desktop opening and malware handling pending."
+      }
+    },
+    {
+      "id": "M32",
+      "domain": "mail",
+      "scenario": "Import PST and MBOX into authorized mailbox",
+      "acceptance_check": "Import destination and file validation are explicit; imported messages remain separately identifiable; duplicate handling is verified without presumption.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488392",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488392",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "PST/MBOX import authorization and provenance pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "PST/MBOX import authorization and provenance pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "PST/MBOX import authorization and provenance pending."
+      }
+    },
+    {
+      "id": "M33",
+      "domain": "mail",
+      "scenario": "Link supported third-party business mailbox",
+      "acceptance_check": "Admin entitlement and provider principal are checked; browser authorization is separated from app login; unsupported personal accounts are not silently accepted under reference behavior.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "362592604503",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/362592604503",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Real provider account setup and supported OAuth/standard transport pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Real provider account setup and supported OAuth/standard transport pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Real provider account setup and supported OAuth/standard transport pending."
+      }
+    },
+    {
+      "id": "M34",
+      "domain": "mail",
+      "scenario": "Show email security risk indicators",
+      "acceptance_check": "Unverified identity, impersonation, high-risk links and malicious content are distinguishable; risk warning is not treated as proof of sender identity.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "631048233430",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/631048233430",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J24"
+        ],
+        "remaining_acceptance": "Attachment scan gate; sender/security warning and real scanner pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J24"
+        ],
+        "remaining_acceptance": "Attachment scan gate; sender/security warning and real scanner pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J24"
+        ],
+        "remaining_acceptance": "Attachment scan gate; sender/security warning and real scanner pending."
+      }
+    },
+    {
+      "id": "M35",
+      "domain": "mail",
+      "scenario": "Configure offline email cache per device",
+      "acceptance_check": "Administrator permission, per-device setup, date range and content selection are distinct; progress and storage limitations are visible.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "158092960763",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/158092960763",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Encrypted offline cache policy and revocation pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Encrypted offline cache policy and revocation pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Encrypted offline cache policy and revocation pending."
+      }
+    },
+    {
+      "id": "M36",
+      "domain": "mail",
+      "scenario": "Mail assistant notifications",
+      "acceptance_check": "New-mail and account/security notifications are distinct from content access; policy and user preferences constrain delivery.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488129",
+      "reference_runtime_status": "partial",
+      "runtime_limit": "new-mail notification verified for one test; account/security notices remain open",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488129",
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J03",
+        "J04",
+        "J09"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J03",
+          "J04",
+          "J09",
+          "J23"
+        ],
+        "remaining_acceptance": "Fixture bot/notifications/preferences/retry; real delivery/native shell pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J03",
+          "J04",
+          "J09",
+          "J23",
+          "J30",
+          "J31"
+        ],
+        "remaining_acceptance": "Private notification card through native writer, read separation, retry and smart suppression; live inbound transport, actual scheduler and desktop delivery remain."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J03",
+          "J04",
+          "J09",
+          "J23",
+          "J30",
+          "J31"
+        ],
+        "remaining_acceptance": "Private notification card through native writer, read separation, retry and smart suppression; live inbound transport, actual scheduler and desktop delivery remain."
+      }
+    },
+    {
+      "id": "A11",
+      "domain": "admin",
+      "scenario": "Configure scoped all-staff calendar",
+      "acceptance_check": "Administrator selects organization or group visibility; automatic subscription and out-of-scope discovery are separately tested.",
+      "priority": "P1",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048487969",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048487969",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "All-staff calendar scope/organization authorization pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "All-staff calendar scope/organization authorization pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "All-staff calendar scope/organization authorization pending."
+      }
+    },
+    {
+      "id": "A12",
+      "domain": "admin",
+      "scenario": "Delegate room reservation administration",
+      "acceptance_check": "Delegation to selected room or layer authorizes only scoped reservation management, modification and release.",
+      "priority": "P1",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488450",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488450",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I25"
+        ],
+        "remaining_acceptance": "Injected admin authority and resource grant; actual delegated admin UI/policy pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I25",
+          "I29",
+          "I32"
+        ],
+        "remaining_acceptance": "Scoped injected administrator authority, catalog grant and approval panel; actual organizational role mapping and deployment remain."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I25",
+          "I29",
+          "I32"
+        ],
+        "remaining_acceptance": "Scoped injected administrator authority, catalog grant and approval panel; actual organizational role mapping and deployment remain."
+      }
+    },
+    {
+      "id": "A13",
+      "domain": "admin",
+      "scenario": "Enable room QR check-in policy",
+      "acceptance_check": "Authorized admin configures room or layer QR policy; unauthorized or disabled flow fails.",
+      "priority": "P1",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488151",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488151",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "QR room check-in policy pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "QR room check-in policy pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "QR room check-in policy pending."
+      }
+    },
+    {
+      "id": "A14",
+      "domain": "admin",
+      "scenario": "Configure room reservation form",
+      "acceptance_check": "Room or layer configuration and reservation answers are separate; required preparation information follows room policy.",
+      "priority": "P1",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488484",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488484",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Room reservation form and approval policy pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I25",
+          "I29",
+          "I32"
+        ],
+        "remaining_acceptance": "Single-event request form and approval policy; administrator-configurable form fields and recurring approvals remain."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I25",
+          "I29",
+          "I32"
+        ],
+        "remaining_acceptance": "Single-event request form and approval policy; administrator-configurable form fields and recurring approvals remain."
+      }
+    },
+    {
+      "id": "A15",
+      "domain": "admin",
+      "scenario": "Deactivate room and reconcile bookings",
+      "acceptance_check": "Effective period, reason and contact are explicit; overlapping reservations are reconciled and optional notifications are verified.",
+      "priority": "P1",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488107",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488107",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I25"
+        ],
+        "remaining_acceptance": "Active-booking deactivation guard; approved bulk reconciliation pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I25",
+          "I30"
+        ],
+        "remaining_acceptance": "Active-booking deactivation guard and configured unclaimed-release tick; bulk migration/reconciliation remains."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I25",
+          "I30"
+        ],
+        "remaining_acceptance": "Active-booking deactivation guard and configured unclaimed-release tick; bulk migration/reconciliation remains."
+      }
+    },
+    {
+      "id": "A16",
+      "domain": "admin",
+      "scenario": "Configure external sender warning",
+      "acceptance_check": "Internal domain list is administrator-controlled; external labeling is distinct from verified sender identity.",
+      "priority": "P1",
+      "basis": "public-doc-derived",
+      "source_document_id": "454547055141",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/454547055141",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "External sender warnings and provider metadata pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "External sender warnings and provider metadata pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "External sender warnings and provider metadata pending."
+      }
+    },
+    {
+      "id": "A17",
+      "domain": "admin",
+      "scenario": "Set navigation default by platform and group",
+      "acceptance_check": "Organization defaults and member customization are distinguished; desktop and mobile arrangements are separate.",
+      "priority": "P1",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048488025",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048488025",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native host navigation defaults by platform/group pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native host navigation defaults by platform/group pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native host navigation defaults by platform/group pending."
+      }
+    },
+    {
+      "id": "A18",
+      "domain": "admin",
+      "scenario": "Change login identity versus contact address",
+      "acceptance_check": "Authentication identity and organization contact details are separate; account-specific changes do not affect unrelated accounts.",
+      "priority": "P1",
+      "basis": "public-doc-derived",
+      "source_document_id": "360048487925",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360048487925",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08"
+        ],
+        "remaining_acceptance": "Verified sender identity separated from login; actual DOUL Auth and aliases pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08"
+        ],
+        "remaining_acceptance": "Verified sender identity separated from login; actual DOUL Auth and aliases pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J08"
+        ],
+        "remaining_acceptance": "Verified sender identity separated from login; actual DOUL Auth and aliases pending."
+      }
+    },
+    {
+      "id": "X11",
+      "domain": "integration",
+      "scenario": "Compose an email with event invitation",
+      "acceptance_check": "Event details are confirmed before send; successful send creates calendar event; reference restrictions on public mailbox, mailing-list recipients and separate send are tested.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "786357372479",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/786357372479",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Actual email calendar invitation generation and delivery pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Actual email calendar invitation generation and delivery pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Actual email calendar invitation generation and delivery pending."
+      }
+    },
+    {
+      "id": "X12",
+      "domain": "integration",
+      "scenario": "RSVP to external invitation from mail",
+      "acceptance_check": "Mail response and calendar RSVP are synchronized; original provider identity and event mapping are preserved.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "360047961573",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/360047961573",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "External RSVP from mail and provider reconciliation pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "External RSVP from mail and provider reconciliation pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "External RSVP from mail and provider reconciliation pending."
+      }
+    },
+    {
+      "id": "X13",
+      "domain": "integration",
+      "scenario": "Change email-event synchronization scope",
+      "acceptance_check": "New invitations follow the selected scope; existing calendar entries are not retroactively changed merely by preference update.",
+      "priority": "P0",
+      "basis": "public-doc-derived",
+      "source_document_id": "280067856732",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "public_reference": "https://www.larksuite.com/hc/en-US/articles/280067856732",
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Mail-event sync policy and external provider required."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Mail-event sync policy and external provider required."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Mail-event sync policy and external provider required."
+      }
+    },
+    {
+      "id": "X14",
+      "domain": "integration",
+      "scenario": "Reconcile mail send and calendar event creation on retry",
+      "acceptance_check": "Use stable operation identity; transient failure after provider acceptance must not create duplicate mail or duplicate calendar event.",
+      "priority": "P0",
+      "basis": "independent-design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Transactional cross-provider send/event retry contract pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Transactional cross-provider send/event retry contract pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Transactional cross-provider send/event retry contract pending."
+      }
+    },
+    {
+      "id": "X15",
+      "domain": "integration",
+      "scenario": "Revoke local cache and delegated mailbox access",
+      "acceptance_check": "Revocation prevents further unauthorized cache refresh, search, export and message operations; local retention policy requires explicit owner decision.",
+      "priority": "P0",
+      "basis": "independent-design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J15",
+          "J26"
+        ],
+        "remaining_acceptance": "Delegated read revocation; offline cache revocation pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J15",
+          "J26"
+        ],
+        "remaining_acceptance": "Delegated read revocation; offline cache revocation pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J15",
+          "J26"
+        ],
+        "remaining_acceptance": "Delegated read revocation; offline cache revocation pending."
+      }
+    },
+    {
+      "id": "X16",
+      "domain": "integration",
+      "scenario": "Concurrent booking and room release",
+      "acceptance_check": "Overlapping requests cannot both acquire the same exclusive room/time slot; cancellation and event state are reconciled without silently removing participant RSVP.",
+      "priority": "P0",
+      "basis": "independent-design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [
+        "T04",
+        "T21"
+      ],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I18",
+          "I25"
+        ],
+        "remaining_acceptance": "Actual concurrent exclusion and release; recurring/resource approval/QR pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I18",
+          "I25",
+          "I29",
+          "I30",
+          "I31"
+        ],
+        "remaining_acceptance": "Native exclusion, approval conflict, recurring direct room booking and release; approval-controlled recurrence and QR remain."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "I18",
+          "I25",
+          "I29",
+          "I30",
+          "I31"
+        ],
+        "remaining_acceptance": "Native exclusion, approval conflict, recurring direct room booking and release; approval-controlled recurrence and QR remain."
+      }
+    },
+    {
+      "id": "MC01",
+      "domain": "mail-card",
+      "scenario": "Open share-to-chat from an eligible mail",
+      "priority": "P0",
+      "basis": "original-public-doc",
+      "source_document_id": "360048487985",
+      "reference_runtime_status": "partial",
+      "runtime_limit": "entry and modal verified; actual mail identity commit not audited",
+      "candidate_sql_tests": [],
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J12"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J12"
+        ],
+        "remaining_acceptance": "Fixture picker entry; native host parity pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J12"
+        ],
+        "remaining_acceptance": "Fixture picker entry; native host parity pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J12"
+        ],
+        "remaining_acceptance": "Fixture picker entry; native host parity pending."
+      }
+    },
+    {
+      "id": "MC02",
+      "domain": "mail-card",
+      "scenario": "Choose one individual chat",
+      "priority": "P0",
+      "basis": "original-static-candidate",
+      "source_document_id": null,
+      "reference_runtime_status": "partial",
+      "runtime_limit": "one checkbox selected; individual/group distinction not verified",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J12"
+        ],
+        "remaining_acceptance": "Eligible chat selection; individual-chat parity and native publisher pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J12"
+        ],
+        "remaining_acceptance": "Eligible chat selection; individual-chat parity and native publisher pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J12"
+        ],
+        "remaining_acceptance": "Eligible chat selection; individual-chat parity and native publisher pending."
+      }
+    },
+    {
+      "id": "MC03",
+      "domain": "mail-card",
+      "scenario": "Choose one project/group chat",
+      "priority": "P0",
+      "basis": "original-static-candidate",
+      "source_document_id": null,
+      "reference_runtime_status": "partial",
+      "runtime_limit": "one checkbox selected; target authorization commit not verified",
+      "candidate_sql_tests": [],
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J06",
+        "J12"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J13"
+        ],
+        "remaining_acceptance": "Group target scope; actual project group policy adapter pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J13"
+        ],
+        "remaining_acceptance": "Group target scope; actual project group policy adapter pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J13"
+        ],
+        "remaining_acceptance": "Group target scope; actual project group policy adapter pending."
+      }
+    },
+    {
+      "id": "MC04",
+      "domain": "mail-card",
+      "scenario": "Select multiple chat targets",
+      "priority": "P0",
+      "basis": "original-static-candidate",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J13",
+          "J12"
+        ],
+        "remaining_acceptance": "Atomic multi-chat selection and per-target isolation; native publisher pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J13",
+          "J12"
+        ],
+        "remaining_acceptance": "Atomic multi-chat selection and per-target isolation; native publisher pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J13",
+          "J12"
+        ],
+        "remaining_acceptance": "Atomic multi-chat selection and per-target isolation; native publisher pending."
+      }
+    },
+    {
+      "id": "MC05",
+      "domain": "mail-card",
+      "scenario": "Add an accompanying note",
+      "priority": "P0",
+      "basis": "original-static-candidate",
+      "source_document_id": null,
+      "reference_runtime_status": "partial",
+      "runtime_limit": "optional note field visible; no submission",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J13",
+          "J12"
+        ],
+        "remaining_acceptance": "Explicit note retained; native card appearance pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J13",
+          "J12"
+        ],
+        "remaining_acceptance": "Explicit note retained; native card appearance pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J13",
+          "J12"
+        ],
+        "remaining_acceptance": "Explicit note retained; native card appearance pending."
+      }
+    },
+    {
+      "id": "MC06",
+      "domain": "mail-card",
+      "scenario": "Cancel or remove selection",
+      "priority": "P0",
+      "basis": "original-static-candidate",
+      "source_document_id": null,
+      "reference_runtime_status": "partial",
+      "runtime_limit": "select/deselect/cancel verified; no server transaction audited",
+      "candidate_sql_tests": [],
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J12"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J12"
+        ],
+        "remaining_acceptance": "Picker selection/deselection and scoped confirmation; cancel/no-post dedicated test pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J12"
+        ],
+        "remaining_acceptance": "Picker selection/deselection and scoped confirmation; cancel/no-post dedicated test pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J12"
+        ],
+        "remaining_acceptance": "Picker selection/deselection and scoped confirmation; cancel/no-post dedicated test pending."
+      }
+    },
+    {
+      "id": "MC07",
+      "domain": "mail-card",
+      "scenario": "Create a new chat and share",
+      "priority": "P1",
+      "basis": "original-static-candidate",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native create-chat and share atomic integration pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native create-chat and share atomic integration pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native create-chat and share atomic integration pending."
+      }
+    },
+    {
+      "id": "MC08",
+      "domain": "mail-card",
+      "scenario": "Render a first-class mail card in chat",
+      "priority": "P0",
+      "basis": "original-public-doc",
+      "source_document_id": "360048487985",
+      "reference_runtime_status": "partial",
+      "runtime_limit": "existing card measured and opened; posting/structured wire contract not verified",
+      "candidate_sql_tests": [],
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J06",
+        "J11"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J11",
+          "J12"
+        ],
+        "remaining_acceptance": "Typed fixture card DTO and rendering; core typed Messenger integration pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J11",
+          "J12",
+          "J31"
+        ],
+        "remaining_acceptance": "Native transaction-bound typed reference with core history and fixture UI; production Messenger mounting, edit/forward restrictions and exact original geometry remain."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J11",
+          "J12",
+          "J31"
+        ],
+        "remaining_acceptance": "Native transaction-bound typed reference with core history and fixture UI; production Messenger mounting, edit/forward restrictions and exact original geometry remain."
+      }
+    },
+    {
+      "id": "MC09",
+      "domain": "mail-card",
+      "scenario": "Open shared mail from card",
+      "priority": "P0",
+      "basis": "original-public-doc",
+      "source_document_id": "360048487985",
+      "reference_runtime_status": "partial",
+      "runtime_limit": "existing permitted card opened; negative authorization not tested",
+      "candidate_sql_tests": [],
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J06"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J17"
+        ],
+        "remaining_acceptance": "Fresh scoped modal reader; native independent window/deep link pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J17",
+          "J31"
+        ],
+        "remaining_acceptance": "Scoped card resolution and refetched modal detail; independent desktop window and host parity remain."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J17",
+          "J31"
+        ],
+        "remaining_acceptance": "Scoped card resolution and refetched modal detail; independent desktop window and host parity remain."
+      }
+    },
+    {
+      "id": "MC10",
+      "domain": "mail-card",
+      "scenario": "Mail unavailable or access denied",
+      "priority": "P0",
+      "basis": "original-static-candidate",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J07",
+          "J17"
+        ],
+        "remaining_acceptance": "Scoped denied/revoked content; provider deletion state pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J07",
+          "J17",
+          "J31"
+        ],
+        "remaining_acceptance": "Native typed resolver fails closed for revoked/unauthorized source; external provider deletion remains."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J07",
+          "J17",
+          "J31"
+        ],
+        "remaining_acceptance": "Native typed resolver fails closed for revoked/unauthorized source; external provider deletion remains."
+      }
+    },
+    {
+      "id": "MC11",
+      "domain": "mail-card",
+      "scenario": "View attachments through shared card",
+      "priority": "P0",
+      "basis": "original-static-candidate",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [
+        "T09"
+      ],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J19",
+          "J20",
+          "J21",
+          "J24"
+        ],
+        "remaining_acceptance": "Explicit selected encrypted fixture download; real provider and scanner pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J19",
+          "J20",
+          "J21",
+          "J24"
+        ],
+        "remaining_acceptance": "Explicit selected encrypted fixture download; real provider and scanner pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J19",
+          "J20",
+          "J21",
+          "J24"
+        ],
+        "remaining_acceptance": "Explicit selected encrypted fixture download; real provider and scanner pending."
+      }
+    },
+    {
+      "id": "MC12",
+      "domain": "mail-card",
+      "scenario": "Large attachment blocked",
+      "priority": "P0",
+      "basis": "original-static-candidate",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J18"
+        ],
+        "remaining_acceptance": "Fixture size limit; actual large-attachment policy pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J18"
+        ],
+        "remaining_acceptance": "Fixture size limit; actual large-attachment policy pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J18"
+        ],
+        "remaining_acceptance": "Fixture size limit; actual large-attachment policy pending."
+      }
+    },
+    {
+      "id": "MC13",
+      "domain": "mail-card",
+      "scenario": "Reply from chat using eligible identity",
+      "priority": "P0",
+      "basis": "original-public-doc",
+      "source_document_id": "360048487985",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J14",
+          "J15",
+          "J17"
+        ],
+        "remaining_acceptance": "Native draft authority separated from card grants; direct authorized card reply UI pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J14",
+          "J15",
+          "J17"
+        ],
+        "remaining_acceptance": "Native draft authority separated from card grants; direct authorized card reply UI pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J14",
+          "J15",
+          "J17"
+        ],
+        "remaining_acceptance": "Native draft authority separated from card grants; direct authorized card reply UI pending."
+      }
+    },
+    {
+      "id": "MC14",
+      "domain": "mail-card",
+      "scenario": "Public mailbox reply restrictions",
+      "priority": "P0",
+      "basis": "original-public-doc",
+      "source_document_id": "360048487985",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J15",
+          "J26"
+        ],
+        "remaining_acceptance": "Read/send/delegation distinction; actual public mailbox restrictions pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J15",
+          "J26"
+        ],
+        "remaining_acceptance": "Read/send/delegation distinction; actual public mailbox restrictions pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J15",
+          "J26"
+        ],
+        "remaining_acceptance": "Read/send/delegation distinction; actual public mailbox restrictions pending."
+      }
+    },
+    {
+      "id": "MC15",
+      "domain": "mail-card",
+      "scenario": "External provider integration",
+      "priority": "P0",
+      "basis": "original-public-doc",
+      "source_document_id": "360048487985",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Actual external mail provider integration pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Actual external mail provider integration pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Actual external mail provider integration pending."
+      }
+    },
+    {
+      "id": "MC16",
+      "domain": "mail-card",
+      "scenario": "Prevent Bcc/private data disclosure",
+      "priority": "P0",
+      "basis": "dice-independent-design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [
+        "T06",
+        "T09",
+        "T16"
+      ],
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J06"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J13",
+          "J14"
+        ],
+        "remaining_acceptance": "Bcc excluded from card/reply all; provider policy review pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J13",
+          "J14"
+        ],
+        "remaining_acceptance": "Bcc excluded from card/reply all; provider policy review pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J13",
+          "J14"
+        ],
+        "remaining_acceptance": "Bcc excluded from card/reply all; provider policy review pending."
+      }
+    },
+    {
+      "id": "MC17",
+      "domain": "mail-card",
+      "scenario": "Membership changes and historical access",
+      "priority": "P0",
+      "basis": "dice-independent-design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J07"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J07"
+        ],
+        "remaining_acceptance": "Current member epoch gate; native Messenger membership edge cases pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J07",
+          "J31"
+        ],
+        "remaining_acceptance": "Current membership and epoch checks; native live shell/cross-device checks remain."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J07",
+          "J31"
+        ],
+        "remaining_acceptance": "Current membership and epoch checks; native live shell/cross-device checks remain."
+      }
+    },
+    {
+      "id": "MC18",
+      "domain": "mail-card",
+      "scenario": "Original mail moves or is deleted",
+      "priority": "P0",
+      "basis": "dice-independent-design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J07",
+          "J17"
+        ],
+        "remaining_acceptance": "Share revoke/ACL; provider deletion/move lifecycle pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J07",
+          "J17"
+        ],
+        "remaining_acceptance": "Share revoke/ACL; provider deletion/move lifecycle pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J07",
+          "J17"
+        ],
+        "remaining_acceptance": "Share revoke/ACL; provider deletion/move lifecycle pending."
+      }
+    },
+    {
+      "id": "MC19",
+      "domain": "mail-card",
+      "scenario": "Revoke share or delete chat message",
+      "priority": "P0",
+      "basis": "dice-independent-design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J07"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J07",
+          "J13",
+          "J17"
+        ],
+        "remaining_acceptance": "Target-specific revoke and unavailable reader; native chat recall/delete integration pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J07",
+          "J13",
+          "J17",
+          "J31"
+        ],
+        "remaining_acceptance": "Revocation invalidates typed card; core recall/hide and cache lifecycle tests remain."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J07",
+          "J13",
+          "J17",
+          "J31"
+        ],
+        "remaining_acceptance": "Revocation invalidates typed card; core recall/hide and cache lifecycle tests remain."
+      }
+    },
+    {
+      "id": "MC20",
+      "domain": "mail-card",
+      "scenario": "Retry after ambiguous share response",
+      "priority": "P0",
+      "basis": "dice-independent-design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [
+        "T10"
+      ],
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J06",
+        "J12"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J13"
+        ],
+        "remaining_acceptance": "Same-request replay and atomic rollback; real network ambiguous response pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J13",
+          "J31"
+        ],
+        "remaining_acceptance": "Transaction-bound typed reference and native receipt; ambiguous network and provider retry verification remain."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J13",
+          "J31"
+        ],
+        "remaining_acceptance": "Transaction-bound typed reference and native receipt; ambiguous network and provider retry verification remain."
+      }
+    },
+    {
+      "id": "MC21",
+      "domain": "mail-card",
+      "scenario": "Search, forward and notifications",
+      "priority": "P0",
+      "basis": "dice-independent-design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Core card search/forward/notifications scope pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Core card search/forward/notifications scope pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Core card search/forward/notifications scope pending."
+      }
+    },
+    {
+      "id": "MC22",
+      "domain": "mail-card",
+      "scenario": "Create Task from shared email",
+      "priority": "P0",
+      "basis": "dice-independent-design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native Task creation from authorized shared mail pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native Task creation from authorized shared mail pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native Task creation from authorized shared mail pending."
+      }
+    },
+    {
+      "id": "MC23",
+      "domain": "mail-card",
+      "scenario": "Create event from shared email",
+      "priority": "P1",
+      "basis": "dice-independent-design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native event creation from authorized shared mail pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native event creation from authorized shared mail pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Native event creation from authorized shared mail pending."
+      }
+    },
+    {
+      "id": "MC24",
+      "domain": "mail-card",
+      "scenario": "Configure auto-filter share to chat",
+      "priority": "P1",
+      "basis": "original-public-doc",
+      "source_document_id": "683690662662",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J25",
+          "J28"
+        ],
+        "remaining_acceptance": "Exact sender opt-in settings and disable; production delivery pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J25",
+          "J28",
+          "J31"
+        ],
+        "remaining_acceptance": "Opt-in exact-sender rules and tested typed publication path; approved production dispatch remains."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J25",
+          "J28",
+          "J31"
+        ],
+        "remaining_acceptance": "Opt-in exact-sender rules and tested typed publication path; approved production dispatch remains."
+      }
+    },
+    {
+      "id": "MC25",
+      "domain": "mail-card",
+      "scenario": "Auto-share target becomes unavailable or posting denied",
+      "priority": "P1",
+      "basis": "original-static-candidate",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J25"
+        ],
+        "remaining_acceptance": "Disabled rule cancels pending job; actual policy-revocation and unavailable target dedicated test pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J25"
+        ],
+        "remaining_acceptance": "Disabled rule cancels pending job; actual policy-revocation and unavailable target dedicated test pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J25"
+        ],
+        "remaining_acceptance": "Disabled rule cancels pending job; actual policy-revocation and unavailable target dedicated test pending."
+      }
+    },
+    {
+      "id": "MC26",
+      "domain": "mail-card",
+      "scenario": "Auto-share target and rule limits",
+      "priority": "P1",
+      "basis": "original-public-doc",
+      "source_document_id": "683690662662",
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J25"
+        ],
+        "remaining_acceptance": "Bounded rule implementation; exact 300/5 caps and multiple-account policy need boundary tests."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J25"
+        ],
+        "remaining_acceptance": "Bounded rule implementation; exact 300/5 caps and multiple-account policy need boundary tests."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J25"
+        ],
+        "remaining_acceptance": "Bounded rule implementation; exact 300/5 caps and multiple-account policy need boundary tests."
+      }
+    },
+    {
+      "id": "MC27",
+      "domain": "mail-card",
+      "scenario": "Auto-share duplicate provider notification",
+      "priority": "P1",
+      "basis": "dice-independent-design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J02",
+          "J25"
+        ],
+        "remaining_acceptance": "Source receipt and one job per source/room; provider retry and worker scheduling pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J02",
+          "J25"
+        ],
+        "remaining_acceptance": "Source receipt and one job per source/room; provider retry and worker scheduling pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J02",
+          "J25"
+        ],
+        "remaining_acceptance": "Source receipt and one job per source/room; provider retry and worker scheduling pending."
+      }
+    },
+    {
+      "id": "MC28",
+      "domain": "mail-card",
+      "scenario": "Audit actor and provenance",
+      "priority": "P0",
+      "basis": "dice-independent-design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [
+        "T08"
+      ],
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J10"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J13",
+          "J25"
+        ],
+        "remaining_acceptance": "Version/source audit and per-target receipt; production audit review pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J13",
+          "J25",
+          "J31"
+        ],
+        "remaining_acceptance": "Immutable card reference, source/version and publication audit; actual production audit review remains."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J06",
+          "J13",
+          "J25",
+          "J31"
+        ],
+        "remaining_acceptance": "Immutable card reference, source/version and publication audit; actual production audit review remains."
+      }
+    },
+    {
+      "id": "MC29",
+      "domain": "mail-card",
+      "scenario": "Korean/Vietnamese/English UI and layout",
+      "priority": "P0",
+      "basis": "dice-independent-design",
+      "source_document_id": null,
+      "reference_runtime_status": "partial",
+      "runtime_limit": "macOS responsive sample; language/keyboard/other platforms remain open",
+      "candidate_sql_tests": [],
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J11"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J11",
+          "J12"
+        ],
+        "remaining_acceptance": "KR/VI/EN fixture card/picker; exact original hover/geometry and all desktop platforms pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J11",
+          "J12"
+        ],
+        "remaining_acceptance": "KR/VI/EN fixture card/picker; exact original hover/geometry and all desktop platforms pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J11",
+          "J12"
+        ],
+        "remaining_acceptance": "KR/VI/EN fixture card/picker; exact original hover/geometry and all desktop platforms pending."
+      }
+    },
+    {
+      "id": "MC30",
+      "domain": "mail-card",
+      "scenario": "External or restricted chat recipient",
+      "priority": "P0",
+      "basis": "dice-independent-design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J07",
+          "J13"
+        ],
+        "remaining_acceptance": "Restricted group/epoch denied; external recipients require common policy."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J07",
+          "J13"
+        ],
+        "remaining_acceptance": "Restricted group/epoch denied; external recipients require common policy."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J07",
+          "J13"
+        ],
+        "remaining_acceptance": "Restricted group/epoch denied; external recipients require common policy."
+      }
+    },
+    {
+      "id": "MB01",
+      "domain": "mail-assistant",
+      "acceptance_check": "New incoming mail creates a personal Mail Assistant notification card; badge and deep link are correct.",
+      "priority": "P0",
+      "basis": "public-reference plus independent DICE design",
+      "source_document_id": null,
+      "reference_runtime_status": "partial",
+      "runtime_limit": "incoming test, card and badge observed; precise latency, all click cases open",
+      "candidate_sql_tests": [],
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J04"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J03",
+          "J04",
+          "J23"
+        ],
+        "remaining_acceptance": "Fixture incoming creates one private card; native badge/deep link and live provider pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J03",
+          "J04",
+          "J23",
+          "J30",
+          "J31"
+        ],
+        "remaining_acceptance": "Fixture incoming creates private native typed card and authorized deep-link callback; live provider, native badge and scheduler remain."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J03",
+          "J04",
+          "J23",
+          "J30",
+          "J31"
+        ],
+        "remaining_acceptance": "Fixture incoming creates private native typed card and authorized deep-link callback; live provider, native badge and scheduler remain."
+      }
+    },
+    {
+      "id": "MB02",
+      "domain": "mail-assistant",
+      "acceptance_check": "Multiple arrivals and provider retry/replay produce exactly one notification per eligible message and account.",
+      "priority": "P0",
+      "basis": "public-reference plus independent DICE design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [
+        "T07",
+        "T11",
+        "T20"
+      ],
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J02",
+        "J03",
+        "J04"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J02",
+          "J04",
+          "J23"
+        ],
+        "remaining_acceptance": "Source replay, native publication replay and retry dedup; actual multi-provider arrivals pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J02",
+          "J04",
+          "J23"
+        ],
+        "remaining_acceptance": "Source replay, native publication replay and retry dedup; actual multi-provider arrivals pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J02",
+          "J04",
+          "J23"
+        ],
+        "remaining_acceptance": "Source replay, native publication replay and retry dedup; actual multi-provider arrivals pending."
+      }
+    },
+    {
+      "id": "MB03",
+      "domain": "mail-assistant",
+      "acceptance_check": "Notification click opens the matching message in Mail, checks mailbox entitlement, and reflects unavailable or deleted mail.",
+      "priority": "P0",
+      "basis": "public-reference plus independent DICE design",
+      "source_document_id": null,
+      "reference_runtime_status": "partial",
+      "runtime_limit": "title opens independent detail; denied or deleted case not tested",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J04",
+          "J17",
+          "J23"
+        ],
+        "remaining_acceptance": "Scoped current access and private bot room; native mail deep link pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J04",
+          "J17",
+          "J23",
+          "J31"
+        ],
+        "remaining_acceptance": "Native notification card resolves exact mailbox message and current entitlement; full shell Mail navigation and provider deletion remain."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J04",
+          "J17",
+          "J23",
+          "J31"
+        ],
+        "remaining_acceptance": "Native notification card resolves exact mailbox message and current entitlement; full shell Mail navigation and provider deletion remain."
+      }
+    },
+    {
+      "id": "MB04",
+      "domain": "mail-assistant",
+      "acceptance_check": "Unread bot messages and unread email counts are independent; reading the bot card does not automatically mark email read.",
+      "priority": "P0",
+      "basis": "public-reference plus independent DICE design",
+      "source_document_id": null,
+      "reference_runtime_status": "partial",
+      "runtime_limit": "(1,1)->(0,1)->(0,0) verified; reverse order remains open",
+      "candidate_sql_tests": [
+        "T19"
+      ],
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J04",
+        "J11"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J04"
+        ],
+        "remaining_acceptance": "Independent mail and room read states in fixture; full cross-device badge sync pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J04"
+        ],
+        "remaining_acceptance": "Independent mail and room read states in fixture; full cross-device badge sync pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J04"
+        ],
+        "remaining_acceptance": "Independent mail and room read states in fixture; full cross-device badge sync pending."
+      }
+    },
+    {
+      "id": "MB05",
+      "domain": "mail-assistant",
+      "acceptance_check": "Notification preferences support enable/disable, mute, desktop notification, privacy-safe preview and account scope.",
+      "priority": "P0",
+      "basis": "public-reference plus independent DICE design",
+      "source_document_id": null,
+      "reference_runtime_status": "partial",
+      "runtime_limit": "preferences and mute values observed; effect toggles remain open",
+      "candidate_sql_tests": [],
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J09"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J09",
+          "J23"
+        ],
+        "remaining_acceptance": "Stored preferences and mute/retry; native desktop banner/sound/privacy preview pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J09",
+          "J23",
+          "J30"
+        ],
+        "remaining_acceptance": "Preferences and smart Other suppression; native banner/sound/privacy preview remain."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J09",
+          "J23",
+          "J30"
+        ],
+        "remaining_acceptance": "Preferences and smart Other suppression; native banner/sound/privacy preview remain."
+      }
+    },
+    {
+      "id": "MB06",
+      "domain": "mail-assistant",
+      "acceptance_check": "Multiple personal and shared mailboxes retain separate identities; revoked or unauthorized users receive no content.",
+      "priority": "P0",
+      "basis": "public-reference plus independent DICE design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [
+        "T12",
+        "T13"
+      ],
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J01",
+        "J02"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J01",
+          "J15",
+          "J26"
+        ],
+        "remaining_acceptance": "Fixture mailbox identity, grants and revoke; real shared/multiple provider accounts pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J01",
+          "J15",
+          "J26"
+        ],
+        "remaining_acceptance": "Fixture mailbox identity, grants and revoke; real shared/multiple provider accounts pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J01",
+          "J15",
+          "J26"
+        ],
+        "remaining_acceptance": "Fixture mailbox identity, grants and revoke; real shared/multiple provider accounts pending."
+      }
+    },
+    {
+      "id": "MB07",
+      "domain": "mail-assistant",
+      "acceptance_check": "Account reauthorization, sync failures, storage/send limits and security notices are separate from incoming mail notifications.",
+      "priority": "P0",
+      "basis": "public-reference plus independent DICE design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Provider account/security/system notices and delivery policy pending."
+      },
+      "reconciliation_08": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Provider account/security/system notices and delivery policy pending."
+      },
+      "reconciliation_09": {
+        "status": "open_no_matched_fixture",
+        "test_groups": [],
+        "remaining_acceptance": "Provider account/security/system notices and delivery policy pending."
+      }
+    },
+    {
+      "id": "MB08",
+      "domain": "mail-assistant",
+      "acceptance_check": "Reconnect and offline replay reconcile notifications without flooding users with historical imports; device sessions converge.",
+      "priority": "P0",
+      "basis": "public-reference plus independent DICE design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J03",
+          "J23"
+        ],
+        "remaining_acceptance": "Initial import excluded and bounded retries; offline/device convergence pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J03",
+          "J23"
+        ],
+        "remaining_acceptance": "Initial import excluded and bounded retries; offline/device convergence pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J03",
+          "J23"
+        ],
+        "remaining_acceptance": "Initial import excluded and bounded retries; offline/device convergence pending."
+      }
+    },
+    {
+      "id": "MB09",
+      "domain": "mail-assistant",
+      "acceptance_check": "Manual sharing and project auto-sharing remain distinct from the private Mail Assistant conversation; no automatic disclosure to groups.",
+      "priority": "P0",
+      "basis": "public-reference plus independent DICE design",
+      "source_document_id": null,
+      "reference_runtime_status": "open",
+      "runtime_limit": "No controlled original runtime proof for full scenario.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J04",
+          "J25"
+        ],
+        "remaining_acceptance": "Separate explicit group rules and private bot scope; live host verification pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J04",
+          "J25",
+          "J31"
+        ],
+        "remaining_acceptance": "Separate manual/automatic group share and private bot notification, typed publication; live host verification remains."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J04",
+          "J25",
+          "J31"
+        ],
+        "remaining_acceptance": "Separate manual/automatic group share and private bot notification, typed publication; live host verification remains."
+      }
+    },
+    {
+      "id": "MB10",
+      "domain": "mail-assistant",
+      "acceptance_check": "KR/VI/EN bot card, click, hover, desktop notification, badge and error layout are verified against reference runtime.",
+      "priority": "P0",
+      "basis": "public-reference plus independent DICE design",
+      "source_document_id": null,
+      "reference_runtime_status": "partial",
+      "runtime_limit": "one macOS card responsive and translation display; other languages/platforms open",
+      "candidate_sql_tests": [],
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J11"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J11",
+          "J23"
+        ],
+        "remaining_acceptance": "Responsive fixture card and privacy; original translation/hover/badge and OS notification pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J11",
+          "J23"
+        ],
+        "remaining_acceptance": "Responsive fixture card and privacy; original translation/hover/badge and OS notification pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J11",
+          "J23"
+        ],
+        "remaining_acceptance": "Responsive fixture card and privacy; original translation/hover/badge and OS notification pending."
+      }
+    },
+    {
+      "id": "U04",
+      "domain": "mail",
+      "scenario": "blank compose opens at 778x700 and closes without send",
+      "priority": "P0",
+      "basis": "bounded original runtime observation",
+      "reference_runtime_status": "verified_bounded",
+      "runtime_limit": "Only the named observation; no broader feature parity asserted.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J11"
+        ],
+        "remaining_acceptance": "Native compose fixture; exact original window and cancel parity pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J11"
+        ],
+        "remaining_acceptance": "Native compose fixture; exact original window and cancel parity pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J11"
+        ],
+        "remaining_acceptance": "Native compose fixture; exact original window and cancel parity pending."
+      }
+    },
+    {
+      "id": "U06",
+      "domain": "mail",
+      "scenario": "main mail viewport changes 1788/1400/1000 and restores",
+      "priority": "P0",
+      "basis": "bounded original runtime observation",
+      "reference_runtime_status": "verified_bounded",
+      "runtime_limit": "Only the named observation; no broader feature parity asserted.",
+      "candidate_sql_tests": [],
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J11"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J11"
+        ],
+        "remaining_acceptance": "Responsive fixture samples; full native shell widths pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J11"
+        ],
+        "remaining_acceptance": "Responsive fixture samples; full native shell widths pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J11"
+        ],
+        "remaining_acceptance": "Responsive fixture samples; full native shell widths pending."
+      }
+    },
+    {
+      "id": "U07",
+      "domain": "mail-card",
+      "scenario": "one existing shared card responsive width sample and detail viewer",
+      "priority": "P0",
+      "basis": "bounded original runtime observation",
+      "reference_runtime_status": "verified_bounded",
+      "runtime_limit": "Only the named observation; no broader feature parity asserted.",
+      "candidate_sql_tests": [],
+      "implementation": "open",
+      "verification": "not implemented",
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J17",
+          "J20"
+        ],
+        "remaining_acceptance": "Scoped modal and attachment; exact reference card/native window/hover parity pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J17",
+          "J20",
+          "J31"
+        ],
+        "remaining_acceptance": "Actual native message publication and authorized card modal; original independent window and exact hover/geometry parity remain."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J17",
+          "J20",
+          "J31"
+        ],
+        "remaining_acceptance": "Actual native message publication and authorized card modal; original independent window and exact hover/geometry parity remain."
+      }
+    },
+    {
+      "id": "U08",
+      "domain": "mail-card",
+      "scenario": "picker select/deselect/cancel with no actual share",
+      "priority": "P0",
+      "basis": "bounded original runtime observation",
+      "reference_runtime_status": "verified_bounded",
+      "runtime_limit": "Only the named observation; no broader feature parity asserted.",
+      "candidate_sql_tests": [],
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J12"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J12",
+          "J13"
+        ],
+        "remaining_acceptance": "Multi-target picker and note; original geometry and all cancel states pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J12",
+          "J13"
+        ],
+        "remaining_acceptance": "Multi-target picker and note; original geometry and all cancel states pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J12",
+          "J13"
+        ],
+        "remaining_acceptance": "Multi-target picker and note; original geometry and all cancel states pending."
+      }
+    },
+    {
+      "id": "U09",
+      "domain": "mail-assistant",
+      "scenario": "one translated notification responsive and picker/detail behavior",
+      "priority": "P0",
+      "basis": "bounded original runtime observation",
+      "reference_runtime_status": "verified_bounded",
+      "runtime_limit": "Only the named observation; no broader feature parity asserted.",
+      "candidate_sql_tests": [],
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J11"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J11",
+          "J23"
+        ],
+        "remaining_acceptance": "Fixture bot card and retry; actual translated pair and hover parity pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J11",
+          "J23",
+          "J31"
+        ],
+        "remaining_acceptance": "Native bot typed reference and responsive fixture card; original translation pair, hover and notifications remain."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J11",
+          "J23",
+          "J31"
+        ],
+        "remaining_acceptance": "Native bot typed reference and responsive fixture card; original translation pair, hover and notifications remain."
+      }
+    },
+    {
+      "id": "U10",
+      "domain": "mail-assistant",
+      "scenario": "one test incoming mail/read/viewport badge transition",
+      "priority": "P0",
+      "basis": "bounded original runtime observation",
+      "reference_runtime_status": "verified_bounded",
+      "runtime_limit": "Only the named observation; no broader feature parity asserted.",
+      "candidate_sql_tests": [],
+      "implementation": "partial increment 01",
+      "verification": "fixture subset verified; not full original/candidate equivalence",
+      "implementation_tests": [
+        "J04"
+      ],
+      "reconciliation_07": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J04",
+          "J23"
+        ],
+        "remaining_acceptance": "Fixture inbound/read independence and retry; real provider and native badge transition pending."
+      },
+      "reconciliation_08": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J04",
+          "J23"
+        ],
+        "remaining_acceptance": "Fixture inbound/read independence and retry; real provider and native badge transition pending."
+      },
+      "reconciliation_09": {
+        "status": "fixture_subset_linked",
+        "test_groups": [
+          "J04",
+          "J23"
+        ],
+        "remaining_acceptance": "Fixture inbound/read independence and retry; real provider and native badge transition pending."
+      }
+    }
+  ],
+  "project_integration": {
+    "status": "initial implementation and shared fixture verified; live host not mounted",
+    "completed_subsets": [
+      "message-version project links / multiple projects",
+      "derived thread project summary",
+      "audit / native mailbox and policy gates",
+      "native project overview adapter",
+      "decision source adapter"
+    ],
+    "remaining": [
+      "real provider policy / attachments / reply provenance",
+      "multi-target card and real bot / source link commands",
+      "project UI / live auth and integrated runtime",
+      "remaining prior milestones"
+    ]
+  },
+  "increment_03": {
+    "status": "implemented and fixture verified, not live activation",
+    "completed_subsets": [
+      "multi-target sharing and notes",
+      "batch transaction rollback and per-target revoke",
+      "multi-target browser picker and note scope",
+      "card vs project/mailbox ACL"
+    ],
+    "remaining": [
+      "attachment and native detail viewer",
+      "production publisher and Mail Assistant delivery",
+      "reply/forward/provider connection"
+    ]
+  },
+  "increment_04": {
+    "status": "implemented and fixture verified; live host not mounted",
+    "completed_subsets": [
+      "reply/reply-all/forward source draft",
+      "sender review and immutable provenance",
+      "shared-card scoped detail UI"
+    ],
+    "remaining": [
+      "attachments and full native viewer",
+      "core publisher and realtime bot",
+      "provider and real RFC delivery"
+    ]
+  },
+  "increment_05": {
+    "status": "implemented and fixture verified; live host not mounted",
+    "completed_subsets": [
+      "fixture attachment provenance and hash",
+      "explicit attachment share and scoped download",
+      "Chrome attachment selection and byte verification"
+    ],
+    "remaining": [
+      "encrypted object storage and scan/quarantine",
+      "large attachments/draft uploads/forwarding",
+      "actual provider, core Messenger and Mail Assistant"
+    ]
+  },
+  "increment_06": {
+    "status": "implemented and fixture verified; live host not mounted",
+    "completed_subsets": [
+      "AES-256-GCM encrypted fixture payload and AAD",
+      "explicit key resolver and rotation",
+      "encrypted attachment share/download ACL"
+    ],
+    "remaining": [
+      "approved KMS, encrypted body store, scan/quarantine and streaming",
+      "legacy data migration and key retention policy",
+      "transactional core publisher, realtime Mail Assistant and external provider"
+    ]
+  },
+  "qa_reconciliation_07": {
+    "policy": "Original reference status preserved. All mapped evidence is fixture subset, not full original equivalence. No full-completion inference from grouped tests.",
+    "counts": {
+      "fixture_subset_linked": 80,
+      "open_no_matched_fixture": 36
+    },
+    "total": 116
+  },
+  "increment_07": {
+    "status": "implemented and fixture verified subsets; milestone remains open",
+    "completed_subsets": [
+      "personal label/filter/contact/signature/template and UI",
+      "opt-in exact-sender auto-share and consent UI",
+      "bounded Mail Assistant retry and private room revalidation",
+      "encrypted synthetic scan gate",
+      "delegated mailbox administration and revocation"
+    ],
+    "remaining": [
+      "provider folder/smart classification and actual scheduled send",
+      "core typed-card publisher and real-time Mail Assistant",
+      "real scanner, large file storage, KMS and retention",
+      "real shared mailbox administration and external providers",
+      "remaining ledger acceptance"
+    ],
+    "module_pg_chrome_groups_passed": 28,
+    "unit_tests_passed": 91
+  },
+  "qa_reconciliation_08": {
+    "policy": "Retain reference/07 evidence. Updated case-level fixture subsets only; no complete production or Lark parity claim.",
+    "counts": {
+      "fixture_subset_linked": 82,
+      "open_no_matched_fixture": 34
+    },
+    "total": 116
+  },
+  "increment_08": {
+    "status": "verified subsets; milestone remains open",
+    "module_pg_chrome_groups_passed": 32,
+    "unit_tests_passed": 91
+  },
+  "qa_reconciliation_09": {
+    "policy": "Only verified subsets; pure provider parsers are not actual provider integration.",
+    "counts": {
+      "fixture_subset_linked": 85,
+      "open_no_matched_fixture": 31
+    },
+    "total": 116
+  },
+  "increment_09": {
+    "status": "verified subsets; release gates open",
+    "module_pg_chrome_groups_passed": 32
+  }
+}

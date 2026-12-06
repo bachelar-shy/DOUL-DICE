@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {classifyProjectEvidence as classify} from '../services/decision-engine/project-identification.mjs';
+const a={id:'10000000-0000-4000-8000-000000000001',revision:1,code:'ALPHA-01',name:'Alpha Factory',aliases:['Blue Park','Chung cư Mặt Trời'],clients:['Acme Holdings'],people:['Nguyen Test']};
+const b={id:'10000000-0000-4000-8000-000000000002',revision:2,code:'BETA-02',name:'Beta Tower',aliases:['Blue Park'],clients:['Acme Holdings'],people:['Nguyen Test']};
+const c=text=>classify({text,candidates:[a,b]});
+test('explicit project code, Korean particle and Unicode normalization',()=>{assert.equal(c('ＡＬＰＨＡ-０１의 설계 검토').candidates[0].project_id,a.id);assert.equal(c('ALPHA-010').assessment,'unassigned')});
+test('Vietnamese alias and literal regex characters',()=>{assert.equal(c('Kiểm tra Chung cư Mặt Trời.').candidates[0].project_id,a.id);assert.equal(classify({text:'A+B Factory',candidates:[{...a,name:'A+B Factory'}]}).candidates[0].score,94)});
+test('shared alias is ambiguous, two independent codes remain candidates',()=>{assert.equal(c('Blue Park').assessment,'ambiguous');assert.equal(c('ALPHA-01 / BETA-02').assessment,'multiple_candidates')});
+test('client and person are weak; no unknown project generation',()=>{assert.equal(c('Acme Holdings, Nguyen Test').assessment,'weak_evidence');assert.equal(c('Unknown site').assessment,'unassigned')});
+test('every score is advisory, with no raw matched terms',()=>{const x=c('ALPHA-01');assert.equal(x.may_mutate,false);assert.equal(x.requires_review,true);assert.equal(x.score_type,'uncalibrated_evidence_rank');assert.ok(!JSON.stringify(x).includes('ALPHA-01'))});
+test('unauthorized input list must be selected by trusted caller; malformed duplicates rejected',()=>{assert.throws(()=>classify({text:'ALPHA-01',candidates:[a,a]}));assert.throws(()=>classify({text:'x',candidates:[{...a,id:'invented'}]}))});

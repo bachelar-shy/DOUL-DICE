@@ -1,0 +1,384 @@
+import assert from 'node:assert/strict';
+import {execFile} from 'node:child_process';
+import {randomBytes,randomUUID} from 'node:crypto';
+import {createRequire} from 'node:module';
+import {readFile} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {promisify} from 'node:util';
+import {createPostgresTasks} from '../services/tasks/postgres-tasks.mjs';
+import {createApprovedWorkAssessor} from '../services/decision-engine/approved-assessor.mjs';
+import {projectDecisionRoute} from '../services/decision-engine/project-decision-routes.mjs';
+import {withDecisionBrowser} from './browser-project-decision-fixture.mjs';
+import {createProjectWorkProvider} from '../services/decision-engine/project-work-provider.mjs';
+import {createProjectDecisionService} from '../services/decision-engine/project-decision-service.mjs';
+import {createProjectSourceLoader} from '../services/decision-engine/project-source-adapters.mjs';
+const roots={calendar:process.env.DICE_CALENDAR_WORKTREE,mail:process.env.DICE_MAIL_WORKTREE,common:process.env.DICE_PROJECT_CONTRACT_WORKTREE};
+if(Object.values(roots).some(x=>!x))throw Error('Explicit Calendar, Mail, common worktree roots required');
+const load=(key,path)=>import(pathToFileURL(resolve(roots[key],'development/services',path)));
+const {assertProjectAccess,createProjectRegistry}=await load('common','projects/registry.mjs');
+const {createProjectService}=await load('common','projects/overview.mjs');
+const {createPostgresCalendar}=await load('calendar','calendar/postgres-calendar.mjs');
+const {createCalendarProjectLinks,calendarProjectRoute}=await load('calendar','calendar/project-links.mjs');
+const {createTaskMilestoneProjection,taskMilestoneRoute}=await load('calendar','calendar/task-milestones.mjs');
+const {calendarRoute}=await load('calendar','calendar/routes.mjs');
+const {withModuleBrowser:withCalendarBrowser}=await import(pathToFileURL(resolve(roots.calendar,'development/tests/browser-calendar-fixture.mjs')));
+const {createPostgresMail}=await load('mail','mail/postgres-mail.mjs');
+const {createAttachmentCipher}=await load('mail','mail/attachment-crypto.mjs');
+const {createMailProjectLinks,mailProjectRoute}=await load('mail','mail/project-links.mjs');
+const {Pool}=createRequire(import.meta.url)('pg'),run=promisify(execFile);
+const name='dice-project-qa-'+randomBytes(6).toString('hex'),password=randomBytes(24).toString('hex');
+const a='fixture-owner',b='fixture-member',outsider='fixture-outsider',admin='fixture-admin',c='fixture-colleague';
+const pass=s=>console.log('PASS '+s),rejects=(p,status)=>assert.rejects(p,{status}),op=randomUUID;
+let pool,runtimePool,started=false;
+try{
+ await run('docker',['run','--rm','-d','--name',name,'--publish','127.0.0.1::5432','--memory','512m','--cpus','2','--tmpfs','/var/lib/postgresql/data:rw,size=384m','-e','POSTGRES_PASSWORD','-e','POSTGRES_DB=dice_project_fixture','postgres:17-alpine'],{env:{...process.env,POSTGRES_PASSWORD:password},timeout:35000});started=true;
+ const port=(await run('docker',['port',name,'5432/tcp'])).stdout.trim();assert.match(port,/^127\.0\.0\.1:\d+$/);
+ pool=new Pool({host:'127.0.0.1',port:Number(port.split(':')[1]),database:'dice_project_fixture',user:'postgres',password,max:8,connectionTimeoutMillis:2000});pool.on('error',()=>{});
+ for(let i=0;;i++){try{await pool.query('SELECT 1');break}catch(e){if(i>=60)throw e;await new Promise(r=>setTimeout(r,250))}}
+ const q=(sql,args=[])=>pool.query(sql,args),one=async(sql,args=[])=>(await q(sql,args)).rows[0];
+ const schema=async f=>q(await readFile(new URL('../infra/postgres/'+f+'.sql',import.meta.url),'utf8'));
+ const external=async(key,f)=>q(await readFile(resolve(roots[key],'development/infra/postgres',f+'.sql'),'utf8'));
+ for(const f of ['compatibility-schema-v15','core-schema-v16','workspace-schema-v17','stream-notify-v18','meetings-schema-v1','tasks-schema-v1','tasks-schema-v2','tasks-schema-v3','tasks-schema-v4'])await schema(f);
+ const runtimePassword=randomBytes(24).toString('hex');
+ await q("CREATE ROLE dice_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD '"+runtimePassword+"'");
+ await q('CREATE ROLE dice_calendar_runtime NOLOGIN; CREATE ROLE dice_mail_runtime NOLOGIN');
+ await external('common','projects-links-schema-v1');
+ for(const m of ['calendar','mail']){await external(m,m+'-schema-v1');await external(m,m+'-project-links-v1')}
+ await external('calendar','calendar-recurrence-v1');await external('mail','mail-share-notes-v1');await external('mail','mail-draft-sources-v1');await external('mail','mail-attachments-v1');await external('mail','mail-attachment-encryption-v1');await q('CREATE EXTENSION btree_gist');await external('calendar','calendar-resources-reminders-v1');
+ for(const f of ['calendar-recurrence-rule-updates-v1','calendar-resource-admin-v1','calendar-preferences-transfer-v1','calendar-approval-occurrence-v1'])await external('calendar',f);
+ for(const f of ['mail-personal-organization-v1','mail-notification-retry-v1','mail-attachment-scan-v1','mail-auto-share-v1','mail-folders-smart-v1','mail-native-card-v1'])await external('mail',f);
+ await schema('project-decision-schema-v1');await schema('project-decision-runtime-grants');await schema('project-work-advisories-v1');await schema('project-reviewed-task-handoff-v1');
+ await schema('tasks-runtime-grants');
+ // Existing shared runtime capabilities needed for FOR SHARE and stream invalidation.
+ // Fixture-only grants; not a change to production role privileges.
+ await q('GRANT USAGE ON SCHEMA public TO dice_runtime;GRANT SELECT ON ALL TABLES IN SCHEMA public TO dice_runtime;GRANT UPDATE(enabled) ON public.employee_profiles TO dice_runtime;GRANT UPDATE(id) ON public.rooms,public.users TO dice_runtime;GRANT UPDATE(user_id) ON public.members TO dice_runtime;GRANT UPDATE(epoch) ON public.member_epochs TO dice_runtime;GRANT INSERT,UPDATE ON public.dice_core_stream TO dice_runtime');
+ for(const m of ['calendar','mail'])await external(m,m+'-project-links-grants');
+ runtimePool=new Pool({host:'127.0.0.1',port:Number(port.split(':')[1]),database:'dice_project_fixture',user:'dice_runtime',password:runtimePassword,max:5,connectionTimeoutMillis:2000});runtimePool.on('error',()=>{});
+ assert.equal((await runtimePool.query('SELECT current_user AS u')).rows[0].u,'dice_runtime');
+ for(const [id,role] of [[a,'member'],[b,'member'],[c,'member'],[outsider,'member'],[admin,'super_admin']]){await q('INSERT INTO public.users(id,name) VALUES($1,$1)',[id]);await q('INSERT INTO public.employee_profiles(user_id,role) VALUES($1,$2)',[id,role])}
+ const registry=createProjectRegistry(pool);
+ const p1=await registry.createProject(admin,{code:'ALPHA-01',name:'Alpha Factory',members:[a,b,c]});
+ const p2=await registry.createProject(admin,{code:'BETA-02',name:'Beta Tower',members:[a,b]});
+ const p3=await registry.createProject(admin,{code:'GAMMA-03',name:'Hidden Project',members:[outsider]});
+ const P=p1.project_id,Q=p2.project_id,R=p3.project_id;
+ const fixtureKey=randomBytes(32),attachmentCipher=createAttachmentCipher({activeKeyId:'integration-fixture',resolveKey:async id=>id==='integration-fixture'?fixtureKey:undefined});
+ const cal=createPostgresCalendar(pool),mail=createPostgresMail(pool,{attachmentCipher,attachmentScanner:async()=>({verdict:'clean',engineVersion:'integration-fixture'})});
+ const ci=createCalendarProjectLinks(pool,{assertProjectAccess});
+ // This synthetic policy adapter is deliberately not the production policy.
+ const denyPolicy=new Set();
+ const mi=createMailProjectLinks(pool,{assertProjectAccess,assertMailSharePolicy:async(c,x)=>{if(denyPolicy.has(x.actor))throw Object.assign(Error('Fixture policy deny'),{status:403})}});
+ const proj=createProjectService(pool,{registry,messengerLinks:true,adapters:{calendar:ci,mail:mi}});
+ const range={startDate:'2026-12-06',endDateExclusive:'2026-12-08',zone:'Asia/Bangkok'};
+ const time={allDay:false,zone:'Asia/Bangkok',startsAt:'2026-12-06T09:00:00+07:00',endsAt:'2026-12-06T10:00:00+07:00'};
+ const personal=await cal.createCalendar(a,{name:'Personal',zone:'Asia/Bangkok'},op());
+ const scoped=await cal.createCalendar(a,{name:'Alpha project calendar',kind:'project',projectId:P,zone:'Asia/Bangkok'},op());
+ const e=await cal.createEvent(a,personal.id,{title:'ALPHA-01 and BETA-02 review',time},op());
+ const inherited=await cal.createEvent(a,scoped.id,{title:'Alpha inherited milestone',time},op());
+ assert.deepEqual((await ci.getLinks(a,e.id)).links,[]);
+ assert.equal((await ci.getLinks(a,inherited.id)).links[0].inherited,true);
+ assert.equal((await ci.listProject(a,P)).items.length,1);
+ const attach={active:true,expected_revision:0,source_revision:1,reason:'Fixture reviewed'};
+ const firstOp=op(),link=await ci.setLink(a,e.id,P,attach,firstOp);
+ assert.equal((await ci.setLink(a,e.id,P,attach,firstOp)).id,link.id);
+ await rejects(ci.setLink(a,e.id,P,{...attach,reason:'changed'},firstOp),409);
+ await ci.setLink(a,e.id,Q,attach,op());assert.equal((await ci.getLinks(a,e.id)).links.length,2);
+ await rejects(ci.setLink(a,e.id,R,attach,op()),403);
+ await rejects(ci.setLink(a,inherited.id,P,attach,op()),422);
+ assert.equal((await ci.listProject(a,P)).items.length,2);
+ assert.equal((await ci.listProject(b,P)).items.length,0);
+ assert.equal((await ci.listProject(admin,P)).items.length,0);pass('IP01 canonical UUID, unassigned, multiple links, inherited calendar, no project/admin content grant');
+ await cal.setGrant(a,personal.id,b,{permission:'busy',expectedRevision:0},op());
+ assert.equal((await ci.listProject(b,P)).items.length,0);
+ await cal.setGrant(a,personal.id,b,{permission:'detail',expectedRevision:1},op());
+ assert.equal((await ci.listProject(b,P)).items[0].object_id,e.id);
+ const edited=await cal.updateEvent(a,e.id,{expectedRevision:1,patch:{title:'ALPHA-01 and BETA-02 updated'}},op());
+ const current=(await ci.listProject(a,P)).items.find(x=>x.object_id===e.id);
+ assert.equal(current.revision,2);assert.equal(current.source_revision,1);assert.equal(current.relation_id,link.id);
+ await rejects(ci.setLink(a,e.id,P,{...attach,expected_revision:1},op()),409);
+ const update=await ci.setLink(a,e.id,P,{...attach,expected_revision:1,source_revision:2},op());assert.equal(update.id,link.id);
+ const detached=await ci.setLink(a,e.id,Q,{active:false,expected_revision:1,reason:'Fixture unlink'},op());assert.equal(detached.active,false);
+ const relink=await ci.setLink(a,e.id,Q,{...attach,expected_revision:2,source_revision:2},op());assert.equal(relink.id,detached.id);
+ assert.equal((await one('SELECT count(*)::int n FROM dice_calendar.project_link_events WHERE link_id=$1',[link.id])).n,2);
+ await assert.rejects(q('DELETE FROM dice_calendar.event_project_links WHERE id=$1',[link.id]),{code:'23514'});
+ pass('IP02 native busy/detail gate, stable revision-pinned identity, edit/relink and immutable audit');
+ const pg=await ci.listProject(a,P,{limit:1});assert.equal(pg.items.length,1);assert.equal(pg.next_cursor,pg.items[0].object_id);const pg2=await ci.listProject(a,P,{limit:1,after:pg.next_cursor});assert.equal(pg2.items.length,1);assert.notEqual(pg2.items[0].object_id,pg.items[0].object_id);
+ const mb=(await one("INSERT INTO dice_mail.mailboxes(owner_id,provider,authority,remote_mailbox_id,address) VALUES($1,'fixture','fixture','owner','owner@example.test') RETURNING id",[a])).id;
+ const mailData={remoteMessageId:'message1',remoteThreadId:'thread1',receivedAt:'2026-12-06T02:00:00Z',sender:'sender@example.test',subject:'ALPHA-01 / BETA-02 submittal',bodyText:'ALPHA-01 execution needs follow-up',recipients:{to:['owner@example.test'],bcc:['hidden@example.test']}};
+ const m1=await mail.ingestFixture(mb,mailData),m2=await mail.ingestFixture(mb,{...mailData,remoteMessageId:'message2',subject:'Unlinked message'});
+ const thread=(await mail.getMessage(a,m1.id)).threadId;
+ const ma={active:true,expected_revision:0,source_version:1,reason:'Fixture reviewed'};
+ assert.deepEqual((await mi.getLinks(a,m1.id)).links,[]);
+ const ml=await mi.setLink(a,m1.id,P,ma,op());await mi.setLink(a,m1.id,Q,ma,op());
+ assert.equal((await mi.getThreadProjects(a,thread)).projects.length,2);
+ assert.ok((await mi.getThreadProjects(a,thread)).projects.every(p=>p.messages.length===1&&p.messages[0].message_id===m1.id));
+ assert.equal((await mi.listProject(a,P)).items[0].object_id,m1.id);
+ assert.equal((await mi.listProject(b,P)).items.length,0);assert.equal((await mi.listProject(admin,P)).items.length,0);
+ await rejects(mi.setLink(b,m1.id,P,{...ma,expected_revision:1},op()),404);
+ await rejects(mi.setLink(a,m2.id,P,{...ma,source_version:999},op()),404);
+ assert.ok(!JSON.stringify(await mi.listProject(a,P)).includes('hidden@example.test'));pass('JP01 pinned message version, multiple projects, derived thread scope and mailbox privacy');
+ await q('INSERT INTO dice_mail.mailbox_grants(mailbox_id,user_id,can_read,can_send,can_share) VALUES($1,$2,true,false,false)',[mb,b]);
+ assert.equal((await mi.listProject(b,P)).items.length,1);await rejects(mi.setLink(b,m1.id,P,{...ma,expected_revision:1},op()),404);
+ denyPolicy.add(b);assert.equal((await mi.listProject(b,P)).items.length,0);denyPolicy.delete(b);
+ await mail.setState(a,m1.id,{expectedRevision:1,read:true},op());
+ const listed=(await mi.listProject(a,P)).items[0];assert.equal(listed.source_version,1);assert.equal(listed.revision,2);
+ const unlinked=await mi.setLink(a,m1.id,Q,{active:false,expected_revision:1,reason:'Fixture unlinked'},op());
+ assert.equal((await mi.getThreadProjects(a,thread)).projects.length,1);
+ assert.equal((await mi.setLink(a,m1.id,Q,{...ma,expected_revision:2},op())).id,unlinked.id);
+ assert.equal((await one('SELECT count(*)::int n FROM dice_mail.project_link_events WHERE link_id=$1',[ml.id])).n,1);
+ await assert.rejects(q('UPDATE dice_mail.project_link_events SET reason=\'forged\''),{code:'23514'});pass('JP02 native delegation read/write, current policy, immutable version independent of read state, unlink/relink');
+ // Existing Tasks source is projected, not copied into Calendar.
+ const task=(await one("INSERT INTO dice_tasks.items(category_id,owner_id,created_by,title,kind,visibility,due_at) VALUES($1,$2,$2,'ALPHA-01 execution','action','project','2026-12-06T04:00:00Z') RETURNING id",[p1.category_id,a])).id;
+ await q("INSERT INTO dice_tasks.assignments(item_id,requester_id,assignee_id,state,previous_state,requested_due,committed_due,proposed_due,proposal_note) VALUES($1,$2,$3,'proposed','accepted','2026-12-06T03:00:00Z','2026-12-06T04:00:00Z','2026-12-06T05:00:00Z','Fixture proposal')",[task,b,a]);
+ const projectMilestones=createTaskMilestoneProjection(pool,{assertProjectAccess});
+ const countBefore=(await one('SELECT count(*)::int n FROM dice_calendar.events')).n;
+ const milestones=await projectMilestones(a,{...range,projectId:P});
+ assert.deepEqual(new Set(milestones.milestones.map(x=>x.milestoneKind)),new Set(['execution','requested','committed','proposed']));
+ assert.ok(milestones.milestones.every(x=>x.taskId===task&&x.readOnly));
+ assert.equal((await projectMilestones(c,{...range,projectId:P})).milestones.length,1);
+ assert.equal((await projectMilestones(a,{...range,projectId:null})).milestones.length,0);
+ assert.ok((await projectMilestones(a,range)).milestones.some(x=>x.taskId===task));
+ assert.equal((await one('SELECT count(*)::int n FROM dice_calendar.events')).n,countBefore);
+ await rejects(projectMilestones(outsider,{...range,projectId:P}),403);pass('IP03 read-only Task milestones, summary-only project scope, no duplicate Calendar rows');
+ await withCalendarBrowser({actor:a,route:x=>x.url.pathname.endsWith('/task-milestones')?taskMilestoneRoute(projectMilestones,x):calendarRoute(cal,x)},async(page,base)=>{
+  await page.goto(base+'?tasks=1');await page.getByRole('button',{name:'Task deadlines',exact:true}).click();
+  await page.getByText(/ALPHA-01 execution · requested/).waitFor();
+  await page.locator('dialog').getByRole('button',{name:'Edit',exact:true}).first().click();await page.waitForFunction(()=>!!window.__taskHandoff);
+  assert.equal((await page.evaluate(()=>window.__taskHandoff)).id,task)
+ });
+ assert.equal((await one('SELECT count(*)::int n FROM dice_calendar.events')).n,countBefore);
+ pass('K10 Chrome native Task deadline projection with explicit navigation handoff and no event clone');
+
+ const room='fixture-room',message='fixture-message',meeting=op();
+ await q("INSERT INTO public.rooms(id,name,kind,created_by) VALUES($1,'Fixture room','group',$2)",[room,a]);
+ await q('INSERT INTO public.members(room_id,user_id) VALUES($1,$2),($1,$3)',[room,a,b]);
+ await q("INSERT INTO public.messages(id,room_id,sender_id,client_id,text,created_at) VALUES($1,$2,$3,$4,'ALPHA-01 and BETA-02 design change','2026-12-06T00:00:00Z')",[message,room,a,op()]);
+ await q("INSERT INTO public.dice_meetings(id,room_id,host_id,creator_id,operation_id,request_hash,title,kind,mode,state,starts_at) VALUES($1,$2,$3,$3,$4,'fixture','ALPHA-01 meeting','meeting','video','scheduled','2026-12-06T05:00:00Z')",[meeting,room,a,op()]);
+ const epoch=(await one('SELECT epoch FROM public.member_epochs WHERE room_id=$1 AND user_id=$2',[room,a])).epoch;
+ await q("INSERT INTO public.dice_meeting_members(meeting_id,user_id,membership_epoch,media_id,role,state) VALUES($1,$2,$3,$4,'host','invited')",[meeting,a,epoch,op()]);
+ await proj.messengerLink(a,P,{kind:'message',room_id:room,message_id:message,source_revision:0,active:true,expected_revision:0,reason:'Fixture'});
+ const overview=await proj.overview(a,P,new URLSearchParams('limit=20'));
+ assert.equal(overview.sections.calendar.items.length,2);assert.equal(overview.sections.mail.items.length,1);assert.equal(overview.sections.messages.items.length,1);assert.equal(overview.sections.tasks.items.length,1);assert.equal(overview.sections.meetings.available,false);
+ const o2=await proj.overview(c,P);assert.equal(o2.sections.calendar.items.length,0);assert.equal(o2.sections.mail.items.length,0);assert.equal(o2.sections.tasks.items.length,1);
+ assert.equal((await proj.overview(admin,P)).sections.mail.items.length,0);
+ await rejects(proj.overview(outsider,P),403);pass('K01 actual A-H overview with I/J adapters, project/native ACL, unavailable not empty');
+ const loader=createProjectSourceLoader({assertProjectAccess,calendar:ci,mail:mi});
+ const engine=createProjectDecisionService(pool,{assertProjectAccess,loadSource:loader,loadMetadata:async(c,actor,ids)=>Object.fromEntries(ids.filter(id=>id===P||id===Q).map(id=>[id,{aliases:['Blue Park'],clients:['Fixture client'],revision:'fixture-v1'}]))});
+ const refs=[{module:'mail',object_id:m1.id,revision:1},{module:'calendar',object_id:e.id,revision:2},{module:'messenger',object_id:message,revision:0},{module:'meetings',object_id:meeting,revision:1},{module:'tasks',object_id:task,revision:1}];
+ const results=[];for(const r of refs){const d=await engine.propose(a,r,op());assert.ok(d.candidates.some(x=>x.project_id===P));assert.equal(d.may_mutate,false);assert.ok(!d.candidates.some(x=>x.project_id===R));results.push(d)}
+ assert.equal(results[0].assessment,'multiple_candidates');assert.equal(results[1].assessment,'multiple_candidates');
+ await rejects(engine.propose(b,refs[3],op()),404);await rejects(engine.propose(c,refs[0],op()),404);await rejects(engine.propose(c,refs[4],op()),404);
+ assert.equal((await one('SELECT count(*)::int n FROM dice_project_decision.runs')).n,5);pass('DP01 authorized native sources in all five modules, multi-project and no hidden project candidates');
+ const decision=results[0],pRev=Number((await one('SELECT revision FROM dice_tasks.projects WHERE id=$1',[P])).revision);
+ const review={expected_revision:1,outcome:'selected',selected_projects:[{project_id:P,project_revision:pRev}]};
+ const reviewOp=op(),reviewed=await engine.review(a,decision.id,review,reviewOp);
+ assert.equal(reviewed.revision,2);assert.equal(reviewed.review_history[0].selected_projects[0].project_id,P);assert.equal((await engine.review(a,decision.id,review,reviewOp)).revision,2);
+ const context=await engine.prepareWorkEvidence(a,decision.id,2,P);
+ assert.equal(context.project_id,P);assert.equal(context.source.object_id,m1.id);
+ const assessment={source_hash:context.source_hash,project_decision_id:decision.id,project_decision_revision:2,project_id:P,project_revision:context.project_revision,model_version:'fixture-scores-v1',answers:[{name:'new_work',type:'predicate',probability:.99},{name:'own_action',type:'predicate',probability:.95},{name:'existing_task_change',type:'predicate',probability:.95},{name:'explicit_urgency',type:'predicate',probability:.91}]};
+ const taskCount=(await one('SELECT count(*)::int n FROM dice_tasks.items')).n;
+ const work=await engine.reviewWork(a,decision.id,2,P,assessment,[{task_id:task,revision:1}]);
+ assert.ok(work.suggestions.some(x=>x.kind==='new_action_review'));
+ assert.deepEqual(work.suggestions.find(x=>x.kind==='existing_task_change_review').task_refs,[{task_id:task,revision:1}]);
+ assert.equal(work.suggestions.find(x=>x.kind==='schedule_or_risk_review').confirmed_risk,false);
+ assert.equal(work.may_mutate,false);assert.equal((await one('SELECT count(*)::int n FROM dice_tasks.items')).n,taskCount);
+ await rejects(engine.reviewWork(a,decision.id,2,P,{...assessment,source_hash:'stale'}),409);
+ await rejects(engine.reviewWork(a,decision.id,2,Q,assessment),409);
+ await rejects(engine.reviewWork(a,decision.id,2,P,assessment,[{task_id:task,revision:999}]),409);
+ pass('DP04 reviewed project-to-work handoff, explicit source/task revision checks, mixed advice and no Task writes');
+ const evidenceTime='2026-12-06T06:00:00Z';
+ const otherTask=await one("INSERT INTO dice_tasks.items(category_id,owner_id,created_by,title,kind,visibility,due_at) VALUES($1,$2,$2,'ALPHA-01 execution','action','private','2026-12-06T03:00:00Z') RETURNING id",[p2.category_id,a]);
+ const privateTask=await one("INSERT INTO dice_tasks.items(category_id,owner_id,created_by,title,kind,visibility,due_at) VALUES($1,$2,$2,'ALPHA-01 execution','action','private','2026-12-06T03:00:00Z') RETURNING id",[p1.category_id,c]);
+ const found=await engine.findExistingWork(a,decision.id,2,P,{asOf:evidenceTime});
+ assert.deepEqual(found.candidates.map(x=>x.task_id),[task]);
+ assert.deepEqual(found.outstanding_deadline_evidence.map(x=>x.task_id),[task]);
+ assert.equal(found.candidates[0].identity_confirmed,false);assert.equal(found.outstanding_deadline_evidence[0].confirmed_risk,false);
+ assert.ok(!JSON.stringify(found).includes(otherTask.id)&&!JSON.stringify(found).includes(privateTask.id));
+ await rejects(engine.findExistingWork(a,decision.id,1,P,{asOf:evidenceTime}),409);
+ await rejects(engine.findExistingWork(a,decision.id,2,Q,{asOf:evidenceTime}),409);
+ await rejects(engine.findExistingWork(a,decision.id,2,P,{asOf:'not-time'}),400);
+ // Keep synthetic records; subsequent fixture checks do not count these private tasks.
+ pass('DP06 native authorized task evidence, lexical retrieval, overdue review and cross-project/private exclusion');
+ const advisoryOp=op(),advisory=await engine.recordWorkAdvisory(a,decision.id,2,P,assessment,[{task_id:task,revision:1}],advisoryOp);
+ assert.equal((await engine.recordWorkAdvisory(a,decision.id,2,P,assessment,[{task_id:task,revision:1}],advisoryOp)).id,advisory.id);
+ assert.equal((await engine.getWorkAdvisory(a,advisory.id)).source_hash,context.source_hash);
+ assert.ok(!JSON.stringify(advisory).includes('ALPHA-01 execution needs follow-up'));
+ await rejects(engine.getWorkAdvisory(b,advisory.id),404);
+ await rejects(engine.recordWorkAdvisory(a,decision.id,2,P,{...assessment,model_version:'changed'},[{task_id:task,revision:1}],advisoryOp),409);
+ await assert.rejects(q("UPDATE dice_project_decision.work_advisories SET model_version='forged'"),{code:'23514'});
+ let calls=0;
+ const deniedProvider=createProjectWorkProvider({service:engine,authorize:async()=>false,assess:async()=>{calls++;throw Error('unexpected')}});
+ const providerInput={actor:a,decisionId:decision.id,decisionRevision:2,projectId:P,language:'en',now:'2026-12-06T06:00:00Z',taskRefs:[{task_id:task,revision:1}],operationId:op()};
+ await rejects(deniedProvider.propose(providerInput),403);assert.equal(calls,0);
+ const provider=createProjectWorkProvider({service:engine,authorize:async()=>true,assess:async request=>{calls++;assert.ok(request.input.includes('ALPHA-01'));return {model_version:'synthetic-provider-v1',answers:assessment.answers}}});
+ const providerResult=await provider.propose(providerInput);assert.equal(calls,1);assert.equal(providerResult.assessment_model,'synthetic-provider-v1');assert.equal(providerResult.may_mutate,false);
+ pass('DP07 immutable advisory journal, idempotency, authorized provider boundary and synthetic model provenance');
+ const risk=await engine.getRiskReview(a,advisory.id,{asOf:'2026-12-07T06:00:00Z'});
+ assert.equal(risk.project_id,P);assert.equal(risk.project_risk_complete,false);assert.equal(risk.may_mutate,false);
+ assert.ok(risk.signals.some(x=>x.kind==='outstanding_deadline_review'&&x.task_id===task));
+ assert.ok(risk.signals.every(x=>x.confirmed_risk===false));
+ await rejects(engine.getRiskReview(b,advisory.id,{asOf:'2026-12-07T06:00:00Z'}),404);
+ await rejects(engine.getRiskReview(a,advisory.id,{asOf:'invalid'}),400);
+ pass('DP08 scoped source risk review and live deadline evidence without risk registration');
+ await withDecisionBrowser({actor:a,service:engine,decisionId:decision.id,advisoryId:advisory.id,projectNames:{[P]:'Alpha Factory',[Q]:'Beta Tower'}},async(page,base)=>{
+  await page.goto(base);await page.getByRole('heading',{name:'Risk review',exact:true}).waitFor();await page.getByRole('button',{name:'Open native Task draft',exact:true}).click();await page.waitForFunction(()=>!!window.__draftHandoff);
+  const handoff=await page.evaluate(()=>window.__draftHandoff);assert.equal(handoff.projectId,P);assert.equal(handoff.confirmInNativeWorkflow,true);
+  assert.equal((await engine.get(a,decision.id)).revision,2);
+ });
+ // Separate run: edit a proposed selection by using the real review endpoint.
+ const uiDecision=await engine.propose(a,refs[0],op());
+ await withDecisionBrowser({actor:a,service:engine,decisionId:uiDecision.id,advisoryId:null,projectNames:{[P]:'Alpha Factory',[Q]:'Beta Tower'}},async(page,base)=>{
+  await page.goto(base);await page.getByRole('checkbox',{name:/Alpha Factory/}).check();await page.getByRole('button',{name:'Save review',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelectorAll('input[type=checkbox]:checked').length===1);
+  // Wait for actual committed review before correcting it.
+  for(let i=0;i<40&&(await engine.get(a,uiDecision.id)).revision!==2;i++)await new Promise(r=>setTimeout(r,50));
+  assert.equal((await engine.get(a,uiDecision.id)).revision,2);
+  await page.getByRole('button',{name:'Unassigned',exact:true}).click();
+  for(let i=0;i<40&&(await engine.get(a,uiDecision.id)).revision!==3;i++)await new Promise(r=>setTimeout(r,50));
+  assert.equal((await engine.get(a,uiDecision.id)).review_history.at(-1).outcome,'unassigned')
+ });
+ pass('DP09 Chrome project selection/correction, authorized risk review and native draft handoff without operational writes');
+
+
+
+
+ await rejects(engine.review(a,decision.id,{...review,selected_projects:[{project_id:R,project_revision:1}]},op()),409);
+ await rejects(engine.review(a,decision.id,{...review,expected_revision:2,selected_projects:[{project_id:R,project_revision:1}]},op()),403);
+ const corrected=await engine.review(a,decision.id,{expected_revision:2,outcome:'unassigned',selected_projects:[]},op());assert.equal(corrected.review_history.length,2);
+ await rejects(engine.prepareWorkEvidence(a,decision.id,2,P),409);
+ const unassignedContext=await engine.prepareWorkEvidence(a,decision.id,3,null);assert.equal(unassignedContext.project_id,null);
+ await rejects(engine.reviewWork(a,decision.id,3,null,{...assessment,project_decision_revision:3,project_id:null,project_revision:null},[{task_id:task,revision:1}]),404);
+ await rejects(engine.getWorkAdvisory(a,advisory.id),409);
+ await rejects(engine.getRiskReview(a,advisory.id,{asOf:'2026-12-07T06:00:00Z'}),409);
+ pass('DP05 stale review and explicit unassigned scope; no cross-project existing task inference');
+ assert.equal((await one('SELECT count(*)::int n FROM dice_mail.message_project_links')).n,2);
+ await assert.rejects(q('UPDATE dice_project_decision.candidates SET score=0'),{code:'23514'});
+ pass('DP02 review/correction, authorized IDs, stale revision and no operational association mutation');
+ await q('INSERT INTO public.message_edits(message_id,revision,edit_id,text,edited_at) VALUES($1,1,$2,$3,$4)',[message,op(),'Revised source','2026-12-06T01:00:00Z']);
+ await rejects(engine.get(a,results[2].id),409);
+ await q('DELETE FROM public.members WHERE room_id=$1 AND user_id=$2',[room,a]);await rejects(engine.get(a,results[3].id),404);
+ await q('DELETE FROM dice_tasks.project_members WHERE project_id=$1 AND user_id=$2',[Q,a]);
+ const filtered=await engine.get(a,decision.id);assert.ok(!filtered.candidates.some(x=>x.project_id===Q));
+ assert.ok(!(await ci.getLinks(a,e.id)).links.some(x=>x.project_id===Q));
+ await rejects(ci.listProject(a,Q),403);pass('DP03 source edit, meeting epoch loss, project membership revocation and filtered decision history');
+ // Verify the actual common-role transaction, including narrow grants, not only the owner fixture.
+ const ciRole=createCalendarProjectLinks(runtimePool,{assertProjectAccess});
+ const miRole=createMailProjectLinks(runtimePool,{assertProjectAccess,assertMailSharePolicy:async()=>{}});
+ const commonRole=createProjectService(runtimePool,{messengerLinks:true,adapters:{calendar:ciRole,mail:miRole}});
+ assert.equal((await commonRole.overview(a,P)).sections.mail.items.length,1);
+ assert.equal((await commonRole.overview(a,P)).sections.calendar.items.length,2);
+ const detachedRole=await ciRole.setLink(a,e.id,P,{active:false,expected_revision:2,reason:'Role fixture'},op());
+ assert.equal(detachedRole.active,false);
+ await ciRole.setLink(a,e.id,P,{active:true,expected_revision:3,source_revision:2,reason:'Role fixture'},op());
+ const mailRole=await miRole.setLink(a,m1.id,P,{active:false,expected_revision:1,reason:'Role fixture'},op());
+ assert.equal(mailRole.active,false);await miRole.setLink(a,m1.id,P,{...ma,expected_revision:2},op());
+ const roleEngine=createProjectDecisionService(runtimePool,{assertProjectAccess,loadSource:createProjectSourceLoader({assertProjectAccess,calendar:ciRole,mail:miRole})});
+ const roleProposal=await roleEngine.propose(a,refs[0],op());assert.ok(roleProposal.candidates.some(x=>x.project_id===P));
+ await roleEngine.review(a,roleProposal.id,{expected_revision:1,outcome:'unassigned',selected_projects:[]},op());
+ const roleContext=await roleEngine.prepareWorkEvidence(a,roleProposal.id,2,null);
+ const roleAssessment={...assessment,project_decision_id:roleProposal.id,project_decision_revision:2,project_id:null,project_revision:null,source_hash:roleContext.source_hash};
+ const roleAdvisory=await roleEngine.recordWorkAdvisory(a,roleProposal.id,2,null,roleAssessment,[],op());
+ assert.equal((await roleEngine.getWorkAdvisory(a,roleAdvisory.id)).id,roleAdvisory.id);
+ await assert.rejects(runtimePool.query("UPDATE dice_project_decision.work_advisories SET model_version='forged'"),{code:'42501'});
+
+ await assert.rejects(runtimePool.query('DELETE FROM dice_mail.project_link_events'),{code:'42501'});
+ await assert.rejects(runtimePool.query('UPDATE dice_project_decision.candidates SET score=0'),{code:'42501'});
+ await assert.rejects(runtimePool.query("UPDATE dice_calendar.events SET title='forged'"),{code:'42501'});
+ pass('K04 restricted common-role read/write adapters and immutable audit grants');
+ // Repeating occurrences reference the same linked event, not new project objects.
+ const recurrence=await cal.recurrence.create(a,e.id,{expectedRevision:2,rule:{frequency:'daily',count:3}},op());
+ assert.equal(recurrence.eventId,e.id);
+ const rangeOccurrences=(await cal.listEvents(a,{...range,endDateExclusive:'2026-12-09',calendarIds:[personal.id]})).events;
+ assert.equal(rangeOccurrences.length,3);assert.ok(rangeOccurrences.every(x=>x.id===e.id));
+ assert.equal((await proj.overview(a,P)).sections.calendar.items.filter(x=>x.object_id===e.id).length,1);
+ await cal.recurrence.exception(a,e.id,'2026-12-07',{expectedEventRevision:2,expectedSeriesRevision:1,expectedRevision:0,state:'cancelled'},op());
+ assert.equal((await cal.listEvents(a,{...range,endDateExclusive:'2026-12-09',calendarIds:[personal.id]})).events.length,2);
+ assert.equal((await ci.getLinks(a,e.id)).links.find(x=>x.project_id===P).source_revision,2);
+ pass('K05 latest recurrence schema, stable native project reference and no duplicate overview objects');
+ // A new share card grants only its existing target scope, never project or mailbox access.
+ const mailShareRoom='fixture-new-mail-share';
+ await q("INSERT INTO public.rooms(id,name,kind,created_by) VALUES($1,'Fixture sharing','group',$2)",[mailShareRoom,a]);
+ await q('INSERT INTO public.members(room_id,user_id) VALUES($1,$2),($1,$3)',[mailShareRoom,a,outsider]);
+ const mailShareEpoch=(await one('SELECT epoch FROM public.member_epochs WHERE room_id=$1 AND user_id=$2',[mailShareRoom,a])).epoch;
+ const sharing=createPostgresMail(pool,{attachmentCipher,publishCard:async(c,r)=>{
+  const id=op();await c.query("INSERT INTO public.messages(id,room_id,sender_id,client_id,text,created_at) VALUES($1,$2,$3,$4,$5,'2026-12-06T01:00:00Z')",[id,r.roomId,r.actor,op(),r.fallback]);return {messageId:id}
+ }});
+ const sent=await sharing.shareMail(a,m1.id,{sourceVersion:1,targets:[{roomId:mailShareRoom,membershipEpoch:mailShareEpoch}],note:'Fixture project-related note',confirmScope:true},op());
+ assert.equal((await sharing.getSharedMail(outsider,sent.targetId)).note,'Fixture project-related note');
+ await rejects(sharing.getMessage(outsider,m1.id),404);await rejects(mi.getLinks(outsider,m1.id),404);
+ assert.equal((await proj.overview(a,P)).sections.mail.items.length,1);
+ pass('K06 mail share notes, separate chat-card grant and original project link scope');
+ const sender=(await one("INSERT INTO dice_mail.sender_identities(mailbox_id,address,verified) VALUES($1,'owner@example.test',true) RETURNING id",[mb])).id;
+ const draft=await mail.createReplyDraft(a,m1.id,{kind:'reply_all',sourceVersion:1,senderIdentityId:sender},op());
+ assert.equal(draft.source.messageId,m1.id);assert.deepEqual(draft.envelope.bcc,[]);
+ await rejects(mail.createReplyDraft(outsider,m1.id,{kind:'reply',sourceVersion:1,senderIdentityId:sender},op()),404);
+ assert.equal((await proj.overview(a,P)).sections.mail.items.length,1);
+ assert.equal((await one('SELECT count(*)::int n FROM dice_mail.message_project_links')).n,2);
+ const avail=await cal.availability(a,{...range,calendarIds:[personal.id,scoped.id]});
+ assert.equal(avail.calendars.length,2);assert.equal(avail.personAvailabilityComplete,false);
+ pass('K07 source draft migration and availability projection preserve project objects and grants');
+ const attached=await mail.ingestFixture(mb,{...mailData,remoteMessageId:'integration-attachment',attachments:[{name:'fixture.txt',mediaType:'text/plain',base64:'YWJj'}]});
+ const attachment=(await mail.getMessage(a,attached.id)).attachments[0];
+ await mi.setLink(a,attached.id,P,{...ma},op());
+ const card=await sharing.shareMail(a,attached.id,{sourceVersion:1,targets:[{roomId:mailShareRoom,membershipEpoch:mailShareEpoch}],attachmentIds:[attachment.id],confirmScope:true},op());
+ assert.equal((await sharing.getSharedAttachment(outsider,card.targetId,attachment.id)).base64,'YWJj');
+ await rejects(mail.getAttachment(outsider,attached.id,attachment.id),404);await rejects(mi.getLinks(outsider,attached.id),404);
+ // Keep original overview counts stable by explicitly unlinking only this synthetic new relation.
+ await mi.setLink(a,attached.id,P,{active:false,expected_revision:1,reason:'Fixture integrated scope'},op());
+ const resource=(await one("INSERT INTO dice_calendar.resources(name,kind) VALUES('Integration room','room') RETURNING id")).id;
+ await q('INSERT INTO dice_calendar.resource_grants(resource_id,user_id) VALUES($1,$2)',[resource,a]);
+ const booking=await cal.resources.reserve(a,inherited.id,{resourceId:resource,expectedEventRevision:1},op());
+ assert.equal(booking.eventId,inherited.id);assert.equal((await proj.overview(a,P)).sections.calendar.items.length,2);
+ await cal.resources.release(a,booking.id,{expectedRevision:1},op());
+ pass('K08 attachment and resource migrations preserve native project relations and scoped source access');
+ const encryptedRow=await one('SELECT fixture_bytes,encryption_key_id FROM dice_mail.attachments WHERE id=$1',[attachment.id]);
+ assert.equal(encryptedRow.fixture_bytes,null);assert.equal(encryptedRow.encryption_key_id,'integration-fixture');
+ await rejects(createPostgresMail(pool).getAttachment(a,attached.id,attachment.id),503);
+ assert.equal((await sharing.getSharedAttachment(outsider,card.targetId,attachment.id)).base64,'YWJj');
+ pass('K09 encrypted shared attachment remains independent of project access and fails closed without a key');
+
+
+
+
+ // Same common runtime role and actual native Tasks transaction, not a callback-only draft.
+ const handoffRun=await roleEngine.propose(a,{module:'mail',object_id:attached.id,revision:1},op());
+ await roleEngine.review(a,handoffRun.id,{expected_revision:1,outcome:'selected',selected_projects:[{project_id:P,project_revision:pRev}]},op());
+ const mockClient={responses:{create:async body=>({status:'completed',model:'fixture-approved-responses',output_text:JSON.stringify({answers:assessment.answers})})}};
+ const governedProvider=createProjectWorkProvider({service:roleEngine,authorize:async()=>true,assess:createApprovedWorkAssessor({client:mockClient,model:'fixture-approved-responses',reserve:async()=>true})});
+ const hAdvisory=await projectDecisionRoute(roleEngine,{actor:a,method:'POST',url:new URL('http://localhost/api/phase2/v1/project-decisions/'+handoffRun.id+'/assess'),body:async()=>({decisionRevision:2,projectId:P,language:'en',confirmProvider:true}),idempotencyKey:op()},{provider:governedProvider});
+ assert.equal(hAdvisory.assessment_model,'fixture-approved-responses');
+ const nativeTasks=createPostgresTasks(runtimePool),due=new Date(Date.now()+86400000).toISOString();
+ const handoffPayload={title:'Manually confirmed work',category:p1.category_id,task_type:'action',due,decisionRevision:2,confirm:true,acknowledgeExisting:true};
+ await rejects(roleEngine.createConfirmedTask(a,hAdvisory.id,{...handoffPayload,confirm:false},op(),nativeTasks),400);
+ await rejects(roleEngine.createConfirmedTask(a,hAdvisory.id,{...handoffPayload,category:p2.category_id},op(),nativeTasks),409);
+ await rejects(roleEngine.createConfirmedTask(b,hAdvisory.id,handoffPayload,op(),nativeTasks),404);
+ const createOp=op(),createdTask=await roleEngine.createConfirmedTask(a,hAdvisory.id,handoffPayload,createOp,nativeTasks);
+ assert.equal((await roleEngine.createConfirmedTask(a,hAdvisory.id,handoffPayload,createOp,nativeTasks)).created_task_id,createdTask.created_task_id);
+ await rejects(roleEngine.createConfirmedTask(a,hAdvisory.id,{...handoffPayload,title:'Changed'},createOp,nativeTasks),409);
+ const nativeDetail=await nativeTasks.detail(a,createdTask.created_task_id);assert.equal(nativeDetail.task.title,handoffPayload.title);
+ assert.equal((await roleEngine.getTaskHandoff(a,createdTask.created_task_id)).source.object_id,attached.id);
+ await rejects(roleEngine.getTaskHandoff(b,createdTask.created_task_id),404);
+ await assert.rejects(runtimePool.query("UPDATE dice_project_decision.task_handoffs SET source_hash=repeat('a',64)"),{code:'42501'});
+ pass('DP10 governed provider adapter and atomic native Task creation, category guard, audit and replay');
+ await withDecisionBrowser({actor:a,service:roleEngine,decisionId:handoffRun.id,advisoryId:hAdvisory.id,projectNames:{[P]:'Alpha Factory'},nativeTasks,enableConfirmedTask:true,taskCategories:[{id:p1.category_id,name:'Alpha Factory',project_id:P}]},async(page,base)=>{
+  await page.goto(base);await page.getByRole('button',{name:'Create reviewed task',exact:true}).click();const form=page.locator('dialog[open]');
+  await form.getByLabel('Task title',{exact:true}).fill('Browser confirmed task');
+  await form.getByLabel('Deadline (with time zone)',{exact:true}).fill(due);
+  assert.equal(await form.getByRole('button',{name:'Confirm task creation',exact:true}).isDisabled(),true);
+  await form.getByLabel('I reviewed existing work candidates and confirm creation of a new task.',{exact:true}).check();await form.getByRole('button',{name:'Confirm task creation',exact:true}).click();
+  await page.waitForFunction(()=>!!window.__createdTask);const id=await page.evaluate(()=>window.__createdTask);assert.equal((await nativeTasks.detail(a,id)).task.title,'Browser confirmed task');
+ });
+ await roleEngine.review(a,handoffRun.id,{expected_revision:2,outcome:'unassigned',selected_projects:[]},op());
+ await rejects(roleEngine.createConfirmedTask(a,hAdvisory.id,handoffPayload,op(),nativeTasks),409);
+ pass('DP11 Chrome explicit confirmation creates native Task, stale review blocks subsequent creation');
+ await q('UPDATE dice_tasks.projects SET archived_at=now(),revision=revision+1 WHERE id=$1',[P]);
+ assert.equal((await proj.overview(a,P)).sections.calendar.items.length,2);
+ await rejects(ci.setLink(a,e.id,P,{active:false,expected_revision:2,reason:'Archive denied'},op()),403);
+ await rejects(mi.setLink(a,m1.id,P,{active:false,expected_revision:1,reason:'Archive denied'},op()),403);
+ assert.equal((await engine.get(a,decision.id)).candidates.length,0);
+ pass('K02 archive retains authorized historical links but prevents association writes and active suggestions');
+ const via=await calendarProjectRoute(ci,{actor:a,method:'GET',url:new URL('http://localhost/api/phase2/v1/calendar/events/'+e.id+'/projects')});assert.ok(via.links.length>=1);
+ const mailVia=await mailProjectRoute(mi,{actor:a,method:'GET',url:new URL('http://localhost/api/phase2/v1/mail/threads/'+thread+'/projects')});assert.ok(mailVia.projects.length>=1);
+ pass('K03 module route adapters work against common registry; no shared host edits');
+ console.log('PROJECT_INTEGRATION_FIXTURE_OK')
+}finally{if(runtimePool)await runtimePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}

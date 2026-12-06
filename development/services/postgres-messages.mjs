@@ -178,6 +178,30 @@ async function draft(c,room,actor){
  const {rows:[d]}=await c.query('SELECT * FROM synced_drafts WHERE room_id=$1 AND user_id=$2',[room,actor]);
  return d?{version:integer(d.version),text:d.text,format:JSON.parse(d.format_json),mention_spans:JSON.parse(d.mentions_json),updated_at:integer(d.updated_at)}:{version:0,text:'',format:[],mention_spans:[],updated_at:0};
 }
+// In-process transactional extension, never a public send endpoint. Reuses the
+// native room lock and stream invalidation. The caller must validate and persist
+// the scoped typed reference and its source in the same transaction.
+export async function publishTypedMailCard(c,{actor,roomId,membershipEpoch,kind,ref,fallback}){
+ const expected=kind==='mail_share'?'Shared email':kind==='mail_assistant'?'Mail Assistant':null;
+ if(!expected||fallback!==expected||typeof ref!=='string'||!uuid.test(ref))throw fail(400,'Invalid typed card');
+ await access(c,roomId,actor,true,membershipEpoch);
+ if((await c.query('SELECT 1 FROM group_policies WHERE room_id=$1 AND restrict_sharing=1',[roomId])).rowCount)throw fail(403,'Sharing is restricted');
+ const {rows:[profile]}=await c.query('SELECT enabled FROM employee_profiles WHERE user_id=$1',[actor]);
+ if(kind==='mail_share'&&Number(profile?.enabled)!==1||kind==='mail_assistant'&&profile&&Number(profile.enabled)!==1)throw fail(403,'Account unavailable');
+ if(kind==='mail_assistant'){
+  const {rows:[b]}=await c.query("SELECT b.user_id,r.kind FROM dice_mail.bot_rooms b JOIN rooms r ON r.id=b.room_id WHERE b.room_id=$1 AND b.bot_actor_id=$2",[roomId,actor]);
+  const {rows:members}=await c.query('SELECT user_id FROM members WHERE room_id=$1',[roomId]);
+  if(!b||b.kind!=='direct'||members.length!==2||!members.some(x=>x.user_id===b.user_id)||!members.some(x=>x.user_id===actor))throw fail(403,'Private Mail Assistant room required');
+ }
+ await c.query('SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE',[actor]);
+ const id=randomUUID(),now=new Date().toISOString();
+ await c.query('INSERT INTO messages(id,room_id,sender_id,client_id,text,created_at) VALUES($1,$2,$3,$4,$5,$6)',[id,roomId,actor,randomUUID(),fallback,now]);
+ await c.query("INSERT INTO attachment_inventory VALUES($1,'[]','captured')",[id]);
+ await c.query("INSERT INTO room_events(room_id,message_id,event_type,created_at,revision) VALUES($1,$2,'message.created',$3,0)",[roomId,id,now]);
+ await c.query('INSERT INTO dice_mail.chat_card_refs(chat_message_id,room_id,kind,source_ref) VALUES($1,$2,$3,$4)',[id,roomId,kind,ref]);
+ await bump(c,roomId);
+ return {messageId:id}
+}
 export function createPostgresMessages(pool,{translationProvider=null}={}){
  const workspace=createPostgresWorkspace(pool,{onPreferenceChange:bumpUser}),tx=fn=>withPgTransaction(pool,fn);
  const roomRepo=createPostgresRooms({tx,access,bump,bumpUser,integer});
