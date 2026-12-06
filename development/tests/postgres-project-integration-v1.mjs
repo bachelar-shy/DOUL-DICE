@@ -51,7 +51,7 @@ try{
  await external('calendar','calendar-recurrence-v1');await external('mail','mail-share-notes-v1');await external('mail','mail-draft-sources-v1');await external('mail','mail-attachments-v1');await external('mail','mail-attachment-encryption-v1');await q('CREATE EXTENSION btree_gist');await external('calendar','calendar-resources-reminders-v1');
  for(const f of ['calendar-recurrence-rule-updates-v1','calendar-resource-admin-v1','calendar-preferences-transfer-v1','calendar-approval-occurrence-v1'])await external('calendar',f);
  for(const f of ['mail-personal-organization-v1','mail-notification-retry-v1','mail-attachment-scan-v1','mail-auto-share-v1','mail-folders-smart-v1','mail-native-card-v1'])await external('mail',f);
- await schema('project-decision-schema-v1');await schema('project-decision-runtime-grants');await schema('project-work-advisories-v1');await schema('project-reviewed-task-handoff-v1');
+ await schema('project-decision-schema-v1');await schema('project-decision-runtime-grants');await schema('project-work-advisories-v1');await schema('project-reviewed-task-handoff-v1');await schema('project-work-assessment-claims-v2');
  await schema('tasks-runtime-grants');
  await schema('calendar-event-checkin-v1');await schema('phase2-core-card-read-grants-v1');
  await schema('ai-schema-v1');
@@ -232,6 +232,38 @@ try{
  const provider=createProjectWorkProvider({service:engine,authorize:async()=>true,assess:async request=>{calls++;assert.ok(request.input.includes('ALPHA-01'));return {model_version:'synthetic-provider-v1',answers:assessment.answers}}});
  const providerResult=await provider.propose(providerInput);assert.equal(calls,1);assert.equal(providerResult.assessment_model,'synthetic-provider-v1');assert.equal(providerResult.may_mutate,false);
  pass('DP07 immutable advisory journal, idempotency, authorized provider boundary and synthetic model provenance');
+ {
+  // One durable provider attempt per actor/operation across independent bridge
+  // instances, with native source and exact project/task revision revalidation.
+  let invoked=0,release,entered;
+  const gate=new Promise(r=>release=r),started=new Promise(r=>entered=r);
+  const assessor=async()=>{invoked++;entered();await gate;return {model_version:'synthetic-claim-test',answers:assessment.answers}};
+  const p1=createProjectWorkProvider({service:engine,authorize:async()=>true,assess:assessor});
+  const p2=createProjectWorkProvider({service:engine,authorize:async()=>true,assess:assessor});
+  const payload={...providerInput,operationId:op()},first=p1.propose(payload);
+  await started;
+  try{await rejects(p2.propose({...payload,now:'2026-12-06T06:00:01Z'}),409);assert.equal(invoked,1)}finally{release()}
+  const committed=await first;
+  assert.equal((await p2.propose({...payload,now:'2026-12-06T06:01:00Z'})).id,committed.id);assert.equal(invoked,1);
+  await rejects(p2.propose({...payload,language:'vi'}),409);
+  await rejects(p2.propose({...payload,taskRefs:[]}),409);
+  let simultaneousCalls=0;
+  const immediate=async()=>{simultaneousCalls++;return {model_version:'synthetic-claim-test',answers:assessment.answers}};
+  const p3=createProjectWorkProvider({service:engine,authorize:async()=>true,assess:immediate}),p4=createProjectWorkProvider({service:engine,authorize:async()=>true,assess:immediate});
+  const parallelPayload={...payload,operationId:op()};
+  const parallel=await Promise.allSettled([p3.propose(parallelPayload),p4.propose(parallelPayload)]);
+  assert.equal(simultaneousCalls,1);assert.ok(parallel.some(x=>x.status==='fulfilled'));assert.ok(parallel.every(x=>x.status==='fulfilled'||x.reason.status===409));
+
+  await rejects(p2.propose({...payload,operationId:op(),taskRefs:[{task_id:task,revision:999}]}),409);assert.equal(invoked,1);
+  let failedCalls=0;
+  const failed=createProjectWorkProvider({service:engine,authorize:async()=>true,assess:async()=>{failedCalls++;throw Object.assign(Error('Synthetic uncertain response'),{status:503})}});
+  const uncertain={...payload,operationId:op()};
+  await rejects(failed.propose(uncertain),503);await rejects(failed.propose(uncertain),409);assert.equal(failedCalls,1);
+  await rejects(failed.propose({...uncertain,operationId:advisoryOp}),409);assert.equal(failedCalls,1);
+  await assert.rejects(q('DELETE FROM dice_project_decision.assessment_claims'),{code:'23514'});
+  pass('D-W2-02 durable provider command receipt, concurrent claim, completed replay, stale scope and unknown-response no-retry')
+ }
+
  const risk=await engine.getRiskReview(a,advisory.id,{asOf:'2026-12-07T06:00:00Z'});
  assert.equal(risk.project_id,P);assert.equal(risk.project_risk_complete,false);assert.equal(risk.may_mutate,false);
  assert.ok(risk.signals.some(x=>x.kind==='outstanding_deadline_review'&&x.task_id===task));
@@ -374,8 +406,11 @@ try{
  await draftProvider({text:'Synthetic manual note',language:'en',now:'2026-12-06T09:00:00+07:00',categories:[]});
  const governedProvider=createCommonProjectAssessment({service:roleEngine,client:mockClient,budget,model:'fixture-approved-responses',approveSourceTransfer:async({actor,source})=>actor===a&&source.module==='mail'});
 
- const hAdvisory=await projectDecisionRoute(roleEngine,{actor:a,method:'POST',url:new URL('http://localhost/api/phase2/v1/project-decisions/'+handoffRun.id+'/assess'),body:async()=>({decisionRevision:2,projectId:P,language:'en',confirmProvider:true}),idempotencyKey:op()},{provider:governedProvider});
+ const assessmentOp=op();
+ const hAdvisory=await projectDecisionRoute(roleEngine,{actor:a,method:'POST',url:new URL('http://localhost/api/phase2/v1/project-decisions/'+handoffRun.id+'/assess'),body:async()=>({decisionRevision:2,projectId:P,language:'en',confirmProvider:true}),idempotencyKey:assessmentOp},{provider:governedProvider});
  assert.equal(hAdvisory.assessment_model,'fixture-approved-responses');
+ assert.equal((await governedProvider.propose({actor:a,decisionId:handoffRun.id,decisionRevision:2,projectId:P,language:'en',now:new Date().toISOString(),operationId:assessmentOp})).id,hAdvisory.id);
+
  assert.equal((await budget.status()).reserved.daily,2);
  assert.equal((await budget.status()).usage.find(x=>x.kind==='responses').received,2);
  assert.equal(await budget.reserve({kind:'decisions'}),false);

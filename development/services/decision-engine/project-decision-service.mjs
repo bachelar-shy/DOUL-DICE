@@ -124,6 +124,33 @@ export function createProjectDecisionService(pool,{assertProjectAccess,loadSourc
    const context=await workContext(c,actor,id,expectedRevision,selectedProject),s=await evidence(c,actor,context.source);
    return {...context,text:s.text}
   })},
+  // Reserve one immutable command identity before the common provider spends
+  // quota or receives evidence. Never hold a DB transaction over an SDK call.
+  async claimWorkAssessment(actor,id,expectedRevision,selectedProject,{language,sourceHash,taskRefs=[],operationId}={}){
+   const op=uuid(operationId);if(!['ko','vi','en'].includes(language)||typeof sourceHash!=='string')throw bad();
+   return tx(async c=>{
+    await advisoryReady(c);
+    if(!(await one(c,"SELECT to_regclass('dice_project_decision.assessment_claims') IS NOT NULL AS ok")).ok)throw fail(503,'Assessment command receipts unavailable');
+    const context=await workContext(c,actor,id,expectedRevision,selectedProject),tasks=await validatedTasks(c,actor,context,taskRefs);
+    if(sourceHash!==context.source_hash)throw conflict();
+    // The server clock is not part of user intent: network retries have a
+    // different observation time but must return the same recorded result.
+    const fp=digest([context,language,tasks]);
+    await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['project-advisory:'+actor+':'+op]);
+    const prior=await one(c,'SELECT fingerprint,run_id FROM dice_project_decision.assessment_claims WHERE actor_id=$1 AND operation_id=$2',[actor,op]);
+    const result=await one(c,'SELECT id FROM dice_project_decision.work_advisories WHERE actor_id=$1 AND operation_id=$2',[actor,op]);
+    if(prior){
+     if(prior.fingerprint!==fp||prior.run_id!==id)throw conflict();
+     if(result)return {replayed:true,advisory:await advisoryView(c,actor,result.id)};
+     throw fail(409,'Assessment already attempted; review before requesting a new assessment')
+    }
+    // A legacy journal cannot prove the original provider input/language.
+    // Do not charge again with the same command identity.
+    if(result)throw conflict();
+    if(!(await c.query('INSERT INTO dice_project_decision.assessment_claims(actor_id,operation_id,run_id,fingerprint) VALUES($1,$2,$3,$4) ON CONFLICT(actor_id,operation_id) DO NOTHING RETURNING operation_id',[actor,op,id,fp])).rowCount)throw conflict();
+    return {replayed:false,fingerprint:fp}
+   })
+  },
   // Internal, read-only retrieval; source and reviewed project selection are
   // reauthorized before each query. No project-wide private-task access.
   async findExistingWork(actor,id,expectedRevision,selectedProject,options){return tx(async c=>{
@@ -149,12 +176,17 @@ export function createProjectDecisionService(pool,{assertProjectAccess,loadSourc
    return composeProjectWorkReview({context,assessment,existingTasks})
   })},
   // Only trusted in-process provider output. No API accepts client-supplied scores.
-  async recordWorkAdvisory(actor,id,expectedRevision,selectedProject,assessment,taskRefs,operationId){return tx(async c=>{
+  async recordWorkAdvisory(actor,id,expectedRevision,selectedProject,assessment,taskRefs,operationId,claim=null){return tx(async c=>{
    await advisoryReady(c);
    const context=await workContext(c,actor,id,expectedRevision,selectedProject),existingTasks=await validatedTasks(c,actor,context,taskRefs),op=uuid(operationId);
    const output=composeProjectWorkReview({context,assessment,existingTasks});
    // Persist the validated normalized judgment only, never raw provider payloads or source text.
    const fp=digest([context,output,existingTasks]);await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['project-advisory:'+actor+':'+op]);
+   if((await one(c,"SELECT to_regclass('dice_project_decision.assessment_claims') IS NOT NULL AS ok")).ok){
+    const attempt=await one(c,'SELECT fingerprint,run_id FROM dice_project_decision.assessment_claims WHERE actor_id=$1 AND operation_id=$2',[actor,op]);
+    if(attempt&&(!claim||!['ko','vi','en'].includes(claim.language)||claim.fingerprint!==attempt.fingerprint||attempt.run_id!==id||attempt.fingerprint!==digest([context,claim.language,existingTasks])))throw conflict();
+    if(claim&&!attempt)throw conflict()
+   }else if(claim)throw fail(503,'Assessment command receipts unavailable');
    const prior=await one(c,'SELECT id,fingerprint FROM dice_project_decision.work_advisories WHERE actor_id=$1 AND operation_id=$2',[actor,op]);
    if(prior){if(prior.fingerprint!==fp)throw conflict();return advisoryView(c,actor,prior.id)}
    const row=await one(c,'INSERT INTO dice_project_decision.work_advisories(run_id,decision_revision,actor_id,operation_id,project_id,project_revision,source_hash,ruleset,model_version,fingerprint,evidence) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id',[id,context.decision_revision,actor,op,context.project_id,context.project_revision,context.source_hash,output.ruleset,output.assessment_model,fp,JSON.stringify(output)]);
