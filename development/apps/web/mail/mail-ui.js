@@ -111,10 +111,11 @@ export async function mountChatMailCard(root,{api,chatMessageId,locale='en',onOp
  })();
  return state.pending
 }
-export function mountMail(root,{api,locale='en',onShare=null,eligibleChatTargets=[],initialMessageId=null,loadProjects=null,onCreateProjectTask=null,onCreateProjectEvent=null}){
+export function mountMail(root,{api,locale='en',onShare=null,eligibleChatTargets=[],initialMessageId=null,loadProjects=null,onCreateProjectTask=null,onCreateProjectEvent=null,viewOptions={},onOpenSettings=null}){
  const t=labels[locale]??labels.en;
  const replyLabels=locale==='ko'?{reply:'회신',reply_all:'전체 회신',forward:'전달',choose:'발신 계정 선택'}:locale==='vi'?{reply:'Trả lời',reply_all:'Trả lời tất cả',forward:'Chuyển tiếp',choose:'Chọn người gửi'}:{reply:'Reply',reply_all:'Reply all',forward:'Forward',choose:'Choose sender'};
- root.replaceChildren();root.classList.add('dice-mail-module');let mailbox='',folder='inbox',query='',selected=null,accounts=[],generation=0,detailGeneration=0,disposed=false;
+ root.replaceChildren();root.classList.add('dice-mail-module');let mailbox='',folder='inbox',query='',selected=null,accounts=[],generation=0,detailGeneration=0,disposed=false,options={layout:'preview',density:'comfortable',...viewOptions};
+ const applyStyle=()=>{root.dataset.mailLayout=options.layout;root.dataset.mailDensity=options.density};applyStyle();
  const head=node('header',undefined,'dm-header'),heading=node('h2',t.mail),accountSelect=node('select'),search=node('input'),compose=button(t.compose,()=>void openDraft(),'dm-primary');
  accountSelect.setAttribute('aria-label',t.mail);search.type='search';search.placeholder=t.search;search.setAttribute('aria-label',t.search);head.append(heading,accountSelect,search,compose);
  const personalCopy=locale==='ko'?{settings:'개인 메일 설정',label:'라벨',contact:'연락처',signature:'서명',template:'템플릿',filter:'필터',name:'이름',color:'색상',address:'주소',field:'조건 필드',match:'일치 조건',save:'저장',remove:'비활성화',new:'추가',unread:'읽지 않은 메일',starred:'중요 표시',all:'전체',apply:'적용',auto:'자동 공유',target:'채팅방',confirm:'향후 일치하는 메일을 이 채팅방에 공유합니다.'}:locale==='vi'?{settings:'Cài đặt thư cá nhân',label:'Nhãn',contact:'Liên hệ',signature:'Chữ ký',template:'Mẫu',filter:'Bộ lọc',name:'Tên',color:'Màu',address:'Địa chỉ',field:'Trường',match:'Điều kiện',save:'Lưu',remove:'Tắt',new:'Thêm',unread:'Chưa đọc',starred:'Đánh dấu',all:'Tất cả',apply:'Áp dụng',auto:'Chia sẻ tự động',target:'Cuộc trò chuyện',confirm:'Chia sẻ thư phù hợp trong tương lai vào cuộc trò chuyện này.'}:{settings:'Personal mail settings',label:'Labels',contact:'Contacts',signature:'Signatures',template:'Templates',filter:'Filters',name:'Name',color:'Color',address:'Address',field:'Match field',match:'Match value',save:'Save',remove:'Disable',new:'Add',unread:'Unread only',starred:'Starred only',all:'All',apply:'Apply',auto:'Auto-share',target:'Chat',confirm:'Share future matching emails with this chat.'};
@@ -165,8 +166,7 @@ export function mountMail(root,{api,locale='en',onShare=null,eligibleChatTargets
 
  const smartSelect=select(head,personalCopy.all,[['all',personalCopy.all],['unread',personalCopy.unread],['starred',personalCopy.starred]]);
  smartSelect.onchange=()=>{smart=smartSelect.value;void refresh()};
- head.append(button(personalCopy.settings,()=>void openPersonal()));
- head.append(button(organize.folders,()=>void folderSettings()),button(organize.smart,()=>void smartSettings()));
+ if(onOpenSettings){const gear=button('⚙',onOpenSettings,'dm-settings-button');gear.setAttribute('aria-label',locale==='ko'?'설정':locale==='vi'?'Cài đặt':'Settings');head.append(gear)}else{head.append(button(personalCopy.settings,()=>void openPersonal()));head.append(button(organize.folders,()=>void folderSettings()),button(organize.smart,()=>void smartSettings()));}
  function folderOptions(rows,exclude=null){const children=new Map();for(const r of rows){const a=children.get(r.parentId)??[];a.push(r);children.set(r.parentId,a)}const out=[];function visit(parent,depth){for(const r of children.get(parent)??[]){if(r.id===exclude)continue;out.push([r.id,'  '.repeat(depth)+r.name]);visit(r.id,depth+1)}}visit(null,0);return out}
  async function folderSettings(){
   if(!mailbox)return;const mb=mailbox,path='/mail/accounts/'+mb+'/folders',d=node('dialog',undefined,'dm-compose'),panel=node('section',t.loading),err=node('p',undefined,'dm-error');d.append(node('h3',organize.folders),panel,err,button(t.close,()=>d.close()));root.append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();
@@ -196,7 +196,7 @@ export function mountMail(root,{api,locale='en',onShare=null,eligibleChatTargets
   }catch{status.textContent=t.error}
  }
 
- if(eligibleChatTargets.length)head.append(button(personalCopy.auto,()=>void openAutoShare()));
+ if(!onOpenSettings&&eligibleChatTargets.length)head.append(button(personalCopy.auto,()=>void openAutoShare()));
  async function openAutoShare(){
   if(!mailbox)return;
   const mb=mailbox,d=node('dialog',undefined,'dm-compose'),panel=node('section',t.loading),err=node('p',undefined,'dm-error'),path='/mail/accounts/'+mb+'/auto-share';
@@ -232,9 +232,9 @@ export function mountMail(root,{api,locale='en',onShare=null,eligibleChatTargets
   }catch{status.textContent=t.error}
  }
  const grid=node('div',undefined,'dm-layout'),nav=node('nav',undefined,'dm-folders'),list=node('section',undefined,'dm-list'),reader=node('section',t.choose,'dm-reader'),status=node('div',undefined,'dm-status');
- status.setAttribute('role','status');const navButtons={};for(const f of ['inbox','sent','drafts','archive','trash','spam','all']){const b=button(t[f],()=>{folder=f;labelFilter=null;customFolderId=null;smartBucket=null;selected=null;detailGeneration++;reader.textContent=t.choose;void refresh()});navButtons[f]=b;nav.append(b)}
- grid.append(nav,list,reader);root.append(head,status,grid);
- accountSelect.onchange=()=>{mailbox=accountSelect.value;labelFilter=null;customFolderId=null;smartBucket=null;smartPref=null;selected=null;detailGeneration++;reader.textContent=t.choose;void refresh()};search.oninput=()=>{query=search.value;void refresh()};
+ status.setAttribute('role','status');const navButtons={};for(const f of ['inbox','sent','drafts','archive','trash','spam','all']){const b=button(t[f],()=>{folder=f;root.dataset.mailReader='false';labelFilter=null;customFolderId=null;smartBucket=null;selected=null;detailGeneration++;reader.textContent=t.choose;void refresh()});navButtons[f]=b;nav.append(b)}
+ if(onOpenSettings){nav.prepend(accountSelect,compose);nav.classList.add('dm-native-folders');head.classList.add('dm-native-header');reader.classList.add('dm-native-reader');const listHeading=node('div',undefined,'dm-list-heading');listHeading.append(search,smartSelect.closest('label')??smartSelect);grid.append(nav,listHeading,list,reader);root.classList.add('dm-native-shell')}else grid.append(nav,list,reader);root.append(head,status,grid);
+ accountSelect.onchange=()=>{root.dataset.mailReader='false';mailbox=accountSelect.value;labelFilter=null;customFolderId=null;smartBucket=null;smartPref=null;selected=null;detailGeneration++;reader.textContent=t.choose;void refresh()};search.oninput=()=>{query=search.value;void refresh()};
  async function refresh(){const seq=++generation;status.textContent=t.loading;try{
   const result=await api('GET','/mail/accounts');if(disposed||seq!==generation)return;accounts=result.mailboxes;if(!accounts.some(a=>a.id===mailbox)){mailbox=accounts[0]?.id??'';selected=null;detailGeneration++;reader.textContent=t.choose}
   accountSelect.replaceChildren();for(const m of accounts){const o=node('option',m.address);o.value=m.id;accountSelect.append(o)}accountSelect.value=mailbox;compose.disabled=!mailbox;for(const [f,b] of Object.entries(navButtons))b.setAttribute('aria-pressed',String(folder===f));list.replaceChildren();
@@ -258,9 +258,9 @@ export function mountMail(root,{api,locale='en',onShare=null,eligibleChatTargets
   for(const kind of ['reply','reply_all','forward'])actions.append(button(replyLabels[kind],()=>void beginReply(m,kind)));
   const h=node('h2',m.subject),metadata=node('div',undefined,'dm-mail-meta');metadata.append(node('div',t.from+': '+m.sender),node('time',stamp(m.receivedAt,locale)));
   for(const kind of ['to','cc','bcc']){const vals=m.recipients.filter(x=>x.kind===kind).map(x=>x.address);if(vals.length)metadata.append(node('div',t[kind]+': '+vals.join(', ')))}
-  reader.append(actions,h,metadata,node('p',m.bodyText,'dm-body'));if(m.attachments?.length)reader.append(attachmentList(m.attachments,{locale,api,path:'/mail/messages/'+m.id+'/attachments'}));
+  if(onOpenSettings){const back=button(locale==='ko'?'목록으로':locale==='vi'?'Quay lại danh sách':'Back to list',()=>{root.dataset.mailReader='false'},'dm-reader-back');reader.append(back,h,metadata,actions,node('p',m.bodyText,'dm-body'))}else reader.append(actions,h,metadata,node('p',m.bodyText,'dm-body'));if(m.attachments?.length)reader.append(attachmentList(m.attachments,{locale,api,path:'/mail/messages/'+m.id+'/attachments'}));
  }
- async function openMail(id,{markRead=true}={}){const seq=++detailGeneration;selected=id;for(const b of list.children)b.setAttribute('aria-selected',String(b.dataset.messageId===id));reader.textContent=t.loading;try{
+ async function openMail(id,{markRead=true}={}){if(onOpenSettings)root.dataset.mailReader='true';const seq=++detailGeneration;selected=id;for(const b of list.children)b.setAttribute('aria-selected',String(b.dataset.messageId===id));reader.textContent=t.loading;try{
   let m=await api('GET','/mail/messages/'+id);if(disposed||seq!==detailGeneration)return;
   if(markRead&&!m.isRead){const updated=await api('PATCH','/mail/messages/'+id+'/state',{expectedRevision:m.revision,read:true});m={...m,...updated}}
   if(disposed||seq!==detailGeneration)return;drawMail(m);void refresh()
@@ -291,10 +291,10 @@ export function mountMail(root,{api,locale='en',onShare=null,eligibleChatTargets
    const tools=node('div',undefined,'dm-compose-actions');form.append(tools);
    for(const k of ['contact','template','signature']){const b=button(personalCopy[k],async()=>{try{const r=await api('GET','/mail/accounts/'+chosen+'/personal/'+k);if(!dialog.open)return;for(const old of tools.querySelectorAll('select'))old.remove();const sel=node('select');sel.setAttribute('aria-label',personalCopy[k]);const empty=node('option',personalCopy.apply);empty.value='';sel.append(empty);for(const e of r.entries){const o=node('option',e.value.name);o.value=e.id;sel.append(o)}sel.onchange=()=>{const item=r.entries.find(x=>x.id===sel.value);if(!item)return;if(k==='contact')to.value=[to.value,item.value.address].filter(Boolean).join(', ');if(k==='signature')body.value+='\n'+item.value.bodyText;if(k==='template'){subject.value=item.value.subject;body.value=item.value.bodyText}sel.remove()};tools.append(sel)}catch{error.textContent=t.invalid}});tools.append(b)}
 
-   const foot=node('div',undefined,'dm-compose-actions'),save=node('button',t.save,'dm-primary');save.type='submit';foot.append(button(t.cancel,()=>dialog.close()),save);form.append(node('p',t.fixture,'dm-hint'),error,foot);dialog.append(form);root.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
+   if(onOpenSettings)dialog.classList.add('dm-native-compose');const foot=node('div',undefined,'dm-compose-actions'),save=node('button',t.save,'dm-primary');save.type='submit';foot.append(button(t.cancel,()=>dialog.close()),save);form.append(node('p',t.fixture,'dm-hint'),error,foot);dialog.append(form);root.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();
    const split=s=>s.split(',').map(x=>x.trim()).filter(Boolean);
    form.onsubmit=async e=>{e.preventDefault();save.disabled=true;error.textContent='';try{const data={mailboxId:chosen,senderIdentityId:sender.value,envelope:{to:split(to.value),cc:split(cc.value),bcc:split(bcc.value),subject:subject.value},bodyText:body.value};if(current)await api('PATCH','/mail/drafts/'+current.id,{...data,expectedRevision:current.revision});else await api('POST','/mail/drafts',data);dialog.close();folder='drafts';selected=null;reader.textContent=t.draftSaved;void refresh()}catch{error.textContent=t.invalid;save.disabled=false}}
   }catch{status.textContent=t.error}
  }
- void (async()=>{await refresh();if(!initialMessageId||disposed)return;try{const v=await api('GET','/mail/messages/'+encodeURIComponent(initialMessageId));if(disposed||!accounts.some(x=>x.id===v.mailboxId))return;mailbox=v.mailboxId;accountSelect.value=mailbox;folder=v.folder;selected=null;await refresh();if(!disposed)await openMail(v.id)}catch{if(!disposed)status.textContent=t.unavailable}})();return {refresh,dispose(){disposed=true;generation++;detailGeneration++;root.replaceChildren();root.classList.remove('dice-mail-module')}}
+ void (async()=>{await refresh();if(!initialMessageId||disposed)return;try{const v=await api('GET','/mail/messages/'+encodeURIComponent(initialMessageId));if(disposed||!accounts.some(x=>x.id===v.mailboxId))return;mailbox=v.mailboxId;accountSelect.value=mailbox;folder=v.folder;selected=null;await refresh();if(!disposed)await openMail(v.id)}catch{if(!disposed)status.textContent=t.unavailable}})();return {refresh,applyPreferences(p){options={...options,...p};applyStyle()},dispose(){disposed=true;generation++;detailGeneration++;root.replaceChildren();root.classList.remove('dice-mail-module','dm-native-shell');delete root.dataset.mailLayout;delete root.dataset.mailDensity;delete root.dataset.mailReader}}
 }

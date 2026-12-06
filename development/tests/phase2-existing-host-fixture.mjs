@@ -75,6 +75,7 @@ export async function checkPhase2Workspace(page,f){
  await page.locator('.dm-row').filter({hasText:f.botSubject}).click();
  await page.locator('.dm-reader').getByText(f.botBody,{exact:true}).waitFor();
  console.log('PASS H02 authenticated DICE host Calendar and Mail navigation and mailbox reader');
+ const {checkSharedSettings}=await import('./phase2-shared-settings-browser.mjs');await checkSharedSettings(page);
  await page.locator('#nav-messages').click();
  await page.locator('[data-room="'+f.group+'"]').first().click();
  const card=page.locator('.dice-native-mail-card .dm-card').filter({hasText:f.sharedSubject});
