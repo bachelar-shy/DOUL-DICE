@@ -28,11 +28,15 @@ export function createExecutionOverview(pool){
    const {rows}=await c.query("SELECT r.person_id,r.work_date::text AS work_date,sum(v.minutes) FILTER(WHERE r.kind='allocation' AND v.state='planned')::int AS planned_minutes,sum(v.minutes) FILTER(WHERE r.kind='actual' AND v.state='approved')::int AS approved_minutes,sum(v.minutes) FILTER(WHERE r.kind='actual' AND v.state='submitted')::int AS submitted_minutes FROM dice_project_execution.work_records r JOIN LATERAL(SELECT minutes,state FROM dice_project_execution.work_versions v WHERE v.project_id=r.project_id AND v.record_id=r.id ORDER BY revision DESC LIMIT 1) v ON true WHERE r.project_id=$1 AND r.person_id=ANY($2::text[]) AND r.work_date>=$3::date AND r.work_date<$4::date AND (r.kind='allocation' AND v.state='planned' OR r.kind='actual' AND v.state IN ('approved','submitted')) GROUP BY r.person_id,r.work_date",[p.id,roster.map(x=>x.id),start,end]);
    const values=new Map(rows.map(r=>[JSON.stringify([r.person_id,r.work_date]),r]));
    const days=Array.from({length:7},(_,i)=>{const x=new Date(start+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+i);return x.toISOString().slice(0,10)});
+   const ready=(await one(c,"SELECT to_regclass('dice_project_execution.availability_versions') IS NOT NULL AS ready")).ready;
+   const avail=ready?(await c.query('SELECT DISTINCT ON(person_id,work_date) person_id,work_date::text AS work_date,available_minutes,revision FROM dice_project_execution.availability_versions WHERE project_id=$1 AND person_id=ANY($2::text[]) AND work_date>=$3::date AND work_date<$4::date ORDER BY person_id,work_date,revision DESC',[p.id,roster.map(x=>x.id),start,end])).rows:[];
+   const availability=new Map(avail.map(r=>[JSON.stringify([r.person_id,r.work_date]),r]));
    const items=roster.map(person=>({person_id:person.id,name:person.name,days:days.map(day=>{
     const r=values.get(JSON.stringify([person.id,day]));
-    return {date:day,planned_minutes:r?.planned_minutes??null,approved_minutes:r?.approved_minutes??null,submitted_minutes:r?.submitted_minutes??null,available_minutes:null}
+    const a=availability.get(JSON.stringify([person.id,day]));
+    return {date:day,planned_minutes:r?.planned_minutes??null,approved_minutes:r?.approved_minutes??null,submitted_minutes:r?.submitted_minutes??null,available_minutes:a?.available_minutes??null,...(ready?{availability_revision:Number(a?.revision??0),project_plan_excess_minutes:a?.available_minutes!=null&&r?.planned_minutes!=null?Math.max(0,r.planned_minutes-a.available_minutes):null}:{})}
    })}));
-   return {project_id:p.id,start_date:start,end_date_exclusive:end,scope:p.role==='manager'?'active_project_members':'own',basis:'recorded_project_minutes_only',availability_status:'not_recorded',items}
+   return {project_id:p.id,start_date:start,end_date_exclusive:end,scope:p.role==='manager'?'active_project_members':'own',basis:'recorded_project_minutes_only',availability_status:avail.some(x=>x.available_minutes!==null)?'project_self_declared':'not_recorded',items}
   })
  })
 }

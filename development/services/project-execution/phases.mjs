@@ -39,7 +39,7 @@ async function ready(c){
  const {rows:[r]}=await c.query("SELECT to_regclass('dice_project_execution.schema_version') IS NOT NULL AS present");
  if(!r?.present)throw unavailable();
  const {rows}=await c.query('SELECT version FROM dice_project_execution.schema_version ORDER BY version');
- if(!['1','1,2','1,2,3','1,2,3,4','1,2,3,4,5','1,2,3,4,5,6'].includes(rows.map(x=>Number(x.version)).join(',')))throw unavailable()
+ if(!['1','1,2','1,2,3','1,2,3,4','1,2,3,4,5','1,2,3,4,5,6','1,2,3,4,5,6,7'].includes(rows.map(x=>Number(x.version)).join(',')))throw unavailable()
 }
 async function access(c,actor,projectId,write=false){
  const p=await executionProjectAccess(c,uuid(projectId),actorId(actor),{write});

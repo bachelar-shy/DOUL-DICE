@@ -16,6 +16,7 @@ import {checkExecutionK4} from './project-execution-k4-check.mjs';
 import {checkExecutionBrowser} from './browser-project-execution-fixture.mjs';
 import {checkExecutionConfiguration} from './project-execution-configuration-check.mjs';
 import {checkExecutionOverview} from './project-execution-overview-check.mjs';
+import {checkExecutionV7} from './project-execution-v7-check.mjs';
 const run=promisify(execFile),{Pool}=createRequire(import.meta.url)('pg');
 const name='dice-execution-qa-'+randomBytes(6).toString('hex');
 const password=randomBytes(24).toString('hex'),runtimePassword=randomBytes(24).toString('hex');
@@ -267,6 +268,7 @@ try{
  const k4=await checkExecutionK4({pool,runtimePool,schema,manager,member,outsider,admin,disabled,P,Q,phase:first.id,otherPhase:third.id,k3});
  const k6=await checkExecutionConfiguration({pool,runtimePool,schema,manager,member,admin,outsider,P,Q,k3});
  const overview=await checkExecutionOverview({runtimePool,manager,member,admin,outsider,disabled,P,Q,k3,k4});
+ const v7=await checkExecutionV7({pool,runtimePool,schema,manager,member,admin,outsider,disabled,P,Q,k3,k6});
  await checkExecutionBrowser({pool:runtimePool,manager,member,outsider,P,Q,phase:first.id});
  assert.equal((await baselines.get(member,P,1)).version,1);
  const current=await registry.get(creator,P);
@@ -304,7 +306,8 @@ try{
  await rejects(k4.people.list(manager,P,k4.range),403);await rejects(k4.files.list(manager,P,k4.source.revision),403);
  await rejects(k6.configuration.profile(manager,P),403);await rejects(k6.configuration.templateVersion(manager,P,k6.template.id),403);
  await rejects(overview.view.summary(manager,P,overview.date),403);await rejects(overview.view.weekly(manager,P,overview.start),403);
- console.log('K execution fixture: 32 grouped scenarios passed (synthetic PostgreSQL and browser only).');
+ await rejects(v7.peer.get(manager,P,v7.qa.doc,v7.qa.rid),403);await rejects(v7.finance.list(manager,P),403);
+ console.log('K execution fixture: 36 grouped scenarios passed (synthetic PostgreSQL and browser only).');
 }finally{
  if(runtimePool)await runtimePool.end();
  if(pool)await pool.end();

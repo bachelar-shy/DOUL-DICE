@@ -35,7 +35,7 @@ async function access(c,actor,project,write=false){
  const {rows:[r]}=await c.query("SELECT to_regclass('dice_project_execution.schema_version') IS NOT NULL AS ready");
  if(!r?.ready)throw unavailable();
  const versions=(await c.query('SELECT version FROM dice_project_execution.schema_version ORDER BY version')).rows.map(x=>Number(x.version)).join(',');
- if(!['1,2','1,2,3','1,2,3,4','1,2,3,4,5','1,2,3,4,5,6'].includes(versions))throw unavailable();
+ if(!['1,2','1,2,3','1,2,3,4','1,2,3,4,5','1,2,3,4,5,6','1,2,3,4,5,6,7'].includes(versions))throw unavailable();
  return p
 }
 async function relationships(c,p,id,phase,kind,d){

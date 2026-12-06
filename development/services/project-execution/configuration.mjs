@@ -11,7 +11,7 @@ const templateDto=r=>({...Object.fromEntries(tCols.split(',').map(k=>[k,r[k]])),
 export async function accessV6(c,actor,project,write=false){
  const p=await accessV4(c,actor,project,{write,manager:write});
  const v=(await c.query('SELECT version FROM dice_project_execution.schema_version ORDER BY version')).rows.map(x=>Number(x.version)).join(',');
- if(v!=='1,2,3,4,5,6')throw unavailable();return p
+ if(!['1,2,3,4,5,6','1,2,3,4,5,6,7'].includes(v))throw unavailable();return p
 }
 async function currentProfile(c,p){return one(c,'SELECT '+pCols+' FROM dice_project_execution.profile_versions WHERE project_id=$1 ORDER BY revision DESC LIMIT 1',[p])}
 async function currentTemplate(c,p,id){return one(c,'SELECT '+tCols+' FROM dice_project_execution.qa_template_versions WHERE project_id=$1 AND template_id=$2 ORDER BY revision DESC LIMIT 1',[p,id])}

@@ -10,9 +10,17 @@ import {createExecutionPeople,executionPeopleRoute} from './people.mjs';
 import {createExecutionFileRefs,executionFileRefRoute} from './file-refs.mjs';
 import {createExecutionConfiguration,executionConfigurationRoute} from './configuration.mjs';
 import {createExecutionOverview,executionOverviewRoute} from './overview.mjs';
+import {createExecutionPeerReview,executionPeerReviewRoute} from './peer-review.mjs';
+import {createExecutionAvailability,executionAvailabilityRoute} from './availability.mjs';
+import {createExecutionFinanceDrafts,executionFinanceDraftRoute} from './finance-drafts.mjs';
+import {createExecutionCorrespondence,executionCorrespondenceRoute} from './correspondence.mjs';
 import {actorId,missing,uuid,bad} from './v3-common.mjs';
-export function createExecutionRoutes(pool){
+export function createExecutionRoutes(pool,{enableFinanceDrafts=false,mailEvidence=null}={}){
  const routes=[
+  ...(mailEvidence?[[/^review-packets\/[^/]+\/correspondence$/,executionCorrespondenceRoute,createExecutionCorrespondence(pool,mailEvidence)]]:[]),
+  [/^deliverables\/[^/]+\/revisions\/[^/]+\/peer-review$/,executionPeerReviewRoute,createExecutionPeerReview(pool)],
+  [/^availability$/,executionAvailabilityRoute,createExecutionAvailability(pool)],
+  ...(enableFinanceDrafts===true?[[/^contract-drafts(?:\/|$)/,executionFinanceDraftRoute,createExecutionFinanceDrafts(pool)]]:[]),
   [/^(dashboard|weekly-staffing)$/,executionOverviewRoute,createExecutionOverview(pool)],
   [/^(profile|qa-templates|qa-template-versions|qa-review-templates)(?:\/|$)/,executionConfigurationRoute,createExecutionConfiguration(pool)],
   [/^phases(?:\/|$)/,executionPhaseRoute,createExecutionPhases(pool)],

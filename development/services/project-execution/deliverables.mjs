@@ -1,6 +1,7 @@
 // Project-local declared revision register. No file access, issuance or contract approval.
 import {withPgTransaction} from '../postgres-workspace.mjs';
 import {accessV6,validateTemplateReview} from './configuration.mjs';
+import {accessV7,peerCurrent,assertPeerReviewer} from './peer-review.mjs';
 import {accessV4,uuid,actorId,ver,hex,str,exact,digest,invalidate,bad,missing,conflict,fail,one,page,readLimit,writeConflict} from './v4-common.mjs';
 const dCols='id,project_id,phase_id,code,title,discipline,registered_by,registered_at';
 const rCols='id,project_id,deliverable_id,revision_no,revision_label,declared_sha256,note,registered_by,registered_at';
@@ -35,6 +36,7 @@ async function currentSummary(c,p,r){
  const latest=await latestRevision(c,p,r.id),q=latest?await latestReview(c,p,latest.id):null;
  return {...dDto(r),current_revision:latest?rDto(latest):null,current_review:q?qDto(q):null,review_state:q?q.outcome:latest?'pending':'not_registered',release_authorized:false}
 }
+async function peerSchema(c){return (await one(c,"SELECT to_regclass('dice_project_execution.peer_review_assignments') IS NOT NULL AS ready")).ready}
 async function packetManifest(c,p,items){
  const entries=[];
  for(const x of items){
@@ -43,6 +45,15 @@ async function packetManifest(c,p,items){
   const q=await latestReview(c,p,r.id);
   if(!q||q.id!==x.review_id)throw conflict();
   if(q.outcome!=='pass')throw fail(422,'Internal review has not passed');
+  if(await peerSchema(c)){
+   const a=await peerCurrent(c,p,r.id);
+   if(a){
+    if(a.reviewer_id){
+     const ok=await one(c,'SELECT 1 FROM dice_project_execution.peer_review_refs pr JOIN dice_tasks.project_members m ON m.project_id=pr.project_id AND m.user_id=$5 JOIN public.employee_profiles e ON e.user_id=m.user_id AND e.enabled=1 WHERE pr.project_id=$1 AND pr.revision_id=$2 AND pr.review_id=$3 AND pr.assignment_version=$4',[p,r.id,q.id,a.assignment_version,a.reviewer_id]);
+     if(!ok)throw fail(422,'Current independent review required');
+    }else if(!await one(c,'SELECT 1 FROM dice_project_execution.deliverable_reviews q JOIN dice_project_execution.peer_review_assignments a ON a.project_id=q.project_id AND a.revision_id=q.revision_id AND a.assignment_version=$3 WHERE q.project_id=$1 AND q.id=$2 AND q.reviewed_at>=a.recorded_at',[p,q.id,a.assignment_version]))throw fail(422,'Review after assignment cancellation required');
+   }
+  }
   const blocker=await one(c,"SELECT EXISTS(SELECT 1 FROM dice_project_execution.issues i JOIN dice_project_execution.deliverable_revisions dr ON dr.project_id=i.project_id AND dr.id=i.deliverable_revision_id JOIN LATERAL (SELECT state FROM dice_project_execution.issue_versions v WHERE v.project_id=i.project_id AND v.issue_id=i.id ORDER BY revision DESC LIMIT 1) v ON true WHERE i.project_id=$1 AND dr.deliverable_id=$2 AND v.state NOT IN ('verified','cancelled')) AS blocked",[p,d.id]);
   if(blocker.blocked)throw fail(422,'Unresolved linked issue');
   entries.push({deliverable_id:d.id,code:d.code,title:d.title,discipline:d.discipline,revision_id:r.id,revision_no:ver(Number(r.revision_no)),revision_label:r.revision_label,declared_sha256:r.declared_sha256,review_id:q.id,decision_no:ver(Number(q.decision_no)),source_verification:'unverified'});
@@ -77,17 +88,20 @@ export function createExecutionDeliverables(pool){
   },
   review:async(actor,project,id,rid,raw,operation)=>{
    const templated=raw!==null&&typeof raw==='object'&&Object.hasOwn(raw,'template_version_id');
-   exact(raw,['expected_decision_no','outcome','checklist','note',...(templated?['template_version_id']:[])]);
+   const peer=raw!==null&&typeof raw==='object'&&Object.hasOwn(raw,'assignment_version');if(peer&&!templated)throw bad();
+   exact(raw,['expected_decision_no','outcome','checklist','note',...(templated?['template_version_id']:[]),...(peer?['assignment_version']:[])]);
    if(!['pass','rework','reject'].includes(raw.outcome))throw bad();
-   const d=uuid(id),v=uuid(rid),input={expected_decision_no:ver(raw.expected_decision_no,0),outcome:raw.outcome,checklist:checkItems(raw.checklist,raw.outcome),note:str(raw.note,500),...(templated?{template_version_id:uuid(raw.template_version_id)}:{})},op=uuid(operation);
+   const d=uuid(id),v=uuid(rid),input={expected_decision_no:ver(raw.expected_decision_no,0),outcome:raw.outcome,checklist:checkItems(raw.checklist,raw.outcome),note:str(raw.note,500),...(templated?{template_version_id:uuid(raw.template_version_id)}:{}),...(peer?{assignment_version:ver(raw.assignment_version)}:{})},op=uuid(operation);
    return write(async c=>{
-    const p=templated?await accessV6(c,actor,project,true):await accessV4(c,actor,project,{write:true,manager:true});const doc=await deliverable(c,p.id,d);await revision(c,p.id,d,v);
+    const p=peer?await accessV7(c,actor,project,{write:true}):templated?await accessV6(c,actor,project,true):await accessV4(c,actor,project,{write:true,manager:true});const doc=await deliverable(c,p.id,d),rev=await revision(c,p.id,d,v);
     const current=await latestRevision(c,p.id,d);if(current.id!==v)throw conflict();
+    if(peer)await assertPeerReviewer(c,p,actor,doc,rev,input);else if(await peerSchema(c)&&(await peerCurrent(c,p.id,v))?.reviewer_id)throw fail(403,'Assigned independent reviewer required');
     const fp=digest({project:p.id,deliverable:d,revision:v,input}),old=await replay(c,'deliverable_reviews','reviewer_id',actor,op,p.id,fp);if(old)return qDto(old);
     const q=await latestReview(c,p.id,v);if(Number(q?.decision_no??0)!==input.expected_decision_no)throw conflict();
     if(templated)await validateTemplateReview(c,p.id,input.template_version_id,input.checklist,doc.discipline);
     const r=await one(c,'INSERT INTO dice_project_execution.deliverable_reviews(project_id,deliverable_id,revision_id,decision_no,outcome,checklist,note,reviewer_id,operation_id,request_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING '+qCols,[p.id,d,v,input.expected_decision_no+1,input.outcome,JSON.stringify(input.checklist),input.note,actor,op,fp]);
     if(templated)await c.query('INSERT INTO dice_project_execution.qa_review_template_refs(project_id,deliverable_id,revision_id,review_id,template_version_id) VALUES($1,$2,$3,$4,$5)',[p.id,d,v,r.id,input.template_version_id]);
+    if(peer)await c.query('INSERT INTO dice_project_execution.peer_review_refs(project_id,deliverable_id,revision_id,review_id,assignment_version) VALUES($1,$2,$3,$4,$5)',[p.id,d,v,r.id,input.assignment_version]);
     await invalidate(c,p.id);return qDto(r)
    })
   },
@@ -122,6 +136,11 @@ export function createExecutionDeliverables(pool){
     await invalidate(c,p.id);return pDto(r)
    })
   },
+  listPackets:(actor,project,opts)=>tx(async c=>{
+   const p=await accessV4(c,actor,project),{limit,after}=page(opts);
+   const {rows}=await c.query('SELECT id,project_id,packet_name,manifest_hash,created_by,created_at FROM dice_project_execution.review_packets WHERE project_id=$1 AND ($2::uuid IS NULL OR id>$2) ORDER BY id LIMIT $3',[p.id,after,limit+1]);
+   const items=rows.slice(0,limit).map(r=>({...r,created_at:stamp(r.created_at),status:'internal_candidate',release_authorized:false}));return {items,next_cursor:rows.length>limit?items.at(-1).id:null}
+  }),
   getPacket:(actor,project,id)=>tx(async c=>{
    const p=await accessV4(c,actor,project),r=await one(c,'SELECT * FROM dice_project_execution.review_packets WHERE project_id=$1 AND id=$2',[p.id,uuid(id)]);
    if(!r)throw missing();if(digest(r.manifest)!==r.manifest_hash)throw fail(503,'Packet integrity unavailable');
@@ -141,6 +160,7 @@ export async function executionDeliverableRoute(service,{actor,method,url,body,o
  const [,p,kind,d,rev,v,review]=m;
  if(kind==='review-packets'&&!rev){
   if(method==='POST'&&!d)return service.preparePacket(actor,p,await body(),operationId);
+  if(method==='GET'&&!d)return service.listPackets(actor,p,readLimit(url.searchParams));
   if(method==='GET'&&d)return service.getPacket(actor,p,d)
  }
  if(kind==='deliverables'){

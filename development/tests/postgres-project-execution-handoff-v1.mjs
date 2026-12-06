@@ -20,8 +20,17 @@ import {createExecutionPeople} from '../services/project-execution/people.mjs';
 import {createExecutionFileRefs} from '../services/project-execution/file-refs.mjs';
 import {checkExecutionOverview} from './project-execution-overview-check.mjs';
 import {createExecutionOverview} from '../services/project-execution/overview.mjs';
+import {checkExecutionV7} from './project-execution-v7-check.mjs';
+import {createExecutionPeerReview} from '../services/project-execution/peer-review.mjs';
+import {createExecutionFinanceDrafts} from '../services/project-execution/finance-drafts.mjs';
+import {createExecutionCorrespondence} from '../services/project-execution/correspondence.mjs';
+import {createExecutionRoutes} from '../services/project-execution/routes.mjs';
+import {createProjectService} from '../services/projects/overview.mjs';
+import {createCalendarProjectLinks} from '../services/calendar/project-links.mjs';
+import {assertProjectAccess} from '../services/projects/registry.mjs';
+import {checkExecutionCorrespondenceBrowser} from './browser-project-execution-fixture.mjs';
 
-export async function checkExecutionHandoffs({pool,runtimePool,registry,nativeTasks,schema,actor,admin,member,outsider,project,mailProject,mailCategory,decisionTask,mailTask}){
+export async function checkExecutionHandoffs({pool,runtimePool,registry,nativeTasks,schema,actor,admin,member,outsider,project,mailProject,mailCategory,decisionTask,mailTask,mailLinks,mailMessage,mailPolicyDeny}){
  const op=randomUUID;
  const one=async(s,p=[]) => (await pool.query(s,p)).rows[0];
  for(const f of ['project-execution-schema-v1','project-execution-schema-v2','project-execution-schema-v3'])await schema(f);
@@ -75,8 +84,36 @@ export async function checkExecutionHandoffs({pool,runtimePool,registry,nativeTa
  const k4=await checkExecutionK4({pool,runtimePool,schema,manager:actor,member,outsider,admin:nonmemberAdmin,disabled,P,Q,phase:pPhase.id,otherPhase:qPhase.id,k3});
  const config=await checkExecutionConfiguration({pool,runtimePool,schema,manager:actor,member,outsider,admin:nonmemberAdmin,P,Q,k3});
  const overview=await checkExecutionOverview({runtimePool,manager:actor,member,admin:nonmemberAdmin,outsider,disabled,P,Q,k3,k4});
+ const v7=await checkExecutionV7({pool,runtimePool,schema,manager:actor,member,admin:nonmemberAdmin,outsider,disabled,P,Q,k3,k6:config});
+ const live=await mailLinks.setLink(actor,mailMessage,mailProject,{active:true,expected_revision:2,source_version:1,reason:'K fixture source evidence'},op());
+ const common=createProjectService(runtimePool,{messengerLinks:true,adapters:{calendar:createCalendarProjectLinks(runtimePool,{assertProjectAccess}),mail:mailLinks}});
+ const native=await common.overview(actor,mailProject);assert.ok(native.sections.mail.items.some(x=>x.object_id===mailMessage&&x.source_version===1));assert.equal(native.sections.calendar.available,true);assert.equal(native.sections.meetings.available,false);assert.ok(native.sections.tasks.items.some(x=>x.object_id===task));
+ await assert.rejects(common.overview(outsider,mailProject),{status:403});
+ const ds=createExecutionDeliverables(runtimePool),d=await ds.register(actor,mailProject,{phase_id:phase.id,code:'K-CORR-FIXTURE',title:'Synthetic issue candidate',discipline:'Architecture'},op());
+ const r=await ds.addRevision(actor,mailProject,d.id,{expected_revision_no:0,revision_label:'P01',declared_sha256:null,note:'Fixture metadata'},op());
+ const review=await ds.review(actor,mailProject,d.id,r.id,{expected_decision_no:0,outcome:'pass',checklist:[{code:'INDEX',result:'pass',note:''}],note:'Internal only'},op());
+ const packet=await ds.preparePacket(actor,mailProject,{name:'Synthetic candidate',items:[{deliverable_id:d.id,revision_id:r.id,review_id:review.id}]},op());
+ const evidence={event_kind:'reported_sent',event_date:'2026-12-06',message_id:mailMessage,source_version:1,relation_id:live.id,relation_revision:live.revision,manifest_hash:packet.manifest_hash};
+ const corr=createExecutionCorrespondence(runtimePool,mailLinks),url=new URL('http://fixture/api/projects/'+mailProject+'/execution/review-packets/'+packet.id+'/correspondence');
+ await assert.rejects(createExecutionRoutes(runtimePool)({actor,method:'GET',url}),{status:404});
+ await assert.rejects(corr.record(actor,mailProject,packet.id,{...evidence,manifest_hash:'a'.repeat(64)},op()),{status:409});
+ await assert.rejects(corr.record(actor,mailProject,packet.id,{...evidence,relation_revision:99},op()),{status:404});
+ const key=op(),first=await corr.record(actor,mailProject,packet.id,evidence,key);
+ assert.deepEqual(await corr.record(actor,mailProject,packet.id,evidence,key),first);assert.equal(first.external_event_verified,false);assert.equal(first.contract_acceptance_authorized,false);
+ await assert.rejects(corr.record(actor,mailProject,packet.id,evidence,op()),{status:409});
+ for(const event_kind of ['reported_received','reported_accepted'])await corr.record(actor,mailProject,packet.id,{...evidence,event_kind},op());
+ assert.equal((await createExecutionRoutes(runtimePool,{mailEvidence:mailLinks})({actor,method:'GET',url})).items.length,3);
+ await checkExecutionCorrespondenceBrowser({pool:runtimePool,actor,project:mailProject,packet,mailLinks,calendarLinks:createCalendarProjectLinks(runtimePool,{assertProjectAccess}),mailTitle:'Source for manually reviewed event'});
+ assert.equal((await corr.list(actor,mailProject,packet.id)).items.length,4);
+ mailPolicyDeny.add(actor);try{assert.deepEqual(await corr.list(actor,mailProject,packet.id),{items:[],next_cursor:null});await assert.rejects(corr.record(actor,mailProject,packet.id,evidence,key),{status:403})}finally{mailPolicyDeny.delete(actor)}
+ await mailLinks.setLink(actor,mailMessage,mailProject,{active:false,expected_revision:live.revision,reason:'Fixture source revoked'},op());
+ assert.deepEqual(await corr.list(actor,mailProject,packet.id),{items:[],next_cursor:null});await assert.rejects(corr.record(actor,mailProject,packet.id,evidence,key),{status:404});
+ await assert.rejects(runtimePool.query('DELETE FROM dice_project_execution.correspondence_reports'),{code:'42501'});
+ console.log('PASS K37 actual common native overview, exact Mail-linked reported correspondence, policy revocation and no release authority');
+ const afterOverview=await overview.view.summary(member,P,overview.date),afterWeekly=await overview.view.weekly(member,P,overview.start);
+
  assert.equal((await base.get(actor,mailProject,confirmed.version)).snapshot.project_id,mailProject);
- return {project:P,member,outsider,packet:k3.packet.id,manifestHash:k3.packet.manifest_hash,issue:k3.issue.id,deliverable:k3.deliverable.id,workRecord:k4.record.id,fileRevision:k4.source.revision,fileRef:k4.source.refId,range:k4.range,profileRevision:2,templateVersion:config.template.id,templateReview:config.review.id,overviewDate:overview.date,overviewStart:overview.start,overviewSummary:overview.summary,overviewWeekly:overview.weekly};
+ return {project:P,member,outsider,packet:k3.packet.id,manifestHash:k3.packet.manifest_hash,issue:k3.issue.id,deliverable:k3.deliverable.id,workRecord:k4.record.id,fileRevision:k4.source.revision,fileRef:k4.source.refId,range:k4.range,profileRevision:2,templateVersion:config.template.id,templateReview:config.review.id,overviewDate:overview.date,overviewStart:overview.start,overviewSummary:afterOverview,overviewWeekly:afterWeekly,v7QA:v7.qa,financeId:v7.commercial.id,financeManager:actor,financeAmount:v7.commercial.amount,correspondenceProject:mailProject,correspondencePacket:packet.id,correspondenceActor:actor};
 }
 export async function checkRestoredK3(runtimePool,fixture){
  const d=createExecutionDeliverables(runtimePool),i=createExecutionIssues(runtimePool);
@@ -108,6 +145,14 @@ export async function checkRestoredK3(runtimePool,fixture){
  await assert.rejects(view.summary(fixture.outsider,fixture.project,fixture.overviewDate),{status:403});
  await assert.rejects(view.weekly(fixture.outsider,fixture.project,fixture.overviewStart),{status:403});
  console.log('PASS KX05 restored exact dashboard and weekly projection; independent membership ACL');
+ const peer=createExecutionPeerReview(runtimePool),finance=createExecutionFinanceDrafts(runtimePool);
+ assert.equal((await peer.get(fixture.member,fixture.project,fixture.v7QA.doc,fixture.v7QA.rid)).assignment.reviewer_id,null);
+ assert.equal((await finance.list(fixture.financeManager,fixture.project)).items.find(x=>x.id===fixture.financeId).version.amount_minor,fixture.financeAmount);
+ await assert.rejects(finance.list(fixture.member,fixture.project),{status:403});
+ assert.equal((await runtimePool.query('SELECT count(*)::int AS n FROM dice_project_execution.correspondence_reports WHERE project_id=$1 AND packet_id=$2',[fixture.correspondenceProject,fixture.correspondencePacket])).rows[0].n,4);
+ await assert.rejects(runtimePool.query('DELETE FROM dice_project_execution.correspondence_reports'),{code:'42501'});
+ console.log('PASS KX06 restored independent review, scoped finance grant and correspondence reports');
+
 }
 
 async function run(){
@@ -116,7 +161,7 @@ async function run(){
  const anchor=' // Verify the actual combined fixture archive, including the new typed handoff';
  let source=await readFile(original,'utf8');
  assert.equal(source.split(anchor).length,2,'Common fixture changed; review hook before execution');
- const invoke=" const k3Fixture=await checkExecutionHandoffs({pool,runtimePool,registry,nativeTasks,schema,actor:a,admin,member:b,outsider,project:P,mailProject:hp,mailCategory:eventProject.category_id,decisionTask:createdTask.created_task_id,mailTask:createdMailTask.created_task_id});\n";
+ const invoke=" const k3Fixture=await checkExecutionHandoffs({pool,runtimePool,registry,nativeTasks,schema,actor:a,admin,member:b,outsider,project:P,mailProject:hp,mailCategory:eventProject.category_id,decisionTask:createdTask.created_task_id,mailTask:createdMailTask.created_task_id,mailLinks:runtimeMailLinks,mailMessage:hmail.id,mailPolicyDeny:denyPolicy});\n";
  const restoreAnchor="  pass('R02 combined restore ";
  assert.equal(source.split(restoreAnchor).length,2,'Common restore fixture changed');
  source="import {checkExecutionHandoffs,checkRestoredK3} from './postgres-project-execution-handoff-v1.mjs';\n"+source.replace(anchor,invoke+anchor).replace(restoreAnchor,"  await checkRestoredK3(restoredRuntime,k3Fixture);\n"+restoreAnchor);

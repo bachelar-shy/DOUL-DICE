@@ -15,20 +15,30 @@ const planningLabels={
  ko:{dashboard:'대시보드',reference:'기준계획',weekly:'주간 인력 배치',parent:'상위 항목',predecessors:'선행 항목',relationHelp:'선행 항목은 최대 20개입니다. 관계 변경으로 일정이 자동 이동하지 않습니다.',referenceVersion:'기준계획 버전',confirmReference:'기준계획 확정',referenceNotice:'내부 수행 기준이며 계약상 승인 일정이 아닙니다. 차이는 예상 완료일과 기준 완료일의 달력 일수입니다.',referenceFinish:'기준 완료일',variance:'차이(일)',newSinceReference:'기준계획 이후 추가',noReference:'확정된 기준계획 없음',pastForecast:'예상일 경과 마일스톤',undated:'일정 미정 마일스톤',pastDue:'기한 경과 미검증 이슈',unavailableFinance:'계약·재무: 미연계',unavailableRelease:'대외 발행: 미연계',nativeNotIncluded:'다른 원본 모듈의 데이터는 이 집계에 포함되지 않습니다.',weekLegend:'분 단위: 계획 배치 / 승인 실제 공수 / 제출 공수. 대시는 기록 없음을 뜻합니다.',availabilityUnknown:'가용시간 미등록. 가동률이나 잔여 배치 가능 시간을 추정하지 않습니다.',previousWeek:'이전 7일',nextWeek:'다음 7일',manageWork:'공수·배치 편집',asOf:'기준일',phasesCount:'수행 단계',nodesCount:'수행 항목',recordedCounts:'등록 상태',reactivate:'재활성화'},
  vi:{dashboard:'Tổng quan',reference:'Kế hoạch tham chiếu',weekly:'Phân bổ nhân lực tuần',parent:'Mục cấp trên',predecessors:'Mục tiền nhiệm',relationHelp:'Chọn tối đa 20 mục tiền nhiệm. Liên kết không tự động thay đổi ngày.',referenceVersion:'Phiên bản tham chiếu',confirmReference:'Xác nhận tham chiếu',referenceNotice:'Tham chiếu nội bộ, không phải kế hoạch hợp đồng. Chênh lệch tính theo ngày lịch.',referenceFinish:'Ngày tham chiếu',variance:'Chênh lệch (ngày)',newSinceReference:'Thêm sau tham chiếu',noReference:'Chưa xác nhận tham chiếu',pastForecast:'Mốc quá ngày dự kiến',undated:'Mốc chưa có ngày',pastDue:'Vấn đề quá hạn chưa xác minh',unavailableFinance:'Hợp đồng và tài chính: chưa có',unavailableRelease:'Phát hành bên ngoài: chưa có',nativeNotIncluded:'Không bao gồm dữ liệu từ các mô-đun nguồn khác.',weekLegend:'Phút: kế hoạch / thực tế đã duyệt / thực tế đã gửi. Dấu gạch là chưa có dữ liệu.',availabilityUnknown:'Chưa có thời gian khả dụng; không suy đoán công suất còn lại.',previousWeek:'7 ngày trước',nextWeek:'7 ngày sau',manageWork:'Quản lý giờ công',asOf:'Ngày tham chiếu',phasesCount:'Giai đoạn',nodesCount:'Mục kế hoạch',recordedCounts:'Trạng thái đã ghi',reactivate:'Kích hoạt lại'}
 };
+const extension={
+ en:{sources:'Linked records',tasks:'Tasks',rooms:'Chat rooms',messages:'Messages',calendar:'Calendar',mail:'Mail',meetings:'Meetings',nativeNotice:'Live authorized source lists; not copied or shared by this screen.',independentReview:'Independent review',assignReviewer:'Assign reviewer',reviewer:'Reviewer',noReviewer:'No assigned reviewer',cancelAssignment:'Cancel assignment',reviewAssigned:'Record assigned review',availableMinutes:'Available minutes',availabilityEdit:'Set own availability',availabilityRule:'Project-specific self-declared minutes; no company-wide capacity or leave is inferred.',excessMinutes:'Plan excess',financeDrafts:'Contract drafts',financeNotice:'Unverified draft terms only. No contract approval, invoice or payment action.',receivable:'Incoming',payable:'Outgoing',counterparty:'Counterparty',contractCode:'Contract code',amountMinor:'Amount (minor units)',currency:'Currency',amountScale:'Decimal places',taxBasis:'Tax basis',net:'Net',gross:'Gross',sourceHash:'Declared source SHA-256',clause:'Clause locator',effectiveDate:'Effective date',termsNote:'Terms note',addDraft:'Add contract draft',editDraft:'Edit contract draft',sourceVersion:'Source version'},
+ ko:{sources:'연결 기록',tasks:'업무',rooms:'채팅방',messages:'메시지',calendar:'캘린더',mail:'메일',meetings:'회의',nativeNotice:'현재 원본 접근권한이 있는 기록만 조회하며 복사하거나 공유하지 않습니다.',independentReview:'독립 검토',assignReviewer:'검토자 지정',reviewer:'검토자',noReviewer:'지정 검토자 없음',cancelAssignment:'지정 취소',reviewAssigned:'지정 검토 수행',availableMinutes:'가용시간(분)',availabilityEdit:'본인 가용시간 설정',availabilityRule:'본인이 등록한 프로젝트별 가용시간입니다. 전사 가동률이나 휴가를 추정하지 않습니다.',excessMinutes:'배치 초과(분)',financeDrafts:'계약 초안',financeNotice:'미검증 계약 초안입니다. 계약 승인·청구·지급은 지원하지 않습니다.',receivable:'발주처 청구',payable:'협력업체 지급',counterparty:'계약 상대방',contractCode:'계약번호',amountMinor:'최소 통화단위 금액',currency:'통화',amountScale:'소수 자릿수',taxBasis:'세금 기준',net:'세전',gross:'세금 포함',sourceHash:'신고 원본 SHA-256',clause:'조항 위치',effectiveDate:'효력일',termsNote:'계약 조건',addDraft:'계약 초안 등록',editDraft:'계약 초안 수정',sourceVersion:'원본 버전'},
+ vi:{sources:'Hồ sơ liên kết',tasks:'Công việc',rooms:'Phòng chat',messages:'Tin nhắn',calendar:'Lịch',mail:'Thư',meetings:'Cuộc họp',nativeNotice:'Chỉ đọc nguồn được phép hiện tại, không sao chép hay chia sẻ.',independentReview:'Xem xét độc lập',assignReviewer:'Chỉ định người xem xét',reviewer:'Người xem xét',noReviewer:'Chưa chỉ định',cancelAssignment:'Hủy chỉ định',reviewAssigned:'Ghi nhận xem xét được giao',availableMinutes:'Phút khả dụng',availabilityEdit:'Đặt thời gian khả dụng của tôi',availabilityRule:'Thời gian tự khai báo cho dự án; không suy đoán công suất toàn công ty hoặc nghỉ phép.',excessMinutes:'Vượt kế hoạch (phút)',financeDrafts:'Dự thảo hợp đồng',financeNotice:'Chỉ là dự thảo chưa xác minh, không phê duyệt hợp đồng, xuất hóa đơn hay thanh toán.',receivable:'Phải thu',payable:'Phải trả',counterparty:'Đối tác',contractCode:'Mã hợp đồng',amountMinor:'Số tiền (đơn vị nhỏ nhất)',currency:'Tiền tệ',amountScale:'Số chữ số thập phân',taxBasis:'Cơ sở thuế',net:'Chưa thuế',gross:'Gồm thuế',sourceHash:'SHA-256 khai báo',clause:'Vị trí điều khoản',effectiveDate:'Ngày hiệu lực',termsNote:'Điều kiện',addDraft:'Thêm dự thảo',editDraft:'Sửa dự thảo',sourceVersion:'Phiên bản nguồn'}
+};
+const packetLabels={
+ en:{packets:'Issue candidates',preparePacket:'Prepare candidate',packetDetails:'Candidate details',referencesCurrent:'References current',referencesStale:'References no longer current',correspondence:'Correspondence reports',reportedEvent:'Reported event',reported_sent:'Reported sent',reported_received:'Reported received',reported_accepted:'Reported accepted',reported_rejected:'Reported rejected',recordReport:'Record source-linked report',reportNotice:'Report only. Mail evidence is linked; dispatch, receipt and contractual acceptance are not independently verified.',sourceMessage:'Source mail',manifestHash:'Manifest hash',selectDeliverables:'Select current internally reviewed deliverables'},
+ ko:{packets:'발행 후보',preparePacket:'후보 패키지 구성',packetDetails:'후보 상세',referencesCurrent:'현재 참조 유효',referencesStale:'참조 변경됨',correspondence:'대외 문서 보고 이력',reportedEvent:'보고 유형',reported_sent:'발행 보고',reported_received:'수신 보고',reported_accepted:'수락 보고',reported_rejected:'반려 보고',recordReport:'원본 연결 보고 등록',reportNotice:'보고 기록입니다. 메일 원본을 연결하되 실제 발행·수신·계약상 승인을 독립적으로 확인한 것은 아닙니다.',sourceMessage:'원본 메일',manifestHash:'패키지 해시',selectDeliverables:'현재 내부 검토된 성과품 선택'},
+ vi:{packets:'Bộ hồ sơ dự kiến phát hành',preparePacket:'Tạo bộ hồ sơ dự kiến',packetDetails:'Chi tiết bộ hồ sơ',referencesCurrent:'Tham chiếu còn hiệu lực',referencesStale:'Tham chiếu đã thay đổi',correspondence:'Báo cáo trao đổi',reportedEvent:'Sự kiện báo cáo',reported_sent:'Báo cáo đã gửi',reported_received:'Báo cáo đã nhận',reported_accepted:'Báo cáo đã chấp nhận',reported_rejected:'Báo cáo từ chối',recordReport:'Ghi báo cáo có nguồn',reportNotice:'Chỉ là báo cáo liên kết thư; chưa xác minh độc lập việc gửi, nhận hoặc chấp thuận hợp đồng.',sourceMessage:'Thư nguồn',manifestHash:'Mã băm bộ hồ sơ',selectDeliverables:'Chọn hồ sơ đã xem xét nội bộ hiện tại'}
+};
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=String(text);return n};
 const button=(label,fn)=>{const b=el('button',label);b.type='button';b.addEventListener('click',fn);return b};
 const option=(id,label)=>{const o=el('option',label);o.value=id;return o};
 const input=(type,value='',max)=>{const x=el('input');x.type=type;x.value=value;if(max)x.maxLength=max;return x};
 const select=items=>{const x=el('select');for(const [id,label] of items)x.append(option(id,label));return x};
 const nextDate=(date,days)=>{const d=new Date(date+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10)};
-export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en'}={}){
+export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',enableFinanceDrafts=false,enableCorrespondence=false}={}){
  if(typeof api!=='function'||typeof actorId!=='string'||!actorId||typeof localDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(localDate))throw TypeError('Authenticated host and local date required');
- const t={...(dictionary[locale]||dictionary.en),...(extra[locale]||extra.en),...(planningLabels[locale]||planningLabels.en)};let disposed=false,generation=0,project=null,tab='plan',day=localDate,projects=[],dialog=null;
+ const t={...(dictionary[locale]||dictionary.en),...(extra[locale]||extra.en),...(planningLabels[locale]||planningLabels.en),...(extension[locale]||extension.en),...(packetLabels[locale]||packetLabels.en)};let disposed=false,generation=0,project=null,tab='plan',day=localDate,projects=[],dialog=null;
  const txt=v=>t[v]??v??'—',path=(p,s)=>'/api/projects/'+encodeURIComponent(p.id)+'/execution/'+s;
  root.classList.add('dice-execution');const top=el('header'),heading=el('h2',t.title),chooser=select([]),nav=el('nav'),notice=el('p'),panel=el('section');
  chooser.setAttribute('aria-label',t.project);notice.setAttribute('role','status');panel.setAttribute('aria-label',t.title);
  top.append(heading,chooser,button(t.refresh,()=>{void loadProjects()}));root.replaceChildren(top,nav,notice,panel);
- const tabs=['dashboard','profile','plan','reference','deliverables','issues','people','weekly'];
+ const tabs=['dashboard','profile','plan','reference','deliverables','packets','issues','people','weekly','sources',...(enableFinanceDrafts===true?['financeDrafts']:[])];
  const switchTab=k=>{if(tab!==k){tab=k;void render()}};
  const navButtons={};for(const k of tabs){const b=button(t[k],()=>switchTab(k));navButtons[k]=b;nav.append(b)}
  function closeDialog(){if(dialog){dialog.close();dialog.remove();dialog=null}}
@@ -133,11 +143,72 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en'}
  }
  async function weekly(){
   const p=project,g=generation,bar=el('div'),d=input('date',day);bar.className='execution-actions';d.setAttribute('aria-label',t.workDate);d.addEventListener('change',()=>{if(d.value){day=d.value;void render()}});
-  bar.append(button(t.previousWeek,()=>{day=nextDate(day,-7);void render()}),d,button(t.nextWeek,()=>{day=nextDate(day,7);void render()}),button(t.manageWork,()=>switchTab('people')));panel.append(bar,el('p',t.weekLegend),el('p',t.availabilityUnknown));
+  bar.append(button(t.previousWeek,()=>{day=nextDate(day,-7);void render()}),d,button(t.nextWeek,()=>{day=nextDate(day,7);void render()}),button(t.manageWork,()=>switchTab('people')));panel.append(bar,el('p',t.weekLegend));
   const result=await api('GET',path(p,'weekly-staffing?startDate='+encodeURIComponent(day)));if(disposed||g!==generation)return;
+  panel.append(el('p',result.availability_status==='not_recorded'?t.availabilityUnknown:t.availabilityRule));
   const display=n=>n===null?'—':String(n),days=Array.from({length:7},(_,i)=>nextDate(result.start_date,i));
-  if(!result.items.length){panel.append(el('p',t.empty));return}table(panel,[t.person,...days],result.items.map(x=>[x.name,...x.days.map(v=>[v.planned_minutes,v.approved_minutes,v.submitted_minutes].map(display).join(' / '))]))
+  if(!result.items.length){panel.append(el('p',t.empty));return}table(panel,[t.person,...days],result.items.map(x=>[x.name,...x.days.map(v=>[v.planned_minutes,v.approved_minutes,v.submitted_minutes].map(display).join(' / '))]));
+  if(result.items.some(x=>x.days.some(v=>Object.hasOwn(v,'availability_revision')))){
+   const capacity=section(panel,t.availableMinutes);
+   table(capacity.box,[t.person,...days],result.items.map(x=>[x.name,...x.days.map(v=>{
+    const cell=el('div');cell.append(el('span',display(v.available_minutes)));if(v.project_plan_excess_minutes>0)cell.append(el('p',t.excessMinutes+': '+v.project_plan_excess_minutes));if(writable()&&x.person_id===actorId)cell.append(button(t.edit,()=>editAvailability(v)));return cell
+   })]));
+  }
+
  }
+ function editAvailability(x){formDialog(t.availabilityEdit,f=>{const minutes=field(f,t.availableMinutes,input('number',x.available_minutes??''));minutes.min='0';minutes.max='1440';minutes.step='1';return {minutes}},(v,p,key)=>api('POST',path(p,'availability'),{work_date:x.date,expected_revision:x.availability_revision,available_minutes:v.minutes.value===''?null:Number(v.minutes.value)},{idempotencyKey:key}))}
+ async function sources(){
+  const p=project,g=generation;panel.append(el('p',t.nativeNotice));const endpoint='/api/projects/'+encodeURIComponent(p.id)+'/overview';
+  const first=await api('GET',endpoint+'?limit=20');if(disposed||g!==generation)return;
+  if(first.contract_version!==1||first.project?.id!==p.id)throw Error('Source contract mismatch');
+  for(const key of ['tasks','rooms','messages','calendar','mail','meetings']){
+   const {box}=section(panel,t[key]),content=el('div'),footer=el('div');box.append(content,footer);
+   let sectionData=first.sections[key],items=[];
+   function draw(data){content.replaceChildren();footer.replaceChildren();if(!data?.available){content.append(el('p',t.unavailable));return}items=data.items;if(items.length)table(content,[t.name,t.sourceVersion],items.map(x=>[x.title??x.object_id,x.source_version??x.source_revision??x.revision]));else content.append(el('p',t.empty));
+    if(data.limited||data.next_cursor)footer.append(el('small',t.partial));if(data.next_cursor){const more=button(t.more,async()=>{more.disabled=true;content.replaceChildren(el('p',t.loading));try{const r=await api('GET',endpoint+'?limit=20&'+key+'_after='+encodeURIComponent(data.next_cursor));if(disposed||g!==generation)return;if(r.contract_version!==1||r.project?.id!==p.id)throw Error('Source contract mismatch');draw(r.sections[key])}catch(e){if(g===generation){content.replaceChildren(el('p',t.unavailable));footer.replaceChildren()}}});footer.append(more)}
+   }draw(sectionData)
+  }
+ }
+ function financeEditor(x=null){
+  const v=x?.version;formDialog(x?t.editDraft:t.addDraft,f=>({
+   direction:x?null:field(f,t.issueType,select([['receivable',t.receivable],['payable',t.payable]])),
+   counterparty:x?null:field(f,t.counterparty,input('text','',240),true),code:x?null:field(f,t.contractCode,input('text','',120),true),
+   amount:field(f,t.amountMinor,input('text',v?.amount_minor??'',30)),currency:field(f,t.currency,input('text',v?.currency??'',3)),scale:field(f,t.amountScale,input('number',v?.amount_scale??'')),
+   tax:field(f,t.taxBasis,selected([['',t.none],['net',t.net],['gross',t.gross]],v?.tax_basis??'')),hash:field(f,t.sourceHash,input('text',v?.source_sha256??'',64)),clause:field(f,t.clause,input('text',v?.clause_locator??'',240)),
+   date:field(f,t.effectiveDate,input('date',v?.effective_date??'')),note:field(f,t.termsNote,area(v?.terms_note,2000)),reason:field(f,t.reason,input('text','',500),true)
+  }),(a,p,key)=>{const nullable=y=>y.trim()||null,version={expected_revision:v?.revision??0,amount_minor:nullable(a.amount.value),currency:nullable(a.currency.value),amount_scale:a.scale.value===''?null:Number(a.scale.value),tax_basis:a.tax.value||null,source_sha256:nullable(a.hash.value),clause_locator:nullable(a.clause.value),effective_date:a.date.value||null,terms_note:nullable(a.note.value),reason:a.reason.value};return api(x?'PATCH':'POST',path(p,'contract-drafts'+(x?'/'+x.id:'')),x?version:{direction:a.direction.value,counterparty_label:a.counterparty.value,contract_code:a.code.value,version},{idempotencyKey:key})})
+ }
+ async function financeDrafts(){
+  const p=project,g=generation,first=await api('GET',path(p,'contract-drafts?limit=20'));if(disposed||g!==generation)return;panel.append(el('p',t.financeNotice));
+  const {box,header}=section(panel,t.financeDrafts);if(first.can_write)header.append(button(t.addDraft,()=>financeEditor()));const content=el('div'),footer=el('div');box.append(content,footer);let items=[];
+  function draw(data){content.replaceChildren();footer.replaceChildren();items=data.items;if(items.length)table(content,[t.issueType,t.contractCode,t.counterparty,t.amountMinor,t.currency,t.amountScale,t.taxBasis,t.version,t.edit],items.map(x=>[txt(x.direction),x.contract_code,x.counterparty_label,x.version.amount_minor,x.version.currency,x.version.amount_scale,txt(x.version.tax_basis),x.version.revision,data.can_write?button(t.edit,()=>financeEditor(x)):null]));else content.append(el('p',t.empty));
+   if(data.next_cursor){const more=button(t.more,async()=>{more.disabled=true;content.replaceChildren(el('p',t.loading));try{const r=await api('GET',path(p,'contract-drafts?limit=20&after='+encodeURIComponent(data.next_cursor)));if(disposed||g!==generation)return;draw(r)}catch(e){if(g===generation){panel.replaceChildren(el('p',t.unavailable))}}});footer.append(el('small',t.partial),more)}
+  }draw(first)
+ }
+ async function preparePacket(){
+  const p=project,g=generation;try{const docs=await allOptions('deliverables');if(!docs||g!==generation)return;
+   const candidates=docs.filter(x=>x.current_revision&&x.current_review?.outcome==='pass');if(!candidates.length){notice.textContent=t.empty;return}
+   formDialog(t.preparePacket,f=>{const name=field(f,t.name,input('text','',240),true),items=field(f,t.selectDeliverables,select(candidates.map(x=>[x.id,x.code+' / '+x.title+' / '+x.current_revision.revision_label])),true);items.multiple=true;items.size=Math.min(8,Math.max(2,candidates.length));f.append(el('p',t.noRelease));return {name,items}},(v,p,key)=>api('POST',path(p,'review-packets'),{name:v.name.value,items:[...v.items.selectedOptions].map(o=>{const d=candidates.find(x=>x.id===o.value);return {deliverable_id:d.id,revision_id:d.current_revision.id,review_id:d.current_review.id}})},{idempotencyKey:key}))
+  }catch(e){if(g===generation)notice.textContent=t.unavailable}
+ }
+ async function recordReport(packet){
+  const p=project,g=generation;try{
+   const r=await api('GET','/api/projects/'+encodeURIComponent(p.id)+'/overview?limit=50');if(disposed||g!==generation)return;
+   const m=r.sections?.mail;if(r.contract_version!==1||r.project?.id!==p.id||!m?.available||m.limited||m.next_cursor)throw Error('Mail selection unavailable');
+   if(!m.items.length){notice.textContent=t.empty;return}
+   formDialog(t.recordReport,f=>{f.append(el('p',t.reportNotice));return {source:field(f,t.sourceMessage,select(m.items.map(x=>[x.object_id,x.title??x.object_id])),true),kind:field(f,t.reportedEvent,select(['reported_sent','reported_received','reported_accepted','reported_rejected'].map(k=>[k,t[k]])),true),date:field(f,t.date,input('date',localDate),true)}},(v,p,key)=>{const mail=m.items.find(x=>x.object_id===v.source.value);return api('POST',path(p,'review-packets/'+packet.id+'/correspondence'),{event_kind:v.kind.value,event_date:v.date.value,message_id:mail.object_id,source_version:mail.source_version,relation_id:mail.relation_id,relation_revision:mail.relation_revision,manifest_hash:packet.manifest_hash},{idempotencyKey:key})})
+  }catch(e){if(g===generation)notice.textContent=t.unavailable}
+ }
+ async function packetDetails(item){
+  const p=project,g=generation;try{const packet=await api('GET',path(p,'review-packets/'+item.id));if(disposed||g!==generation)return;
+   closeDialog();const dlg=el('dialog');dialog=dlg;dlg.append(el('h3',packet.packet_name),el('p',t.noRelease),el('p',packet.references_current?t.referencesCurrent:t.referencesStale),el('p',t.manifestHash+': '+packet.manifest_hash));
+   table(dlg,[t.code,t.name,t.revision],packet.manifest.items.map(x=>[x.code,x.title,x.revision_label]));
+   const reports=el('div');if(enableCorrespondence===true){reports.append(el('h3',t.correspondence),el('p',t.reportNotice));dlg.append(reports)}
+   dlg.append(button(t.cancel,closeDialog));root.append(dlg);dlg.showModal();
+   if(enableCorrespondence===true){try{const r=await api('GET',path(p,'review-packets/'+packet.id+'/correspondence'));if(disposed||g!==generation||dialog!==dlg)return;if(r.items.length)table(reports,[t.reportedEvent,t.date,t.sourceVersion],r.items.map(x=>[txt(x.event_kind),x.event_date,x.source_version]));else reports.append(el('p',t.empty));if(manager())reports.append(button(t.recordReport,()=>void recordReport(packet)))}catch(e){if(dialog===dlg)reports.append(el('p',t.unavailable))}}
+  }catch(e){if(g===generation)notice.textContent=t.unavailable}
+ }
+ async function packets(){panel.append(el('p',t.noRelease));await listSection(panel,t.packets,'review-packets',[t.name,t.date,t.packetDetails],x=>[x.packet_name,x.created_at,button(t.packetDetails,()=>void packetDetails(x))],h=>{if(manager())h.append(button(t.preparePacket,()=>void preparePacket()))})}
  function addDeliverable(){formDialog(t.addDeliverable,f=>({code:field(f,t.code,input('text','',80),true),title:field(f,t.name,input('text','',240),true),discipline:field(f,t.discipline,input('text','',80),true)}),(v,p,key)=>api('POST',path(p,'deliverables'),{phase_id:null,code:v.code.value,title:v.title.value,discipline:v.discipline.value},{idempotencyKey:key}))}
  function addRevision(d){formDialog(t.newRevision,f=>({label:field(f,t.revision,input('text','',80),true),note:field(f,t.note,input('text','',500),true)}),(v,p,key)=>api('POST',path(p,'deliverables/'+d.id+'/revisions'),{expected_revision_no:d.current_revision?.revision_no??0,revision_label:v.label.value,declared_sha256:null,note:v.note.value},{idempotencyKey:key}))}
  async function openEvidence(d){
@@ -153,14 +224,24 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en'}
    return {title,discipline,rows,reason:field(f,t.reason,input('text','',500),true)}
   },(v,p,key)=>api(x?'PATCH':'POST',path(p,'qa-templates'+(x?'/'+x.template_id:'')),{expected_revision:x?.revision??0,title:v.title.value,discipline:v.discipline.value,items:v.rows.map(r=>({code:r.code.value,label:r.label.value,required:r.req.checked})),reason:v.reason.value},{idempotencyKey:key}))
  }
- async function recordReview(d){
-  const p=project,g=generation;try{const all=await allOptions('qa-templates');if(!all||g!==generation)return;const templates=all.filter(x=>x.discipline.toLowerCase()===d.discipline.toLowerCase());if(!templates.length){notice.textContent=t.noTemplate;return}
-   formDialog(t.recordReview,f=>{const chosen=field(f,t.template,select(templates.map(x=>[x.id,x.title+' · '+t.version+' '+x.revision])),true),holder=el('div'),rows=[];f.append(holder);const draw=()=>{rows.splice(0);holder.replaceChildren();const x=templates.find(y=>y.id===chosen.value);for(const i of x.items){const group=el('fieldset');group.append(el('legend',i.code+' · '+i.label));const result=field(group,t.result,select([['',t.chooseResult],['pass',t.pass],['fail',t.fail],...(!i.required?[['not_applicable',t.na]]:[])]),true),note=field(group,t.note,input('text','',500));rows.push({code:i.code,result,note});holder.append(group)}};chosen.addEventListener('change',draw);draw();return {chosen,rows,outcome:field(f,t.current,select(['pass','rework','reject'].map(k=>[k,t[k]])),true),note:field(f,t.note,input('text','',500),true)}},(v,p,key)=>api('POST',path(p,'deliverables/'+d.id+'/revisions/'+d.current_revision.id+'/reviews'),{expected_decision_no:d.current_review?.decision_no??0,outcome:v.outcome.value,checklist:v.rows.map(r=>({code:r.code,result:r.result.value,note:r.note.value})),note:v.note.value,template_version_id:v.chosen.value},{idempotencyKey:key}))
+ function peerPath(d){return 'deliverables/'+d.id+'/revisions/'+d.current_revision.id+'/peer-review'}
+ async function managePeer(d){
+  const p=project,g=generation;try{const info=await api('GET',path(p,peerPath(d)));if(disposed||g!==generation)return;
+   if(info.can_record){await recordReview(d,info.assignment);return}
+   if(!manager()){closeDialog();const dlg=el('dialog');dialog=dlg;dlg.append(el('h3',t.independentReview),el('p',info.assignment?.reviewer_id??t.noReviewer),el('p',t.noRelease),button(t.cancel,closeDialog));root.append(dlg);dlg.showModal();return}
+   const [roster,all]=await Promise.all([api('GET',path(p,'people')),allOptions('qa-templates')]);if(!all||g!==generation)return;
+   const eligible=roster.items.filter(x=>x.id!==actorId&&x.id!==d.current_revision.registered_by),templates=all.filter(x=>x.discipline.toLowerCase()===d.discipline.toLowerCase());
+   formDialog(t.assignReviewer,f=>{const who=field(f,t.reviewer,select([['',t.noReviewer],...eligible.map(x=>[x.id,x.name])])),template=field(f,t.template,select([['',t.none],...templates.map(x=>[x.id,x.title+' / '+t.version+' '+x.revision])])),why=field(f,t.reason,input('text','',500),true);who.value=info.assignment?.reviewer_id??'';template.value=info.assignment?.template_version_id??'';return {who,template,why}},(v,p,key)=>api('PATCH',path(p,peerPath(d)),{expected_assignment_version:info.assignment?.assignment_version??0,reviewer_id:v.who.value||null,template_version_id:v.who.value?v.template.value:null,reason:v.why.value},{idempotencyKey:key}))
+  }catch(e){if(g===generation)notice.textContent=t.unavailable}
+ }
+ async function recordReview(d,assignment=null){
+  const p=project,g=generation;try{const all=await allOptions('qa-templates');if(!all||g!==generation)return;const templates=all.filter(x=>x.discipline.toLowerCase()===d.discipline.toLowerCase()&&(!assignment||x.id===assignment.template_version_id));if(!templates.length){notice.textContent=t.noTemplate;return}
+   formDialog(assignment?t.reviewAssigned:t.recordReview,f=>{const chosen=field(f,t.template,select(templates.map(x=>[x.id,x.title+' · '+t.version+' '+x.revision])),true),holder=el('div'),rows=[];f.append(holder);const draw=()=>{rows.splice(0);holder.replaceChildren();const x=templates.find(y=>y.id===chosen.value);for(const i of x.items){const group=el('fieldset');group.append(el('legend',i.code+' · '+i.label));const result=field(group,t.result,select([['',t.chooseResult],['pass',t.pass],['fail',t.fail],...(!i.required?[['not_applicable',t.na]]:[])]),true),note=field(group,t.note,input('text','',500));rows.push({code:i.code,result,note});holder.append(group)}};chosen.addEventListener('change',draw);draw();return {chosen,rows,outcome:field(f,t.current,select(['pass','rework','reject'].map(k=>[k,t[k]])),true),note:field(f,t.note,input('text','',500),true)}},(v,p,key)=>api('POST',path(p,'deliverables/'+d.id+'/revisions/'+d.current_revision.id+'/reviews'),{expected_decision_no:d.current_review?.decision_no??0,outcome:v.outcome.value,checklist:v.rows.map(r=>({code:r.code,result:r.result.value,note:r.note.value})),note:v.note.value,template_version_id:v.chosen.value,...(assignment?{assignment_version:assignment.assignment_version}:{})},{idempotencyKey:key}))
   }catch(e){if(g===generation)notice.textContent=t.unavailable}
  }
  async function deliverables(){
   const g=generation;panel.append(el('p',t.noRelease));
-  await listSection(panel,t.deliverables,'deliverables',[t.code,t.name,t.discipline,t.revision,t.current,t.source],x=>{const actions=el('div');actions.className='execution-actions';if(x.current_revision)actions.append(button(t.source,()=>void openEvidence(x)));if(manager()){actions.append(button(t.newRevision,()=>addRevision(x)));if(x.current_revision)actions.append(button(t.recordReview,()=>void recordReview(x)))}return [x.code,x.title,x.discipline,x.current_revision?.revision_label,txt(x.review_state),actions]},h=>{if(manager())h.append(button(t.addDeliverable,addDeliverable))});
+  await listSection(panel,t.deliverables,'deliverables',[t.code,t.name,t.discipline,t.revision,t.current,t.source],x=>{const actions=el('div');actions.className='execution-actions';if(x.current_revision)actions.append(button(t.source,()=>void openEvidence(x)),button(t.independentReview,()=>void managePeer(x)));if(manager()){actions.append(button(t.newRevision,()=>addRevision(x)));if(x.current_revision)actions.append(button(t.recordReview,()=>void recordReview(x)))}return [x.code,x.title,x.discipline,x.current_revision?.revision_label,txt(x.review_state),actions]},h=>{if(manager())h.append(button(t.addDeliverable,addDeliverable))});
   if(disposed||g!==generation)return;
   await listSection(panel,t.templates,'qa-templates',[t.name,t.discipline,t.version,t.edit],x=>[x.title,x.discipline,x.revision,manager()?button(t.editTemplate,()=>templateEditor(x)):null],h=>{if(manager())h.append(button(t.addTemplate,()=>templateEditor()))})
  }
@@ -195,7 +276,7 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en'}
  async function render(){
   const g=++generation;closeDialog();panel.replaceChildren();for(const k of tabs)navButtons[k].setAttribute('aria-pressed',String(tab===k));
   notice.textContent=project?.archived_at?t.archived:'';if(!project){panel.append(el('p',t.noProject));return}
-  try{await ({dashboard,profile,plan,reference,deliverables,issues,people,weekly}[tab])()}catch(e){if(!disposed&&g===generation)panel.replaceChildren(el('p',t.unavailable))}
+  try{await ({dashboard,profile,plan,reference,deliverables,packets,issues,people,weekly,sources,financeDrafts}[tab])()}catch(e){if(!disposed&&g===generation)panel.replaceChildren(el('p',t.unavailable))}
  }
  async function loadProjects(){
   const g=++generation;closeDialog();panel.replaceChildren(el('p',t.loading));

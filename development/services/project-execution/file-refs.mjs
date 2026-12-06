@@ -8,7 +8,7 @@ const cols='id,project_id,revision_id,messenger_link_id,link_revision,source_rev
 const denySource=()=>missing();
 async function access(c,actor,project,write=false){
  const p=await accessV4(c,actor,project,{write,manager:write});
- if(!['1,2,3,4,5','1,2,3,4,5,6'].includes((await c.query('SELECT version FROM dice_project_execution.schema_version ORDER BY version')).rows.map(x=>Number(x.version)).join(',')))throw fail(503,'Revision file evidence unavailable');
+ if(!['1,2,3,4,5','1,2,3,4,5,6','1,2,3,4,5,6,7'].includes((await c.query('SELECT version FROM dice_project_execution.schema_version ORDER BY version')).rows.map(x=>Number(x.version)).join(',')))throw fail(503,'Revision file evidence unavailable');
  return p
 }
 async function revision(c,p,r){

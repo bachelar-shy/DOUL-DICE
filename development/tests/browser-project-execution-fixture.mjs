@@ -3,15 +3,15 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {chromium} from 'playwright';
-import {createProjectRegistry} from '../services/projects/registry.mjs';
+import {createProjectService} from '../services/projects/overview.mjs';
 import {createExecutionRoutes} from '../services/project-execution/routes.mjs';
 import {createExecutionPeople} from '../services/project-execution/people.mjs';
 // Real K services and DB, disposable loopback-only server with server-fixed fixture actor.
 // This tests the module UI, not production login, server shell, or Web Beta rollout.
-async function withExecutionBrowser(pool,actor,locale,run,{width=1280,height=800}={}){
- const registry=createProjectRegistry(pool),route=createExecutionRoutes(pool),errors=[];
+async function withExecutionBrowser(pool,actor,locale,run,{width=1280,height=800,enableFinanceDrafts=false,enableCorrespondence=false,adapters={},mailEvidence=null}={}){
+ const registry=createProjectService(pool,{messengerLinks:true,adapters}),route=createExecutionRoutes(pool,{enableFinanceDrafts,mailEvidence}),errors=[];
  const [js,css,hostCss]=await Promise.all([...['workspace.js','workspace.css'].map(f=>readFile(new URL('../apps/web/project-execution/'+f,import.meta.url),'utf8')),readFile(new URL('../apps/web/v018/shell.css',import.meta.url),'utf8')]);
- const boot="import {mountExecutionWorkspace} from '/workspace.js'; const api=async(method,path,data,options)=>{const r=await fetch(path,{method,headers:method==='GET'?{}:{'Content-Type':'application/json','Idempotency-Key':options?.idempotencyKey||crypto.randomUUID()},body:method==='GET'?undefined:JSON.stringify(data)});if(!r.ok)throw Error('Rejected');return r.json()};window.execution=mountExecutionWorkspace(document.querySelector('main'),{api,..."+JSON.stringify({actorId:actor,locale,localDate:'2026-12-06'})+"});";
+ const boot="import {mountExecutionWorkspace} from '/workspace.js'; const api=async(method,path,data,options)=>{const r=await fetch(path,{method,headers:method==='GET'?{}:{'Content-Type':'application/json','Idempotency-Key':options?.idempotencyKey||crypto.randomUUID()},body:method==='GET'?undefined:JSON.stringify(data)});if(!r.ok)throw Error('Rejected');return r.json()};window.execution=mountExecutionWorkspace(document.querySelector('main'),{api,..."+JSON.stringify({actorId:actor,locale,localDate:'2026-12-06',enableFinanceDrafts,enableCorrespondence})+"});";
  const server=createServer(async(req,res)=>{
   const send=(status,type,value)=>{res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'"});res.end(value)};
   try{
@@ -24,6 +24,9 @@ async function withExecutionBrowser(pool,actor,locale,run,{width=1280,height=800
    if(req.method==='GET'&&url.pathname==='/workspace.css'){send(200,'text/css',css);return}
    if(req.method==='GET'&&url.pathname==='/boot.js'){send(200,'text/javascript',boot);return}
    if(req.method==='GET'&&url.pathname==='/api/projects'){send(200,'application/json',JSON.stringify(await registry.list(actor)));return}
+   const projectOverview=url.pathname.match(/^\/api\/projects\/([^/]+)\/overview$/);
+   if(req.method==='GET'&&projectOverview){send(200,'application/json',JSON.stringify(await registry.overview(actor,projectOverview[1],url.searchParams)));return}
+
    const body=async()=>{if(req.headers['content-type']!=='application/json')throw Object.assign(Error('Invalid'),{status:400});let size=0,parts=[];for await(const chunk of req){size+=chunk.length;if(size>20000)throw Object.assign(Error('Too large'),{status:413});parts.push(chunk)}try{return JSON.parse(Buffer.concat(parts).toString('utf8'))}catch{throw Object.assign(Error('Invalid JSON'),{status:400})}};
    const result=await route({actor,method:req.method,url,body,operationId:req.headers['idempotency-key']});
    send(200,'application/json',JSON.stringify(result))
@@ -69,9 +72,15 @@ export async function checkExecutionBrowser({pool,manager,member,outsider,P,Q,ph
   await page.getByRole('button',{name:'주간 인력 배치',exact:true}).click();
   await page.getByText('360 / 330 / —',{exact:true}).waitFor();
   await page.getByText('— / — / 120',{exact:true}).waitFor();
-  assert.equal(await page.locator('tbody tr').count(),1);
+  assert.equal(await page.locator('table').first().locator('tbody tr').count(),1);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await capture(page,'ko-weekly-staffing-390x844');
+  const own=page.locator('table').last().locator('tbody tr').filter({hasText:member});
+  await own.getByRole('button',{name:'수정',exact:true}).nth(1).click();
+  await dlg.getByLabel('가용시간(분)',{exact:true}).fill('410');await dlg.getByRole('button',{name:'저장',exact:true}).click();
+  await own.getByText('410',{exact:true}).waitFor();
+  await capture(page,'ko-availability-390x844');
+
   await page.getByRole('button',{name:'대시보드',exact:true}).click();
   await page.getByText('계약·재무: 미연계',{exact:true}).waitFor();
   await capture(page,'ko-dashboard-390x844');
@@ -90,10 +99,10 @@ export async function checkExecutionBrowser({pool,manager,member,outsider,P,Q,ph
   await page.getByRole('button',{name:'Weekly staffing',exact:true}).click();
   await page.getByText('360 / 330 / —',{exact:true}).waitFor();
   await page.getByText('— / 120 / —',{exact:true}).waitFor();
-  await page.getByText('Availability not recorded; no utilization or spare capacity inferred.',{exact:true}).waitFor();
+  await page.getByText('Project-specific self-declared minutes; no company-wide capacity or leave is inferred.',{exact:true}).waitFor();
   await capture(page,'en-weekly-staffing-1280x800');
   await page.getByRole('button',{name:'Next 7 days',exact:true}).click();
-  await page.getByRole('columnheader',{name:'2026-12-13',exact:true}).waitFor();
+  await page.getByRole('columnheader',{name:'2026-12-13',exact:true}).first().waitFor();
   await page.getByRole('button',{name:'Previous 7 days',exact:true}).click();
   await page.getByText('360 / 330 / —',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Manage work records',exact:true}).click();
@@ -101,6 +110,28 @@ export async function checkExecutionBrowser({pool,manager,member,outsider,P,Q,ph
   await allocation.getByRole('button',{name:'Edit',exact:true}).click();
   await dlg.getByLabel('Minutes',{exact:true}).fill('390');await dlg.getByLabel('Reason',{exact:true}).fill('Fixture allocation adjustment');await dlg.getByRole('button',{name:'Save',exact:true}).click();
   await page.getByRole('button',{name:'Weekly staffing',exact:true}).click();await page.getByText('390 / 330 / —',{exact:true}).waitFor();
+
+  await page.getByRole('button',{name:'Linked records',exact:true}).click();
+  await page.getByText('Updated native task',{exact:true}).waitFor();
+  await page.getByText('Live authorized source lists; not copied or shared by this screen.',{exact:true}).waitFor();
+  await capture(page,'en-linked-records-1280x800');
+  await page.getByRole('button',{name:'Deliverables',exact:true}).click();
+  const qaDoc=page.getByRole('row').filter({has:page.getByRole('cell',{name:'AR-101',exact:true})});
+  await qaDoc.getByRole('button',{name:'Independent review',exact:true}).click();
+  await dlg.getByLabel('Reviewer',{exact:true}).selectOption(member);
+  await dlg.getByLabel('Checklist template',{exact:true}).selectOption({label:'Drawing coordination revised / Version 2'});
+  await dlg.getByLabel('Reason',{exact:true}).fill('Browser independent assignment');await dlg.getByRole('button',{name:'Save',exact:true}).click();await dlg.waitFor({state:'detached'});
+  await page.getByRole('button',{name:'Contract drafts',exact:true}).click();
+  await page.getByText('FIXTURE-IN',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Add contract draft',exact:true}).click();
+  await dlg.getByLabel('Type',{exact:true}).selectOption('payable');
+  await dlg.getByLabel('Counterparty',{exact:true}).fill('Browser synthetic supplier');await dlg.getByLabel('Contract code',{exact:true}).fill('BROWSER-FIN');
+  await dlg.getByLabel('Reason',{exact:true}).fill('Unverified fixture only');await dlg.getByRole('button',{name:'Save',exact:true}).click();
+  const fin=page.getByRole('row').filter({has:page.getByRole('cell',{name:'BROWSER-FIN',exact:true})});await fin.waitFor();
+  await fin.getByRole('button',{name:'Edit',exact:true}).click();
+  await dlg.getByLabel('Amount (minor units)',{exact:true}).fill('12345678901234567890');await dlg.getByLabel('Currency',{exact:true}).fill('VND');await dlg.getByLabel('Decimal places',{exact:true}).fill('0');await dlg.getByLabel('Tax basis',{exact:true}).selectOption('net');
+  await dlg.getByLabel('Reason',{exact:true}).fill('Declared amount only');await dlg.getByRole('button',{name:'Save',exact:true}).click();
+  await fin.getByText('12345678901234567890',{exact:true}).waitFor();await capture(page,'en-contract-drafts-1280x800');
   await choice.selectOption(Q);
   await page.getByRole('button',{name:'Plan',exact:true}).click();
   await page.getByRole('button',{name:'Add phase',exact:true}).click();
@@ -155,6 +186,9 @@ export async function checkExecutionBrowser({pool,manager,member,outsider,P,Q,ph
   await page.getByRole('row').filter({hasText:'Browser QA checklist'}).getByRole('button',{name:'Edit checklist',exact:true}).click();await dlg.getByRole('button',{name:'Add check item',exact:true}).click();await dlg.getByLabel('Code',{exact:true}).nth(1).fill('UI-02');await dlg.getByLabel('Check item',{exact:true}).nth(1).fill('Coordination');await dlg.getByLabel('Required',{exact:true}).nth(1).uncheck();await dlg.getByLabel('Reason',{exact:true}).fill('Fixture checklist revision');await dlg.getByRole('button',{name:'Save',exact:true}).click();await page.getByRole('row').filter({hasText:'Browser QA checklist'}).getByText('2',{exact:true}).waitFor();
   await doc.getByRole('button',{name:'Record internal review',exact:true}).click();await dlg.getByLabel('Checklist template',{exact:true}).selectOption({label:'Browser QA checklist · Version 2'});await dlg.getByLabel('Result',{exact:true}).nth(0).selectOption('pass');await dlg.getByLabel('Result',{exact:true}).nth(1).selectOption('not_applicable');await dlg.getByLabel('Note',{exact:true}).nth(1).fill('Fixture exception');await dlg.getByLabel('Note',{exact:true}).nth(2).fill('Internal record only');await capture(page,'en-qa-review-light-1280x800');await dlg.getByRole('button',{name:'Save',exact:true}).click();await doc.getByText('Passed',{exact:true}).waitFor();
   await capture(page,'en-qa-template-light-1280x800');
+  await page.getByRole('button',{name:'Issue candidates',exact:true}).click();await page.getByRole('button',{name:'Prepare candidate',exact:true}).click();await dlg.getByLabel('Name',{exact:true}).fill('Browser internal issue candidate');await dlg.getByLabel('Select current internally reviewed deliverables',{exact:true}).selectOption({label:'BROWSER-001 / Browser drawing register / P01'});await dlg.getByRole('button',{name:'Save',exact:true}).click();
+  const candidate=page.getByRole('row').filter({has:page.getByRole('cell',{name:'Browser internal issue candidate',exact:true})});await candidate.getByRole('button',{name:'Candidate details',exact:true}).click();await dlg.getByText('References current',{exact:true}).waitFor();await dlg.getByText('BROWSER-001',{exact:true}).waitFor();assert.equal(await dlg.getByRole('button',{name:'Record source-linked report',exact:true}).count(),0);await capture(page,'en-issue-candidate-1280x800');await dlg.getByRole('button',{name:'Cancel',exact:true}).click();await page.getByRole('button',{name:'Deliverables',exact:true}).click();
+
   await doc.getByRole('button',{name:'Source evidence',exact:true}).click();
   await dlg.getByText('No records',{exact:true}).waitFor();
   assert.ok(await dlg.getByText('Internal records only; external release unavailable.',{exact:true}).isVisible());
@@ -168,7 +202,21 @@ export async function checkExecutionBrowser({pool,manager,member,outsider,P,Q,ph
   const dark=await page.locator('main').evaluate(n=>({bg:getComputedStyle(n).backgroundColor,fg:getComputedStyle(n).color,scheme:getComputedStyle(n).colorScheme}));
   assert.notEqual(light.bg,dark.bg);assert.notEqual(light.fg,dark.fg);assert.equal(dark.scheme,'dark');assert.equal(dark.bg,'rgb(44, 48, 54)');assert.equal(dark.fg,'rgb(230, 233, 239)');
   await capture(page,'en-issues-dark-1280x800');
- });
+ },{enableFinanceDrafts:true});
+
+ await withExecutionBrowser(pool,member,'vi',async page=>{
+  await page.getByRole('combobox',{name:'Dự án',exact:true}).locator('option').first().waitFor({state:'attached'});
+  await page.getByRole('button',{name:'Hồ sơ',exact:true}).click();
+  const doc=page.getByRole('row').filter({has:page.getByRole('cell',{name:'AR-101',exact:true})});
+  await doc.getByRole('button',{name:'Xem xét độc lập',exact:true}).click();
+  const dlg=page.locator('dialog');await dlg.getByRole('heading',{name:'Ghi nhận xem xét được giao',exact:true}).waitFor();
+  for(const field of await dlg.getByLabel('Kết quả',{exact:true}).all())await field.selectOption('pass');
+  await dlg.getByLabel('Nội dung',{exact:true}).last().fill('Synthetic independent review');
+  await capture(page,'vi-independent-review-1280x800');
+  await dlg.getByRole('button',{name:'Lưu',exact:true}).click();await dlg.waitFor({state:'detached'});
+  await page.getByRole('button',{name:'Dự thảo hợp đồng',exact:true}).click();
+  await page.getByText('Không thể truy cập hoặc đã thay đổi. Kiểm tra lại.',{exact:true}).waitFor();assert.equal(await page.getByText('FIXTURE-IN',{exact:true}).count(),0)
+ },{enableFinanceDrafts:true});
  await withExecutionBrowser(pool,outsider,'vi',async page=>{
   await page.getByText('Không có dự án được phép',{exact:true}).waitFor();
   assert.ok(await page.getByRole('combobox',{name:'Dự án',exact:true}).isDisabled());
@@ -179,5 +227,17 @@ export async function checkExecutionBrowser({pool,manager,member,outsider,P,Q,ph
  assert.equal(records.items.length,1);assert.equal(records.items[0].state,'approved');assert.equal(records.items[0].minutes,120);
  console.log('PASS K26 real Chrome fixture, KR/EN/VI project workspace, light/dark common tokens and mobile overflow, self-entry/submit/approve, phase/deliverable/revision/issue registration and native ACL');
  console.log('PASS K29 Chrome actual profile, phase and milestone edit, reusable checklist creation/version and internal review');
- console.log('PASS K32 Chrome WBS relationships, cycle rejection, baseline variance, dashboard and weekly staffing edit')
+ console.log('PASS K32 Chrome WBS relationships, cycle rejection, baseline variance, dashboard and weekly staffing edit');
+ console.log('PASS K36 Chrome own availability, native source views, explicit finance draft, assigned independent review and revoked finance denial')
+}
+
+export async function checkExecutionCorrespondenceBrowser({pool,actor,project,packet,mailLinks,calendarLinks,mailTitle}){
+ await withExecutionBrowser(pool,actor,'en',async page=>{
+  const choice=page.getByRole('combobox',{name:'Project',exact:true});await choice.locator('option').first().waitFor({state:'attached'});await choice.selectOption(project);
+  await page.getByRole('button',{name:'Linked records',exact:true}).click();await page.getByText(mailTitle,{exact:true}).waitFor();await capture(page,'en-native-calendar-mail-linked-1280x800');
+  await page.getByRole('button',{name:'Issue candidates',exact:true}).click();const row=page.getByRole('row').filter({has:page.getByRole('cell',{name:packet.packet_name,exact:true})});await row.getByRole('button',{name:'Candidate details',exact:true}).click();const dlg=page.locator('dialog');
+  await dlg.getByText('Reported sent',{exact:true}).waitFor();await dlg.getByRole('button',{name:'Record source-linked report',exact:true}).click();await dlg.getByLabel('Source mail',{exact:true}).selectOption({label:mailTitle});await dlg.getByLabel('Reported event',{exact:true}).selectOption('reported_rejected');await dlg.getByRole('button',{name:'Save',exact:true}).click();await dlg.waitFor({state:'detached'});
+  await row.getByRole('button',{name:'Candidate details',exact:true}).click();await dlg.getByText('Reported rejected',{exact:true}).waitFor();assert.ok(await dlg.getByText('Report only. Mail evidence is linked; dispatch, receipt and contractual acceptance are not independently verified.',{exact:true}).isVisible());await capture(page,'en-correspondence-report-1280x800');
+ },{enableCorrespondence:true,mailEvidence:mailLinks,adapters:{calendar:calendarLinks,mail:mailLinks}});
+ console.log('PASS K38 actual browser native Calendar/Mail projection and source-linked correspondence report; no external action')
 }
