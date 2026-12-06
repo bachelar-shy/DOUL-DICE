@@ -601,6 +601,48 @@ try{
  const uiDraft=(await nativeMail.listDrafts(a,mb)).drafts.find(x=>x.envelope.subject==='Worker2 reviewed attachment');
  assert.ok(uiDraft);assert.equal(uiDraft.senderIdentityId,alias);assert.deepEqual(uiDraft.attachments.map(x=>x.id),[fileA.id]);
  pass('J-W2-05 Chrome native draft preview and persisted source attachments, verified sender change, trash confirmation and inbox restore');
+ const filtered=await nativeMail.listMessages(a,mb,{folder:'all',from:'SENDER@example.test',subject:'Fixture attachment mail',since:'2026-12-06T00:00:00Z',before:'2026-12-07T00:00:00Z',hasAttachments:'yes',limit:1});
+ assert.equal(filtered.messages.length,1);assert.equal(filtered.messages[0].id,attMail.id);
+ assert.equal((await nativeMail.listMessages(a,mb,{folder:'all',subject:'Fixture attachment mail',hasAttachments:'no'})).messages.length,0);
+ assert.equal((await nativeMail.listMessages(a,mb,{folder:'all',subject:'Fixture attachment mail',since:'2026-12-07T00:00:00Z'})).messages.length,0);
+ await rejects(nativeMail.listMessages(f,mb,{folder:'all',hasAttachments:'yes'}),404);
+ await rejects(nativeMail.listMessages(a,mb,{since:'2026-12-07T00:00:00Z',before:'2026-12-06T00:00:00Z'}),400);
+ const page1=await nativeMail.listMessages(a,mb,{folder:'all',from:'sender@example.test',limit:1});assert.ok(page1.nextCursor);
+ await rejects(nativeMail.listMessages(a,mb,{folder:'all',from:'sender@example.test',subject:'Other',after:page1.nextCursor,limit:1}),400);
+ const doomed=await nativeMail.createDraft(a,{...draftInput,envelope:{to:['review@example.test'],subject:'Explicit discard fixture'}},randomUUID());
+ await rejects(nativeMail.discardDraft(a,doomed.id,{expectedRevision:1,confirm:false},randomUUID()),400);
+ await rejects(nativeMail.discardDraft(a,doomed.id,{expectedRevision:2,confirm:true},randomUUID()),409);
+ await rejects(nativeMail.discardDraft(f,doomed.id,{expectedRevision:1,confirm:true},randomUUID()),404);
+ const discardOp=randomUUID(),discardData={expectedRevision:1,confirm:true};
+ assert.equal((await nativeMail.discardDraft(a,doomed.id,discardData,discardOp)).state,'cancelled');
+ assert.equal((await nativeMail.discardDraft(a,doomed.id,discardData,discardOp)).state,'cancelled');
+ await rejects(nativeMail.updateDraft(a,doomed.id,{...draftInput,expectedRevision:1},randomUUID()),409);
+ assert.ok(!(await nativeMail.listDrafts(a,mb)).drafts.some(d=>d.id===doomed.id));
+ assert.equal((await pool.query('SELECT count(*)::int n FROM dice_mail.draft_versions WHERE draft_id=$1',[doomed.id])).rows[0].n,1);
+ pass('J-W2-06 advanced mailbox query before pagination, filter-bound cursor and explicit terminal draft discard with history');
+ const uiDiscard=await nativeMail.createDraft(a,{...draftInput,envelope:{to:['review@example.test'],subject:'Browser discard fixture'}},randomUUID());
+ await withModuleBrowser({actor:a,route:x=>mailRoute(nativeMail,x)},async(page,base)=>{
+  await page.goto(base+'?reference');
+  await page.getByRole('button',{name:'Advanced search',exact:true}).click();
+  let dialog=page.locator('dialog[open]');await dialog.getByLabel('Exact sender address',{exact:true}).fill('sender@example.test');
+  await dialog.getByLabel('Subject contains',{exact:true}).fill('Fixture attachment mail');
+  await dialog.getByLabel('Received from (UTC)',{exact:true}).fill('2026-12-06');
+  await dialog.getByLabel('Received before (UTC)',{exact:true}).fill('2026-12-07');
+  await dialog.getByLabel('Attachments',{exact:true}).selectOption('yes');
+  await dialog.getByRole('button',{name:'Apply filters',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelectorAll('.dm-row').length===1&&document.querySelector('.dm-row')?.textContent.includes('Fixture attachment mail'));
+  assert.equal(await page.locator('.dm-row').count(),1);
+  if(process.env.DICE_WORKER2_CAPTURE_DIR)await page.screenshot({path:process.env.DICE_WORKER2_CAPTURE_DIR+'/mail-advanced-search.png'});
+  await page.getByRole('button',{name:'Advanced search (5)',exact:true}).click();await page.locator('dialog[open]').getByRole('button',{name:'Clear filters',exact:true}).click();
+  await page.locator('.dm-folders').getByRole('button',{name:'Drafts',exact:true}).click();await page.getByLabel('Search mail',{exact:true}).fill('Browser discard fixture');
+  await page.locator('.dm-row').filter({hasText:'Browser discard fixture'}).click();
+  await page.locator('.dm-native-compose[open]').getByRole('button',{name:'Discard draft',exact:true}).click();
+  await page.locator('dialog[open]').getByRole('button',{name:'Confirm discard',exact:true}).click();
+  await page.locator('.dm-row').filter({hasText:'Browser discard fixture'}).waitFor({state:'detached'});
+ });
+ assert.equal((await nativeMail.getDraft(a,uiDiscard.id)).state,'cancelled');
+ pass('J-W2-07 Chrome explicit advanced search, filter reset and confirmed discard of saved draft');
+
  }
  console.log('MAIL_FIXTURE_OK')
 }finally{if(rolePool)await rolePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}

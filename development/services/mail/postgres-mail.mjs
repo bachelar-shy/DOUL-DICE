@@ -147,8 +147,20 @@ export function createPostgresMail(pool,{publishCard=null,attachmentCipher=null,
     if(q.customFolderId!=null){const fid=uuid(q.customFolderId);if(!await one(c,'SELECT 1 FROM dice_mail.custom_folders WHERE id=$1 AND mailbox_id=$2 AND user_id=$3 AND active',[fid,mbId,actor]))throw missing();const n=params.length+1;params.push(fid,actor);labels+=' AND m.folder NOT IN (\'trash\',\'spam\') AND EXISTS(SELECT 1 FROM dice_mail.custom_folder_memberships f WHERE f.message_id=m.id AND f.folder_id=$'+n+' AND f.user_id=$'+(n+1)+')'}
     if(q.smartBucket!=null){const bucket=choice(q.smartBucket,['priority','other']);if(!await one(c,'SELECT 1 FROM dice_mail.smart_preferences WHERE mailbox_id=$1 AND user_id=$2 AND enabled',[mbId,actor]))throw conflict();const n=params.length+1;params.push(actor,bucket);labels+=" AND m.folder='inbox' AND COALESCE((SELECT s.bucket FROM dice_mail.smart_classifications s WHERE s.message_id=m.id AND s.user_id=$"+n+"),'priority')=$"+(n+1)}
    }
+   // Exact sender, subject substring, date range and attachment existence
+   // are composed with the existing native mailbox/folder ACL before LIMIT.
+   const from=q.from==null||q.from===''?null:address(q.from).toLowerCase(),subject=str(q.subject??'',200,0),since=q.since==null||q.since===''?null:instant(q.since),before=q.before==null||q.before===''?null:instant(q.before),files=choice(q.hasAttachments??'any',['any','yes','no']);
+   if(since&&before&&Date.parse(since)>=Date.parse(before))throw bad('Invalid search date range');
+   if(from){params.push(from);labels+=' AND lower(v.sender_address)=$'+params.length}
+   if(subject){params.push(subject);labels+=' AND strpos(lower(v.subject),lower($'+params.length+'))>0'}
+   if(since){params.push(since);labels+=' AND m.received_at >= $'+params.length+'::timestamptz'}
+   if(before){params.push(before);labels+=' AND m.received_at < $'+params.length+'::timestamptz'}
+   if(files!=='any'){
+    if(!await attachmentsReady(c))throw fail(503,'Attachment search unavailable');
+    labels+=' AND '+(files==='no'?'NOT ':'')+'EXISTS(SELECT 1 FROM dice_mail.attachments a WHERE a.message_id=m.id AND a.source_version=v.version)'
+   }
    const order=choice(q.order??'newest',['newest','oldest']),direction=order==='newest'?'DESC':'ASC';
-   const cursorScope=hash([actor,mbId,folder,needle,q.unread===true,q.starred===true,labelId,q.customFolderId??null,q.smartBucket??null,order]);
+   const cursorScope=hash([actor,mbId,folder,needle,q.unread===true,q.starred===true,labelId,q.customFolderId??null,q.smartBucket??null,order,from,subject,since,before,files]);
    if(q.after!=null){
     if(typeof q.after!=='string'||q.after.length>512||!/^[A-Za-z0-9_-]+$/.test(q.after))throw bad();
     let cursor;try{cursor=JSON.parse(Buffer.from(q.after,'base64url').toString('utf8'))}catch{throw bad()}
@@ -272,6 +284,16 @@ export function createPostgresMail(pool,{publishCard=null,attachmentCipher=null,
    await c.query('UPDATE dice_mail.drafts SET revision=revision+1,sender_identity_id=$2 WHERE id=$1',[id,senderId]);
    await activity(c,mb,actor,key,'mail.draft_updated',{draftId:id,beforeRevision:Number(d.revision),afterRevision:Number(d.revision)+1,beforeHash:v.content_hash,beforeSenderId:d.sender_identity_id,afterSenderId:senderId,attachmentCount:attachmentIds.length});return {ref:{id},value:draftDto(await draft(c,id,actor))}
   },async ref=>draftDto(await draft(c,ref.id,actor)))),
+  discardDraft:(actor,id,data,op)=>tx(c=>command(c,actor,op,'draft.discard',[id,data],async key=>{
+   const {mb,d}=await draft(c,id,actor,true);
+   if(data.confirm!==true)throw bad('Explicit discard confirmation required');
+   if(d.state!=='editing'||rev(data.expectedRevision)!==Number(d.revision))throw conflict();
+   // Discard is a terminal state, not a physical delete. Keep the native
+   // immutable revision and source history. No queued delivery is cancelled here.
+   await c.query("UPDATE dice_mail.drafts SET state='cancelled' WHERE id=$1",[id]);
+   await activity(c,mb,actor,key,'mail.draft_discarded',{draftId:id,revision:Number(d.revision)});
+   return {ref:{id},value:{id,state:'cancelled',revision:Number(d.revision)}}
+  },async ref=>{const {d}=await draft(c,ref.id,actor);if(d.state!=='cancelled')throw conflict();return {id:d.id,state:d.state,revision:Number(d.revision)}})),
   queueDraft:(actor,id,data,op)=>tx(c=>command(c,actor,op,'draft.queue_fixture',[id,data],async key=>{
    const {mb,d,v,attachments}=await draft(c,id,actor,true);if(d.state!=='editing'||rev(data.expectedRevision)!==Number(d.revision))throw conflict();await checkSender(c,mb.id,d.sender_identity_id);if(attachments.length)throw fail(422,'Referenced attachments are draft-only; delivery unavailable');
    if(!Object.values({to:v.envelope.to,cc:v.envelope.cc,bcc:v.envelope.bcc}).flat().length||data.confirmRecipientHash!==draftDto({d,v}).recipientHash)throw bad('Review recipients');
