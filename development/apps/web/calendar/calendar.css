@@ -23,3 +23,4 @@
 .dc-detail-guests p{font-size:12px;margin:5px 0}
 .dc-guest-line{display:flex;align-items:center;gap:6px;margin:4px 0}.dc-guest-line>span{flex:1;min-width:0;overflow-wrap:anywhere}
 .dc-editor-day>strong small{display:block;font-size:10px;font-weight:400;opacity:.75}.dc-editor-day[data-attendee-id] .dc-availability-track[data-coverage=unknown]{background:repeating-linear-gradient(135deg,transparent,transparent 6px,var(--hover,#eee) 6px,var(--hover,#eee) 12px);font-size:11px}
+.dc-scheduler-pick{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px;border-bottom:1px solid var(--line,#ddd)}.dc-scheduler-pick>p{flex-basis:100%;font-size:12px;color:var(--muted,#666);margin:2px 0}.dc-scheduler-people,.dc-scheduler-pick .dc-attendee-results{display:flex;gap:5px;flex-wrap:wrap}.dc-availability-row>strong small{display:block;font-size:11px;font-weight:400;opacity:.75}
