@@ -1,3 +1,6 @@
+import {createProjectRegistry,assertProjectAccess} from '../services/projects/registry.mjs';
+import {createProjectService} from '../services/projects/overview.mjs';
+import {createMailProjectLinks,mailProjectRoute} from '../services/mail/project-links.mjs';
 import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';
 import {randomBytes,randomUUID} from 'node:crypto';
@@ -437,5 +440,58 @@ try{
  });
  assert.equal((await fs.getMembership(a,folderMail.id)).folderId,(await fs.listFolders(a,mb)).folders.find(x=>x.name==='Browser folder').id);
  pass('J32 Chrome nested folder creation and explicit filing, Smart Inbox Other navigation');
+ await pool.query('CREATE ROLE dice_runtime NOLOGIN');
+ for(const f of ['mail-project-links-v1','mail-project-links-grants'])await pool.query(await readFile(new URL('../infra/postgres/'+f+'.sql',import.meta.url),'utf8'));
+ const registry=createProjectRegistry(pool),denyPolicy=new Set();
+ const projectLinks=createMailProjectLinks(pool,{assertProjectAccess,assertMailSharePolicy:async(c,x)=>{if(denyPolicy.has(x.actor))throw Object.assign(Error('Fixture policy deny'),{status:403})}});
+ const project=await registry.createProject(d,{code:'MAIL-QA',name:'Project Mail QA',members:[a,b,f]});
+ const msg1=await nativeMail.ingestFixture(mb,{...input,remoteMessageId:'project-mail-qa1',subject:'Project link mail one'});
+ const msg2=await nativeMail.ingestFixture(mb,{...input,remoteMessageId:'project-mail-qa2',subject:'Project link mail two'});
+ const linkData={active:true,source_version:1,expected_revision:0,reason:'Project fixture'};
+ const link1=await projectLinks.setLink(a,msg1.id,project.project_id,linkData,randomUUID());
+ await projectLinks.setLink(a,msg2.id,project.project_id,linkData,randomUUID());
+ const common=createProjectService(pool,{registry,adapters:{mail:projectLinks}});
+ const first=await common.overview(a,project.project_id,new URLSearchParams('limit=1'));
+ assert.equal(first.sections.mail.items.length,1);assert.ok(first.sections.mail.next_cursor);
+ const second=await common.overview(a,project.project_id,new URLSearchParams({limit:'1',mail_after:first.sections.mail.next_cursor}));
+ assert.equal(second.sections.mail.items.length,1);assert.equal(second.sections.mail.next_cursor,null);
+ // f is a project member but not a mailbox delegate. Previous chat share does
+ // not grant native source read or project association.
+ assert.deepEqual((await common.overview(f,project.project_id)).sections.mail.items,[]);
+ await rejects(projectLinks.getLinks(f,msg1.id),404);
+ denyPolicy.add(a);assert.deepEqual((await common.overview(a,project.project_id)).sections.mail.items,[]);denyPolicy.delete(a);
+ const renamed=await registry.updateProject(d,{id:project.project_id,expected_revision:1,name:'Renamed Project Mail QA',archived:false});
+ assert.equal((await projectLinks.getLinks(a,msg1.id)).links[0].id,link1.id);
+ const archived=await registry.updateProject(d,{id:project.project_id,expected_revision:renamed.revision,name:'Renamed Project Mail QA',archived:true,reason:'Archive fixture'});
+ assert.equal((await common.overview(a,project.project_id)).sections.mail.items.length,2);
+ await rejects(projectLinks.setLink(a,msg1.id,project.project_id,{active:false,expected_revision:1,reason:'Archive denial'},randomUUID()),403);
+ const reopened=await registry.updateProject(d,{id:project.project_id,expected_revision:archived.revision,name:'Renamed Project Mail QA',archived:false,reason:'Reopen fixture'});
+ pass('J35 common registry, scoped adapter pagination, native mailbox policy, rename/archive/reactivation');
+ const route=x=>x.url.pathname.endsWith('/test-project-directory')?registry.list(x.actor):x.url.pathname.includes('/projects')?mailProjectRoute(projectLinks,x):mailRoute(nativeMail,x);
+ await withModuleBrowser({actor:a,route},async(page,base)=>{
+  await page.goto(base+'?projects');
+  await page.getByRole('button',{name:'Project mail',exact:true}).click();
+  await page.locator('dialog[open]').getByLabel('Project',{exact:true}).selectOption(project.project_id);
+  await page.getByRole('button',{name:'Project link mail one · Source version 1',exact:true}).click();
+  await page.locator('.dm-reader h2').getByText('Project link mail one',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Project links',exact:true}).click();
+  await page.getByText('MAIL-QA · Renamed Project Mail QA · Source version 1',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Create project task',exact:true}).click();
+  assert.deepEqual(await page.evaluate(()=>window.__taskSource),{module:'mail',object_id:msg1.id,revision:1,project_id:project.project_id,project_revision:reopened.revision,relation_revision:1});
+  await page.getByRole('button',{name:'Project links',exact:true}).click();
+  await page.getByRole('button',{name:'Create project event',exact:true}).click();
+  assert.equal((await page.evaluate(()=>window.__eventSource)).object_id,msg1.id);
+  await page.getByRole('button',{name:'Project links',exact:true}).click();
+  const dlg=page.locator('dialog[open]');await dlg.getByLabel('Project',{exact:true}).selectOption(project.project_id);
+  await dlg.getByLabel('Project links',{exact:true}).selectOption('unlink');await dlg.getByLabel('Reason',{exact:true}).fill('Fixture unlink');await dlg.getByRole('button',{name:'Save',exact:true}).click();
+  await dlg.getByRole('button',{name:'Close',exact:true}).waitFor();
+ });
+ assert.equal((await projectLinks.getLinks(a,msg1.id)).links[0].active,false);
+ assert.equal((await common.overview(a,project.project_id)).sections.mail.items.length,1);
+ await registry.setProjectMembership(d,{project_id:project.project_id,user_id:a,enabled:false,expected_revision:reopened.revision});
+ await rejects(common.overview(a,project.project_id),403);
+ assert.equal((await projectLinks.getLinks(a,msg2.id)).links.length,0);
+ assert.equal((await nativeMail.getMessage(a,msg2.id)).subject,'Project link mail two');
+ pass('J36 Chrome project mailbox view and explicit links, pinned native Task/Event handoff, membership revocation preserves personal mail');
  console.log('MAIL_FIXTURE_OK')
 }finally{if(rolePool)await rolePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}

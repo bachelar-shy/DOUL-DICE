@@ -111,7 +111,7 @@ export async function mountChatMailCard(root,{api,chatMessageId,locale='en',onOp
  })();
  return state.pending
 }
-export function mountMail(root,{api,locale='en',onShare=null,eligibleChatTargets=[],initialMessageId=null}){
+export function mountMail(root,{api,locale='en',onShare=null,eligibleChatTargets=[],initialMessageId=null,loadProjects=null,onCreateProjectTask=null,onCreateProjectEvent=null}){
  const t=labels[locale]??labels.en;
  const replyLabels=locale==='ko'?{reply:'회신',reply_all:'전체 회신',forward:'전달',choose:'발신 계정 선택'}:locale==='vi'?{reply:'Trả lời',reply_all:'Trả lời tất cả',forward:'Chuyển tiếp',choose:'Chọn người gửi'}:{reply:'Reply',reply_all:'Reply all',forward:'Forward',choose:'Choose sender'};
  root.replaceChildren();root.classList.add('dice-mail-module');let mailbox='',folder='inbox',query='',selected=null,accounts=[],generation=0,detailGeneration=0,disposed=false;
@@ -121,6 +121,44 @@ export function mountMail(root,{api,locale='en',onShare=null,eligibleChatTargets
  const field=(container,label,input)=>{const l=node('label',undefined,'dm-field');input.setAttribute('aria-label',label);l.append(node('span',label),input);container.append(l);return input};
  function input(container,label,value='',type='text'){const x=node('input');x.type=type;x.value=value;return field(container,label,x)}
  function select(container,label,values){const x=node('select');for(const [k,v] of values){const o=node('option',v);o.value=k;x.append(o)}return field(container,label,x)}
+ const projectCopy=locale==='ko'?{projects:'프로젝트 메일',links:'프로젝트 연결',project:'프로젝트',link:'연결',unlink:'연결 해제',reason:'사유',archived:'보관',more:'다음 페이지',current:'현재 원본 열기',version:'원본 버전',task:'프로젝트 업무 생성',event:'프로젝트 일정 생성'}:locale==='vi'?{projects:'Thư dự án',links:'Liên kết dự án',project:'Dự án',link:'Liên kết',unlink:'Bỏ liên kết',reason:'Lý do',archived:'Lưu trữ',more:'Trang tiếp',current:'Mở thư hiện tại',version:'Phiên bản nguồn',task:'Tạo công việc dự án',event:'Tạo sự kiện dự án'}:{projects:'Project mail',links:'Project links',project:'Project',link:'Link',unlink:'Unlink',reason:'Reason',archived:'Archived',more:'Next page',current:'Open current original',version:'Source version',task:'Create project task',event:'Create project event'};
+ const projectLabel=p=>p.code+' · '+p.name+(p.archived_at?' ('+projectCopy.archived+')':'');
+ const projectPath=m=>'/mail/messages/'+encodeURIComponent(m.id)+'/projects';
+ function projectDialog(title){const d=node('dialog',undefined,'dm-compose'),panel=node('section'),err=node('p',undefined,'dm-error');err.setAttribute('role','alert');d.append(node('h3',title),panel,err,button(t.close,()=>d.close()));root.append(d);d.addEventListener('close',()=>d.remove(),{once:true});d.showModal();return {d,panel,err}}
+ if(typeof loadProjects==='function')head.append(button(projectCopy.projects,()=>void browseProjects()));
+ async function openProjectOriginal(id){
+  const m=await api('GET','/mail/messages/'+encodeURIComponent(id));if(disposed||!accounts.some(x=>x.id===m.mailboxId))throw Error('Unavailable');
+  mailbox=m.mailboxId;accountSelect.value=mailbox;folder=m.folder;labelFilter=null;customFolderId=null;smartBucket=null;selected=null;await refresh();if(!disposed)await openMail(m.id)
+ }
+ async function browseProjects(){
+  const {d,panel,err}=projectDialog(projectCopy.projects);let generation=0;
+  try{
+   const catalog=await loadProjects();if(!d.open)return;
+   const choices=select(panel,projectCopy.project,[['','—'],...catalog.projects.map(p=>[p.id,projectLabel(p)])]),out=node('section');panel.append(out);
+   async function load(after=null){
+    const g=++generation,p=choices.value;out.replaceChildren();err.textContent='';if(!p)return;out.append(node('p',t.loading));
+    try{const q=new URLSearchParams({limit:'20'});if(after)q.set('after',after);const r=await api('GET','/mail/projects/'+p+'/messages?'+q);if(!d.open||g!==generation)return;out.replaceChildren();
+     for(const item of r.items){const b=button((item.title||t.empty)+' · '+projectCopy.version+' '+item.source_version,async()=>{try{await openProjectOriginal(item.object_id);if(d.open)d.close()}catch{if(d.open)err.textContent=t.unavailable}});b.title=projectCopy.current;out.append(b)}
+     if(!r.items.length)out.append(node('p',t.empty));if(r.next_cursor)out.append(button(projectCopy.more,()=>void load(r.next_cursor)));if(r.limited)out.append(node('p',t.unavailable))
+    }catch{if(d.open&&g===generation){out.replaceChildren();err.textContent=t.error}}
+   }
+   choices.onchange=()=>void load();
+  }catch{if(d.open)err.textContent=t.error}
+ }
+ async function manageProjectLinks(m){
+  const {d,panel,err}=projectDialog(projectCopy.links);
+  try{
+   const [catalog,result]=await Promise.all([loadProjects(),api('GET',projectPath(m))]);if(!d.open)return;
+   for(const l of result.links.filter(x=>x.active)){const p=catalog.projects.find(x=>x.id===l.project_id);if(!p)continue;panel.append(node('p',projectLabel(p)+' · '+projectCopy.version+' '+l.source_version));
+    const ref={module:'mail',object_id:m.id,revision:l.source_version,project_id:p.id,project_revision:p.revision,relation_revision:l.revision};
+    if(!p.archived_at&&typeof onCreateProjectTask==='function')panel.append(button(projectCopy.task,()=>{d.close();onCreateProjectTask(ref)}));
+    if(!p.archived_at&&typeof onCreateProjectEvent==='function')panel.append(button(projectCopy.event,()=>{d.close();onCreateProjectEvent(ref)}))
+   }
+   const active=catalog.projects.filter(p=>!p.archived_at);if(!active.length)return;
+   const selected=select(panel,projectCopy.project,active.map(p=>[p.id,projectLabel(p)])),action=select(panel,projectCopy.links,[['link',projectCopy.link],['unlink',projectCopy.unlink]]),reason=input(panel,projectCopy.reason);reason.required=true;reason.maxLength=500;
+   const save=button(personalCopy.save,async()=>{if(!reason.value.trim()||save.disabled)return;const old=result.links.find(x=>x.project_id===selected.value);save.disabled=true;try{await api('POST',projectPath(m)+'/'+selected.value,{active:action.value==='link',expected_revision:old?.revision??0,source_version:m.sourceVersion,reason:reason.value.trim()});d.close();void manageProjectLinks(m)}catch{err.textContent=t.invalid;save.disabled=false}});panel.append(save);
+  }catch{if(d.open)err.textContent=t.error}
+ }
  const ppath=(kind,id=null)=>'/mail/accounts/'+mailbox+'/personal/'+kind+(id?'/'+id:'');
  const organize=locale==='ko'?{folders:'개인 폴더',folder:'폴더',newFolder:'폴더 추가',parent:'상위 폴더',root:'최상위',position:'순서',unfile:'폴더에서 제거',move:'폴더로 이동',smart:'스마트 받은편지함',enabled:'스마트 받은편지함 사용',priority:'우선순위',other:'기타',classify:'메일 분류',always:'이 발신자에게 항상 적용'}:locale==='vi'?{folders:'Thư mục cá nhân',folder:'Thư mục',newFolder:'Thêm thư mục',parent:'Thư mục cha',root:'Gốc',position:'Thứ tự',unfile:'Bỏ khỏi thư mục',move:'Chuyển vào thư mục',smart:'Hộp thư thông minh',enabled:'Bật hộp thư thông minh',priority:'Ưu tiên',other:'Khác',classify:'Phân loại thư',always:'Luôn áp dụng cho người gửi'}:{folders:'Personal folders',folder:'Folder',newFolder:'New folder',parent:'Parent folder',root:'Root',position:'Position',unfile:'Remove from folder',move:'Move to folder',smart:'Smart Inbox',enabled:'Enable Smart Inbox',priority:'Priority',other:'Other',classify:'Classify mail',always:'Always apply to this sender'};
  let labelFilter=null,customFolderId=null,smartBucket=null,smart='all',smartPref=null;
@@ -215,7 +253,7 @@ export function mountMail(root,{api,locale='en',onShare=null,eligibleChatTargets
  function drawMail(m){
   reader.replaceChildren();const actions=node('div',undefined,'dm-reader-actions');
   actions.append(button(m.isRead?t.unread:t.read,()=>void change(m,{read:!m.isRead})),button(m.isStarred?t.unstar:t.star,()=>void change(m,{starred:!m.isStarred})));
-  if(onShare)actions.append(button(t.share,()=>onShare(m)));
+  if(onShare)actions.append(button(t.share,()=>onShare(m)));if(typeof loadProjects==='function')actions.append(button(projectCopy.links,()=>void manageProjectLinks(m)));
   actions.append(button(personalCopy.label,()=>void assignLabels(m)));if(!['trash','spam'].includes(m.folder))actions.append(button(organize.move,()=>void moveToFolder(m)));if(smartPref?.enabled&&m.folder==='inbox')actions.append(button(organize.classify,()=>void classifyMail(m)));
   for(const kind of ['reply','reply_all','forward'])actions.append(button(replyLabels[kind],()=>void beginReply(m,kind)));
   const h=node('h2',m.subject),metadata=node('div',undefined,'dm-mail-meta');metadata.append(node('div',t.from+': '+m.sender),node('time',stamp(m.receivedAt,locale)));
