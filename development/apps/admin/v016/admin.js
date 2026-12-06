@@ -1786,10 +1786,23 @@ function activateMode(next){
  $('org-mode').setAttribute('aria-pressed',String(!product));$('product-mode').setAttribute('aria-pressed',String(product));
  renderAdminPath(next);setAdminNavCollapsed(navCollapsed);
 }
+const featureAliases={
+ employees:['Member','Members and departments','Account','구성원','직원','Thành viên','Nhân viên'],
+ departments:['Department','Organization structure','부서','조직도','Phòng ban','Cơ cấu tổ chức'],
+ system:['Organization Overview','조직 개요','Tổng quan tổ chức'],
+ roles:['Administrator Permissions','관리자 권한','Quyền quản trị viên'],
+ orgfields:['Field Settings','Custom fields','사용자 정의 필드','Trường tùy chỉnh'],
+ governance:['Account Security','Member Permissions','Data Security','계정 보안','개인정보 보호','Bảo mật tài khoản','Quyền thành viên'],
+ audit:['Audit','감사','Kiểm toán'],
+ messenger:['Group Permissions','Message Permissions','메시지 권한','Quyền tin nhắn'],
+ meetings:['Video Meetings','회의','Cuộc họp video'],
+ resources:['Storage Overview','Data Overview','저장 공간','Dung lượng lưu trữ']
+};
+const foldFeatureSearch=v=>v.normalize('NFKD').replace(/\p{M}/gu,'').toLocaleLowerCase();
 function renderFeatureSearch(){
- const q=$('feature-search').value.trim().normalize('NFKC').toLocaleLowerCase(),box=$('feature-results');
+ const q=foldFeatureSearch($('feature-search').value.trim()),box=$('feature-results');
  box.replaceChildren();box.hidden=!q||!auth;$('feature-search').setAttribute('aria-expanded',String(!box.hidden));if(box.hidden)return;
- for(const [id,label] of Object.entries(titles))if(has(required[id])&&[label,tr(label)].some(v=>v.normalize('NFKC').toLocaleLowerCase().includes(q))){
+ for(const [id,label] of Object.entries(titles))if(has(required[id])&&[label,tr(label),...(featureAliases[id]??[])].some(v=>foldFeatureSearch(v).includes(q))){
   const b=btn(label,()=>{closeFeatureSearch();void openPage(id);$('page-title').focus({preventScroll:true})});b.dataset.resultPage=id;
   const group=make('small',tr(productPages.includes(id)?'Product settings':'Organization management'),'feature-result-group');
   b.append(group);box.append(b)

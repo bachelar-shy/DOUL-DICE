@@ -89,3 +89,12 @@ dialog.detail-drawer[open]{display:block}#employee-detail.detail-drawer{width:mi
 #feature-results button:focus-visible,#admin-nav-toggle:focus-visible,.nav-section button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .admin-loading{padding:16px 0;color:#64748b;font-size:13px}
 @media(min-width:1201px){#console{--admin-nav-width:252px}.nav-section button{min-height:40px}}
+
+/* Source geometry: desktop search allocation and department pane width.
+   Retain a readable 34px input instead of reproducing the AX text-only height. */
+@media(min-width:1201px){
+ .employee-workspace{grid-template-columns:240px minmax(0,1fr)}
+ .employee-department-list{min-height:192px}
+ .feature-search-wrap{max-width:352px}
+}
+#feature-results{max-height:min(65dvh,480px);overflow:auto}

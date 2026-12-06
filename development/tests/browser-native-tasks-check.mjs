@@ -81,6 +81,7 @@ export async function checkNativeTaskBrowser({base,actor,credential,adminActor,a
   await p.getByRole('heading',{name:'Source file versions',exact:true}).waitFor();
   await p.getByRole('button',{name:'fixture-drawing.txt',exact:true}).waitFor();
   if(phase2Fixture){const {checkPhase2Workspace}=await import('./phase2-existing-host-fixture.mjs');await checkPhase2Workspace(p,phase2Fixture)}
+  else{const {checkStandaloneSettings}=await import('./worker1-common-ui-browser.mjs');await checkStandaloneSettings(p)}
   // Revoke the actual fixture token without using the browser sign-out handler.
   // A revoked session must never be restored even if tab storage still has it.
   await p.evaluate(async()=>{updateController?.abort();const r=await fetch('/api/auth/logout',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw Error('Fixture logout failed')});

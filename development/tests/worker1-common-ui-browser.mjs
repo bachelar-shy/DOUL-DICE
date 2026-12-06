@@ -39,6 +39,54 @@ export async function checkWorker1Settings(page){
  console.log('PASS worker1 common settings continuous scroll, keyboard selection, diagnostic failure and original viewport geometry')
 }
 
+// Actual authenticated host without Phase 2 enabled. Calendar/Mail remain
+// observed sections, but they must not contact unavailable module endpoints.
+export async function checkStandaloneSettings(page,{meetings=false}={}){
+ const requests=[],record=r=>{if(new URL(r.url()).pathname.startsWith('/api/phase2/'))requests.push(r.method())};
+ page.on('request',record);
+ const d=page.locator('#settings-dialog[open]');
+ try{
+  await page.locator('#rail-profile').click();await page.locator('#settings-open').click();await d.waitFor();
+  assert.equal(await d.getAttribute('data-central-settings'),'true');
+  assert.equal(await d.getByRole('tab').count(),12);
+  for(const key of ['calendar','mail']){
+   await d.locator('#ds-tab-'+key).click();
+   await d.locator('#ds-panel-'+key).getByText('Not available in this web beta',{exact:true}).waitFor();
+   assert.equal(await d.locator('#ds-panel-'+key+' input,#ds-panel-'+key+' select').count(),0)
+  }
+  await d.locator('#ds-tab-general').click();
+  const theme=await d.locator('#ui-theme').inputValue();
+  await d.locator('.ds-theme-card input[value=dark]').check();
+  assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
+  if(theme==='system')await d.locator('.ds-theme-system input').check();
+  else await d.locator('.ds-theme-card input[value='+theme+']').check();
+  await d.locator('#ds-tab-shortcuts').click();
+  const send=d.locator('#ui-send-key'),previous=await send.inputValue();
+  await send.selectOption(previous==='enter'?'modifier-enter':'enter');
+  await d.locator('#ds-tab-general').click();await d.locator('#ds-tab-shortcuts').click();
+  assert.notEqual(await send.inputValue(),previous);await send.selectOption(previous);
+  if(meetings){
+   await d.locator('#ds-tab-meetings').click();
+   await d.locator('#ds-panel-meetings').getByRole('button',{name:'Meeting settings',exact:true}).click();
+   await d.waitFor({state:'hidden'});
+   const m=page.locator('#mtg-home-settings[open]');await m.waitFor();
+   assert.equal(await m.locator('[data-tab=general]').getAttribute('aria-selected'),'true');
+   const reminders=m.locator('#mtg-reminders-enabled'),original=await reminders.isChecked();
+   await reminders.setChecked(!original);
+   await m.locator('[data-tab=audio]').click();await m.locator('#mtg-home-devices select').first().waitFor();
+   await m.locator('[data-tab=general]').click();assert.equal(await reminders.isChecked(),!original);await reminders.setChecked(original);
+   await page.keyboard.press('Escape');await m.waitFor({state:'hidden'});
+  }else{
+   await d.locator('#ds-tab-meetings').click();
+   await d.locator('#ds-panel-meetings').getByText('Not available in this web beta',{exact:true}).waitFor();
+   await page.keyboard.press('Escape');await d.waitFor({state:'hidden'})
+  }
+  assert.deepEqual(requests,[]);
+  assert.equal(await page.locator('#app>main.chat').evaluate(e=>e.inert),false);
+  console.log('PASS worker1 independent common settings, actual theme/send controls, unavailable modules, '+(meetings?'native meeting settings and reminder control':'no Phase 2 or meeting provider calls'));
+ }finally{page.off('request',record)}
+}
+
 export async function checkWorker1Admin(page,{scoped=false}={}){
  const capture=process.env.DICE_WORKER1_CAPTURE_DIR;
  await page.setViewportSize({width:1920,height:847});
@@ -62,8 +110,25 @@ export async function checkWorker1Admin(page,{scoped=false}={}){
   assert.match(await page.locator('#admin-breadcrumb').innerText(),/Organization management/i);
   const dims=await page.evaluate(()=>{const r=x=>{const b=x.getBoundingClientRect();return [Math.round(b.x),Math.round(b.y),Math.round(b.width),Math.round(b.height)]};return {viewport:[innerWidth,innerHeight],nav:r(document.querySelector('#nav')),member:r(document.querySelector('[data-page=employees]')),search:r(document.querySelector('#feature-search')),table:r(document.querySelector('.employee-table')),department:r(document.querySelector('.employee-departments'))}});
   assert.equal(dims.nav[2],252);assert.ok(dims.member[3]>=40);
+  assert.ok(dims.search[2]>=345&&dims.search[2]<=352,JSON.stringify(dims));assert.equal(dims.department[2],240);
   console.log('WORKER1_ADMIN_GEOMETRY '+JSON.stringify(dims));
   if(capture)await page.screenshot({path:join(capture,'admin-members-1920x847-en.jpg'),type:'jpeg',quality:82});
+  // Original public labels and localized aliases open existing routes only.
+  for(const query of ['Member','구성원','thanh vien']){
+   await search.fill(query);
+   const hit=page.locator('#feature-results [data-result-page=employees]');
+   await hit.waitFor();await search.press('Escape');
+  }
+  const visible=page.locator('.employee-table tbody input.member-check:enabled'),head=page.getByRole('checkbox',{name:'Select visible employees',exact:true});
+  if(await head.isVisible()&&await visible.count()>0){
+   await head.check();assert.equal(await visible.locator('xpath=self::*').evaluateAll(rows=>rows.every(x=>x.checked)),true);
+   const employeeSearch=page.getByRole('searchbox',{name:'Search employees'});
+   await employeeSearch.fill('worker1 nonexistent employee');
+   await page.getByText('No matching employees',{exact:true}).waitFor();
+   assert.equal(await page.locator('.batch-selection button').isDisabled(),true);
+   await employeeSearch.fill('');await head.waitFor();
+   assert.equal(await head.isChecked(),false)
+  }
   await search.fill('e');await search.press('ArrowDown');
   assert.equal(await page.locator('#feature-results button').first().evaluate(e=>e===document.activeElement),true);
   await page.keyboard.press('End');

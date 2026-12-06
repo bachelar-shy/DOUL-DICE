@@ -215,7 +215,7 @@ try{
   await p.goto(base);await p.locator('#login-user').fill(user);await p.locator('#login-password').fill(pw);await p.locator('#pilot-login button[type=submit]').click();await p.locator('#app').waitFor()
  }
  for(const p of [pa,pb,pc,pd])await p.evaluate(async id=>{await refreshRooms();choose(rooms.find(r=>r.id===id))},group4.id);
- await pa.setViewportSize({width:1788,height:653});await pa.locator('#mtg-open').click();assert.ok(await pa.locator('#mtg-center').isVisible());assert.equal(await pa.locator('#mtg-open').getAttribute('aria-current'),'page');
+ await pa.setViewportSize({width:1788,height:653});const {checkStandaloneSettings}=await import('./worker1-common-ui-browser.mjs');await checkStandaloneSettings(pa,{meetings:true});pass('worker1_common_meeting_settings_bridge',{nativeSettings:true,reminderControl:true,optionalProvidersAbsent:true});await pa.locator('#mtg-open').click();assert.ok(await pa.locator('#mtg-center').isVisible());assert.equal(await pa.locator('#mtg-open').getAttribute('aria-current'),'page');
  const tile=await pa.locator('#mtg-join-new').boundingBox();assert.ok(Math.abs(tile.width-147)<1&&Math.abs(tile.height-114)<1,JSON.stringify(tile));
  await pa.screenshot({path:out.replace(/\.json$/,'-home.png')});
  await pa.locator('#mtg-history-open').click();await pa.locator('#mtg-history-dialog').waitFor();const history=pa.locator('#mtg-history-results [data-history-id]');assert.ok(await history.count()>0);

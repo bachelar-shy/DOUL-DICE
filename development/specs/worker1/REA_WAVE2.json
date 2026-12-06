@@ -1,0 +1,2540 @@
+{
+  "baseline": "d13000a84a48f54c4de0bdd4f27acc5dcfcf83db",
+  "integration_base": "13f912637be77c5c8c73ca57a21fe3e771dd679a",
+  "prior_ledger": {
+    "path": "development/specs/worker1/REA_RECONCILIATION.json",
+    "sha256": "41dae559f9acc05f39c24f44934e35018ae694d719cbffa74e04dc7622acd035"
+  },
+  "status": "bounded_worker1_handoff_not_full_integration_acceptance",
+  "source_files_sha256": {
+    "development/apps/admin/v016/admin.css": "0cd3c9eee20dce31c391890b3f23ae2f1e06c3575006eb63b0602fa7b1ae2295",
+    "development/apps/admin/v016/admin.js": "348560ab53754e532a0630cd7b6d4b476dc9c6b36d1e5a625f09722fd6ce7e8c",
+    "development/apps/web/index-v018.html": "5e1efdd53466c9da4014f01601f4ffe2503d57eca59bb1e4f77d1e8d70ee57d3",
+    "development/apps/web/v018/phase2-host.js": "ac7ebca7d145d76c8f13e30ff6eb9d2ae87fb2d7fbd56cb13a285cad2fa15995",
+    "development/services/server.mjs": "ce2e9d6f749165515be5c815e4c9bc08ddce2ce53f8692c6dc9ae3a749e6af19",
+    "development/tests/browser-native-tasks-check.mjs": "5a50b3eea5a7b1d6b8387820a742b5b86c19c9b84d85a4cec35ff85b627a6fbc",
+    "development/tests/meetings-integration-v025.mjs": "62216bb2fa5f229dde23aa0a693048254c5063c92ecd9f7fd65d1b682db954fa",
+    "development/tests/worker1-common-ui-browser.mjs": "4afc2e13bbf933973851e0eb0130c9aa05b75f71f6fa9ed5be94c48f5c916f21",
+    "development/apps/web/v018/common-settings-host.js": "50ce090c9691dae287fafe498ff41bfd1eab451bf30d448588a89a7c2b449542"
+  },
+  "evidence_directory": ".data/worker1-wave2",
+  "evidence_sha256": {
+    "admin1/admin-wave1-report.json": "c6808b03f6abc4c9e13b5c10d61621f763831ae468e8a7dcfae937ddd3880ba3",
+    "admin1/department-drawer-en.png": "372c9af4c43b369c823b95dcf74713ab2e86ce3a7e943232b4bbf1b39b4bcd47",
+    "admin1/employee-drawer-en.png": "7255f190afbe82099086bc414b57b63de103c8a77ac514d62ac787918207cafd",
+    "admin1/employee-drawer-ko.png": "1c3ec81e83e21ad342e473fbe81944b3c630e0f69c7729b091c64dcc9e743624",
+    "admin1/employee-drawer-mobile-vi.png": "ce58f99b4140b987e8fc78f1cb5b04a830f59ef8bbe59cf7e0842acceb7c4187",
+    "admin1/employee-drawer-vi.png": "6f6406d7db9bf29e23c93c03343eaac54db3b94061e55375ab167a5844408efa",
+    "admin1/employee-list-en.png": "50dc76ce5d04de636b22df104f6cd620eb5eb4a62ea64070e0ff7286ea0ebe8b",
+    "admin1/employee-list-ko.png": "10dc624da59791cf64d96bd10a75a24e2ea568ccf60ad6200b708152f8b5b1f3",
+    "admin1/employee-list-vi.png": "65023d4644f301cd7eae104330e517fffacd9c0683e8abe136d3574029f978bf",
+    "admin1/messenger-policy-en.png": "668ac207de280d1dc2c364a1d979ca2fcd308db9bf7bce1665d1789c26918d03",
+    "admin1/messenger-policy-ko.png": "7ef116219709dcc57a22e1ca923013ba40cf2d891bf73391c08b3cedc5633622",
+    "admin1/messenger-policy-vi.png": "f32797fa31a9dd1ca9a0f5a836755cda76b79de1f24656244479558cc7adda59",
+    "admin1.log": "17ba0e83753f5051259b8d23c5207bfcce851e2cb60155b6a63590365f2ecfb9",
+    "admin2/admin-wave2-report.json": "e36d3cdee2e755e8a2b7eea856c13906eeb97f5034ea57e31792b511be406d9f",
+    "admin2/csv-preview-en.png": "efb8d8e2d1b05879f8c501394acffd5706eef0d81682001e08b82e9159838627",
+    "admin2/fields-en.png": "afd17d85519ff0278d1e5927d6a8350c149ca1d2462134795782a19f456752bb",
+    "admin2/fields-ko.png": "297aae14541d41ff27701cb169debfb0038e6c27c4c5d9cab1075a21ff0263b1",
+    "admin2/fields-vi.png": "89e0e82f084dda87ec562e574c076effa19717764f017ff99f33096521d87501",
+    "admin2/groups-en.png": "36763312f6954957ab47760025903c84cddd9705fae8929676ce4ae1662df006",
+    "admin2/groups-ko.png": "92ac2e2a35972d2783ca6881aec0687d30bff60c40f879d6bcd01094400f766e",
+    "admin2/groups-vi.png": "28fb5abbecd7cc2c39f367bbcb40be85c539a80509e6cc4f37d1604b3ffdd4e3",
+    "admin2/staff-custom-en.png": "8e0486c979c0737d4e430a37aa912c19ea1d69ab50c6d9d440ef6ebc8a3a07cb",
+    "admin2/staff-custom-ko.png": "5efc19b23903624fdea3a49df92b97d85aaff939ec1d41d3fc8d2827eda5c8cf",
+    "admin2/staff-custom-vi.png": "24c8c2c948692854379dbc41595b37711d538fe4ee74b9f8d83da5475e638527",
+    "admin2/staff-job-en.png": "cfa9539420f8140346674ff7ec134f98d2136f006cce9c213de67848778e68af",
+    "admin2/staff-job-ko.png": "59e358317b3a16d7d3c4245a193006f29d0d3f44e3510b7e6b38657aa944fd81",
+    "admin2/staff-job-vi.png": "39644e4fe3d4f53414a8d0990738e03a14306f9876d5258fcaa4ab9b3ee54549",
+    "admin2.log": "552accd39e411814594d047e1e3ae59701194ca4c4d5d36cc55dbeba8a98db30",
+    "admin3/admin-wave3-report.json": "3dced1a633a9f41d8820ba535aa7d4c4c5620c34380c0d5b21f9a86a71f87b14",
+    "admin3/invitations-en.png": "9fda2d5588f57d0b821defce71587a7b4f99ba70f57206ba22367597e9570a79",
+    "admin3/invitations-ko.png": "024529a42d1753dc80242e2b784c0cd64deb435cd156710b78299adbbef2fa73",
+    "admin3/invitations-vi.png": "3ff288db0469374651d3a1e5a472ff94c961ac1140864f45bb078fa2797a580f",
+    "admin3/join-ko.png": "91f8a83b1d6b06075332cec525ca6435df4188397f50605685eea89f37aee2ea",
+    "admin3.log": "ac5ad9a077597b7f8c3ce8e53936638ca4a45138d2f3409b6c31bc339ef1f355",
+    "admin4/admin-wave4-report.json": "2f9be7bbc42e1de4ea0e22f981dca169e16386736afd321c8708f9af348540c8",
+    "admin4/governance-en.png": "fde35c133d240189a1dfc6449f8eb392cab129f1016ac98de02bc205b03f1732",
+    "admin4/governance-ko.png": "7109e8d810c515b92095f43cc969e0c02346837fa1ce0f913ed6eef4b5823e43",
+    "admin4/governance-vi.png": "d7631dd1719c5b6bdeacba35ea09a57e1e297a1c462c1c1f7210a8951578f847",
+    "admin4/meetings-en.png": "b5b0b6a3cd1771c4cd40c662a02ab2858ebe389f527b6ae1ce28a6d419614b8e",
+    "admin4/meetings-ko.png": "ac4ddf0006797c496a7f0887b30d1087275409bd162218de4996b3d4fe1db84b",
+    "admin4/meetings-vi.png": "fcf440fe29299297db26956d13e541fe980d3a914d3a69f325f015fd19262c82",
+    "admin4/resources-en.png": "d0dd382740052f203ac9d3ce9b8aca159ec6d7fa8f1826ae2a54da2e330558df",
+    "admin4/resources-ko.png": "90cbc95be11fa8189326d8ff33ad64efdd257b9bfe156395d32a007244becb56",
+    "admin4/resources-vi.png": "8d422c47fd273c20136e1f8ccf4f202361b901ad58f667110bb2af7a9950a03c",
+    "admin4/roles-en.png": "59ce49dcb9333112561c02aa19333143b7103a0bd6ab815ffe7d7b0a264aa336",
+    "admin4/roles-ko.png": "652eed9c4276a904c49023883744db193a4d6ee89cfd4d053c1ae14353434387",
+    "admin4/roles-vi.png": "6b282a241291bed98692a2451d2a3d7a6418f112430f3d2321592f14aa246633",
+    "admin4.log": "32cfc5f1130119c77f6039f68d294c81a9a65c499561f19a996e775f0b247093",
+    "baseline-phase2.log": "407b9e85043a660442f11cbb74680c6eca470a3246e691166a52e33f82a931ae",
+    "meetings-report-call.png": "33ff11344a51548961c9cd8023d8f799b276c0e0c8c13238c38a475493b2dbab",
+    "meetings-report-dark.png": "55f03f0f4e0e37aad06d0edc2473b92f9d8d28f4e911ec45402317991d95ef75",
+    "meetings-report-group-share.png": "caa9d5ac623e47cae391b0dce0c3771a69dab7bac6c26d8b4a8478f71d2d1b97",
+    "meetings-report-history.png": "eb4f66b85ec3e8d0a1bbe1f9a672ed8cbd1df967057fd52c2d443761bcc21c29",
+    "meetings-report-home.png": "947ad5ac05cfec8752143f59170728074c35e3a24dfd5bd8853a78b527e3b013",
+    "meetings-report-incoming.png": "fb71e3326bf3acf47979b3b4ac05b8d797f6c21613f3cf1d84949a1170ba16f9",
+    "meetings-report-preview.png": "0114eb5368b3a01a67c73689fef1d11075f609db6ef71ba30e161c5d119f44d2",
+    "meetings-report-whiteboard.png": "029a41d205411142cc4be95f6fe7f864a90f6ad62ef233569472a7c72771329e",
+    "meetings-report.json": "9286a4ab52ce5e9d7180dd1bde7782b516389a80fd825065d6aae1782303f7f4",
+    "meetings.log": "d404d6b99cc4c4fccd1798b921cfa7098ddf77020b801ace5d810b74d48eb11f",
+    "phase2-retry.log": "5de202eace071fd118e39b1a444dbe31c6202ab7537ba6458634218a24a8f537",
+    "phase2.log": "5de202eace071fd118e39b1a444dbe31c6202ab7537ba6458634218a24a8f537",
+    "standalone/admin-members-1920x847-en.jpg": "9c3de1d267b0c09ae50218f9864727ced094c6dae68e6ea59177032e7e587b39",
+    "standalone.log": "2fe44d73faa8284cb9495e0b63b4f8bb5def0269659d4546f0e2a1b2db5be420",
+    "unit.log": "409ce634ee11611872c3142c7d74ddc5b8d78ac6a1932a4bbbf844559d34eee2"
+  },
+  "unit_tests": {
+    "pass": 149
+  },
+  "native_task_standalone": {
+    "groups_pass": 37,
+    "common_settings_independent": true,
+    "optional_provider_calls": 0
+  },
+  "admin_regression": {
+    "groups_pass": 34,
+    "reports": {
+      "admin_wave_1": {
+        "count": 9,
+        "sha256": "c6808b03f6abc4c9e13b5c10d61621f763831ae468e8a7dcfae937ddd3880ba3",
+        "path": ".data/worker1-wave2/admin1/admin-wave1-report.json",
+        "results": [
+          {
+            "name": "migration_compatibility_policy_authorization_revision",
+            "status": "pass",
+            "legacyDefaults": true,
+            "applyTwice": true,
+            "staleDenied": true,
+            "unauthorizedDenied": true,
+            "noOp": true
+          },
+          {
+            "name": "batch_department_atomic_authorized_audited",
+            "status": "pass",
+            "allOrNothing": true,
+            "staleDenied": true,
+            "duplicateDenied": true,
+            "unauthorizedDenied": true,
+            "unchangedTitles": true,
+            "acrossListeners": true
+          },
+          {
+            "name": "group_limit_create_add_concurrency",
+            "status": "pass",
+            "existingMembersPreserved": true,
+            "concurrentAddSerialized": true,
+            "crossListenerPolicy": true
+          },
+          {
+            "name": "message_policy_real_api",
+            "status": "pass",
+            "editAndRecallSeparate": true,
+            "expiredDenied": true,
+            "idempotentRetry": true,
+            "senderBoundary": true
+          },
+          {
+            "name": "new-admin-ui-en",
+            "status": "pass",
+            "rightDrawer": true,
+            "tabs": true,
+            "previousNext": true,
+            "productNavigation": true,
+            "featureSearch": true,
+            "batchAndPolicyWrite": true
+          },
+          {
+            "name": "new-admin-ui-ko",
+            "status": "pass",
+            "rightDrawer": true,
+            "tabs": true,
+            "previousNext": true,
+            "productNavigation": true,
+            "featureSearch": true,
+            "batchAndPolicyWrite": false
+          },
+          {
+            "name": "new-admin-ui-vi",
+            "status": "pass",
+            "rightDrawer": true,
+            "tabs": true,
+            "previousNext": true,
+            "productNavigation": true,
+            "featureSearch": true,
+            "batchAndPolicyWrite": false
+          },
+          {
+            "name": "mobile_drawer_and_contained_table",
+            "status": "pass"
+          },
+          {
+            "name": "ui_role_visibility",
+            "status": "pass",
+            "protectedAdminSelectionDenied": true,
+            "policyHidden": true
+          }
+        ]
+      },
+      "admin_wave_2": {
+        "count": 8,
+        "sha256": "e36d3cdee2e755e8a2b7eea856c13906eeb97f5034ea57e31792b511be406d9f",
+        "path": ".data/worker1-wave2/admin2/admin-wave2-report.json",
+        "results": [
+          {
+            "name": "staff_records_multi_department_privacy",
+            "status": "pass",
+            "legacyPrimaryPreserved": true,
+            "promotionNoDuplicate": true,
+            "staleDenied": true,
+            "managerCycleDenied": true,
+            "privateFieldsNotInDirectory": true,
+            "unauthorizedDenied": true
+          },
+          {
+            "name": "typed_custom_fields_preserve_values",
+            "status": "pass",
+            "employeeAndDepartment": true,
+            "typeImmutable": true,
+            "optionsRetained": true,
+            "disabledRetained": true,
+            "staleDenied": true,
+            "privateAudit": true
+          },
+          {
+            "name": "dynamic_policy_groups_units",
+            "status": "pass",
+            "deduplicatedUnion": true,
+            "scopeRestricted": true,
+            "protectedDelete": true,
+            "unitUnique": true,
+            "immutableUnitKind": true
+          },
+          {
+            "name": "effective_group_capacity_real_api",
+            "status": "pass",
+            "default": true,
+            "groupMaximum": true,
+            "roomOverride": true,
+            "liveMembershipChange": true,
+            "existingRoomsPreserved": true,
+            "crossListener": true
+          },
+          {
+            "name": "organization_ui_en",
+            "status": "pass",
+            "secondaryDepartmentFilter": true,
+            "privateDetail": true,
+            "customFields": true,
+            "groups": true,
+            "units": true,
+            "exceptions": true,
+            "csvImport": true
+          },
+          {
+            "name": "organization_ui_ko",
+            "status": "pass",
+            "secondaryDepartmentFilter": true,
+            "privateDetail": true,
+            "customFields": true,
+            "groups": true,
+            "units": true,
+            "exceptions": true,
+            "csvImport": false
+          },
+          {
+            "name": "organization_ui_vi",
+            "status": "pass",
+            "secondaryDepartmentFilter": true,
+            "privateDetail": true,
+            "customFields": true,
+            "groups": true,
+            "units": true,
+            "exceptions": true,
+            "csvImport": false
+          },
+          {
+            "name": "organization_ui_authorization",
+            "status": "pass"
+          }
+        ]
+      },
+      "admin_wave_3": {
+        "count": 7,
+        "sha256": "3dced1a633a9f41d8820ba535aa7d4c4c5620c34380c0d5b21f9a86a71f87b14",
+        "path": ".data/worker1-wave2/admin3/admin-wave3-report.json",
+        "results": [
+          {
+            "name": "approved_one_time_invitation",
+            "status": "pass",
+            "approvalRequired": true,
+            "hashOnly": true,
+            "rotation": true,
+            "crossListenerSingleUse": true,
+            "employeePassword": true,
+            "noSecretInAudit": true
+          },
+          {
+            "name": "invitation_states_expiry_reference_authority",
+            "status": "pass",
+            "revoked": true,
+            "rejected": true,
+            "expired": true,
+            "renewed": true,
+            "departmentProtected": true,
+            "approverRevalidated": true
+          },
+          {
+            "name": "invitation_interrupted_commit_recovery",
+            "status": "pass",
+            "disabledBeforeDomainCommit": true,
+            "stableRetry": true,
+            "foreignLocalIdentityPreserved": true
+          },
+          {
+            "name": "invitation_activation_failure_requires_review",
+            "status": "pass",
+            "noUsableStagedCredential": true,
+            "adminPasswordRepair": true
+          },
+          {
+            "name": "invitation_ui_en",
+            "status": "pass",
+            "localized": true,
+            "requestApproveRedeem": true
+          },
+          {
+            "name": "invitation_ui_ko",
+            "status": "pass",
+            "localized": true,
+            "requestApproveRedeem": false
+          },
+          {
+            "name": "invitation_ui_vi",
+            "status": "pass",
+            "localized": true,
+            "requestApproveRedeem": false
+          }
+        ]
+      },
+      "admin_wave_4": {
+        "count": 10,
+        "sha256": "2f9be7bbc42e1de4ea0e22f981dca169e16386736afd321c8708f9af348540c8",
+        "path": ".data/worker1-wave2/admin4/admin-wave4-report.json",
+        "results": [
+          {
+            "name": "scoped_roles_live_authorization",
+            "status": "pass",
+            "scope": true,
+            "parentSubset": true,
+            "protectedBuiltins": true,
+            "staleGrant": true,
+            "readWriteSeparation": true,
+            "crossListener": true
+          },
+          {
+            "name": "profile_visibility_and_self_edit",
+            "status": "pass",
+            "serverProjection": true,
+            "privateSelfRetained": true,
+            "directApiDenied": true
+          },
+          {
+            "name": "room_moderation_policy",
+            "status": "pass",
+            "globalDenyWins": true,
+            "memberDenied": true,
+            "ownerModeration": true,
+            "audit": true,
+            "editIndependent": true
+          },
+          {
+            "name": "storage_reservation_file_access_retention_preview",
+            "status": "pass",
+            "atomicLimit": true,
+            "blockedExtension": true,
+            "failedUploadRollback": true,
+            "replayNoDoubleCharge": true,
+            "downloadPreviewForwardDenied": true,
+            "nonDestructive": true
+          },
+          {
+            "name": "meeting_metadata_privacy",
+            "status": "pass",
+            "metadataOnly": true,
+            "roleBoundary": true,
+            "recordingPolicyConfigured": true
+          },
+          {
+            "name": "session_policy_existing_tokens",
+            "status": "pass",
+            "shortenedExistingSession": true,
+            "crossListener": true,
+            "irreversibleExpiry": true
+          },
+          {
+            "name": "governance_ui_en",
+            "status": "pass"
+          },
+          {
+            "name": "governance_ui_ko",
+            "status": "pass"
+          },
+          {
+            "name": "governance_ui_vi",
+            "status": "pass"
+          },
+          {
+            "name": "scoped_admin_ui_write",
+            "status": "pass"
+          }
+        ]
+      }
+    }
+  },
+  "meetings_regression": {
+    "groups_pass": 40,
+    "report": ".data/worker1-wave2/meetings-report.json",
+    "limits": [
+      "synthetic isolated PG",
+      "same Mac, independent browser contexts",
+      "fake devices",
+      "no real screen-picker or Egress",
+      "no external-network/TURN test"
+    ],
+    "common_settings_bridge": true
+  },
+  "phase2_full_integration": {
+    "status": "blocked_by_reproducible_baseline_failure",
+    "candidate_attempts": 2,
+    "baseline_attempts": 1,
+    "baseline_commit": "d13000a",
+    "failure": "phase2-calendar-reference-browser.mjs:9:40 - direct slot save succeeded; following drag did not open editor within 15s. Cause not yet established.",
+    "candidate_logs": [
+      ".data/worker1-wave2/phase2.log",
+      ".data/worker1-wave2/phase2-retry.log"
+    ],
+    "baseline_log": ".data/worker1-wave2/baseline-phase2.log",
+    "scope": "No Calendar/Mail implementation edits; initial Calendar setting save and geometry passed, later Mail/shared-host regression not reached. Lead and worker 2 own follow-up.",
+    "release_acceptance": false
+  },
+  "geometry": {
+    "reference_viewport": [
+      1920,
+      847
+    ],
+    "candidate": {
+      "viewport": [
+        1920,
+        847
+      ],
+      "nav": [
+        0,
+        60,
+        252,
+        787
+      ],
+      "member": [
+        8,
+        178,
+        235,
+        40
+      ],
+      "search": [
+        554,
+        13,
+        352,
+        34
+      ],
+      "table": [
+        526,
+        352,
+        1372,
+        232
+      ],
+      "department": [
+        274,
+        352,
+        240,
+        240
+      ]
+    },
+    "reference_member_row": [
+      236,
+      40
+    ],
+    "reference_search_ax": [
+      351,
+      22
+    ],
+    "reference_department_ax": [
+      239,
+      240
+    ],
+    "decision": "352px search allocation, 34px readable input, 240px department pane. AX and CSS box boundaries differ. Candidate screenshot visually inspected; complete source visual comparison pending."
+  },
+  "module_interface": {
+    "host": "development/apps/web/v018/common-settings-host.js",
+    "registration": "window.diceRegisterSettingsSection(key,loader)",
+    "loader": "async (panel, requestSequence) => render authorized module settings; activeSetting checks sequence/open state",
+    "compatibility": "Calendar/Mail loader bodies unchanged; existing authenticated API and account-specific preference semantics retained",
+    "standalone": "Mounts for native Tasks or Meetings even without Phase 2; unavailable module sections do not make provider requests"
+  },
+  "admin_routes": [
+    {
+      "id": "ADMIN:ROUTE-001",
+      "route": "/admin/contacts/departmentanduser/member",
+      "original_evidence": "pages/01-member.json",
+      "parent_ids": [
+        "ADMIN:MEM01",
+        "ADMIN:MEM02",
+        "ADMIN:MEM03",
+        "ADMIN:MEM04",
+        "ADMIN:MEM05",
+        "ADMIN:MEM06",
+        "ADMIN:MEM07",
+        "ADMIN:MEM08",
+        "ADMIN:MEM11",
+        "ADMIN:MEM12",
+        "ADMIN:MEM13",
+        "ADMIN:NAV02"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-002",
+      "route": "/admin/contacts/departmentanduser/department",
+      "original_evidence": "pages/02-department.json",
+      "parent_ids": [
+        "ADMIN:ORG01",
+        "ADMIN:ORG02"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-003",
+      "route": "/admin/contacts/group",
+      "original_evidence": null,
+      "parent_ids": [
+        "ADMIN:ORG03"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-004",
+      "route": "/admin/contacts/employee-field-new",
+      "original_evidence": "pages/04-employee-field-new.json",
+      "parent_ids": [
+        "ADMIN:MEM09",
+        "ADMIN:MEM10"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-005",
+      "route": "/admin/relate/organizationlist",
+      "original_evidence": "pages/05-organizationlist.json",
+      "parent_ids": [
+        "ADMIN:ORG05"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-006",
+      "route": "/admin/enterprise/sync",
+      "original_evidence": "pages/06-sync.json",
+      "parent_ids": [
+        "ADMIN:ORG04"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-007",
+      "route": "/admin/appCenter/audit",
+      "original_evidence": "pages/19-audit.json",
+      "parent_ids": [
+        "ADMIN:WORK01"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-008",
+      "route": "/admin/appCenter/manage",
+      "original_evidence": "pages/20-manage.json",
+      "parent_ids": [
+        "ADMIN:WORK01"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-009",
+      "route": "/admin/appCenter/configuration",
+      "original_evidence": "pages/21-configuration.json",
+      "parent_ids": [
+        "ADMIN:WORK01"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-010",
+      "route": "/admin/appcenter/portal",
+      "original_evidence": "pages/22-portal.json",
+      "parent_ids": [
+        "ADMIN:WORK01"
+      ],
+      "current_scope": "commercial_or_ai_applicability_pending_no_purchase",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-011",
+      "route": "/admin/appcenter/basic-api-calls",
+      "original_evidence": "pages/23-basic-api-calls.json",
+      "parent_ids": [
+        "ADMIN:WORK01"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-012",
+      "route": "/admin/appcenter/advanced-api-package",
+      "original_evidence": "pages/24-advanced-api-package.json",
+      "parent_ids": [
+        "ADMIN:WORK01"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-013",
+      "route": "/admin/billing/subscriptions",
+      "original_evidence": "pages/25-subscriptions.json",
+      "parent_ids": [
+        "ADMIN:RES02"
+      ],
+      "current_scope": "commercial_or_ai_applicability_pending_no_purchase",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-014",
+      "route": "/admin/billing/equity-data",
+      "original_evidence": "pages/26-equity-data.json",
+      "parent_ids": [
+        "ADMIN:RES02"
+      ],
+      "current_scope": "commercial_or_ai_applicability_pending_no_purchase",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-015",
+      "route": "/admin/billing/bills",
+      "original_evidence": null,
+      "parent_ids": [
+        "ADMIN:RES02"
+      ],
+      "current_scope": "commercial_or_ai_applicability_pending_no_purchase",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-016",
+      "route": "/admin/billing/accounts",
+      "original_evidence": null,
+      "parent_ids": [
+        "ADMIN:RES02"
+      ],
+      "current_scope": "commercial_or_ai_applicability_pending_no_purchase",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-017",
+      "route": "/admin/aibilling/usage-overview",
+      "original_evidence": "pages/27-usage-overview.json",
+      "parent_ids": [
+        "ADMIN:RES02"
+      ],
+      "current_scope": "commercial_or_ai_applicability_pending_no_purchase",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-018",
+      "route": "/admin/aibilling/usage-detail",
+      "original_evidence": "pages/28-usage-detail.json",
+      "parent_ids": [
+        "ADMIN:RES02"
+      ],
+      "current_scope": "commercial_or_ai_applicability_pending_no_purchase",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-019",
+      "route": "/admin/aibilling/usage-log",
+      "original_evidence": null,
+      "parent_ids": [
+        "ADMIN:RES02"
+      ],
+      "current_scope": "commercial_or_ai_applicability_pending_no_purchase",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-020",
+      "route": "/admin/aibilling/quota-manage",
+      "original_evidence": "pages/29-quota-manage.json",
+      "parent_ids": [
+        "ADMIN:RES02"
+      ],
+      "current_scope": "commercial_or_ai_applicability_pending_no_purchase",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-021",
+      "route": "/admin/drive/quota/usage",
+      "original_evidence": "pages/30-usage.json",
+      "parent_ids": [
+        "ADMIN:RES01"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-022",
+      "route": "/admin/drive/quota/clean",
+      "original_evidence": "pages/31-clean.json",
+      "parent_ids": [
+        "ADMIN:RES01"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-023",
+      "route": "/admin/drive/quota/limit",
+      "original_evidence": "pages/32-limit.json",
+      "parent_ids": [
+        "ADMIN:RES01"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-024",
+      "route": "/admin/security/policy-center/policy-manage",
+      "original_evidence": "pages/12-policy-manage.json",
+      "parent_ids": [
+        "ADMIN:SEC05",
+        "ADMIN:SEC06"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-025",
+      "route": "/admin/security/url-security/overview",
+      "original_evidence": "pages/13-overview.json",
+      "parent_ids": [
+        "ADMIN:SEC06"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-026",
+      "route": "/admin/security/permission",
+      "original_evidence": "pages/14-permission.json",
+      "parent_ids": [
+        "ADMIN:MEM10",
+        "ADMIN:SEC02"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-027",
+      "route": "/admin/security/accounts-security",
+      "original_evidence": "pages/15-accounts-security.json",
+      "parent_ids": [
+        "ADMIN:MEM13",
+        "ADMIN:SEC01"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-028",
+      "route": "/admin/security/terminal-security",
+      "original_evidence": "pages/16-terminal-security.json",
+      "parent_ids": [
+        "ADMIN:SEC06"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-029",
+      "route": "/admin/security/data-security",
+      "original_evidence": "pages/17-data-security.json",
+      "parent_ids": [
+        "ADMIN:SEC03",
+        "ADMIN:SEC05"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-030",
+      "route": "/admin/security/compliance/audit-hub",
+      "original_evidence": null,
+      "parent_ids": [
+        "ADMIN:SEC04"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-031",
+      "route": "/admin/security/compliance/privacy-settings",
+      "original_evidence": "pages/18-privacy-settings.json",
+      "parent_ids": [
+        "ADMIN:SEC06"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-032",
+      "route": "/admin/data-analysis/overview",
+      "original_evidence": null,
+      "parent_ids": [
+        "ADMIN:REP01"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-033",
+      "route": "/admin/data-analysis/member-active",
+      "original_evidence": null,
+      "parent_ids": [
+        "ADMIN:REP01"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-034",
+      "route": "/admin/data-analysis/application/im",
+      "original_evidence": "pages/34-im.json",
+      "parent_ids": [
+        "ADMIN:REP01"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-035",
+      "route": "/admin/data-analysis/application/space",
+      "original_evidence": "pages/35-space.json",
+      "parent_ids": [],
+      "current_scope": "adjacent_product_scope_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-036",
+      "route": "/admin/data-analysis/application/calendar",
+      "original_evidence": "pages/36-calendar.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-037",
+      "route": "/admin/data-analysis/application/email",
+      "original_evidence": "pages/37-email.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-038",
+      "route": "/admin/data-analysis/application/todo",
+      "original_evidence": "pages/38-todo.json",
+      "parent_ids": [],
+      "current_scope": "adjacent_product_scope_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-039",
+      "route": "/admin/data-analysis/application/vc",
+      "original_evidence": null,
+      "parent_ids": [
+        "ADMIN:REP01"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-040",
+      "route": "/admin/data-analysis/application/helpdesk",
+      "original_evidence": null,
+      "parent_ids": [],
+      "current_scope": "adjacent_product_scope_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-041",
+      "route": "/admin/data-analysis/application/wiki",
+      "original_evidence": "pages/41-wiki.json",
+      "parent_ids": [],
+      "current_scope": "commercial_or_ai_applicability_pending_no_purchase",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-042",
+      "route": "/admin/enterprise/info",
+      "original_evidence": "pages/07-info.json",
+      "parent_ids": [
+        "ADMIN:SET01"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-043",
+      "route": "/admin/customization",
+      "original_evidence": null,
+      "parent_ids": [
+        "ADMIN:SET01"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-044",
+      "route": "/admin/enterprise/auth",
+      "original_evidence": "pages/09-auth.json",
+      "parent_ids": [
+        "ADMIN:ROLE01"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-045",
+      "route": "/admin/enterprise/trusted-email",
+      "original_evidence": "pages/10-trusted-email.json",
+      "parent_ids": [
+        "ADMIN:SET01"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-046",
+      "route": "/admin/enterprise/data-governance",
+      "original_evidence": null,
+      "parent_ids": [
+        "ADMIN:SET01"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-047",
+      "route": "/admin/enterprise/version-manage",
+      "original_evidence": "pages/11-version-manage.json",
+      "parent_ids": [
+        "ADMIN:SET01"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-048",
+      "route": "/admin/index",
+      "original_evidence": "pages/42-index.json",
+      "parent_ids": [
+        "ADMIN:I18N01",
+        "ADMIN:NAV01",
+        "ADMIN:NAV03",
+        "ADMIN:PROD01"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-049",
+      "route": "/admin/drive/wiki",
+      "original_evidence": "product-stable-03.json",
+      "parent_ids": [],
+      "current_scope": "adjacent_product_scope_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-050",
+      "route": "/admin/drive/cloud-space",
+      "original_evidence": "product-stable-04.json",
+      "parent_ids": [],
+      "current_scope": "adjacent_product_scope_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-051",
+      "route": "/admin/email/setup/domainManagement",
+      "original_evidence": "product-stable-05.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-052",
+      "route": "/admin/videomeetings/monitor",
+      "original_evidence": "product-stable-02.json",
+      "parent_ids": [
+        "ADMIN:PROD03"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-053",
+      "route": "/admin/meetingrooms/resource",
+      "original_evidence": "product-stable-06.json",
+      "parent_ids": [
+        "ADMIN:PROD03"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-054",
+      "route": "/admin/helpdesk/list",
+      "original_evidence": "product-stable-07.json",
+      "parent_ids": [],
+      "current_scope": "adjacent_product_scope_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-055",
+      "route": "/admin/messenger/groupSizeManagment",
+      "original_evidence": "product-01.json",
+      "parent_ids": [
+        "ADMIN:PROD02"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-056",
+      "route": "/admin/calendar/fullcrew",
+      "original_evidence": "product-stable-08.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-057",
+      "route": "/admin/okr",
+      "original_evidence": "product-stable-09.json",
+      "parent_ids": [],
+      "current_scope": "adjacent_product_scope_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-058",
+      "route": "/admin/bitable/workflow_usage",
+      "original_evidence": "product-stable-10.json",
+      "parent_ids": [],
+      "current_scope": "adjacent_product_scope_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-059",
+      "route": "/admin/messenger/groupPermissionControl",
+      "original_evidence": "product-01.json",
+      "parent_ids": [
+        "ADMIN:PROD02"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-060",
+      "route": "/admin/messenger/editAndRecallMessage",
+      "original_evidence": "product-01.json",
+      "parent_ids": [
+        "ADMIN:PROD02"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-061",
+      "route": "/admin/messenger/groupChatManagement",
+      "original_evidence": "product-01.json",
+      "parent_ids": [
+        "ADMIN:PROD02"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-062",
+      "route": "/admin/videomeetings/volume/usage-log",
+      "original_evidence": "product-stable-02.json",
+      "parent_ids": [
+        "ADMIN:PROD03"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-063",
+      "route": "/admin/videomeetings/volume/quota-manage",
+      "original_evidence": "product-stable-02.json",
+      "parent_ids": [
+        "ADMIN:PROD03"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-064",
+      "route": "/admin/videomeetings/recordings",
+      "original_evidence": "product-stable-02.json",
+      "parent_ids": [
+        "ADMIN:PROD03"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-065",
+      "route": "/admin/videomeetings/meeting-notes-usage",
+      "original_evidence": "product-stable-02.json",
+      "parent_ids": [
+        "ADMIN:PROD03"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-066",
+      "route": "/admin/videomeetings/settings",
+      "original_evidence": "product-stable-02.json",
+      "parent_ids": [
+        "ADMIN:PROD03"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-067",
+      "route": "/admin/videomeetings/sip",
+      "original_evidence": "product-stable-02.json",
+      "parent_ids": [
+        "ADMIN:PROD03"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-068",
+      "route": "/admin/videomeetings/alert-center/overview",
+      "original_evidence": "product-stable-02.json",
+      "parent_ids": [
+        "ADMIN:PROD03"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-069",
+      "route": "/admin/videomeetings/alert-center/rules",
+      "original_evidence": "product-stable-02.json",
+      "parent_ids": [
+        "ADMIN:PROD03"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-070",
+      "route": "/admin/videomeetings/alert-center/records",
+      "original_evidence": "product-stable-02.json",
+      "parent_ids": [
+        "ADMIN:PROD03"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-071",
+      "route": "/admin/drive/storage",
+      "original_evidence": "product-stable-04.json",
+      "parent_ids": [],
+      "current_scope": "adjacent_product_scope_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-072",
+      "route": "/admin/email/setup/mail-imap-migration",
+      "original_evidence": "product-stable-05.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-073",
+      "route": "/admin/email/accountManagement/mailingGroup",
+      "original_evidence": "product-stable-05.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-074",
+      "route": "/admin/email/accountManagement/sharedEmail",
+      "original_evidence": "product-stable-05.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-075",
+      "route": "/admin/email/accountManagement/groupMail",
+      "original_evidence": "product-stable-05.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-076",
+      "route": "/admin/email/accountManagement/recycleStation",
+      "original_evidence": "product-stable-05.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-077",
+      "route": "/admin/email/tools/userpermission",
+      "original_evidence": "product-stable-05.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-078",
+      "route": "/admin/email/tools/tenantSignature",
+      "original_evidence": "product-stable-05.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-079",
+      "route": "/admin/email/tools/addFooter",
+      "original_evidence": "product-stable-05.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-080",
+      "route": "/admin/email/tools/sendAndReceiveLog",
+      "original_evidence": "product-stable-05.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-081",
+      "route": "/admin/email/tools/dataManagement",
+      "original_evidence": "product-stable-05.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-082",
+      "route": "/admin/email/security/blockList",
+      "original_evidence": "product-stable-05.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-083",
+      "route": "/admin/email/security/whitelist",
+      "original_evidence": "product-stable-05.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-084",
+      "route": "/admin/email/security/kpAntiSpam",
+      "original_evidence": "product-stable-05.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-085",
+      "route": "/admin/email/security/dkim",
+      "original_evidence": "product-stable-05.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-086",
+      "route": "/admin/email/security/externalEmailWarning",
+      "original_evidence": "product-stable-05.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-087",
+      "route": "/admin/email/security/mailFlowRule",
+      "original_evidence": "product-stable-05.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-088",
+      "route": "/admin/email/security/manageQuarantineArea",
+      "original_evidence": "product-stable-05.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-089",
+      "route": "/admin/email/security/auditQuarantineMail",
+      "original_evidence": "product-stable-05.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-090",
+      "route": "/admin/email/security/spamQuarantineArea",
+      "original_evidence": "product-stable-05.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-091",
+      "route": "/admin/email/data/host",
+      "original_evidence": "product-stable-05.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-092",
+      "route": "/admin/email/data/mailRouting",
+      "original_evidence": "product-stable-05.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-093",
+      "route": "/admin/meetingrooms/devices",
+      "original_evidence": "product-stable-06.json",
+      "parent_ids": [
+        "ADMIN:PROD03"
+      ],
+      "current_scope": "linked_candidate_area_original_route_replay_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-094",
+      "route": "/admin/helpdesk/external",
+      "original_evidence": "product-stable-07.json",
+      "parent_ids": [],
+      "current_scope": "adjacent_product_scope_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-095",
+      "route": "/admin/calendar/calendarshare",
+      "original_evidence": "product-stable-08.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-096",
+      "route": "/admin/calendar/eventsetting",
+      "original_evidence": "product-stable-08.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-097",
+      "route": "/admin/calendar/eventmanagement",
+      "original_evidence": "product-stable-08.json",
+      "parent_ids": [],
+      "current_scope": "worker2_module_review",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-098",
+      "route": "/admin/bitable/quota_alert",
+      "original_evidence": "product-stable-10.json",
+      "parent_ids": [],
+      "current_scope": "adjacent_product_scope_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-099",
+      "route": "/admin/bitable/robot_permission",
+      "original_evidence": "product-stable-10.json",
+      "parent_ids": [],
+      "current_scope": "adjacent_product_scope_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-100",
+      "route": "/admin/bitable/workspace",
+      "original_evidence": "product-stable-10.json",
+      "parent_ids": [],
+      "current_scope": "adjacent_product_scope_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-101",
+      "route": "/admin/bitable/rows_usage",
+      "original_evidence": "product-stable-10.json",
+      "parent_ids": [],
+      "current_scope": "adjacent_product_scope_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-102",
+      "route": "/admin/bitable/rows_limit",
+      "original_evidence": "product-stable-10.json",
+      "parent_ids": [],
+      "current_scope": "adjacent_product_scope_pending",
+      "parity_verified": false
+    },
+    {
+      "id": "ADMIN:ROUTE-103",
+      "route": "/admin/bitable/extension_manage",
+      "original_evidence": "product-stable-10.json",
+      "parent_ids": [],
+      "current_scope": "adjacent_product_scope_pending",
+      "parity_verified": false
+    }
+  ],
+  "admin_obligations": [
+    {
+      "id": "ADMIN:MEM04.01",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Direct add: name and department; paid-license assignment is a separate stage where applicable.",
+      "original_acceptance": "Open registration with synthetic account, validate inputs, cancel without creating identity.",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:MEM04.02",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Bulk import uses a blank template and uploaded data, followed by allocation/confirmation.",
+      "original_acceptance": "Validate template fields, duplicates, invalid departments, error reporting and atomicity or explicit partial results.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin2/admin-wave2-report.json",
+          "case": "organization_ui_en"
+        }
+      ],
+      "verified_scope_and_limit": "CSV duplicate rejection, preview, cancel and confirmed import. Original template/paid allocation behavior not established."
+    },
+    {
+      "id": "ADMIN:MEM04.03",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Seat allocation can be individual or through user groups; account membership and entitlement are distinct.",
+      "original_acceptance": "In isolated fixture, remove entitlement without deleting organization membership; verify login eligibility separately.",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:MEM05.01",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Invitation permission controls whether ordinary members may invite.",
+      "original_acceptance": "Test member denied by default and permitted only by explicit policy; avoid live invite sending.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin3/admin-wave3-report.json",
+          "case": "approved_one_time_invitation"
+        },
+        {
+          "report": ".data/worker1-wave2/admin3/admin-wave3-report.json",
+          "case": "invitation_states_expiry_reference_authority"
+        }
+      ],
+      "verified_scope_and_limit": "DICE invitation authority and approval/redeem gate tested; original configurable member invitation scope open."
+    },
+    {
+      "id": "ADMIN:MEM05.02",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Invitation requests may require administrator approval before activation.",
+      "original_acceptance": "Synthetic invitation pending, approval or rejection; no usable session before required approval.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin3/admin-wave3-report.json",
+          "case": "approved_one_time_invitation"
+        },
+        {
+          "report": ".data/worker1-wave2/admin3/admin-wave3-report.json",
+          "case": "invitation_states_expiry_reference_authority"
+        },
+        {
+          "report": ".data/worker1-wave2/admin3/admin-wave3-report.json",
+          "case": "invitation_activation_failure_requires_review"
+        }
+      ],
+      "verified_scope_and_limit": "Approval/rejection and no usable staged credential on activation failure."
+    },
+    {
+      "id": "ADMIN:MEM05.03",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Invitation links/codes can be reset; previous invitation credentials expire.",
+      "original_acceptance": "Issue synthetic token, rotate it, reject former token, bound retry and replay.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin3/admin-wave3-report.json",
+          "case": "approved_one_time_invitation"
+        },
+        {
+          "report": ".data/worker1-wave2/admin3/admin-wave3-report.json",
+          "case": "invitation_states_expiry_reference_authority"
+        }
+      ],
+      "verified_scope_and_limit": "One-time token rotation/revocation/expiry and cross-listener single use."
+    },
+    {
+      "id": "ADMIN:MEM05.04",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Reminders are limited to one per 24 hours.",
+      "original_acceptance": "At the rate boundary, reject early repeat and allow later repeat; test in synthetic mail sink.",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:ROLE01.01",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Role wizard: role metadata, permissions, scope, assignee selection, review/notification.",
+      "original_acceptance": "Record all intermediate states and cancel paths with test roles; no actual submission in current organization.",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:ROLE01.02",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Independent roles may be created; sub-roles require delegation permission.",
+      "original_acceptance": "Without delegation, hide feature and deny API; with delegation, allow subset only.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin4/admin-wave4-report.json",
+          "case": "scoped_roles_live_authorization"
+        }
+      ],
+      "verified_scope_and_limit": "Server-side delegation boundary and scoped write paths."
+    },
+    {
+      "id": "ADMIN:ROLE01.03",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Child role permissions cannot exceed parent permissions.",
+      "original_acceptance": "Reject privilege expansion via UI, API, batch and parent-role modification; no client-only authorization.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin4/admin-wave4-report.json",
+          "case": "scoped_roles_live_authorization"
+        }
+      ],
+      "verified_scope_and_limit": "Parent-subset and stale-grant checks."
+    },
+    {
+      "id": "ADMIN:ROLE01.04",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Scope can target members/departments, rooms, groups or applications according to permissions.",
+      "original_acceptance": "Role with a department scope must not view or change out-of-scope staff; service scope must be checked on each endpoint.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin4/admin-wave4-report.json",
+          "case": "scoped_roles_live_authorization"
+        },
+        {
+          "report": ".data/worker1-wave2/admin4/admin-wave4-report.json",
+          "case": "scoped_admin_ui_write"
+        }
+      ],
+      "verified_scope_and_limit": "Department-scoped directory access and write denial outside scope; other resources open."
+    },
+    {
+      "id": "ADMIN:ROLE01.05",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "System role information and permissions are protected; primary admins manage role assignments.",
+      "original_acceptance": "Deny mutation/deletion of protected roles, preserve last effective admin and log changes.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin4/admin-wave4-report.json",
+          "case": "scoped_roles_live_authorization"
+        }
+      ],
+      "verified_scope_and_limit": "Protected built-in roles; full last-admin lifecycle gate open."
+    },
+    {
+      "id": "ADMIN:ROLE01.06",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Role list search, detail view, member assignments and permission editing are separate flows.",
+      "original_acceptance": "Inspect search/filter, members/permissions tabs; test assignment removal and stale permission recheck.",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:ORG02.01",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "One employee can have more than one department.",
+      "original_acceptance": "Synthetic employee appears in two branches, primary display follows agreed rule; totals must avoid accidental duplicates.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin2/admin-wave2-report.json",
+          "case": "staff_records_multi_department_privacy"
+        },
+        {
+          "report": ".data/worker1-wave2/admin2/admin-wave2-report.json",
+          "case": "organization_ui_en"
+        }
+      ],
+      "verified_scope_and_limit": "Multiple memberships, primary promotion without duplicates, secondary-department filter."
+    },
+    {
+      "id": "ADMIN:MEM09.01",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Default choice fields have managed option lists and may have localized labels.",
+      "original_acceptance": "Add/disable option in isolated fixture; preserve old assignments and unique names; validate KR/EN/VI labels.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin2/admin-wave2-report.json",
+          "case": "typed_custom_fields_preserve_values"
+        }
+      ],
+      "verified_scope_and_limit": "Existing typed options, disabled retained values; localized source choice inventory open."
+    },
+    {
+      "id": "ADMIN:MEM10.01",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Profile presentation settings and chat/search field presentation are distinct from editing permissions.",
+      "original_acceptance": "Same user shown across directory/profile/chat/search under field display policy.",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:MEM10.02",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Users can change only administrator-enabled default/custom fields; contact changes have a separate security flow.",
+      "original_acceptance": "Attempt direct API change of forbidden field; reject; verify allowed profile change and sensitive contact verification.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin4/admin-wave4-report.json",
+          "case": "profile_visibility_and_self_edit"
+        }
+      ],
+      "verified_scope_and_limit": "DICE forbidden self-edit rejected and allowed projection; sensitive contact verification open."
+    },
+    {
+      "id": "ADMIN:MEM10.03",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Phone number hiding overrides ordinary access settings; phone-specific access restrictions exist.",
+      "original_acceptance": "Synthetic hidden field never leaks through list, detail, search, or export; authorized contact channels remain usable.",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:MEM10.04",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Visibility can be based on department/unit and supplementary rules; identical target conflicts favor deny.",
+      "original_acceptance": "Test overlapping allow/deny; no data returned to unauthorized client; test role and membership change invalidation.",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:PROD02.01",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Default group limit and user/group exception rules are separate.",
+      "original_acceptance": "Test create/add near limit, default versus owner/group overrides, concurrent adds.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin1/admin-wave1-report.json",
+          "case": "group_limit_create_add_concurrency"
+        },
+        {
+          "report": ".data/worker1-wave2/admin2/admin-wave2-report.json",
+          "case": "effective_group_capacity_real_api"
+        }
+      ],
+      "verified_scope_and_limit": "Default/group/room limits, concurrent add and live membership effects."
+    },
+    {
+      "id": "ADMIN:PROD02.02",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Existing groups above a lowered limit retain current members; additions are blocked.",
+      "original_acceptance": "Lower synthetic cap below current membership; preserve room/history and block additions.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin1/admin-wave1-report.json",
+          "case": "group_limit_create_add_concurrency"
+        },
+        {
+          "report": ".data/worker1-wave2/admin2/admin-wave2-report.json",
+          "case": "effective_group_capacity_real_api"
+        }
+      ],
+      "verified_scope_and_limit": "Existing oversized rooms preserved; additions constrained."
+    },
+    {
+      "id": "ADMIN:PROD02.03",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Multiple user rules choose highest allowance; a group-specific rule outranks owner-based rule.",
+      "original_acceptance": "Run precedence cases including multiple user rules and one group override.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin2/admin-wave2-report.json",
+          "case": "effective_group_capacity_real_api"
+        }
+      ],
+      "verified_scope_and_limit": "Effective group maximum and room override; current DICE precedence."
+    },
+    {
+      "id": "ADMIN:PROD02.04",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Department/all-staff and meeting group types are outside normal group-size rule; external members count toward quota.",
+      "original_acceptance": "Test type exemptions and counting under explicitly selected DICE room types.",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:PROD02.05",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Source editor exposes independent edit/recall allow-deny controls; detailed time window remains unverified.",
+      "original_acceptance": "Test edit-only/recall-only/both/neither permission policies and authorization at transaction time.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin1/admin-wave1-report.json",
+          "case": "message_policy_real_api"
+        },
+        {
+          "report": ".data/worker1-wave2/admin4/admin-wave4-report.json",
+          "case": "room_moderation_policy"
+        }
+      ],
+      "verified_scope_and_limit": "Independent edit/recall, expiry, sender boundary and global deny."
+    },
+    {
+      "id": "ADMIN:ORG01.01",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "부서 상세 구조",
+      "original_acceptance": "상세 패널에서 읽기/수정 상태, 필수값, 취소와 접근 권한을 검증.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin1/admin-wave1-report.json",
+          "case": "new-admin-ui-en"
+        }
+      ],
+      "verified_scope_and_limit": "Department details and member drawer tabs; exact source controls and geometry open."
+    },
+    {
+      "id": "ADMIN:ORG01.02",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "부서명 다국어",
+      "original_acceptance": "동일 부서의 KR/EN/VI 이름과 기본 이름 대체 규칙을 정하고 검색·트리·상세를 검증. 정확한 언어 지원은 DICE 설계 사항.",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:ORG01.03",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "부서 관리자",
+      "original_acceptance": "범위 밖 관리자 후보 검색 및 API 지정 거절, 그룹 소유권과 독립적 변경.",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:ORG01.04",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "부서 그룹 별도 생성",
+      "original_acceptance": "부서 생성 시 그룹 미생성 선택, 이후 별도 생성, 중복 생성 및 취소 처리.",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:ORG01.05",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "부서 이동과 그룹 동기화",
+      "original_acceptance": "합성 직원 이동 후 부서 그룹 멤버십과 접근권한을 정합하게 변경. 기존 기록은 정책대로 보존.",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:ORG01.06",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "상위 부서 변경과 그룹",
+      "original_acceptance": "하위 계층 전체 이동, 중복 가입 방지, 실패 시 계층/멤버십 정합성 검증.",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:ORG01.07",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "부서 그룹 일반 그룹 전환",
+      "original_acceptance": "전환 시 채팅/파일 이력 보존, 부서 매핑만 해제. 해산과 별도 파괴적 작업으로 분리.",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:ORG01.08",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "전사 그룹과 소유권",
+      "original_acceptance": "전사 그룹 선택 생성, 멤버 유형 범위, 자발적 탈퇴, 소유자 퇴사 및 안전한 소유권 이전을 별도 검증.",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:ORG02.02",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "복수 소속과 집계",
+      "original_acceptance": "주 소속 유일성, 두 부서 소속, 프로필 정렬, 조직 총계 및 부서 집계 기준 검증.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin2/admin-wave2-report.json",
+          "case": "staff_records_multi_department_privacy"
+        }
+      ],
+      "verified_scope_and_limit": "Primary preservation and deduplication; source aggregate totals open."
+    },
+    {
+      "id": "ADMIN:ORG01.09",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "연락처 표시 순서",
+      "original_acceptance": "두 순서 정책과 관리자 우선 표시, 동일 직원 중복 방지.",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:ORG03.01",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "사용자 그룹 관리 화면",
+      "original_acceptance": "정책 그룹과 채팅 그룹의 독립 ID, 직접 직원/부서 대상 구성, 변경 시 적용 정책 재평가. Unit·Role 상세 동작은 추가 확인.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin2/admin-wave2-report.json",
+          "case": "dynamic_policy_groups_units"
+        },
+        {
+          "report": ".data/worker1-wave2/admin2/admin-wave2-report.json",
+          "case": "organization_ui_en"
+        }
+      ],
+      "verified_scope_and_limit": "Direct/department group catalog and unit controls; source workflow comparison pending."
+    },
+    {
+      "id": "ADMIN:MEM09.02",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "필드 정의와 상세 패널",
+      "original_acceptance": "기본 필드 수정 제한, 사용자 정의 필드 ID/유형, 중복 필드, 빈 상태와 다국어 제목 검증. 추가 양식의 실제 유형 선택은 아직 미확인.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin2/admin-wave2-report.json",
+          "case": "typed_custom_fields_preserve_values"
+        },
+        {
+          "report": ".data/worker1-wave2/admin2/admin-wave2-report.json",
+          "case": "organization_ui_en"
+        },
+        {
+          "report": ".data/worker1-wave2/admin2/admin-wave2-report.json",
+          "case": "organization_ui_ko"
+        },
+        {
+          "report": ".data/worker1-wave2/admin2/admin-wave2-report.json",
+          "case": "organization_ui_vi"
+        }
+      ],
+      "verified_scope_and_limit": "Existing field catalog, immutable type, private audit and localized management surfaces."
+    },
+    {
+      "id": "ADMIN:MEM09.03",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "부서 사용자 정의 정보",
+      "original_acceptance": "직원 필드와 부서 필드 적용 대상을 구분하고 빈 상태, 값 보존, 삭제 제한을 검증.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin2/admin-wave2-report.json",
+          "case": "typed_custom_fields_preserve_values"
+        }
+      ],
+      "verified_scope_and_limit": "Employee and department typed field targets, values preserved."
+    },
+    {
+      "id": "ADMIN:MEM10.05",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "표시·조회·검색 분리",
+      "original_acceptance": "표시 설정과 ACL의 독립 평가, 숨긴 필드 검색 결과·개수·프로필 API에서 누출되지 않도록 검증.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin4/admin-wave4-report.json",
+          "case": "profile_visibility_and_self_edit"
+        },
+        {
+          "report": ".data/worker1-wave2/admin2/admin-wave2-report.json",
+          "case": "staff_records_multi_department_privacy"
+        }
+      ],
+      "verified_scope_and_limit": "Server directory projection and exclusion of private fields; original search and cache behavior not certified."
+    },
+    {
+      "id": "ADMIN:MEM10.06",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "자기 정보 수정 허용 범위",
+      "original_acceptance": "허용·금지 상태 전환 직후 API 검증, 권한 밖 필드 수정 요청 거절, 인증 필드와 일반 프로필 수정 분리.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin4/admin-wave4-report.json",
+          "case": "profile_visibility_and_self_edit"
+        }
+      ],
+      "verified_scope_and_limit": "Self-edit permission boundary; original authentication field change flow open."
+    },
+    {
+      "id": "ADMIN:SEC02.01",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "외부 통신 정책 충돌",
+      "original_acceptance": "외부 기능을 채택할 경우 각 유형 우선순위와 같은 유형 내 제한 우선 사례를 별도로 테스트. 모호한 교차 조합은 원본 추가 근거 필요.",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:ORG03.02",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "정책 그룹",
+      "original_acceptance": "직접/상속 소속 중복 제거, 범위 변경 재평가",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin2/admin-wave2-report.json",
+          "case": "dynamic_policy_groups_units"
+        },
+        {
+          "report": ".data/worker1-wave2/admin2/admin-wave2-report.json",
+          "case": "effective_group_capacity_real_api"
+        }
+      ],
+      "verified_scope_and_limit": "Deduplicated effective membership and current policy precedence."
+    },
+    {
+      "id": "ADMIN:ORG03.03",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "그룹 관리",
+      "original_acceptance": "빈 그룹 삭제 및 참조 정책 보존",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin2/admin-wave2-report.json",
+          "case": "dynamic_policy_groups_units"
+        }
+      ],
+      "verified_scope_and_limit": "Protected deletion with policy references; source empty-group deletion flow open."
+    },
+    {
+      "id": "ADMIN:ORG04.01",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "디렉터리 동기화",
+      "original_acceptance": "미리보기, 충돌, 부분 실패 및 재시도, 기존 인증 유지",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:MEM12.01",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "퇴사 이관",
+      "original_acceptance": "정지, 이관, 삭제 승인 분리",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:MEM12.02",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "계정 복구",
+      "original_acceptance": "세션과 소유권 자동 복구 금지 여부 검증",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:SEC01.01",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "로그인 유효기간",
+      "original_acceptance": "기기 독립 만료, 정책 변경 시 재인가",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin4/admin-wave4-report.json",
+          "case": "session_policy_existing_tokens"
+        }
+      ],
+      "verified_scope_and_limit": "Existing-session shortening and irreversible expiry across listeners; independent real device check open."
+    },
+    {
+      "id": "ADMIN:SEC01.02",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "세션 규칙 우선순위",
+      "original_acceptance": "교차 대상 및 기간 경계 시험",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin4/admin-wave4-report.json",
+          "case": "session_policy_existing_tokens"
+        }
+      ],
+      "verified_scope_and_limit": "Existing-session policy change and cross-listener authority; full original target precedence open."
+    },
+    {
+      "id": "ADMIN:SEC01.03",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "2단계 인증",
+      "original_acceptance": "복구, 분실, 기존 Keycloak 유지",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:SEC02.02",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "조직 공개",
+      "original_acceptance": "트리, 검색, API 공개 권한 일치",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:SEC02.03",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "필드 공개",
+      "original_acceptance": "검색 및 캐시 누출 방지",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:SEC03.01",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "파일 권한",
+      "original_acceptance": "공유, 다운로드, 미리보기 권한 일치",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin4/admin-wave4-report.json",
+          "case": "storage_reservation_file_access_retention_preview"
+        }
+      ],
+      "verified_scope_and_limit": "Denied file download/preview/forward under policy; full original sharing outcomes open."
+    },
+    {
+      "id": "ADMIN:SEC03.02",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "파일 보안",
+      "original_acceptance": "안전한 시험용 서명 및 스캐너 장애 검증",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:SEC04.01",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "활동 감사",
+      "original_acceptance": "민감 본문 제외, 접근 권한, 로그 지연",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:SEC05.01",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "보존 정책",
+      "original_acceptance": "삭제 미리보기, 보존 충돌, 실제 파일 삭제 금지",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin4/admin-wave4-report.json",
+          "case": "storage_reservation_file_access_retention_preview"
+        }
+      ],
+      "verified_scope_and_limit": "Non-destructive retention preview; conflict semantics and original policy UI open."
+    },
+    {
+      "id": "ADMIN:SEC05.02",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "정책 삭제 표시",
+      "original_acceptance": "검색, 인용, 첨부, 캐시 정합",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:PROD03.01",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "익명 회의",
+      "original_acceptance": "현재 인증 필수 유지, 외부 기능 별도 결정",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:PROD03.02",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "녹화 권한",
+      "original_acceptance": "DICE 전원 동의 보호 기준 유지",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:PROD03.03",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "회의록 소유권",
+      "original_acceptance": "소유권 변경, 중복 구간, 누락 경고",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:PROD03.04",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "녹화 관리",
+      "original_acceptance": "메타데이터/본문 권한 및 보존 우선",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin4/admin-wave4-report.json",
+          "case": "meeting_metadata_privacy"
+        }
+      ],
+      "verified_scope_and_limit": "Metadata-only admin access; original recording management and retention behavior open."
+    },
+    {
+      "id": "ADMIN:PROD03.05",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "내부 AI 한도",
+      "original_acceptance": "동시 차감 및 반환, 문서 우선순위 예시 불일치 검증",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:RES01.01",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "저장 한도",
+      "original_acceptance": "예약, 동시 업로드, 실패 반환, NAS 장애",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin4/admin-wave4-report.json",
+          "case": "storage_reservation_file_access_retention_preview"
+        }
+      ],
+      "verified_scope_and_limit": "Atomic limit/reservation, failed upload rollback and replay; NAS outage open."
+    },
+    {
+      "id": "ADMIN:RES01.02",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "저장 사용량",
+      "original_acceptance": "권한별 집계, 구독 구매 제외",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:SET01.01",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "버전 관리",
+      "original_acceptance": "신구 버전 혼용, 실패 복구, 예외",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:MEM04.05",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "License versus membership",
+      "original_acceptance": null,
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:MEM04.06",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Onboarding variants",
+      "original_acceptance": null,
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:MEM05.05",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Approval and allocation",
+      "original_acceptance": null,
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin3/admin-wave3-report.json",
+          "case": "approved_one_time_invitation"
+        }
+      ],
+      "verified_scope_and_limit": "DICE noncommercial approval path; commercial allocation applicability pending."
+    },
+    {
+      "id": "ADMIN:ROLE01.08",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Role wizard",
+      "original_acceptance": null,
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:ROLE01.09",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Delegated scope",
+      "original_acceptance": null,
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin4/admin-wave4-report.json",
+          "case": "scoped_roles_live_authorization"
+        },
+        {
+          "report": ".data/worker1-wave2/admin4/admin-wave4-report.json",
+          "case": "scoped_admin_ui_write"
+        }
+      ],
+      "verified_scope_and_limit": "Scoped delegation and current server enforcement."
+    },
+    {
+      "id": "ADMIN:RES02.01",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Subscription lifecycle",
+      "original_acceptance": null,
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:RES02.02",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Quota inventory",
+      "original_acceptance": null,
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:RES02.03",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Orders and invoices",
+      "original_acceptance": null,
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:RES02.04",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Billing authorization",
+      "original_acceptance": null,
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:WORK01.01",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "API metering",
+      "original_acceptance": null,
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:WORK01.02",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Workplace builder",
+      "original_acceptance": null,
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:WORK01.03",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Workplace scope",
+      "original_acceptance": null,
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:RES02.05",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "AI quota administration",
+      "original_acceptance": null,
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:PROD03.07",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "AI meeting-note access",
+      "original_acceptance": null,
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:RES02.06",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "AI note allocation",
+      "original_acceptance": null,
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:NAV01.01",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Current navigation",
+      "original_acceptance": null,
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "verified_scope_and_limit": "Supported destinations, scoped visibility and original member-row geometry; full original route replay open.",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/standalone.log",
+          "case": "worker1 admin navigation, search keyboard, breadcrumb, collapse and multilingual desktop viewport"
+        }
+      ]
+    },
+    {
+      "id": "ADMIN:ORG03.04",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Unit definition and immutability",
+      "original_acceptance": "Check conflicting association and immutable type, policy membership effects. Feishu evidence only; no Lark unit runtime claim.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin2/admin-wave2-report.json",
+          "case": "dynamic_policy_groups_units"
+        }
+      ],
+      "verified_scope_and_limit": "Unit uniqueness and immutable type; Feishu-only semantics not inferred for Lark."
+    },
+    {
+      "id": "ADMIN:MEM04.07",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Import failure and unknown department",
+      "original_acceptance": "Preview unknown departments with explicit approval, validate duplicate and required values. Do not copy China-specific login requirements or numerical import limits as DICE defaults.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin2/admin-wave2-report.json",
+          "case": "organization_ui_en"
+        }
+      ],
+      "verified_scope_and_limit": "Existing CSV validation and cancellation; unknown-department approval parity open."
+    },
+    {
+      "id": "ADMIN:ROLE01.10",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Fine-grained role actions",
+      "original_acceptance": "Model permission tree with resource/action and parent-subset checks. Do not claim Lark provides same fine-grained plan option.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin4/admin-wave4-report.json",
+          "case": "scoped_roles_live_authorization"
+        }
+      ],
+      "verified_scope_and_limit": "Existing resource/action permissions and parent subset; full source permission tree open."
+    },
+    {
+      "id": "ADMIN:SEC02.04",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Effective permission checker",
+      "original_acceptance": "Show explainable result from same server policy evaluator without saving changes.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin4/admin-wave4-report.json",
+          "case": "scoped_roles_live_authorization"
+        }
+      ],
+      "verified_scope_and_limit": "Existing effective permission-check path exercised; full original checker UI open."
+    },
+    {
+      "id": "ADMIN:PROD02.06",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Message policy time limits and moderators",
+      "original_acceptance": "Synthetic sender and room roles, expiry boundary, global deny, revoked membership, deleted/recalled state; source propagation timing and exact inclusive time remain open.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin1/admin-wave1-report.json",
+          "case": "message_policy_real_api"
+        },
+        {
+          "report": ".data/worker1-wave2/admin4/admin-wave4-report.json",
+          "case": "room_moderation_policy"
+        }
+      ],
+      "verified_scope_and_limit": "Time windows, moderator/sender boundary and audit; original exact timing open."
+    },
+    {
+      "id": "ADMIN:PROD02.07",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Public group discovery",
+      "original_acceptance": "Server search and join gate, existing group preservation and eligible types. Confirm Feishu behavior in Lark before exact parity.",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    },
+    {
+      "id": "ADMIN:PROD03.08",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Meeting management scope by event time",
+      "original_acceptance": "Separate meeting metadata, recording and notes ACL; snapshot historical organization scope; do not give all admins conversation content. Feishu-only source rule needs DICE decision.",
+      "parity_verified": false,
+      "candidate_status": "bounded_candidate_case_pass",
+      "candidate_evidence": [
+        {
+          "report": ".data/worker1-wave2/admin4/admin-wave4-report.json",
+          "case": "meeting_metadata_privacy"
+        }
+      ],
+      "verified_scope_and_limit": "Current meeting metadata role boundary; historical organization scope and separate notes ACL open."
+    },
+    {
+      "id": "ADMIN:PROD03.09",
+      "prior_ledger": "development/specs/worker1/REA_RECONCILIATION.json",
+      "original_rule": "Room connector administration",
+      "original_acceptance": "Treat as independent optional integration track, no installation or network configuration now; do not weaken TLS or import proprietary service.",
+      "parity_verified": false,
+      "candidate_status": "atomic_replay_pending",
+      "verified_scope_and_limit": "No new individual case evidence assigned; retain original scope/acceptance."
+    }
+  ],
+  "settings_followup": {
+    "shared_frame": "standalone and meeting fixture passed",
+    "calendar_mail": "owned by worker 2; full host gate open",
+    "lab": "clipped label only, controls unknown",
+    "tasks_badge_reminder": "not implemented as reference equivalents",
+    "contacts_revocation": "prior blocked change remains open"
+  },
+  "scope_limit": "All 103 routes and 87 obligations retained. Candidate case evidence is not original parity. No main merge, live deployment, production DB changes or commercial purchase."
+}
