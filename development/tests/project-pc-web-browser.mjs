@@ -11,7 +11,7 @@ import {join} from 'node:path';
 import assert from 'node:assert/strict';
 import {fixture,project} from './project-performance-fixture.mjs';
 
-const out=new URL('../../pc-web-output/pc-web-browser/',import.meta.url).pathname;
+const out=process.argv[2]??new URL('../../pc-web-output/pc-web-browser/',import.meta.url).pathname;
 await mkdir(out,{recursive:true});
 const browser=await chromium.launch({headless:true});
 try{
@@ -106,6 +106,26 @@ try{
  }));
  assert.deepEqual(afterDetailRail,{count:33,query:'',sort:'codeDesc',focus:'1'});
 
+ // A Today reset must expose the current cell, even behind a sticky project list.
+ for(const [width,height] of [[520,600],[1366,768],[1536,864],[1920,1080]]){
+  await p.setViewportSize({width,height});
+  const next=p.locator('[data-timeline-action="next"]');
+  await next.press('Enter');await next.press('Enter');
+  assert.equal(await p.locator('.mono-current').count(),0);
+  const wrap=p.locator('.mono-gantt-wrap');
+  const top=await wrap.evaluate(w=>{w.scrollTop=120;return w.scrollTop});
+  await p.locator('[data-timeline-action="today"]').press('Enter');
+  const result=await wrap.evaluate(w=>{
+   const current=w.querySelector('.mono-current').getBoundingClientRect();
+   const left=w.querySelector('.mono-list-header').getBoundingClientRect().right;
+   const right=w.getBoundingClientRect().left+w.clientLeft+w.clientWidth;
+   return {visible:current.left>=left&&current.right<=right,focused:document.activeElement.dataset.timelineAction,
+    top:w.scrollTop,rows:w.querySelectorAll('.mono-project-label').length};
+  });
+  assert.deepEqual(result,{visible:true,focused:'today',top,rows:33});
+  await snap('today-'+width,result);
+ }
+
  // Part 2: Performance no_match endpoint anchoring + single-month centering + non-overlap with y-axis + revocation
  const p2=await browser.newPage({viewport,locale:'en-US',serviceWorkers:'block'});
  p2.setDefaultTimeout(6000);
@@ -183,9 +203,20 @@ try{
  assert.equal(compactOverflow,false);
  checks.push({name:'05-performance-compact-520x600',overflow:compactOverflow});
 
+ // Recover to a populated single month and verify alignment with a data point.
+ await p2.getByLabel('Fee type',{exact:true}).selectOption('');
+ await p2.locator('.mono-performance:not([aria-busy]) circle').first().waitFor({state:'attached'});
+ const centered=await p2.locator('.mono-performance-svg').evaluate(chart=>{
+  const ticks=[...chart.querySelectorAll('text')].filter(n=>/^\d{4}-\d{2}$/.test(n.textContent));
+  return ticks.length===1&&ticks[0].textContent==='2023-12'&&ticks[0].getAttribute('text-anchor')==='middle'&&
+   ticks[0].getAttribute('x')===chart.querySelector('circle').getAttribute('cx');
+ });
+ assert.ok(centered);
+ checks.push({name:'populated-single-month',centered});
+
  // Revocation clears all financial data
  revoked=true;
- await p2.getByLabel('Fee type',{exact:true}).selectOption('');
+ await p2.getByLabel('Fee type',{exact:true}).selectOption('hourly');
  await p2.locator('.mono-performance').waitFor({state:'detached'});
  assert.equal(await p2.locator('.mono-management-cards,table,svg').count(),0);
  checks.push({name:'06-performance-revoked',cleared:true});

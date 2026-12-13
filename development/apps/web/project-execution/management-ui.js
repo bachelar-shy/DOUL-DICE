@@ -334,7 +334,7 @@ export function drawPerformance(container,data,locale,table,{load,deny,isValid=(
   }
   for(let tick=0;tick<=intervals;tick++){
    const i=intervals?Math.round(tick*(points.length-1)/intervals):0;
-   chart.append(sv('text',{x:x(i),y:bottom+21,'text-anchor':i===0?'start':i===points.length-1?'end':'middle',class:'mono-performance-axis'},points[i].month))
+   chart.append(sv('text',{x:x(i),y:bottom+21,'text-anchor':points.length===1?'middle':i===0?'start':i===points.length-1?'end':'middle',class:'mono-performance-axis'},points[i].month))
   }
   // Resolve all visible series at the same month, including gaps and zeroes.
   const monthDetail=i=>[points[i].month,...visible.map(r=>r.label+': '+val(r.values[i],mode))].join(' / ');

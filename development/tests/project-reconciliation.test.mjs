@@ -1102,6 +1102,9 @@ test('Residual G09 Dec 2023 original Fee values, minute quantization and no-poin
  draw([point]);
  const hover=()=>{
   h.find(n=>n.tag==='circle'&&n.attributes['data-series']==='logged').emit('pointerenter');
+  const tick=h.find(n=>n.tag==='text'&&n.textContent===point.month);
+  assert.equal(tick.attributes['text-anchor'],'middle');
+  assert.equal(tick.attributes.x,h.find(n=>n.tag==='circle').attributes.cx);
   const detail=h.find(n=>n.classList.contains('mono-performance-detail')).textContent;
   console.log('G09 pointerenter',detail,monthly.rows[0]);
   for(const value of monthly.rows[0])assert.ok(detail.includes(value));
@@ -1166,7 +1169,7 @@ test('Residual G14-G15 dismissal, validation, template, lost receipt and 503 han
   }
   if(url==='/api/projects'&&failRead){failRead=false;failures++;throw Object.assign(Error('interrupted'),{status:503})}
   if(path==='/api/projects/registration')return {can_create:true};
-  if(path==='/api/admin/projects/intake')return {clients:[],contacts:[],templates:[template]};
+  if(path==='/api/admin/projects/intake')return {clients:[],contacts:[],templates:[template,{key:'review',name:'Review',phaseNames:['Review','Close']}]};
   if(path==='/api/admin/projects')return {scope:'organization',accounts:[],projects:structuredClone(projects)};
   if(path.endsWith('/setup'))return {can_apply:true,profile:{},templates:[{...template,phases:template.phaseNames.map(name=>({key:name,name,deliverables:[]}))}]};
   if(path.endsWith('/intake'))return {intake:{preferred_template:'permitting'}};
@@ -1181,15 +1184,29 @@ test('Residual G14-G15 dismissal, validation, template, lost receipt and 503 han
  const input=label=>pick(n=>n.attributes['aria-label']===label);
  const submit=()=>pick(n=>n.tag==='form').onsubmit({preventDefault(){}});
  for(const label of ['Cancel','×']){await add();button(label).click();assert.equal(dialog(),undefined)}
- await add();await submit();await submit();
+ await add();
+ const contract=pick(n=>n.value==='contract_review');contract.checked=true;contract.emit('change');await submit();
+ let byteReads=0;
+ const pdf=pick(n=>n.type==='file');pdf.files=[{name:'oversize.pdf',size:2097153,arrayBuffer(){byteReads++}}];
+ pdf.onchange();button('Extract fields').click();await settle();
+ assert.match(h.text(),/Extraction failed/);assert.equal(byteReads,0);assert.equal(posts.length,0);
+ button('Back').click();
+ const manual=pick(n=>n.value==='manual');manual.checked=true;manual.emit('change');
+ await submit();await submit();
  input('Project name').value='Template Handoff Project';input('Project code').value='EXISTING-01';
  await submit();assert.equal(document.activeElement,input('Project code'));
  button('Back').click();await submit();
  assert.equal(input('Project name').value,'Template Handoff Project');assert.equal(input('Project code').value,'EXISTING-01');
  button('Back').click();
  const method=pick(n=>n.value==='template');method.checked=true;method.emit('change');await submit();
- const picker=pick(n=>n.tag==='select'&&n.children.some(v=>v.value==='permitting'));
+ const templatePicker=()=>pick(n=>n.tag==='select'&&n.children.some(v=>v.value==='permitting'));
+ const picker=templatePicker();
+ picker.value='review';picker.emit('change');
+ assert.equal(pick(n=>n.className==='mono-phase-preview').textContent,'Review → Close');
  picker.value='permitting';picker.emit('change');
+ assert.equal(pick(n=>n.className==='mono-phase-preview').textContent,'Design → Permit');
+ button('Back').click();await submit();
+ assert.equal(templatePicker().value,'permitting');
  assert.equal(pick(n=>n.className==='mono-phase-preview').textContent,'Design → Permit');
  assert.equal(posts.length,0);input('Project code').value='SYN-TPL-01';await submit();
  assert.match(h.text(),/Save status unknown/);await submit();
@@ -1456,6 +1473,7 @@ test('Residual G04 overlap, clipped dates, milestone and finance denial on the s
   assert.equal(bars[1].style.width,'50%');
   assert.equal(row.querySelector('.mono-milestone').title,'Review / 2023-11-29');
   assert.equal(row.querySelectorAll('.mono-gantt-money').length,id==='authorized'?1:0);
+  for(const bar of bars)assert.equal(bar.attributes['aria-description'],bar.title);
   if(id==='authorized')assert.match(bars[0].title,/45%.*2:00/);
   else assert.doesNotMatch(bars[0].title,/45%|2:00/);
   console.log('G04',id,bars.map(b=>[b.title,b.style.left,b.style.width,b.style.top]));
@@ -1514,4 +1532,144 @@ test('G09 Hours no-match retains calendar and labeled rows, clears to real value
  assert.equal(count('mono-performance-svg'),0);assert.equal(table(),undefined);
  override=()=>{throw denied()};await choose('');
  assert.equal(denials,1);assert.equal(count('mono-performance'),0);
+});
+
+test('G03 compact Today reveals the marker beyond the pinned list and keeps toolbar focus',async t=>{
+ const h=portfolioHarness(t,{width:520,height:600});
+ const projects=Array.from({length:33},(_,i)=>({id:String(i),code:'P'+i,name:'Demo '+i,role:'member'}));
+ const state={timelineScale:'day',timelineStart:'2026-12-14'};
+ // Synthetic client rects for a 500px scrollport, 240px sticky list and 1010px day axis.
+ const make=document.createElement;
+ document.createElement=tag=>{
+  const n=make(tag);
+  n.clientLeft=0;n.clientWidth=500;
+  n._rect=()=>{
+   const rect=(left,width)=>({left,width,right:left+width});
+   if(n.classList.contains('mono-gantt-wrap'))return rect(10,500);
+   if(n.classList.contains('mono-list-header'))return rect(10,240);
+   if(n.classList.contains('mono-current'))return rect(250+1010*parseFloat(n.style.left)/100-h.wrap().scrollLeft,1010/42);
+   return rect(10,100);
+  };
+  return n;
+ };
+ await createReaWorkflows({api:async(_,url)=>fixtureRead(url,projects),state,shellNavigation:true,
+  locale:'en',localDate:'2026-12-13',getProjects:()=>projects,isValid:()=>true}).portfolio(h.root,null,()=>{});
+ h.wrap().scrollTop=110;
+ const today=h.button('Today');today.focus();today.click();
+ assert.equal(h.wrap().scrollTop,110);
+ const marker=h.root.querySelector('.mono-current').getBoundingClientRect();
+ assert.ok(marker.left>=250&&marker.right<=510,'Dec 13 outside the visible timeline');
+ assert.equal(state.timelineStart,'2026-11-23');
+ assert.ok(document.activeElement===h.button('Today'),'Today lost focus');
+ for(const label of ['>','<']){
+  const control=h.button(label);control.focus();control.click();
+  assert.ok(document.activeElement===h.button(label),label+' lost focus');
+ }
+ const scale=()=>h.find(n=>n.attributes['aria-label']==='Time scale');
+ scale().focus();scale().value='week';scale().onchange();
+ assert.ok(document.activeElement===scale());assert.equal(scale().value,'week');
+});
+
+test('G02 project badges stay legible on intake colors and preserve exact excess labels',async t=>{
+ const h=portfolioHarness(t);
+ const colors=['#16A34A','#EA580C','#2563EB','#7C3AED','#64748B'];
+ const projects=colors.map((color,i)=>({id:String(i),name:'Fixture',role:'member',code:'P'+i,color}));
+ await createReaWorkflows({api:async(method,url)=>{
+  assert.equal(method,'GET');
+  const project=projects[Number(url.split('/')[3])];
+  if(url.endsWith('/intake'))return {intake:{color:project.color}};
+  if(url.endsWith('/management/summary'))return {coverage:{matching_currency:true,phases:1,budgeted:1},
+   totals:{budget_minor:'10000',logged_value_minor:project.id==='0'?'10001':'12500'},phases:[]};
+  return fixtureRead(url,projects);
+ },state:{},shellNavigation:true,enableIntake:true,enableManagement:true,locale:'en',localDate:'2026-12-13',
+ getProjects:()=>projects,isValid:()=>true}).portfolio(h.root,null,()=>{});
+ const luminance=hex=>hex.slice(1).match(/../g).reduce((sum,pair,i)=>{
+  const c=parseInt(pair,16)/255;
+  return sum+[.2126,.7152,.0722][i]*(c<=.04045?c/12.92:((c+.055)/1.055)**2.4);
+ },0);
+ for(const {id,color} of projects){
+  const row=h.row(id),badge=row.querySelector('.mono-project-code'),ring=row.querySelector('.mono-fee-ring');
+  const label=id==='0'?'>100%':'125%';
+  assert.equal(ring.textContent,label);assert.equal(ring.attributes['aria-label'],'Approved time value / budget '+label);
+  assert.equal(badge.style.background,color);
+  const a=luminance(color),b=luminance(badge.style.color);
+  const ratio=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+  assert.ok(ratio>=4.5,color+' contrast '+ratio);
+ }
+});
+
+test('G01 area rail follows the active route and clears a stale Projects query',async t=>{
+ const projects=[{id:'1',name:'Demo',code:'P1',role:'manager'}];
+ const writes=[];
+ const h=residualWorkspace(t,async(method,url)=>{
+  if(method!=='GET')writes.push(method);
+  if(url.endsWith('/management/summary'))return {contracts:[],phases:[],totals:{},coverage:{}};
+  if(url.endsWith('/phases/order'))return {phase_ids:[]};
+  return fixtureRead(url,projects)
+ });
+ await settle();
+ h.sort().value='codeDesc';h.sort().onchange();h.search().value='no match';h.search().oninput();
+ assert.equal(h.rows().length,0);
+ for(const id of ['staff','time','home','money','analytics','contacts','projects']){
+  h.find(n=>n.dataset.monoArea===id).click();await settle();
+  const active=h.all(n=>n.dataset.monoArea&&n.attributes['aria-pressed']==='true');
+  assert.deepEqual(active.map(n=>n.dataset.monoArea),[id]);
+ }
+ assert.equal(h.search().value,'');assert.equal(h.rows().length,1);assert.equal(h.sort().value,'codeDesc');
+ assert.deepEqual(writes,[]);
+});
+
+test('G04 detail phase edges ignore the center, cancel previews and recheck access before review',async t=>{
+ const {phaseEdges}=await import('../apps/web/project-execution/monograph-shell.js');
+ const h=portfolioHarness(t),bar=document.createElement('button'),status=document.createElement('p');
+ h.root.append(bar,status);status.textContent='Original';
+ const phase={id:'p',name:'Phase',revision:7,forecast_start:'2026-02-25',forecast_finish:'2026-03-02'};
+ const reviews=[];let allowed=true,capture=null;
+ Object.assign(bar,{title:'Phase',style:{left:'20%',width:'30%'},_rect:()=>({left:140,width:210}),
+  setPointerCapture:id=>{capture=id},hasPointerCapture:id=>capture===id,releasePointerCapture:()=>{capture=null}});
+ phaseEdges({bar,track:{clientWidth:700},phase,min:Date.parse('2026-02-21'),max:Date.parse('2026-03-13'),
+  locale:'en',status,canEdit:()=>allowed,review:draft=>reviews.push(draft)});
+ const event=clientX=>({clientX,pointerId:1,button:0,isPrimary:true,preventDefault(){}});
+ bar.onpointerdown(event(245));assert.equal(capture,null);
+ bar.onpointerdown(event(142));bar.onpointermove(event(107));assert.match(status.textContent,/2026-02-24/);
+ bar.onkeydown({key:'Escape',preventDefault(){}});bar.onpointerup(event(107));
+ assert.equal(capture,null);assert.equal(bar.style.left,'20%');assert.equal(status.textContent,'Original');
+ bar.onpointerdown(event(348));bar.onpointerup(event(418));
+ assert.deepEqual(reviews,[{...phase,forecast_finish:'2026-03-04'}]);
+ bar.onpointerdown(event(142));allowed=false;bar.onpointerup(event(107));
+ assert.equal(reviews.length,1);assert.equal(capture,null);
+});
+
+test('G09 pending Hours filters clear prior values and CSV contains only rechecked rows',async t=>{
+ const h=portfolioHarness(t),prior=globalThis.Option,downloads=[];
+ globalThis.Option=class extends PortfolioElement{constructor(text,value){super('option');this.textContent=text;this.value=value}};
+ t.after(()=>{if(prior)globalThis.Option=prior;else delete globalThis.Option});
+ const make=document.createElement;
+ document.createElement=tag=>{
+  const n=Object.assign(make(tag),{selectedOptions:[]});
+  if(tag==='a')n.click=()=>downloads.push(n.download);
+  return n;
+ };
+ const blobs=[];
+ t.mock.method(URL,'createObjectURL',blob=>{blobs.push(blob);return 'blob:fixture'});
+ const data={points:[{month:'2023-12',staffed_minutes:1920,logged_minutes:16200,scenario_hours_minutes:95993}]};
+ const pending=Promise.withResolvers();
+ let response=pending.promise;
+ drawPerformance(h.root,data,'en',(node,headers,rows)=>node.append(Object.assign(make('table'),{headers,rows})),{load:()=>response});
+ const filter=h.find(n=>n.attributes['aria-label']==='Fee type'),csv=h.button('Monthly CSV');
+ h.button('Hours').click();assert.equal(h.root.querySelector('table').rows[0][2],'270.00 h');
+ filter.value='hourly';filter.onchange();
+ assert.ok(csv.disabled);assert.equal(h.root.querySelector('table'),null);assert.equal(h.root.querySelector('svg'),null);
+ pending.resolve({points:[],fee_filter_status:'no_match',fee_type:'hourly',empty_hours_context:true,context_months:['2023-12']});
+ await settle();assert.ok(csv.disabled);assert.deepEqual(downloads,[]);
+ response=data;filter.value='';filter.onchange();await settle();
+ assert.equal(csv.disabled,false);
+ response={points:[{...data.points[0],logged_minutes:60}]};
+ csv.click();await settle();assert.deepEqual(downloads,[]);
+ assert.equal(h.root.querySelector('table').rows[0][2],'1.00 h');
+ csv.click();await settle();
+ assert.deepEqual(downloads,['DICE-performance-hours.csv']);
+ const text=await blobs[0].text();
+ assert.match(text,/"2023-12","32.00 h","1.00 h","1599.88 h"/);
+ assert.doesNotMatch(text,/270\.00|No matching records/);
 });

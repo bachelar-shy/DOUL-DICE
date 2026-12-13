@@ -292,12 +292,19 @@ export function mountMail(root,{api:requestApi,locale='en',onShare=null,eligible
  accountSelect.onchange=()=>{root.dataset.mailReader='false';advanced={from:'',subject:'',since:'',before:'',hasAttachments:'any'};mailbox=accountSelect.value;labelFilter=null;customFolderId=null;smartBucket=null;smartPref=null;selected=null;detailGeneration++;reader.textContent=t.choose;void refresh()};search.oninput=()=>{query=search.value;void refresh()};
  // Clear native data on a failed current authorization, including sensitive
  // module-owned dialogs. Do not depend on an old list entry for authority.
- function invalidateReader(){activeMail=null;selected=null;detailGeneration++;reader.textContent=t.unavailable;root.dataset.mailReader='false';for(const d of root.querySelectorAll('dialog[open]'))d.close()}
+ function invalidateReader({keepPane=false}={}){
+  activeMail=null;selected=null;detailGeneration++;reader.textContent=t.unavailable;
+  if(!keepPane)root.dataset.mailReader='false';
+  for(const d of root.querySelectorAll('dialog[open]'))d.close()
+ }
  const denied=e=>[401,403,404].includes(e?.status);
  function showReadError(target,e,retryRead){
   target.replaceChildren(node('span',denied(e)?t.unavailable:t.error));
   if(denied(e)||!connected||disposed)return;
-  const retry=button(w2('Retry','다시 시도','Thử lại'),async()=>{retry.disabled=true;try{await retryRead()}finally{if(retry.isConnected)retry.disabled=false}},'dm-read-retry');
+  const retry=button(w2('Retry','다시 시도','Thử lại'),async()=>{
+   if(target===reader&&document.activeElement===retry)reader.focus({preventScroll:true});
+   retry.disabled=true;try{await retryRead()}finally{if(retry.isConnected)retry.disabled=false}
+  },'dm-read-retry');
   target.append(retry)
  }
  function mailQuery(){const q=new URLSearchParams({folder,query,unread:String(smart==='unread'),starred:String(smart==='starred'),order:options.order,limit:'100'});if(labelFilter)q.set('labelId',labelFilter);if(customFolderId)q.set('customFolderId',customFolderId);if(smartBucket)q.set('smartBucket',smartBucket);for(const [k,v] of Object.entries(advanced))if(v)q.set(k,(k==='since'||k==='before')?v+'T00:00:00Z':v);return q}
@@ -367,6 +374,12 @@ export function mountMail(root,{api:requestApi,locale='en',onShare=null,eligible
   if(denied(e)){accounts=[];mailbox='';accountSelect.replaceChildren();for(const b of nav.querySelectorAll('.dm-personal-label,.dm-custom-folder,.dm-smart-bucket'))b.remove()}
   showReadError(status,e,refresh)
  }}}
+ function backToList(id){
+  return button(w2('Back to list','목록으로','Quay lại danh sách'),()=>{
+   root.dataset.mailReader='false';
+   (rowById(id)??search).focus();
+  },'dm-reader-back')
+ }
  function drawMail(m){
   activeMail=m;reader.replaceChildren();const actions=node('div',undefined,'dm-reader-actions');
   actions.setAttribute('role','group');actions.setAttribute('aria-label',w2('Mail actions','메일 작업','Thao tác thư'));actions.append(iconAction(m.isRead?'unread':'read',m.isRead?t.unread:t.read,()=>void change(m,{read:!m.isRead})),iconAction('star',m.isStarred?t.unstar:t.star,()=>void change(m,{starred:!m.isStarred}),{pressed:m.isStarred}));
@@ -384,7 +397,7 @@ export function mountMail(root,{api:requestApi,locale='en',onShare=null,eligible
   const h=node('h2',m.subject),metadata=node('div',undefined,'dm-mail-meta');metadata.append(node('div',t.from+': '+m.sender),node('time',stamp(m.receivedAt,locale)));
   for(const kind of ['to','cc','bcc']){const vals=m.recipients.filter(x=>x.kind===kind).map(x=>x.address);if(vals.length)metadata.append(node('div',t[kind]+': '+vals.join(', ')))}
   if(onOpenSettings){
-   const back=button(w2('Back to list','목록으로','Quay lại danh sách'),()=>{root.dataset.mailReader='false';(rowById(selected)??search).focus()},'dm-reader-back');
+   const back=backToList(m.id);
    if(options.layout==='list'||document.documentElement.dataset.diceMobile==='true')reader.append(back,h,metadata,actions);
    else{
     const header=node('header',undefined,'dm-reader-header'),envelope=node('div',undefined,'dm-reader-envelope');
@@ -421,7 +434,10 @@ export function mountMail(root,{api:requestApi,locale='en',onShare=null,eligible
   }
   if(disposed||seq!==detailGeneration)return;drawMail(m);void refresh()
  }catch(e){if(!disposed&&seq===detailGeneration){
-  invalidateReader();showReadError(reader,e,()=>openMail(id,{markRead:false}))
+  const keepPane=onOpenSettings&&!denied(e);
+  invalidateReader({keepPane});
+  showReadError(reader,e,()=>openMail(id,{markRead:false}));
+  if(keepPane)reader.prepend(backToList(id))
  }}}
  async function moveFolder(m,dest){
   await api('PATCH','/mail/messages/'+m.id+'/state',{expectedRevision:m.revision,folder:dest});if(disposed)return;

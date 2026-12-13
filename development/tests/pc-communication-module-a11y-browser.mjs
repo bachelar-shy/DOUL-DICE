@@ -1,7 +1,7 @@
 // Browser-only fixture. Real candidate shell/UI with intercepted synthetic
 // module reads. No PostgreSQL, providers, device capture or outbound messages.
 import assert from 'node:assert/strict';
-import {mkdtemp,rm,readFile,writeFile} from 'node:fs/promises';
+import {mkdtemp,rm,readFile,writeFile,mkdir} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
 import {createRequire} from 'node:module';
@@ -12,6 +12,7 @@ assert.ok(process.env.DICE_AXE_PATH,'Set DICE_AXE_PATH to the existing axe-core 
 const axe=createRequire(import.meta.url)(resolve(process.env.DICE_AXE_PATH));
 const output=resolve(process.env.DICE_MODULE_A11Y_RESULTS??'module-a11y-results.json');
 const requested=process.argv.slice(2);
+if(process.env.DICE_MODULE_CAPTURE_DIR)await mkdir(process.env.DICE_MODULE_CAPTURE_DIR,{recursive:true});
 const modules=requested.length?requested:['tasks','mail','meetings'];
 assert.ok(modules.every(module=>['tasks','mail','meetings'].includes(module)));
 const scopes={tasks:'#tasks-main',mail:'#phase2-main',meetings:'#mtg-center'};
@@ -43,12 +44,24 @@ try{
  browser=await chromium.launch({headless:true,executablePath:process.env.DICE_CHROME_PATH});
  const widths=process.env.DICE_A11Y_QUICK==='1'?[[1366,768]]:process.env.DICE_A11Y_WIDTHS==='middle'?[[1536,864]]:process.env.DICE_A11Y_WIDTHS==='all'?[[1366,768],[1536,864],[1920,1080]]:[[1366,768],[1920,1080]];
  const theme=process.env.DICE_A11Y_THEME==='dark'?'dark':'light';
- const locales=process.env.DICE_A11Y_QUICK==='1'?['en']:['en','ko','vi'];
+ const locales=process.env.DICE_A11Y_LOCALE?[process.env.DICE_A11Y_LOCALE]:process.env.DICE_A11Y_QUICK==='1'?['en']:['en','ko','vi'];
+ assert.ok(locales.every(x=>['en','ko','vi'].includes(x)));
+ const states=process.env.DICE_A11Y_STATE?[process.env.DICE_A11Y_STATE]:['populated','empty','error','restricted'];
+ assert.ok(states.every(x=>['populated','empty','error','restricted'].includes(x)));
  for(const module of modules)for(const [width,height] of widths)for(const locale of locales)
-  for(const state of ['populated','empty','error','restricted']){
+  for(const state of states){
    const context=await browser.newContext({viewport:{width,height},colorScheme:theme,serviceWorkers:'block'});
    const record={module,width,height,locale,state,theme,scans:[],unexpected:[]};rows.push(record);
-   let readFailed=state==='error',detailDenied=state==='restricted';
+   let readFailed=state==='error',detailDenied=state==='restricted',fixtureToken=null;
+   let releaseReads=false,logoutVerified=false;
+   // Expose only synthetic fixture control, not application internals or real auth.
+   await context.exposeBinding('fixtureReleaseReads',()=>{releaseReads=true});
+   // Keep a failing read failing until an actual retry button click. Flipping
+   // the fixture before the click lets a background poll remove the button.
+   await context.addInitScript(()=>document.addEventListener('click',event=>{
+    if(event.target.closest?.('#tasks-load-retry,.dm-read-retry,.mtg-read-retry'))void window.fixtureReleaseReads()
+   },true));
+
    try{
     await context.addInitScript(()=>{
      Object.defineProperty(navigator.mediaDevices,'enumerateDevices',{configurable:true,value:async()=>[
@@ -60,6 +73,16 @@ try{
     await context.route('**/*',async route=>{
      const req=route.request(),url=new URL(req.url()),path=url.pathname;
      if(url.origin!==origin){record.unexpected.push('outside loopback: '+url.origin);return route.abort()}
+     if(path==='/api/dev/login'){
+      const result=await route.fetch();
+      if(result.ok()){
+       const body=await result.json();fixtureToken=body.token;record.loginStatus=result.status();
+       return route.fulfill({response:result,json:body})
+      }
+      record.loginStatus=result.status();
+      return route.fulfill({response:result})
+     }
+     if(releaseReads)readFailed=false;
      const ok=json=>route.fulfill({json});
      const fault=(status,error)=>route.fulfill({status,json:{error}});
      if(path==='/api/info'){
@@ -102,11 +125,15 @@ try{
      return fault(404,'Unexpected fixture route');
     });
     const page=await context.newPage();
-    page.setDefaultTimeout(6500);
+    page.setDefaultTimeout(15000);
     page.on('pageerror',err=>record.unexpected.push(err.message));
-    await page.goto(origin);
-    await page.locator('[data-user=minh]').click();
+    record.step='navigate';await page.goto(origin);
+    record.step='fixture login';await page.locator('[data-user=minh]').click();
+    await page.waitForFunction(()=>!loginBusy&&!!person);
+    assert.equal(record.loginStatus,200,'Fixture login must succeed');
+    record.step='initial message history';
     await page.waitForFunction(()=>!entryPending&&!!person);
+    record.step='apply locale/theme';
     await page.evaluate(({locale,theme})=>{setUiPreference('language',locale);setUiPreference('theme',theme)},{locale,theme});
     await page.evaluate(axe.source);
     async function scan(selector){
@@ -120,12 +147,12 @@ try{
      record.scans.push({selector,...result});
      return result;
     }
+    record.step='module '+module+' '+state;
     if(module==='tasks'){
      await page.locator('#nav-tasks').click();
      if(state==='error'){
       await page.locator('#tasks-load-retry').waitFor();
       await scan('#tasks-main');
-      readFailed=false;
       await page.locator('#tasks-load-retry').click();
       await page.locator('[data-task-id=fixture-task]').waitFor();
       assert.equal(await page.locator('#tasks-error').textContent(),'');
@@ -151,7 +178,7 @@ try{
      if(state==='empty'||state==='error'){
       if(state==='error'){
        const retry=page.locator('.dm-status .dm-read-retry');await retry.waitFor();await scan(scopes.mail);
-       readFailed=false;await retry.click();
+       await retry.click();
        await page.locator('.dm-row[data-message-id=fixture-message]').waitFor();
        assert.equal(await page.locator('.dm-status').textContent(),'');
        record.readOnlyRecovery=true
@@ -179,7 +206,7 @@ try{
      if(state==='error'){
       const retry=page.locator('#mtg-center-error .mtg-read-retry');
       await retry.waitFor();await scan('#mtg-center');
-      readFailed=false;await retry.click();
+      await retry.click();
       await page.locator('.mtg-list-item[data-meeting-id="'+meetingId+'"]').waitFor();
       await page.waitForFunction(()=>!document.querySelector('#mtg-center-error').textContent);
       record.readOnlyRecovery=true
@@ -214,12 +241,28 @@ try{
       }
      }
     }
-    await scan(scopes[module]);
+    record.step='accessibility scan';await scan(scopes[module]);
     if(process.env.DICE_MODULE_CAPTURE_DIR){const file=join(process.env.DICE_MODULE_CAPTURE_DIR,`${module}-${locale}-${width}x${height}-${state}-${theme}.png`);await page.screenshot({path:file,animations:'disabled'});record.screenshot=file;}
     assert.deepEqual(record.unexpected,[]);
+    record.step='complete';
     record.status='exercised';
    }catch(error){record.status='fixture-failure';record.error=String(error)}
-   finally{await context.close();await flush()}
+   finally{
+    // Do not change the 100-session production security cap. Retire the
+    // real fixture session after each case, even when a test fails.
+    try{
+     if(fixtureToken){
+      const response=await fetch(origin+'/api/auth/logout',{method:'POST',headers:{Authorization:'Bearer '+fixtureToken,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(5000)});
+      assert.equal(response.status,200,'Fixture session logout');
+      const denied=await fetch(origin+'/api/me',{headers:{Authorization:'Bearer '+fixtureToken},signal:AbortSignal.timeout(5000)});
+      assert.equal(denied.status,401,'Retired fixture token must be rejected');
+      logoutVerified=true
+     }
+     if(record.status==='exercised')assert.ok(logoutVerified,'Test session cleanup not verified')
+    }catch(e){record.status='fixture-failure';record.cleanupError=String(e)}
+    record.logoutVerified=logoutVerified;
+    await context.close();await flush()
+   }
   }
  console.log(JSON.stringify({browser:browser.version(),axe:axe.version,cases:rows.length,fixtureFailures:rows.filter(r=>r.status==='fixture-failure').length}));
  if(rows.some(row=>row.status==='fixture-failure'))process.exitCode=1;

@@ -186,14 +186,20 @@ test('PRJ-G11/block#0, G11/drag#0, G12/edit#0: rea-workflows dialogs restore foc
  const root=setupDom(t);
  const project={id:'p1',code:'STF-1',name:'Staffing Fixture',role:'manager',archived_at:null};
  const phase={id:'ph1',name:'Design',state:'active',forecast_start:'2026-12-01',forecast_finish:'2027-01-31'};
- const allocs=[{id:'a1',project_id:'p1',phase_id:'ph1',person_id:'u1',work_date:'2026-12-08',kind:'allocation',state:'planned',minutes:180,revision:1}];
+ const allocs=['08','15','22'].map(day=>({id:'a'+day,project_id:'p1',phase_id:'ph1',person_id:'u1',
+  work_date:'2026-12-'+day,kind:'allocation',state:'planned',minutes:300,revision:1}));
  const actuals=[{id:'w1',project_id:'p1',phase_id:'ph1',person_id:'u1',work_date:'2026-12-08',kind:'actual',state:'draft',minutes:90,note:'',revision:1,activity:'Modeling',work_category:'project',activity_billable:true}];
  let dlg=null;
  const openDialog=d=>{if(dlg){dlg.close();dlg.remove()}dlg=d;root.append(d);d.showModal()};
  const closeDialog=()=>{if(dlg){dlg.close();dlg.remove();dlg=null}};
  const api=async(method,url)=>{
   if(method!=='GET')throw Error('Unexpected write');
-  if(url.includes('/weekly-staffing'))return {project_id:'p1',scope:'active_project_members',start_date:new URL('http://x'+url).searchParams.get('startDate'),items:[{person_id:'u1',days:Array.from({length:7},()=>({available_minutes:480}))}]};
+  if(url.includes('/weekly-staffing')){
+   const start_date=new URL('http://x'+url).searchParams.get('startDate');
+   const capacity={'2026-12-07':600,'2026-12-14':300,'2026-12-21':240}[start_date];
+   const days=Array.from({length:7},(_,i)=>({available_minutes:capacity==null?null:i===1?capacity:0}));
+   return {project_id:'p1',scope:'active_project_members',start_date,items:[{person_id:'u1',days}]};
+  }
   if(url.includes('/phases/order'))return {phase_ids:['ph1']};
   if(url.includes('/phases'))return {items:[phase],next_cursor:null};
   if(url.includes('/work-records'))return {items:[...allocs,...actuals],next_cursor:null};
@@ -205,7 +211,16 @@ test('PRJ-G11/block#0, G11/drag#0, G12/edit#0: rea-workflows dialogs restore foc
 
  // Staffing cell -> openAllocations -> Close -> focus back on cell
  await wf.reservations(root);
- const staffCell=root.querySelector('.rea-reservation-cell');
+ const cells=root.querySelectorAll('.rea-reservation-cell'),staffCell=cells[0];
+ assert.deepEqual(cells.map(n=>n.dataset.weekStart),['2026-12-07','2026-12-14','2026-12-21','2026-12-28']);
+ assert.deepEqual(cells.map(n=>n.querySelector('strong').textContent),['5:00','5:00','5:00','+']);
+ assert.deepEqual(cells.map(n=>n.dataset.excess==='true'),[false,false,true,false]);
+ assert.deepEqual(cells.map(n=>n.getAttribute('aria-description')),[
+  'Reserved 5:00 · Declared capacity 10:00 · 50%',
+  'Reserved 5:00 · Declared capacity 5:00 · 100%',
+  'Reserved 5:00 · Declared capacity 4:00 · 125% · Overbooked',
+  'Declared capacity Unknown (0/7)'
+ ]);
  staffCell.click();
  assert.ok(dlg&&dlg.open);
  dlg.querySelectorAll('button').find(b=>b.textContent==='Close').click();
@@ -251,9 +266,17 @@ test('PRJ-G08/reorder#0: assignedTeam Cancel restores focus to Edit team allocat
  root.querySelector('.mono-team-toggle').click();
  await settle();
  root.querySelectorAll('button').find(b=>b.textContent==='Edit team allocation').click();
+ const order=()=>root.querySelectorAll('.mono-team-grip').map(n=>n.getAttribute('aria-label').split(' / ').at(-1));
+ assert.deepEqual(order(),['A','B']);
+ const grip=root.querySelector('.mono-team-grip');
+ grip.onkeydown({key:'ArrowDown',preventDefault(){}});
+ assert.deepEqual(order(),['B','A']);
+ assert.ok(document.activeElement===grip);
  const cancelBtn=root.querySelector('.mono-team-form').querySelectorAll('button').find(b=>b.textContent==='Cancel');
  cancelBtn.click();
  assert.equal(document.activeElement.textContent,'Edit team allocation');
+ document.activeElement.click();
+ assert.deepEqual(order(),['A','B']);
 });
 
 test('PRJ-G13/range#0: utilization preset persists across unmount and remount',async t=>{

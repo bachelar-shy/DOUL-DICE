@@ -17,6 +17,15 @@ const monday=date=>addDays(date,-((new Date(date+'T00:00:00Z').getUTCDay()+6)%7)
 export const hoursText=n=>n==null?'—':Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
 export function parseHours(s){const v=s.trim(),m=/^(\d{1,2}):([0-5]\d)$/.exec(v);const n=m?Number(m[1])*60+Number(m[2]):/^\d{1,2}(?:\.\d{1,4})?$/.test(v)?(Number(v)<=24?Math.round(Number(v)*60):null):null;return n!==null&&n>=1&&n<=1440?n:null}
 export function monthPeriod(date,offset=0){const d=new Date(date.slice(0,7)+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+offset);const start=d.toISOString().slice(0,10);d.setUTCMonth(d.getUTCMonth()+1);const end=d.toISOString().slice(0,10);return {start,end,days:Array.from({length:(Date.parse(end)-Date.parse(start))/86400000},(_,i)=>addDays(start,i))}}
+// Choose the higher contrast foreground for the project's sRGB color.
+function badgeInk(color){
+ const [r,g,b]=[1,3,5].map(i=>{
+  const c=parseInt(color.slice(i,i+2),16)/255;
+  return c<=.04045?c/12.92:((c+.055)/1.055)**2.4
+ });
+ const luminance=.2126*r+.7152*g+.0722*b;
+ return (luminance+.05)/.05>=1.05/(luminance+.05)?'#000000':'#ffffff'
+}
 const sumKnown=values=>values.some(v=>v!=null)?values.reduce((n,v)=>n+(v??0),0):null;
 const path=(p,s)=>'/api/projects/'+encodeURIComponent(p.id)+'/execution/'+s;
 function grid(parent,headers,rows,cls=''){
@@ -310,9 +319,23 @@ export function createReaWorkflows({api,actorId,locale,localDate,enableManagemen
      const rs=own.filter(r=>r.person_id===person.id&&inWeek(r,w)),n=sumKnown(rs.map(r=>r.minutes)),ds=values[i].items.find(x=>x.person_id===person.id)?.days??[],known=ds.filter(d=>d.available_minutes!=null).length,cap=known===7?sumKnown(ds.map(d=>d.available_minutes)):null,allowedDates=Array.from({length:7},(_,j)=>addDays(w,j)).filter(d=>eligible(phase,d));
      const cell=btn('',()=>{if(rs.length)openAllocations(phase,person,rs,allowedDates,w);else if(allowedDates.length)editRecord(p,[phase],allowedDates[0],null,{person_id:person.id,name:person.name},allowedDates,phase.id)},'rea-reservation-cell');
      cell.dataset.phaseId=phase.id;cell.dataset.personId=person.id;cell.dataset.weekStart=w;
-     cell.setAttribute('aria-label',person.name+' '+phase.name+' '+w+' '+t.reserve);cell.disabled=!rs.length&&!allowedDates.length;cell.append(el('strong',n==null?'+':hoursText(n)),el('small',t.capacity+' '+(cap==null?t.unknown+' ('+known+'/7)':hoursText(cap))));const knownCapacity=cap!=null&&cap>0,load=n==null||!knownCapacity?null:n/cap*100;
-     if(rs.some(r=>parallel(person.id,r.work_date)))cell.append(el('small',shared,'mono-staff-conflict'));
-     const meter=el('span',null,'mono-staff-meter');meter.dataset.known=String(load!==null);if(load!==null){const fill=el('span');fill.style.width=Math.min(100,Math.max(0,load))+'%';meter.append(fill);meter.setAttribute('aria-label',Math.round(load)+'% '+t.capacity)}cell.append(meter);if(ds.some(x=>x.project_plan_excess_minutes>0)||load>100){cell.dataset.excess='true';cell.append(el('small',t.excess))}
+     const capacity=t.capacity+' '+(cap==null?t.unknown+' ('+known+'/7)':hoursText(cap));
+     const load=n==null||!(cap>0)?null:n/cap*100;
+     const conflict=rs.some(r=>parallel(person.id,r.work_date));
+     const excess=ds.some(x=>x.project_plan_excess_minutes>0)||load>100;
+     cell.setAttribute('aria-label',person.name+' '+phase.name+' '+w+' '+t.reserve);
+     cell.setAttribute('aria-description',[n!=null&&t.planned+' '+hoursText(n),capacity,
+      load!=null&&Math.round(load)+'%',conflict&&shared,excess&&t.excess].filter(Boolean).join(' · '));
+     cell.disabled=!rs.length&&!allowedDates.length;
+     cell.append(el('strong',n==null?'+':hoursText(n)),el('small',capacity));
+     if(conflict)cell.append(el('small',shared,'mono-staff-conflict'));
+     const meter=el('span',null,'mono-staff-meter');meter.dataset.known=String(load!==null);
+     if(load!==null){
+      const fill=el('span');fill.style.width=Math.min(100,Math.max(0,load))+'%';meter.append(fill);
+      meter.setAttribute('aria-label',Math.round(load)+'% '+t.capacity)
+     }
+     cell.append(meter);
+     if(excess){cell.dataset.excess='true';cell.append(el('small',t.excess))}
      if(rs.length&&['planned','active'].includes(phase.state)){
       cell.draggable=true;cell.title=copyCopy.dragHint;
       cell.ondragstart=e=>{draggedWeekCopy={phase,person,sourceWeek:w,sourceIdx:i,records:rs};e.dataTransfer.effectAllowed='copy';e.dataTransfer.setData('text/plain',phase.id+':'+person.id+':'+w)};
@@ -493,8 +516,12 @@ export function createReaWorkflows({api,actorId,locale,localDate,enableManagemen
     }
     return mode==='za'?b.p.name.localeCompare(a.p.name):a.p.name.localeCompare(b.p.name)
    })}
-  function filterRows(){
-   if(!isValid())return;const focusSearch=document.activeElement===q;out.replaceChildren();links.length=0;const rows=filtered();
+  function filterRows(action){
+   if(!isValid())return;
+   const focusSearch=document.activeElement===q;
+   const restoreControl=action&&document.activeElement?.dataset?.timelineAction===action;
+   const scrollTop=action?out.querySelector('.mono-gantt-wrap')?.scrollTop:0;
+   out.replaceChildren();links.length=0;const rows=filtered();
    // A search miss keeps the time axis. A failed project return still needs
    // the existing access notice and focus fallback.
    const emptySearch=!rows.length&&shellNavigation&&view==='gantt'&&!returning&&q.value.trim()&&result.some(x=>!x.denied&&x.value);
@@ -509,12 +536,12 @@ export function createReaWorkflows({api,actorId,locale,localDate,enableManagemen
     const data=rows.flatMap(x=>x.value?.work?.sections?.tasks?.available?(x.value.work.sections.tasks.items.length?x.value.work.sections.tasks.items.map(n=>[listLink(x.p,'work',n.object_id??n.id??n.relation_id),n.title,n.due??'-',n.status]):[[listLink(x.p,'work',null),t.noTask,'-','-']]):[[x.p.name,t.unavailable,'-','-']]);
     const wrap=grid(out,[t.project,t.tasks,t.date,t.status],data,'rea-portfolio');restore(selected(),q,wrap);return
    }
-   const bar=el('div',null,'rea-toolbar'),scale=select([['day',t.days],['week',t.weeks],['month',t.months]],state.timelineScale);scale.setAttribute('aria-label',t.scale);scale.onchange=()=>{state.timelineScale=scale.value;state.fitMonths=0;filterRows()};
+   const bar=el('div',null,'rea-toolbar'),scale=select([['day',t.days],['week',t.weeks],['month',t.months]],state.timelineScale);scale.setAttribute('aria-label',t.scale);scale.onchange=()=>{state.timelineScale=scale.value;state.fitMonths=0;filterRows('scale')};
    const monthly=state.timelineScale==='month';
    const months=monthly?Math.max(12,state.fitMonths||0):0;
    const stride=Math.max(1,Math.ceil(months/24));
    const count=monthly?Math.ceil(months/stride):state.timelineScale==='day'?42:12;
-   const move=dir=>{state.timelineStart=monthly?monthPeriod(state.timelineStart,dir*3*stride).start:addDays(state.timelineStart,dir*(state.timelineScale==='day'?14:28));filterRows()};
+   const move=dir=>{state.timelineStart=monthly?monthPeriod(state.timelineStart,dir*3*stride).start:addDays(state.timelineStart,dir*(state.timelineScale==='day'?14:28));filterRows(dir<0?'previous':'next')};
    const fit=()=>{
     const dates=rows.flatMap(({value})=>value?[
      ...value.plan.phases.flatMap(p=>[p.forecast_start,p.forecast_finish]),
@@ -527,11 +554,20 @@ export function createReaWorkflows({api,actorId,locale,localDate,enableManagemen
     state.timelineScale=last<addDays(monday(first),84)?'week':'month';
     const monthIndex=date=>Number(date.slice(0,4))*12+Number(date.slice(5,7));
     state.fitMonths=state.timelineScale==='month'?monthIndex(last)-monthIndex(first)+1:0;
-    filterRows()
+    filterRows('fit')
    };
    bar.append(el('span',rows.length+' '+t.projectList));
    if(enableManagement)bar.append(el('span',feeText.metric,'mono-fee-key'));
-   bar.append(el('span',null,'rea-toolbar-spacer'),btn(t.today,()=>{state.fitMonths=0;state.timelineStart=state.timelineScale==='month'?monthPeriod(localDate).start:addDays(monday(localDate),-14);filterRows()}),btn(t.fit,fit),btn('<',()=>move(-1)),scale,btn('>',()=>move(1)));out.append(bar);
+   const today=btn(t.today,()=>{
+    state.fitMonths=0;
+    state.timelineStart=monthly?monthPeriod(localDate).start:addDays(monday(localDate),-14);
+    filterRows('today')
+   });
+   const actions={today,fit:btn(t.fit,fit),previous:btn('<',()=>move(-1)),scale,next:btn('>',()=>move(1))};
+   actions.previous.setAttribute('aria-description',t.prev);
+   actions.next.setAttribute('aria-description',t.next);
+   for(const [key,control] of Object.entries(actions))control.dataset.timelineAction=key;
+   bar.append(el('span',null,'rea-toolbar-spacer'),...Object.values(actions));out.append(bar);
    const first=state.timelineScale==='month'?monthPeriod(state.timelineStart).start:state.timelineScale==='week'?monday(state.timelineStart):state.timelineStart;
    const boundaries=Array.from({length:count+1},(_,i)=>state.timelineScale==='month'?monthPeriod(first,i*stride).start:addDays(first,i*(state.timelineScale==='day'?1:7)));
    const from=Date.parse(boundaries[0]),to=Date.parse(boundaries.at(-1)),span=to-from,position=date=>(Date.parse(date)-from)/span*100;
@@ -551,7 +587,7 @@ export function createReaWorkflows({api,actorId,locale,localDate,enableManagemen
    for(let i=0;i<count;i++){const cell=el('span',state.timelineScale==='month'?(stride===1?boundaries[i].slice(5,7):boundaries[i].slice(0,7)+'–'+addDays(boundaries[i+1],-1).slice(0,7)):state.timelineScale==='day'?weekday.format(new Date(boundaries[i]+'T00:00:00Z'))+' '+Number(boundaries[i].slice(8)):boundaries[i].slice(5)+'–'+addDays(boundaries[i+1],-1).slice(5),'mono-date-band');cell.title=boundaries[i]+' – '+addDays(boundaries[i+1],-1);cell.style.left=position(boundaries[i])+'%';cell.style.width=(position(boundaries[i+1])-position(boundaries[i]))+'%';if(localDate>=boundaries[i]&&localDate<boundaries[i+1])cell.classList.add('mono-current');axis.append(cell)}
    for(const x of rows){
     const row=el('div',null,'mono-gantt-row'),label=timelineButton(x.p.id,undefined,null,'','execution-project-row mono-project-label');label.dataset.projectId=x.p.id;label.setAttribute('aria-label',x.p.code+' / '+x.p.name);label.title=x.p.code+' / '+x.p.name;const name=el('div',null,'mono-code-name');name.append(el('span',x.p.code,'mono-project-code'),el('strong',x.p.name));label.append(name,el('small',(x.p.archived_at?t.archived:t.active)+' / '+(x.p.role==='manager'?t.managed:t.own)+(needs(x)?' / '+t.attention:'')));
-    const code=name.firstElementChild,color=x.value?.intake?.color;if(/^#[0-9A-F]{6}$/i.test(color??'')){code.style.background=color;const rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16));code.style.color=(rgb[0]*299+rgb[1]*587+rgb[2]*114)/1000>145?'#142132':'#fff'}
+    const code=name.firstElementChild,color=x.value?.intake?.color;if(/^#[0-9A-F]{6}$/i.test(color??'')){code.style.background=color;code.style.color=badgeInk(color)}
     const f=x.value?.financial,budget=f?.totals?.budget_minor,used=f?.totals?.logged_value_minor;
     const rate=f?.coverage?.matching_currency&&f.coverage.phases>0&&f.coverage.budgeted===f.coverage.phases&&budget!=null&&BigInt(budget)>0n&&used!=null?Number(BigInt(used)*100n/BigInt(budget)):null;
     const over=rate!==null&&BigInt(used)>BigInt(budget);
@@ -575,8 +611,8 @@ export function createReaWorkflows({api,actorId,locale,localDate,enableManagemen
     for(const phase of visible){const end=addDays(phase.forecast_finish,1);let lane=lanes.findIndex(v=>v<=phase.forecast_start);if(lane<0)lane=lanes.length;lanes[lane]=end;const left=Math.max(0,position(phase.forecast_start)),right=Math.min(100,position(end)),b=timelineButton(x.p.id,'plan','phase:'+phase.id,phase.name,'mono-phase-bar');b.style.left=left+'%';b.style.width=Math.max(.35,right-left)+'%';b.style.top=(9+lane*22)+'px';b.dataset.phaseState=phase.state;if(/^#[0-9A-F]{6}$/i.test(color??''))b.style.setProperty('--mono-phase-color',color);b.title=phase.name+' / '+phase.forecast_start+' - '+phase.forecast_finish;b.setAttribute('aria-label',x.p.code+' '+phase.name+' '+t.phaseView);track.append(b);const money=x.value.financial?.phases.find(r=>r.id===phase.id);if(money){
       if(money.fee_used_percent!=null)b.title+=' / Money Gantt '+money.fee_used_percent+'%';
       if(money.approved_minutes!=null)b.title+=' / '+t.approved+' '+hoursText(money.approved_minutes);
-      b.setAttribute('aria-description',b.title);
      }
+     b.setAttribute('aria-description',b.title);
      if(money?.fee_used_percent!=null){const meter=el('span',null,'mono-gantt-money');meter.style.left=left+'%';meter.style.top=(25+lane*22)+'px';meter.style.width=Math.max(.35,right-left)+'%';meter.setAttribute('aria-label','Money Gantt '+money.fee_used_percent+'%');meter.title='Money Gantt '+money.fee_used_percent+'%';const fill=el('span',null,money.fee_used_percent>100?'mono-money-over':'mono-money-fill');fill.style.width=Math.min(100,Math.max(0,money.fee_used_percent))+'%';meter.append(fill);track.append(meter)}}
     row.style.minHeight=Math.max(52,lanes.length*22+23)+'px';
     const marks=x.value.plan.nodes.filter(n=>n.kind==='milestone'&&n.forecast_finish&&n.forecast_finish>=boundaries[0]&&n.forecast_finish<boundaries.at(-1));
@@ -585,6 +621,16 @@ export function createReaWorkflows({api,actorId,locale,localDate,enableManagemen
     if(!phases.length)track.append(el('span',t.noSchedule,'mono-empty-track'));else if(!visible.length)track.append(el('span',t.noDated,'mono-empty-track'))
    }
    const filler=el('div',null,'mono-gantt-filler'),blank=el('div'),blankTrack=el('div',null,'mono-gantt-track');filler.append(blank,blankTrack);chart.append(filler);if(localDate>boundaries[0]){const past=el('span',null,'mono-past-track');past.style.width=Math.min(100,Math.max(0,position(localDate)))+'%';blankTrack.append(past)}if(localDate>=boundaries[0]&&localDate<boundaries.at(-1)){const now=el('span',null,'mono-today-line');now.style.left=position(localDate)+'%';blankTrack.append(now)}if(!enableManagement)out.append(el('p',t.financeUnavailable,'rea-help'));if(result.some(x=>!x.value&&!x.denied))out.append(el('p',t.unknownCoverage,'rea-error'))
+   if(action)wrap.scrollTop=scrollTop??0;
+   if(action==='today'){
+    // A compact scrollport can hide the current date even after resetting the range.
+    const marker=axis.querySelector('.mono-current')?.getBoundingClientRect();
+    const left=listHeader.getBoundingClientRect().right,right=wrap.getBoundingClientRect().left+wrap.clientLeft+wrap.clientWidth;
+    if(marker&&right>left&&(marker.left<left||marker.right>right)){
+     wrap.scrollLeft+=(marker.left+marker.right-left-right)/2;
+    }
+   }
+   if(restoreControl)actions[action].focus({preventScroll:true});
    restore(selected(),q,wrap,head);
    const prior=state.ganttReturn;delete state.ganttReturn;
    if(prior&&prior.actorId===actorId&&prior.view===state.portfolioView&&!focusSearch){

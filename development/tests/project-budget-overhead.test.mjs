@@ -420,3 +420,25 @@ test('Residual G12 expand two activities and edit only the returned 90 minute ro
   console.log('G12 two activity rows, 14 day cells, single synthetic PATCH',tx.data);
  }finally{env.restore()}
 });
+
+test('G05 zero allowances, absent allowances and a zero services denominator stay distinct',async()=>{
+ const env=createDomEnv();
+ try{
+  for(const amount of ['0',null]){
+   const f=budgetFixture(),fee=await f.api('GET','/api/projects/'+f.project.id+'/execution/master-data/fee-plan');
+   Object.assign(fee.plan,{services_minor:'0',consultants_minor:amount,direct_minor:amount});
+   fee.totals={allocated_minor:'0',total_planned_minor:'0',unallocated_minor:'0'};
+   fee.phases=[];fee.can_write=false;
+   const ui=createMasterUI({locale:'en',isValid:()=>true,api:async(method,url)=>{
+    assert.equal(method,'GET');return url.endsWith('/fee-plan')?fee:null;
+   },section:parent=>({header:parent,box:parent}),table:()=>{}});
+   env.root.replaceChildren();await ui.feePlan(env.root,f.project);
+   const amounts=()=>env.root.querySelector('.mono-fee-plan-cards').querySelectorAll('strong').map(n=>n.textContent);
+   assert.deepEqual(amounts(),['0.00 USD','0.00 USD','0.00 USD','—']);
+   for(const index of [1,2]){
+    env.root.querySelector('.mono-fee-tabs').children[index].click();
+    assert.deepEqual(amounts(),['0.00 USD',amount===null?'—':'0.00 USD']);
+   }
+  }
+ }finally{env.restore()}
+});

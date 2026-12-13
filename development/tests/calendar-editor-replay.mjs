@@ -7,7 +7,7 @@ import {time} from '../services/calendar/validation.mjs';
 import {ruleFor,expandRecurrence} from '../services/calendar/recurrence-rules.mjs';
 import {resolveTimedEdit} from '../apps/web/calendar/calendar-ui.js';
 
-const raw=readFileSync(new URL('../../residual-output/host-followup-20261213-0913/editor250.log',import.meta.url));
+const raw=readFileSync(process.env.DICE_CALENDAR_EDITOR_TRACE||new URL('../../residual-output/host-followup-20261213-0913/editor250.log',import.meta.url));
 assert.equal(createHash('sha256').update(raw).digest('hex'),'6da26285429bf53c18982b8b7c3f71cd5e2846076733cb4cee1a9e1d4de85fa9');
 const {timed,recurrenceOccurrence:occ,blankCreateCancel:blank}=JSON.parse(raw);
 export const zone='Asia/Seoul',owner='fixture-owner',viewer='fixture-member';

@@ -171,7 +171,10 @@ export function mountCalendar(root,{api,locale='en',zone='Asia/Bangkok',now=()=>
  bar.append(btn(locale==='ko'?'가용시간':locale==='vi'?'Thời gian bận':'Availability',openAvailability));
  let drag=null,resizeDrag=null;const laneLimit=()=>['week','three'].includes(mode)?(grid.clientWidth<1000?2:4):8;let lastLaneLimit=laneLimit();
  const moveLabel=locale==='ko'?'일정 이동 확인':locale==='vi'?'Xác nhận đổi lịch':'Confirm event move';
- function eventButton(e){const title=e.kind==='busy'?t.busy:e.title,time=e.time.allDay?t.allDay:timeIn(e.time.startsAt,zone);const b=btn(time+' · '+title,()=>{if(e.kind!=='busy'){if(e.occurrenceKey)openOccurrence(e);else void openEvent(e.id)}},'dc-event');b.disabled=e.kind==='busy';if(e.id)b.dataset.eventId=e.id;if(e.myResponse)b.dataset.myResponse=e.myResponse;b.dataset.past=String(e.time.allDay?e.time.endDateExclusive<=dayIn(now(),zone):Date.parse(e.time.endsAt)<+now());return b}
+ // Lane redraws reuse the event objects. Keep each control tied to its exact
+ // occurrence, even when several occurrences share an ID.
+ const desktopEvents=host&&!phone?new WeakMap():null;
+ function eventButton(e){const title=e.kind==='busy'?t.busy:e.title,time=e.time.allDay?t.allDay:timeIn(e.time.startsAt,zone);const b=btn(time+' · '+title,()=>{if(e.kind!=='busy'){if(e.occurrenceKey)openOccurrence(e);else void openEvent(e.id)}},'dc-event');b.disabled=e.kind==='busy';if(e.id)b.dataset.eventId=e.id;desktopEvents?.set(b,e);if(e.myResponse)b.dataset.myResponse=e.myResponse;b.dataset.past=String(e.time.allDay?e.time.endDateExclusive<=dayIn(now(),zone):Date.parse(e.time.endsAt)<+now());return b}
  function confirmMove(e,day,minute){
   try{const time=e.time.allDay?moveAllDay(e,day):moveTimed(e,day,minute,zone,fromLocal),{d,form,err}=dialog(moveLabel);form.append(node('p',e.title),node('p',time.allDay?time.startDate+' – '+time.endDateExclusive:dayIn(time.startsAt,zone)+' '+timeIn(time.startsAt,zone)+' – '+dayIn(time.endsAt,zone)+' '+timeIn(time.endsAt,zone)));
    footer(form,d,err,()=>e.occurrenceKey?occurrenceCommand(e,'moved',time):api('PATCH','/calendar/events/'+e.id,{expectedRevision:e.revision,patch:{time}}))
@@ -184,6 +187,7 @@ export function mountCalendar(root,{api,locale='en',zone='Asia/Bangkok',now=()=>
   if(item.ambiguous||e.kind==='busy'||!(e.canEdit||e.canEditOccurrence)||dayIn(e.time.startsAt,zone)!==d||dayIn(e.time.endsAt,zone)!==d||item.end-item.start<15)return;
   const handle=btn('',()=>{},'dc-resize-handle'),caption=manageText.resize+' / '+e.title;
   handle.setAttribute('aria-label',manageText.resize+' / '+timeIn(e.time.startsAt,zone));handle.setAttribute('aria-description',e.title);handle.title=caption;handle.dataset.eventId=e.id;
+  desktopEvents?.set(handle,e);
   handle.style.top=item.end/1440*100+'%';handle.style.left=item.lane/item.lanes*100+'%';handle.style.width=100/item.lanes+'%';
   const preview=node('div',undefined,'dc-resize-preview');preview.hidden=true;preview.setAttribute('aria-hidden','true');preview.style.left=handle.style.left;preview.style.width=handle.style.width;
   track.append(preview,handle);
@@ -235,6 +239,9 @@ export function mountCalendar(root,{api,locale='en',zone='Asia/Bangkok',now=()=>
   const focusedDate=focused?.matches('h4[role=button]')?focused.closest('.dc-day')?.dataset.date:null;
   const focusedTrack=focused?.matches('.dc-create-slot.dc-time-track')?focused.dataset.date:null;
   const focusedAllDayToggle=focused?.matches('.dc-all-day-toggle');
+  // A desktop lane change replaces even the buttons outside dense groups.
+  const focusedEvent=desktopEvents?.get(focused);
+  const focusedEventDay=focusedEvent&&focused.closest('.dc-day')?.dataset.date;
   const previousScroll=grid.scrollTop,previousLeft=grid.scrollLeft,previousMode=grid.dataset.mode;grid.replaceChildren();
   Object.assign(grid.dataset,{mode,anchor,weekStart:options.weekStart,zone});
   grid.lang=locale;
@@ -281,7 +288,12 @@ export function mountCalendar(root,{api,locale='en',zone='Asia/Bangkok',now=()=>
        const {d,form}=dialog(summary+' · '+interval);d.classList.add('dc-dense-dialog');
        for(const row of item.items){const event=row.event,button=eventButton(event);if(event.kind!=='busy'){button.addEventListener('click',()=>d.close(),{capture:true,once:true})}form.append(button)}
        form.append(btn(t.close,()=>d.close()))
-      },'dc-timed dc-overflow-events');b.dataset.startMinute=String(item.start);b.dataset.endMinute=String(item.end);b.title=summary+' · '+interval;b.setAttribute('aria-label',b.title);b.append(node('small',interval,'dc-overflow-time'));b.style.top=item.start/1440*100+'%';b.style.height=Math.max(30,item.end-item.start)/1440*100+'%';b.style.left='0';b.style.width='100%';track.append(b);continue
+      },'dc-timed dc-overflow-events');b.dataset.startMinute=String(item.start);b.dataset.endMinute=String(item.end);b.title=summary+' · '+interval;b.setAttribute('aria-label',b.title);b.append(node('small',interval,'dc-overflow-time'));b.style.top=item.start/1440*100+'%';b.style.height=Math.max(30,item.end-item.start)/1440*100+'%';b.style.left='0';b.style.width='100%';track.append(b);
+      if(desktopEvents){
+       const retained=focusedEventDay===d&&item.items.some(row=>row.event===focusedEvent);
+       desktopEvents.set(b,retained?focusedEvent:item.items.find(row=>row.event.kind!=='busy')?.event);
+      }
+      continue
      }
      const e=item.event,b=eventButton(e);b.classList.add('dc-timed');b.style.top=item.start/1440*100+'%';b.style.height=(item.end-item.start)/1440*100+'%';b.style.left=item.lane/item.lanes*100+'%';b.style.width=100/item.lanes+'%';b.title=b.textContent;
      if(!item.ambiguous&&e.kind!=='busy'&&(e.canEdit||e.canEditOccurrence)&&dayIn(e.time.startsAt,zone)===d){
@@ -324,6 +336,15 @@ export function mountCalendar(root,{api,locale='en',zone='Asia/Bangkok',now=()=>
   if(!grid.children.length)grid.append(node('p',t.empty));if(host&&timeGrid){grid.scrollTop=scrollToWork?Math.max(0,(options.workingHours.enabled?options.workingHours.start/60:0)*48-8):previousScroll;scrollToWork=false;grid.scrollLeft=previousMode===mode?previousLeft:0}else if(previousMode!==mode||scrollToWork){grid.scrollTop=0;grid.scrollLeft=0;scrollToWork=false}
   if(focusedDate)grid.querySelector('.dc-day[data-date="'+focusedDate+'"] h4[role=button]')?.focus({preventScroll:true});
   if(focusedTrack&&!phone)grid.querySelector('.dc-day .dc-time-track[data-date="'+focusedTrack+'"]')?.focus({preventScroll:true});
+  if(focusedEventDay){
+   const day=grid.querySelector('.dc-day[data-date="'+focusedEventDay+'"]');
+   const selector=focused.matches('.dc-resize-handle')?'.dc-resize-handle':'.dc-event';
+   const controls=day?.querySelectorAll(selector+', .dc-overflow-events')??[];
+   for(const button of controls)if(desktopEvents.get(button)===focusedEvent){
+    button.focus({preventScroll:true});
+    break;
+   }
+  }
   if(focusedAllDayToggle)grid.querySelector('.dc-all-day-toggle')?.focus({preventScroll:true});
  }
  const gridResize=host&&typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(!disposed&&grid.dataset.mode===mode&&['week','three'].includes(mode)&&laneLimit()!==lastLaneLimit&&!root.querySelector('dialog[open]')&&!drag&&!resizeDrag&&!grid.querySelector('.dc-drag-preview:not([hidden])'))draw()}):null;gridResize?.observe(grid);
