@@ -75,6 +75,7 @@ export function createPostgresFeedbackRepository(client){
    return r
   },
   getReport:id=>get('reports',id),
+  latestAutomationProgress:id=>one("SELECT actor_id,actor_role,before_json,after_json,metadata_json,created_at FROM dice_feedback.audit_log WHERE entity_type='report' AND entity_id=$1 AND action='report.automation_progress' ORDER BY id DESC LIMIT 1",[id]),
   getReportByNumber:number=>one('SELECT * FROM dice_feedback.reports WHERE fb_number=$1',[number]),
   releaseReportIds:async numbers=>(await many(
     'SELECT id FROM dice_feedback.reports WHERE fb_number=ANY($1::text[]) ORDER BY fb_number',[numbers]

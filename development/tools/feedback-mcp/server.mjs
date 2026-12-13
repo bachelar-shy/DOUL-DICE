@@ -1,3 +1,4 @@
+import {registerEvidenceImages} from './evidence-images.mjs';
 import {open,constants} from 'node:fs/promises';
 import {McpServer} from '@modelcontextprotocol/sdk/server/mcp.js';
 import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -5,7 +6,7 @@ import {z} from 'zod';
 
 const PREFIX='/api/phase2/v1/feedback/automation';
 const states=['received','triage','planned','in_progress','verification','resolved','deferred','duplicate','reopened'];
-const scopeNames=['read','progress','complete','link_release'];
+const scopeNames=['read','progress','complete','link_release','read_evidence_images'];
 const tokenPattern=/^[A-Za-z0-9_-]{43,128}$/;
 const ticket=z.string().regex(/^FB-[0-9]{8}-[0-9]{4,12}$/);
 const revision=z.number().int().min(1).max(2147483646);
@@ -16,7 +17,7 @@ function validateConfig(config) {
     root.username||root.password||root.pathname!=='/'||root.search||root.hash)
     throw Error('An HTTPS origin or an IPv4 loopback HTTP origin is required');
   const tokens=config.tokens;
-  if(!tokens||typeof tokens!=='object'||Array.isArray(tokens)||(!tokens.read&&!tokens.link_release)||
+  if(!tokens||typeof tokens!=='object'||Array.isArray(tokens)||(!tokens.read&&!tokens.link_release&&!tokens.read_evidence_images)||
     Object.keys(tokens).some(k=>!scopeNames.includes(k)||typeof tokens[k]!=='string'||!tokenPattern.test(tokens[k]))||
     new Set(Object.values(tokens)).size!==Object.keys(tokens).length)
     throw Error('Configure a distinct valid token for each enabled scope');
@@ -67,6 +68,9 @@ export function buildFeedbackMcp(config) {
       live_version:z.string().regex(/^v?[0-9][0-9A-Za-z._+-]{0,38}$/),readback_note:z.string().min(12).max(1000),public_summary:z.string().min(5).max(500)},
     annotations:{destructiveHint:true,idempotentHint:true,openWorldHint:false}},
     handler('complete',({ticket_number,operation_id,...data})=>({route:'/tickets/'+ticket_number+'/complete',method:'POST',data,key:operation_id})));
+  if(tokens.read_evidence_images)registerEvidenceImages(server,{
+    base:new URL(PREFIX+'/tickets',root),token:tokens.read_evidence_images,directory:config.evidence_directory,ticket
+  });
   return server;
 }
 async function main(){

@@ -9,6 +9,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 import {withIsolatedPcWebDatabase} from '../../tests/pc-web-ci-db-bridge.mjs';
+import {createImageDecodeVerifier} from '../../services/feedback/image-decode.mjs';
 import {createDice} from '../../services/server.mjs';
 import {createPostgresMessages} from '../../services/postgres-messages.mjs';
 import {createPostgresFeedbackHost} from '../../services/feedback/postgres-host.mjs';
@@ -52,9 +53,11 @@ test('isolated PostgreSQL and real DICE HTTP + SDK stdio lifecycle', {timeout:11
         await pool.query('INSERT INTO public.users(id,name) VALUES($1,$1)',[id]);
         await pool.query('INSERT INTO public.employee_profiles(user_id,role,enabled) VALUES($1,$2,$3)',[id,role,enabled]);
       }
+      const encryption=deriveFeedbackEncryption(randomBytes(32));
+      const verifyImage=await createImageDecodeVerifier(process.env.DICE_QA_FFMPEG??'/opt/homebrew/bin/ffmpeg');
       const open=(automation,releaseVersion='0.9.3')=>createDice({database:db,mode:'pilot',uiVersion:'v024',releaseVersion,
         postgresCore:createPostgresMessages(runtime),postgresPasswordIdentity:true,postgresWebFixture:true,postgresDomainAdmin:true,
-        feedbackHost:createPostgresFeedbackHost(runtime,{verifyImage:async()=>{},encryption:deriveFeedbackEncryption(randomBytes(32)),automation})});
+        feedbackHost:createPostgresFeedbackHost(runtime,{verifyImage,encryption,automation})});
       let server=open(undefined), stdio=[];
       try{
         let base=await server.start();
@@ -68,6 +71,9 @@ test('isolated PostgreSQL and real DICE HTTP + SDK stdio lifecycle', {timeout:11
         const root=prefix+'/automation/tickets';
         await call(root,read,404);
         await server.close();
+        const imageToken=token();
+        const imageCredential={...cred(imageToken,'read_evidence_images'),claim_minutes:15};
+        credentials.push(imageCredential);
         server=open({enabled:true,credentials});
         base=await server.start();
         await call(root,null,401);await call(root,adminScope,403);await call(root,disabled,403);await call(root+'?limit=51',read,400);
@@ -136,8 +142,44 @@ test('isolated PostgreSQL and real DICE HTTP + SDK stdio lifecycle', {timeout:11
         assert.deepEqual(audits.map(x=>[x.action,x.actor_id]),[['report.automation_progress','fb-boram'],['report.automation_progress','fb-boram'],['report.automation_complete','fb-boram']]);
 
         // A later build reconfirms an earlier fix. Only the gate supplies evidence.
+        const png=Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010804000000b51c0c020000000b4944415478da6364f80f00010501012718e3660000000049454e44ae426082','hex');
+        const {attachment}=await call(prefix+'/attachments',staff,201,{data:{
+          filename:'synthetic.png',content_type:'image/png',data_base64:png.toString('base64')}});
         const fresh=(await call(prefix+'/reports',staff,201,{data:{category:'bug',context:{module:'messenger'},
-          description:'Second synthetic fixture for deployment checks.',attachment_ids:[]}})).report;
+          description:'Second synthetic fixture for deployment checks.',attachment_ids:[attachment.id]}})).report;
+        const current=root+'/'+fresh.fb_number;
+        const imageConfig=join(dir,'images.json');
+        await writeFile(imageConfig,JSON.stringify({api_origin:base,tokens:{read_evidence_images:imageToken},
+          evidence_directory:dir}),{mode:0o600});
+        const imageClient=await connect(imageConfig);
+        const ticket_number=fresh.fb_number;
+        await call(current+'/evidence-images',read,403);
+        await call(path+'/evidence-images',imageToken,403);
+        await call(prefix+'/attachments/'+attachment.id+'/content',imageToken,401);
+        await call(current+'/evidence-images',imageToken,403);
+        await call(current+'/progress',imageToken,403,{data:step});
+        await call(prefix+'/admin/packages',imageToken,401);
+        assert.deepEqual((await imageClient.listTools()).tools.map(t=>t.name).sort(),
+          ['fetch_feedback_evidence_image','list_feedback_evidence_images']);
+        const claim={...step,expected_revision:fresh.revision,operation_id:randomUUID(),ticket_number};
+        const progressCall=async args=>JSON.parse((await fullClient.callTool({
+          name:'record_feedback_progress',arguments:args})).content[0].text);
+        const [work,retried]=await Promise.all([progressCall(claim),progressCall(claim)]);
+        assert.deepEqual(work,retried);
+        assert.equal(work.ticket.status,'in_progress');
+        assert.deepEqual(await progressCall(claim),work);
+        assert.equal((await progressCall({...claim,operation_id:randomUUID()})).code,'REVISION_CONFLICT');
+        const listed=await imageClient.callTool({name:'list_feedback_evidence_images',arguments:{ticket_number}});
+        assert.deepEqual(JSON.parse(listed.content[0].text),{status:'available',
+          images:[{id:attachment.id,mime_type:'image/png',size_bytes:png.length}]});
+        const fetched=await imageClient.callTool({name:'fetch_feedback_evidence_image',
+          arguments:{ticket_number,attachment_id:attachment.id}});
+        const saved=JSON.parse(fetched.content[0].text);
+        assert.equal(saved.status,'saved');
+        assert.equal(sha(await readFile(saved.path)),sha(png));
+        const ready=await progressCall({...claim,status:'verification',expected_revision:work.ticket.revision,operation_id:randomUUID()});
+        assert.equal(ready.ticket.status,'verification');
+        await call(current+'/evidence-images/'+attachment.id+'/content',imageToken,403);
         const link=token(),route=prefix+'/automation/packages/link-release',linkKey=randomUUID();
         const data={evidence_id:'fixture-approved',ticket_numbers:[fresh.fb_number],commit:'a'.repeat(40),live_version:'0.9.5'};
         const release_gate={running_commit:data.commit,records:[{approved:true,evidence_id:data.evidence_id,
@@ -148,7 +190,7 @@ test('isolated PostgreSQL and real DICE HTTP + SDK stdio lifecycle', {timeout:11
         base=await server.start();
         await call(prefix+'/admin/packages',link,401);
         await call(root,link,403);
-        for(const secret of [read,progress,complete])await call(route,secret,403,{data});
+        for(const secret of [read,progress,complete,imageToken])await call(route,secret,403,{data});
         await call(route,link,400,{data:{...data,approved:true}});
         await call(route,link,403,{data:{...data,ticket_numbers:[report.fb_number]}});
         await call(route,link,409,{data:{...data,commit}});
@@ -159,9 +201,8 @@ test('isolated PostgreSQL and real DICE HTTP + SDK stdio lifecycle', {timeout:11
         const linkClient=await connect(config);
         const replay=await linkClient.callTool({name:'link_feedback_release',arguments:{...data,operation_id:linkKey}});
         assert.deepEqual(JSON.parse(replay.content[0].text),linked);
-        const current=root+'/'+fresh.fb_number;
         const view=await call(current,read,200);
-        assert.equal(view.ticket.revision,fresh.revision);
+        assert.equal(view.ticket.revision,ready.ticket.revision);
         assert.equal(view.packages.length,1);
         assert.equal(view.packages[0].id,linked.package.id);
         const log=(await pool.query("SELECT actor_id,metadata_json FROM dice_feedback.audit_log WHERE action='dev_package.automation_link_release'")).rows;
@@ -170,16 +211,35 @@ test('isolated PostgreSQL and real DICE HTTP + SDK stdio lifecycle', {timeout:11
         assert.equal(log[0].metadata_json.first_fixed_version,'0.9.4');
         assert.deepEqual(log[0].metadata_json.ticket_numbers,data.ticket_numbers);
         const before=(await pool.query('SELECT status,completion_notice_pending FROM dice_feedback.reports WHERE id=$1',[fresh.id])).rows;
-        assert.deepEqual(before,[{status:fresh.status,completion_notice_pending:false}]);
+        assert.deepEqual(before,[{status:ready.ticket.status,completion_notice_pending:false}]);
         const finish={...evidence,commit:data.commit,live_version:data.live_version,package_id:linked.package.id,expected_revision:fresh.revision};
         await call(current+'/complete',link,403,{data:finish});
         await call(current+'/complete',complete,409,{data:finish});
-        const work=await call(current+'/progress',progress,200,{data:{...step,expected_revision:fresh.revision}});
-        const ready=await call(current+'/progress',progress,200,{data:{...step,status:'verification',expected_revision:work.ticket.revision}});
         finish.expected_revision=ready.ticket.revision;
         await call(current+'/complete',complete,400,{data:{...finish,readback_note:''}});
-        assert.equal((await call(current+'/complete',complete,200,{data:finish})).ticket.status,'resolved');
+        const finishKey=randomUUID();
+        const result2=await call(current+'/complete',complete,200,{data:finish,key:finishKey});
+        assert.equal(result2.ticket.status,'resolved');
+        assert.deepEqual(await call(current+'/complete',complete,200,{data:finish,key:finishKey}),result2);
+        await call(current+'/evidence-images',imageToken,403);
       }finally{await Promise.allSettled(stdio.map(c=>c.close()));await server.close()}
     });
   }finally{await rm(dir,{recursive:true,force:true})}
+});
+
+test('image-only stdio exposes no approval, deployment, general read or write tool',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'dice-image-tools-'));
+  const client=new Client({name:'feedback-image-discovery',version:'1.0.0'});
+  try{
+    const config=join(dir,'images.json');
+    await writeFile(config,JSON.stringify({api_origin:'http://127.0.0.1',tokens:{read_evidence_images:token()},
+      evidence_directory:dir}),{mode:0o600});
+    const transport=new StdioClientTransport({command:process.execPath,
+      args:[fileURLToPath(new URL('./server.mjs',import.meta.url))],env:{DICE_FEEDBACK_MCP_CONFIG:config},stderr:'pipe'});
+    transport.stderr?.resume();
+    await client.connect(transport,{timeout:10000});
+    assert.deepEqual((await client.listTools()).tools.map(t=>t.name).sort(),
+      ['fetch_feedback_evidence_image','list_feedback_evidence_images']);
+    assert.ok((await client.callTool({name:'link_feedback_release',arguments:{}})).isError);
+  }finally{await client.close();await rm(dir,{recursive:true,force:true})}
 });

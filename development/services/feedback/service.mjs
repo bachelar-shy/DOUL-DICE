@@ -19,7 +19,7 @@ import {
   fail,
   formatVietnamTime,
 } from './constants.mjs';
-import { createHash } from 'node:crypto';
+import { attachmentResponse } from './attachment-response.mjs';
 import { generateStorageKey } from './attachment-store.mjs';
 import { decodeBase64Image, validateAndSanitizeImage } from './image-security.mjs';
 import {
@@ -300,25 +300,7 @@ export function createFeedbackService({ repo, attachmentStore, verifyImage = nul
         }
       }
 
-      const bytes = await attachmentStore.get(att.storage_key, {
-        encryption_key_id: att.encryption_key_id,
-        encryption_nonce: att.encryption_nonce,
-        encryption_tag: att.encryption_tag,
-      });
-      if(bytes.length!==Number(att.size_bytes)||createHash('sha256').update(bytes).digest('hex')!==att.sha256)throw fail(409,'CONTENT_UNAVAILABLE','Attachment unavailable');
-      const encodedName = encodeURIComponent(att.original_filename).replace(/['()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
-      return {
-        status: 200,
-        headers: {
-          'Content-Type': att.mime_type,
-          'Content-Disposition': download ? `attachment; filename*=UTF-8''${encodedName}` : 'inline',
-          'Content-Length': String(bytes.length),
-          'Cache-Control': 'private, no-store',
-          'X-Content-Type-Options': 'nosniff',
-          'Content-Security-Policy': "default-src 'none'; sandbox",
-        },
-        body: bytes,
-      };
+      return attachmentResponse(attachmentStore, att, { download });
     },
 
     async deleteStagedAttachment(actorId, idempotencyKey, attachmentId) {

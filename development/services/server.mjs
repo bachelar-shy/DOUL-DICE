@@ -257,6 +257,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
         try{
           const result=await feedbackHost.handle({automation:true,method,url,body:()=>body(req,8192),liveVersion:release,
             authorization:req.headers.authorization,origin:req.headers.origin,idempotencyKey:req.headers['idempotency-key']});
+          if(result?.raw===true){res.writeHead(result.status,result.headers);res.end(result.body);return}
           json(res,200,result);
         }catch(e){
           if(!e.status)throw e;

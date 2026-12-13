@@ -187,6 +187,7 @@ export function createMemoryFeedbackRepository({ users = [], roleAssignments = [
       });
       return clone(row);
     },
+    latestAutomationProgress:async id=>clone(auditLog.findLast(a=>a.entity_type==='report'&&a.entity_id===id&&a.action==='report.automation_progress')??null),
     async getReportByNumber(number) {
       const r=[...reports.values()].find(r=>r.fb_number===number);
       return r?clone(r):null;

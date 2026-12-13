@@ -1,10 +1,12 @@
+import {readEvidenceImages} from './evidence-images.mjs';
 import {linkRelease,releaseGate} from './release-link.mjs';
 import {createHash,timingSafeEqual} from 'node:crypto';
 import {API_PREFIX,ADMIN_STATUS_TRANSITIONS,STATUSES,fail,formatVietnamTime} from './constants.mjs';
 import {assertIdempotencyKey,assertRevision,assertText,assertUuid,hashRequestPayload} from './validation.mjs';
 
 export const AUTOMATION_PREFIX=API_PREFIX+'/automation';
-const SCOPES=['read','progress','complete','link_release'];
+const IMAGE_SCOPE='read_evidence_images';
+const SCOPES=[IMAGE_SCOPE,'read','progress','complete','link_release'];
 const FB=/^FB-[0-9]{8}-[0-9]{4,12}$/;
 const COMMIT=/^[a-f0-9]{40}$/i;
 const VERSION=/^v?[0-9][0-9A-Za-z._+-]{0,38}$/;
@@ -25,9 +27,31 @@ export function createFeedbackAutomationAuth(config) {
       !Array.isArray(x.scopes)||!x.scopes.length||x.scopes.some(s=>!SCOPES.includes(s))||
       (x.scopes.includes('link_release')&&x.scopes.length!==1)||
       typeof x.expires_at!=='string'||!Number.isFinite(Date.parse(x.expires_at)))throw Error('Invalid Feedback automation credential');
+    let approvedTickets;
+    if(x.scopes.includes(IMAGE_SCOPE)&&!Object.hasOwn(x,'claim_minutes')){
+      const numbers=x.ticket_numbers;
+      if(x.scopes.length!==1||!Array.isArray(numbers)||!numbers.length||numbers.length>50||
+        numbers.some(n=>typeof n!=='string'||!FB.test(n))||new Set(numbers).size!==numbers.length||
+        !config.credentials.some(c=>c?.actor_id===x.actor_id&&Array.isArray(c.scopes)&&c.scopes.includes('read')))
+        throw Error('Invalid Feedback image credential or ticket allowlist');
+      approvedTickets=new Set(numbers);
+    }
     digests.add(x.sha256);labels.add(x.label);
-    return {id:x.actor_id,label:x.label,scopes:new Set(x.scopes),digest:Buffer.from(x.sha256,'hex'),expires:Date.parse(x.expires_at)};
+    return {approvedTickets,id:x.actor_id,label:x.label,scopes:new Set(x.scopes),digest:Buffer.from(x.sha256,'hex'),expires:Date.parse(x.expires_at)};
   });
+  // Opt-in is exclusive of static grants. Only a separate progress-only
+  // credential can mint a lease, never a legacy mixed credential.
+  for(const x of config.credentials){
+    if(!Object.hasOwn(x,'claim_minutes'))continue;
+    const single=scope=>entries.filter(e=>e.id===x.actor_id&&e.scopes.size===1&&e.scopes.has(scope));
+    const [image]=single(IMAGE_SCOPE),[progress]=single('progress'),[read]=single('read');
+    if(x.scopes.length!==1||x.scopes[0]!==IMAGE_SCOPE||Object.hasOwn(x,'ticket_numbers')||
+      !Number.isInteger(x.claim_minutes)||x.claim_minutes<1||x.claim_minutes>60||
+      single('read').length!==1||single('progress').length!==1||single(IMAGE_SCOPE).length!==1)
+      throw Error('Invalid Feedback image claim configuration');
+    image.claim=progress.claim=Object.freeze({ttl:x.claim_minutes*60000,label:progress.label,
+      expires:Math.min(progress.expires,image.expires,read.expires)});
+  }
   return function authenticate({authorization,origin}){
     if(origin!==undefined)throw fail(403,'BROWSER_ORIGIN_FORBIDDEN','Automation is server-to-server only');
     const m=typeof authorization==='string'&&/^Bearer ([A-Za-z0-9_-]{43,128})$/.exec(authorization);
@@ -35,7 +59,9 @@ export function createFeedbackAutomationAuth(config) {
     const candidate=createHash('sha256').update(m[1]).digest();
     const matched=entries.find(x=>timingSafeEqual(x.digest,candidate));
     if(!matched||matched.expires<=Date.now())throw fail(401,'AUTOMATION_AUTH_REQUIRED','Valid automation credential required');
-    return {id:matched.id,label:matched.label,scopes:matched.scopes,releaseGate:matched.scopes.has('link_release')?gate:null};
+    return {id:matched.id,label:matched.label,scopes:new Set(matched.scopes),claim:matched.claim,
+      ...(matched.approvedTickets?{approvedTickets:new Set(matched.approvedTickets)}:{}),
+      releaseGate:matched.scopes.has('link_release')?gate:null};
   };
 }
 
@@ -59,10 +85,33 @@ function checkVersion(v){
   return v;
 }
 
-export async function runFeedbackAutomation({repo,principal,method,url,body,idempotencyKey,liveVersion,now=new Date()}) {
+const claimFrom=['received','triage','planned','reopened'];
+function eligible(r,actor){
+  return r&&!r.duplicate_of_id&&!r.resolved_at&&(!r.assignee_id||r.assignee_id===actor);
+}
+
+async function authorizeClaim(repo,principal,number,now){
+  const deny=()=>{throw fail(403,'AUTOMATION_SCOPE_REQUIRED','No current image claim')};
+  const r=await repo.getReportByNumber(number);
+  if(!eligible(r,principal.id)||r.fb_number!==number||r.status!=='in_progress')deny();
+  const event=await repo.latestAutomationProgress(r.id);
+  const start=Date.parse(event?.created_at),end=Date.parse(event?.metadata_json?.image_until);
+  const {ttl,label,expires}=principal.claim;
+  const deadline=Math.min(start+ttl,end,expires);
+  if(event?.actor_role!=='feedback_automation'||event.actor_id!==principal.id||
+    event.metadata_json?.credential!==label||!claimFrom.includes(event.before_json?.status)||
+    event.before_json.revision!==r.revision-1||event.after_json?.revision!==r.revision||
+    event.after_json.status!==r.status||event.created_at!==r.updated_at||
+    !(start<=now.getTime()&&now.getTime()<deadline))deny();
+  return {report:r,deadline};
+}
+
+export async function runFeedbackAutomation({repo,attachmentStore,verifyImage,principal,method,url,body,idempotencyKey,liveVersion,now:fixedTime,clock=()=>new Date()}) {
+  const now=fixedTime??clock();
   const sub=url.pathname.slice(AUTOMATION_PREFIX.length);
   const target=/^\/tickets\/(FB-[0-9]{8}-[0-9]{4,12})(?:\/(progress|complete))?$/.exec(sub);
-  const operation=method==='POST'&&sub==='/packages/link-release'?'link_release':
+  const images=method==='GET'&&/^\/tickets\/(FB-[0-9]{8}-[0-9]{4,12})\/evidence-images(?:\/([a-f0-9-]{36})\/content)?$/.exec(sub);
+  const operation=images?IMAGE_SCOPE:method==='POST'&&sub==='/packages/link-release'?'link_release':
     method==='GET'&&sub==='/tickets'?'list':
     target&&method==='GET'&&!target[2]?'get':
     target&&method==='POST'&&target[2]?target[2]:null;
@@ -83,6 +132,18 @@ export async function runFeedbackAutomation({repo,principal,method,url,body,idem
     return {items:rows.items.map(r=>ticket(r)),next_cursor:rows.next_cursor};
   }
   asFields(q,[]);
+  if(images){
+    const [,number,id]=images;
+    if(!principal.claim&&!principal.approvedTickets?.has(number))
+      throw fail(403,'AUTOMATION_SCOPE_REQUIRED','Ticket outside approved image scope');
+    if(id)assertUuid(id,'attachment_id');
+    const {report,deadline}=principal.claim?await authorizeClaim(repo,principal,number,now):
+      {report:await repo.getReportByNumber(number)};
+    const result=await readEvidenceImages({repo,attachmentStore,verifyImage,report,number,id});
+    if(principal.claim&&(fixedTime??clock()).getTime()>=deadline)
+      throw fail(403,'AUTOMATION_SCOPE_REQUIRED','No current image claim');
+    return result;
+  }
   if(operation==='link_release'){
     asFields(body,['evidence_id','ticket_numbers','commit','live_version']);
     return linkRelease({repo,principal,body,idempotencyKey,liveVersion,now});
@@ -118,10 +179,14 @@ export async function runFeedbackAutomation({repo,principal,method,url,body,idem
   }
   if(r.revision!==input.expected_revision)throw fail(409,'REVISION_CONFLICT','Report was changed; read current revision');
   const at=now.toISOString();
-  let release=null;
+  let release=null,imageUntil;
   if(operation==='progress'){
     if(!(ADMIN_STATUS_TRANSITIONS[r.status]??[]).includes(input.status))
       throw fail(409,'STATUS_CONFLICT','Cannot move to this progress status');
+    if(principal.claim&&input.status==='in_progress'&&claimFrom.includes(r.status)&&eligible(r,actor.id)){
+      const end=Math.min(now.getTime()+principal.claim.ttl,principal.claim.expires);
+      if(end>now.getTime())imageUntil=new Date(end).toISOString();
+    }
   }else{
     if(r.status!=='verification')throw fail(409,'VERIFICATION_STAGE_REQUIRED','Ticket must be in verification');
     if(!VERSION.test(liveVersion??'')||VERSION_KEY(liveVersion)!==VERSION_KEY(input.live_version))
@@ -151,7 +216,7 @@ export async function runFeedbackAutomation({repo,principal,method,url,body,idem
   await repo.appendAudit({entity_type:'report',entity_id:r.id,actor_id:actor.id,actor_role:'feedback_automation',
     action:'report.'+op,before_json:{status:r.status,revision:r.revision},
     after_json:{status:after.status,revision:after.revision,deployed_version:after.deployed_version},
-    metadata_json:{credential:principal.label,...(release?{package_id:release.id,commit:input.commit,live_version:input.live_version,readback_note:input.readback_note}:{note:input.note})},created_at:at});
+    metadata_json:{credential:principal.label,...(release?{package_id:release.id,commit:input.commit,live_version:input.live_version,readback_note:input.readback_note}:{note:input.note,...(imageUntil?{image_until:imageUntil}:{})})},created_at:at});
   const reply={ticket:ticket(after)};
   await repo.saveIdempotencyReceipt(actor.id,op,key,hash,200,reply);
   return reply;

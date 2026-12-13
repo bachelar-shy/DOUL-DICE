@@ -26,16 +26,19 @@ export function createPostgresFeedbackHost(pool,{verifyImage,encryption,automati
     // GET takes a shared lock, so a role revocation cannot interleave with read.
     await client.query(ctx.method==='GET'?'SELECT pg_advisory_xact_lock_shared(174239,102)':'SELECT pg_advisory_xact_lock(174239,102)');
     const repo=createPostgresFeedbackRepository(client);
+    const attachmentStore=createPostgresFeedbackAttachmentStore(client,{encryption});
     let result;
-    if(principal)result=await runFeedbackAutomation({...ctx,body:payload,principal,repo});
+    if(principal)result=await runFeedbackAutomation({...ctx,body:payload,principal,repo,attachmentStore,verifyImage});
     else{
-      const attachmentStore=createPostgresFeedbackAttachmentStore(client,{encryption});
       const route=createFeedbackRoute(createFeedbackService({repo,attachmentStore,verifyImage}));
       result=await route({...ctx,body:payload});
     }
     await ctx.verify?.();
     await client.query('COMMIT');
-    if(principal&&ctx.method==='GET')console.info(JSON.stringify({event:'feedback.automation.read',credential:principal.label,view:result.ticket?'ticket':'list'}));
+    if(principal&&ctx.method==='GET'){
+      const view=result.raw?'image':result.images?'images':result.ticket?'ticket':'list';
+      console.info(JSON.stringify({event:'feedback.automation.read',credential:principal.label,view}));
+    }
     return result
    }catch(e){
     await client.query('ROLLBACK').catch(()=>{});
