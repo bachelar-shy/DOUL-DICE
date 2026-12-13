@@ -133,3 +133,12 @@
 
 #inbox-count:not(.inbox-count-dot){background:var(--muted);color:var(--surface)}
 #inbox-count.inbox-count-dot{display:inline-block;min-width:8px;width:8px;height:8px;padding:0;background:#d94848;border-radius:50%;margin-left:auto}#inbox-count.inbox-count-dot.hidden{display:none}
+
+
+/* Same-input desktop REA replay (1788 x 755; filter hidden):
+   align the list directly with the navigation rail, retaining its resize hit target. */
+@media(min-width:681px){
+ .shell[data-nav=messages][data-feed=hidden]{--dice-nav-gap:0px}
+ .shell[data-nav=messages][data-feed=hidden]>#nav-divider{width:6px;justify-self:start;transform:translateX(-100%);z-index:3}
+ .shell[data-nav=messages][data-feed=hidden]>.sidebar{margin-bottom:6px}
+}

@@ -1,4 +1,4 @@
-// Current gap probe, not an acceptance test for cross-posting.
+// Original thread-only default and explicit optional sharing choice.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
@@ -24,7 +24,7 @@ test('self thread handler and SQLite round trip currently have a thread-only del
    sendPending:async(kind,root,payload)=>{requests.push({kind,root,payload});return service.send('self','a',root,payload)}};
   runInNewContext(asset('v018/thread-ui.js')+"\ninitThreadUI();openThread('root');",env);
   await new Promise(resolve=>setImmediate(resolve));
-  assert.doesNotMatch(panel,/checkbox|Also send to the chat/i);
+  assert.match(panel,/id="thread-share-to-chat" type="checkbox"/);assert.equal($('thread-share-to-chat').checked,false);assert.equal($('thread-share-to-chat').disabled,true);
   assert.deepEqual(focused,['thread-text']);assert.equal($('thread-messages').children.length,1);
   $('thread-text').value='Synthetic reply';
   await $('thread-form').onsubmit({preventDefault(){}});

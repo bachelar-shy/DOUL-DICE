@@ -26,7 +26,7 @@ try{
  const detail=await panel.evaluate(el=>({focus:document.activeElement.id,composer:el.querySelector('textarea').value,
   controls:Array.from(el.querySelectorAll('input,textarea,button,[role=checkbox]'),b=>[b.id,b.type,b.getAttribute('aria-label')]),
   checkboxes:el.querySelectorAll('input[type=checkbox],[role=checkbox]').length}));
- assert.equal(detail.composer,'');assert.equal(detail.checkboxes,0);
+ assert.equal(detail.composer,'');assert.equal(detail.checkboxes,1);assert.equal(await page.locator('#thread-share-to-chat').isChecked(),false);
  await page.locator('#thread-text').fill('Fixture unsent reply');
  await page.keyboard.press('Escape');
  await panel.waitFor({state:'hidden'});

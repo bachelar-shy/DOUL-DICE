@@ -39,6 +39,7 @@ try{
  await page.locator('#text').fill(draft);
 
  const divider=page.getByRole('separator',{name:'Resize chat list',exact:true});
+ const navDivider=page.locator('#nav-divider');
  await divider.evaluate(el=>{
   const events=[];
   window.__messengerResizeCaptureEvents=events;
@@ -110,6 +111,28 @@ try{
  const delta=(from,to)=>[to.list.width-from.list.width,to.body.width-from.body.width];
  measurements.deltas={shrink:delta(before,after),restore:delta(after,restored),net:delta(before,restored)};
  assert.deepEqual(measurements.deltas,{shrink:[-100,100],restore:[100,-100],net:[0,0]});
+ // Original archive list-drag-action.json + before/after/restored AX
+ // (1788x755; 180px rail; same 100px pointer gesture; no filter rail).
+ const geometry=point=>[point.rail.width,point.list.x,point.list.width,point.list.height,point.body.x,point.body.width,point.body.height];
+ measurements.originalReference={listDrag:'9c23f2e4f886b582287c6888f65920604601f7f3602a22a5acb81107c3536f80',restoredAX:'7361b4f70b3d88804434347316155001841f10126f9b1d2bb9c15bd9f13262d6',expected:[[180,180,448,743,634,1148,743],[180,180,348,743,534,1248,743],[180,180,448,743,634,1148,743]]};
+ if(viewport.height===755){
+  measurements.absoluteGeometry=[before,after,restored].map(geometry);
+  assert.deepEqual(measurements.absoluteGeometry,measurements.originalReference.expected);
+ }
+ // Preserve the second, independently adjustable divider. Compare E16's
+ // original 180 -> 240 -> 180 nav, unchanged 448 list, body 1148 -> 1088 -> 1148.
+ async function navDrag(dx){
+  const box=await navDivider.boundingBox();assert.ok(box&&box.width>=4);
+  const x=box.x+box.width/2,y=box.y+Math.min(400,box.height/2);
+  await page.mouse.move(x,y);await page.mouse.down();
+  try{await page.mouse.move(x+dx,y,{steps:8})}finally{await page.mouse.up()}
+ }
+ await navDrag(60);const navExpanded=await snapshot('navExpanded');
+ await navDrag(-60);const navRestored=await snapshot('navRestored');
+ measurements.navReplay={actual:[restored,navExpanded,navRestored].map(x=>[x.rail.width,x.list.width,x.body.width]),expected:[[180,448,1148],[240,448,1088],[180,448,1148]],source:'aefca63b2c945f8da87a14da44ecf1d6a69ebc9035f3d554743d34b035cf7bbe'};
+ assert.deepEqual(measurements.navReplay.actual,measurements.navReplay.expected);
+ assert.equal(navRestored.draft,draft);
+
  for(const point of [before,after,restored]){
   assert.deepEqual(point.viewport,[viewport.width,viewport.height]);
   assert.equal(point.deviceScaleFactor,1);

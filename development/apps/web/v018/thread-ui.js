@@ -1,5 +1,15 @@
 let threadRoot=null,threadRequest=0,threadSending=false,threadAnchor=null,threadRenderKey=null,threadOpener=null;
 const threadDrafts=new Map(),threadPending=new Map(),localThreadOperations=new Map();
+function syncThreadShareControl(pending,reset=false){
+ const check=$('thread-share-to-chat'),label=$('thread-share-label');
+ if(!check||!label)return;
+ const group=typeof rooms!=='undefined'&&rooms.find(r=>r.id===room)?.kind==='group';
+ const key=group?'Also send to the group':'Also send to the chat';
+ label.dataset.i18n=key;label.textContent=t(key);
+ const restricted=sharingRestricted();
+ if(pending||reset||restricted)check.checked=!!pending?.also_send_to_chat;
+ check.disabled=!!pending||threadSending||restricted;
+}
 function clearThread(){
  if(threadRoot&&!threadPending.has(threadRoot))threadDrafts.set(threadRoot,$('thread-text').value);
  threadRoot=null;threadAnchor=null;threadRenderKey=null;threadOpener=null;threadRequest++;$('thread-panel').classList.add('hidden');
@@ -12,7 +22,7 @@ function openThread(id,targetReply=null,opener=document.activeElement){
  threadOpener=opener&&item.block?.contains(opener)?opener:null;
  sidePanel='thread';document.querySelector('.chat').classList.add('panel-open');
  $('thread-panel').classList.remove('hidden');$('thread-messages').replaceChildren();$('thread-error').textContent='';
- const pending=threadPending.get(id);$('thread-text').value=pending?.text??threadDrafts.get(id)??'';$('thread-text').readOnly=!!pending;$('thread-send').disabled=!outboxReady||threadSending;
+ const pending=threadPending.get(id);$('thread-text').value=pending?.text??threadDrafts.get(id)??'';$('thread-text').readOnly=!!pending;$('thread-send').disabled=!outboxReady||threadSending;syncThreadShareControl(pending,true);
  refreshThread().then(()=>resumeActiveQueue()).catch(e=>{if(threadRoot===id)$('thread-error').textContent=t(e.message)});
  if(!targetReply)$('thread-text').focus()
 }
@@ -29,8 +39,8 @@ async function refreshThread(){
   if(request!==threadRequest||g!==generation||threadRoot!==id)return;
  }
  const el=$('thread-messages');const atBottom=el.scrollHeight-el.scrollTop-el.clientHeight<25;const prior=el.scrollTop;
- const canShare=!sharingRestricted();
- const renderKey=JSON.stringify([canShare,data.replies.map(reply=>[reply.id,reply.sender_name])]);
+ const canShare=!sharingRestricted();syncThreadShareControl(threadPending.get(id));
+ const renderKey=JSON.stringify([canShare,data.replies.map(reply=>[reply.id,reply.sender_name,reply.text])]);
  if(renderKey!==threadRenderKey){
   threadRenderKey=renderKey;
   el.replaceChildren();
@@ -88,16 +98,16 @@ function initThreadUI(){
  $('thread-form').onsubmit=async e=>{
   e.preventDefault();if(!outboxReady||!threadRoot||threadSending||!availableItem(threadRoot))return;
   const id=threadRoot,r=room,g=generation;
-  if(!threadPending.has(id)){const text=$('thread-text').value;if(!text.trim())return;threadPending.set(id,{client_id:crypto.randomUUID(),text});localThreadOperations.set(id,threadPending.get(id).client_id)}
-  const payload=threadPending.get(id);threadSending=true;$('thread-text').readOnly=true;$('thread-send').disabled=true;
-  try{await sendPending('thread',id,payload,messagePath(id,'thread',r));threadPending.delete(id);threadDrafts.delete(id);const following=await nextPending('thread',id);if(following)threadPending.set(id,following);if(g===generation&&threadRoot===id){$('thread-text').value=following?.text||'';$('thread-error').textContent='';await refreshThread();await refreshSocial(g,r)}}
+  if(!threadPending.has(id)){const text=$('thread-text').value;if(!text.trim())return;const share=!!$('thread-share-to-chat')?.checked;if(share&&sharingRestricted()){$('thread-error').textContent=t('Sharing is restricted');return}threadPending.set(id,{client_id:crypto.randomUUID(),text,...(share?{also_send_to_chat:true}:{})});localThreadOperations.set(id,threadPending.get(id).client_id)}
+  const payload=threadPending.get(id);threadSending=true;$('thread-text').readOnly=true;$('thread-send').disabled=true;syncThreadShareControl(payload);
+  try{await sendPending('thread',id,payload,messagePath(id,'thread',r));threadPending.delete(id);threadDrafts.delete(id);const following=await nextPending('thread',id);if(following)threadPending.set(id,following);if(g===generation&&threadRoot===id){$('thread-text').value=following?.text||'';syncThreadShareControl(following,true);$('thread-error').textContent='';await refreshThread();await refreshSocial(g,r)}}
   catch(e){
    const blocked=await blockedOperation('thread',id,payload);
    if(e.admissionRejected||blocked)threadPending.delete(id);
    if(blocked){threadDrafts.delete(id);if(g===generation&&threadRoot===id)$('thread-text').value='';await updateOutboxReview();}
    if(g===generation&&threadRoot===id)$('thread-error').textContent=t(blocked?'Delivery blocked. Review the saved item in Outbox.':e.admissionRejected?e.message:'Thread send not confirmed. Send again to retry.');
   }
-  finally{if(threadPending.get(id)?.client_id!==payload.client_id&&localThreadOperations.get(id)===payload.client_id)localThreadOperations.delete(id);threadSending=false;$('thread-send').disabled=!outboxReady;$('thread-text').readOnly=!!threadPending.get(threadRoot)}
+  finally{if(threadPending.get(id)?.client_id!==payload.client_id&&localThreadOperations.get(id)===payload.client_id)localThreadOperations.delete(id);threadSending=false;$('thread-send').disabled=!outboxReady;$('thread-text').readOnly=!!threadPending.get(threadRoot);syncThreadShareControl(threadPending.get(threadRoot),!threadPending.has(threadRoot))}
  };
  $('thread-text').addEventListener('keydown',e=>{if(shouldSendKey(e)){e.preventDefault();$('thread-form').requestSubmit()}})
 }

@@ -389,9 +389,11 @@ const translations={
  'Reset filters':['분류 초기화','Đặt lại bộ lọc'],'Save':['저장','Lưu'],
 
  'React':['반응','Thả cảm xúc'],'Thread':['스레드','Luồng thảo luận'],
+ 'Also send to the chat':['채팅에도 보내기','Gửi cả vào cuộc trò chuyện'], 'Also send to the group':['그룹 채팅에도 보내기','Gửi cả vào nhóm'],
  'Reply in thread':['스레드에서 회신','Trả lời trong luồng'],'Send thread reply':['스레드 회신 보내기','Gửi trả lời trong luồng'],
  '{count} thread replies':['스레드 답글 {count}개','{count} trả lời trong luồng'],
  'No thread replies':['스레드 답글 없음','Chưa có trả lời trong luồng'],
+ 'Invalid thread sharing choice':['잘못된 스레드 공유 선택','Lựa chọn chia sẻ luồng không hợp lệ'], 'Thread sharing unavailable':['스레드 공유를 사용할 수 없습니다','Không thể chia sẻ luồng'],
  'Thread send not confirmed. Send again to retry.':['스레드 전송 미확인. 다시 보내기를 누르세요.','Chưa xác nhận gửi. Nhấn gửi lại để thử lại.'],
  'Mention':['멘션','Nhắc tên'],'Mentions':['멘션','Được nhắc tên'],'Mentioned you':['나를 멘션함','Đã nhắc đến bạn'],
  'No other members':['다른 구성원이 없습니다','Không có thành viên khác'],

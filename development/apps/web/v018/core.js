@@ -222,7 +222,7 @@ async function reconcileConfirmedOperation(kind,target,accepted){
  }
  if(threadRoot===target){
   if($('thread-text').value===operation.text)$('thread-text').value=following?.text??threadDrafts.get(target)??'';
-  $('thread-text').readOnly=!!following;
+  $('thread-text').readOnly=!!following;syncThreadShareControl(following,true);
   $('thread-error').textContent='';
  }
 }
@@ -360,7 +360,7 @@ async function resumeInactiveQueues(){
     if(localThreadOperations.get(row.target)===row.operation){localThreadOperations.delete(row.target);threadDrafts.delete(row.target)}
     if(threadRoot===row.target){
      if($('thread-text').value===row.payload.text)$('thread-text').value=next?.text||threadDrafts.get(row.target)||'';
-     $('thread-text').readOnly=!!next;
+     $('thread-text').readOnly=!!next;syncThreadShareControl(next,true);
      $('thread-error').textContent=blocked?t('Delivery blocked. Review the saved item in Outbox.'):'';
     }
    }

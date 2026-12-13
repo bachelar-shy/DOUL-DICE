@@ -138,8 +138,13 @@ export function createDice({database, port=0, mode='fixture',translationProvider
   const state=createMessageState(db);
   const events=createEvents(db);
   const social=createSocial(db,rooms);
-  const threads=createThreads(db,rooms,social);
   const attachments=createAttachments(db,rooms,social);
+  const threads=createThreads(db,rooms,social,({id,room,user,root,text,createdAt})=>{
+   groups.assertShare(room);
+   // Same logical reply ID, distinct internal main-message operation ID.
+   db.prepare('INSERT INTO messages(id,room_id,sender_id,client_id,text,created_at,reply_to) VALUES(?,?,?,?,?,?,?)').run(id,room,user,randomUUID(),text,createdAt,root);
+   attachments.insertList(id,[]);
+  });
   const formats=createMessageFormat(db);
   const actions=createMessageActions(db,rooms,social,state,attachments,formats);
   const personal=createPersonalWorkspace(db,rooms,social);

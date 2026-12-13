@@ -181,7 +181,10 @@ export function createReaWorkflows({api,actorId,locale,localDate,enableManagemen
    }
   }
   if(!known)parent.append(el('p',t.unknownCoverage,'rea-error'));if(!rows.length)parent.append(el('p',t.noPhaseRows,'rea-help'));
-  rows.push([t.total,'—',known?hoursText(sumKnown(data.flatMap(x=>planned(x).map(r=>r.minutes)))):'-',...days.map(d=>known?hoursText(sumKnown(data.flatMap(x=>ownActual(x).filter(r=>r.work_date===d).map(r=>r.minutes)))):'-'),known?hoursText(sumKnown(data.flatMap(x=>ownActual(x).map(r=>r.minutes)))):'-']);
+  const actual=data.flatMap(ownActual);
+  const loggedTotal=records=>known?hoursText(records.length?sumKnown(records.map(r=>r.minutes)):0):'-';
+  const allocatedTotal=known?hoursText(sumKnown(data.flatMap(x=>planned(x).map(r=>r.minutes)))):'-';
+  rows.push([t.total,'—',allocatedTotal,...days.map(d=>loggedTotal(actual.filter(r=>r.work_date===d))),loggedTotal(actual)]);
   const timesheetGrid=grid(parent,[t.project+' / '+t.phaseLabel,activityLabels.activity,t.allocated,...dayHeaders,t.logged],rows,'rea-timesheet mono-timesheet');const rendered=timesheetGrid.querySelectorAll('tbody>tr');for(const i of activityRowIndexes)rendered[i]?.classList.add('mono-activity-detail-row');const legend=el('div',null,'rea-hours-legend');for(const k of ['draft','submitted','approved','returned']){const item=el('span',t[k]);item.dataset.state=k;legend.append(item)}parent.append(legend);submit.disabled=!known||!pending.length;
   function openCell(p,phase,date,records){
    if(!isValid()||document.querySelector('.rea-record-dialog[open]'))return;

@@ -21,7 +21,7 @@ export function createPostgresSocial({tx,access,active,target,bump,bumpUser,inte
     LEFT JOIN message_edits e ON e.message_id=m.id AND e.revision=(SELECT MAX(revision) FROM message_edits WHERE message_id=m.id)
     WHERE m.room_id=$1 AND `+visible+' ORDER BY a.message_id,a.user_id COLLATE "C"',[room,actor])).rows;
    const mentions=mentionRows.filter(r=>r.spans.length?r.spans.some(s=>r.text.slice(s.start,s.end)===s.label):r.text.includes('@'+r.name)).map(({message_id,user_id})=>({message_id,user_id}));
-   const threads=(await c.query('SELECT r.root_id,count(*) AS count,count(*) FILTER(WHERE r.sender_id<>$2 AND r.seq>COALESCE(rr.last_seq,0)) AS unread FROM thread_replies r JOIN messages m ON m.id=r.root_id LEFT JOIN thread_reads rr ON rr.root_id=r.root_id AND rr.user_id=$2 WHERE m.room_id=$1 AND '+visible+' GROUP BY r.root_id ORDER BY r.root_id',[room,actor])).rows.map(r=>({...r,count:integer(r.count),unread:integer(r.unread)}));
+   const threads=(await c.query('SELECT r.root_id,count(*) AS count,count(*) FILTER(WHERE r.sender_id<>$2 AND r.seq>COALESCE(rr.last_seq,0)) AS unread FROM thread_replies r JOIN messages m ON m.id=r.root_id LEFT JOIN thread_reads rr ON rr.root_id=r.root_id AND rr.user_id=$2 WHERE m.room_id=$1 AND '+visible+' AND NOT EXISTS(SELECT 1 FROM message_recalls x WHERE x.message_id=r.id) AND NOT EXISTS(SELECT 1 FROM message_visibility v WHERE v.message_id=r.id AND v.user_id=$2) GROUP BY r.root_id ORDER BY r.root_id',[room,actor])).rows.map(r=>({...r,count:integer(r.count),unread:integer(r.unread)}));
    const pins=(await c.query('SELECT p.message_id,p.user_id,u.name AS pinned_by,p.pinned_at FROM message_pins p JOIN messages m ON m.id=p.message_id JOIN users u ON u.id=p.user_id WHERE m.room_id=$1 AND '+visible+' ORDER BY p.seq DESC',[room,actor])).rows;
    const flags=(await c.query('SELECT f.message_id,f.flagged_at FROM personal_flags f JOIN messages m ON m.id=f.message_id WHERE m.room_id=$1 AND f.user_id=$2 AND '+visible+' ORDER BY f.flagged_at DESC,f.message_id',[room,actor])).rows;
    return {hidden,recalled,reactions,mentions,threads,pins,flags};
@@ -89,22 +89,40 @@ export function createPostgresSocial({tx,access,active,target,bump,bumpUser,inte
   },
   async thread(room,actor,root){return tx(async c=>{
    await access(c,room,actor);await active(c,room,actor,root);
-   const replies=(await c.query('SELECT r.*,u.name AS sender_name FROM thread_replies r JOIN users u ON u.id=r.sender_id WHERE r.root_id=$1 ORDER BY r.seq LIMIT 500',[root])).rows.map(threadRow);
-   const count=integer((await c.query('SELECT count(*) n FROM thread_replies WHERE root_id=$1',[root])).rows[0].n);
+   const predicate='r.root_id=$1 AND NOT EXISTS(SELECT 1 FROM message_recalls x WHERE x.message_id=r.id) AND NOT EXISTS(SELECT 1 FROM message_visibility v WHERE v.message_id=r.id AND v.user_id=$2)';
+   const replies=(await c.query('SELECT r.*,u.name AS sender_name,COALESCE((SELECT text FROM message_edits e WHERE e.message_id=r.id ORDER BY revision DESC LIMIT 1),r.text) AS text FROM thread_replies r JOIN users u ON u.id=r.sender_id WHERE '+predicate+' ORDER BY r.seq LIMIT 500',[root,actor])).rows.map(threadRow);
+   const count=integer((await c.query('SELECT count(*) n FROM thread_replies r WHERE '+predicate,[root,actor])).rows[0].n);
    const last_read=integer((await c.query('SELECT last_seq FROM thread_reads WHERE root_id=$1 AND user_id=$2',[root,actor])).rows[0]?.last_seq??0);
    return {replies,count,last_read,truncated:count>replies.length};
   })},
   async reply(room,actor,root,data){
    if(typeof data.client_id!=='string'||!uuid.test(data.client_id))throw fail(400,'Invalid thread reply');
-   text(data.text);if(typeof data.membership_epoch!=='string')throw fail(403,'Membership changed; review pending message');
+   text(data.text);const also=Object.hasOwn(data,'also_send_to_chat')?data.also_send_to_chat:false;
+   if(typeof also!=='boolean')throw fail(400,'Invalid thread sharing choice');
+   if(typeof data.membership_epoch!=='string')throw fail(403,'Membership changed; review pending message');
    return tx(async c=>{
     await access(c,room,actor,true,data.membership_epoch);await active(c,room,actor,root);
     await c.query('SELECT id FROM users WHERE id=$1 FOR NO KEY UPDATE',[actor]);
     const select='SELECT r.*,u.name AS sender_name FROM thread_replies r JOIN users u ON u.id=r.sender_id WHERE r.sender_id=$1 AND r.client_id=$2';
     const old=(await c.query(select,[actor,data.client_id])).rows[0];
-    if(old){if(old.root_id!==root||old.text!==data.text)throw fail(409,'Idempotency conflict');return {reply:threadRow(old),replayed:true}}
+    if(old){
+     const shared=!!(await c.query('SELECT 1 FROM messages WHERE id=$1',[old.id])).rowCount;
+     if(old.root_id!==root||old.text!==data.text||shared!==also)throw fail(409,'Idempotency conflict');
+     if(shared)await active(c,room,actor,old.id);
+     return {reply:threadRow(old),replayed:true};
+    }
+    if(also&&(await c.query('SELECT 1 FROM group_policies WHERE room_id=$1 AND restrict_sharing=1',[room])).rowCount)throw fail(403,'Sharing is restricted');
     if(integer((await c.query('SELECT count(*) n FROM thread_replies WHERE root_id=$1',[root])).rows[0].n)>=500)throw fail(409,'Thread reply limit reached in preview');
-    await c.query('INSERT INTO thread_replies(id,root_id,sender_id,client_id,text,created_at) VALUES($1,$2,$3,$4,$5,$6)',[randomUUID(),root,actor,data.client_id,data.text,new Date().toISOString()]);
+    const id=randomUUID(),now=new Date().toISOString();
+    await c.query('INSERT INTO thread_replies(id,root_id,sender_id,client_id,text,created_at) VALUES($1,$2,$3,$4,$5,$6)',[id,root,actor,data.client_id,data.text,now]);
+    if(also){
+     // Share within the same authorized room, never forward to other rooms.
+     // The same server-generated ID links both projections; the main client
+     // ID is independent. All rows and the stream revision commit atomically.
+     await c.query('INSERT INTO messages(id,room_id,sender_id,client_id,text,created_at,reply_to) VALUES($1,$2,$3,$4,$5,$6,$7)',[id,room,actor,randomUUID(),data.text,now,root]);
+     await c.query("INSERT INTO attachment_inventory VALUES($1,'[]','captured')",[id]);
+     await c.query("INSERT INTO room_events(room_id,message_id,event_type,created_at,revision) VALUES($1,$2,'message.created',$3,0)",[room,id,now]);
+    }
     await bump(c,room);return {reply:threadRow((await c.query(select,[actor,data.client_id])).rows[0]),replayed:false};
    });
   },
@@ -120,7 +138,7 @@ export function createPostgresSocial({tx,access,active,target,bump,bumpUser,inte
   },
   async linkCheck(room,actor,id,reply){return tx(async c=>{
    await access(c,room,actor);await active(c,room,actor,id);
-   if(reply!==null){if(!uuid.test(reply))throw fail(400,'Invalid thread reply');if(!(await c.query('SELECT 1 FROM thread_replies WHERE root_id=$1 AND id=$2',[id,reply])).rowCount)throw fail(404,'Message not found')}
+   if(reply!==null){if(!uuid.test(reply))throw fail(400,'Invalid thread reply');if(!(await c.query('SELECT 1 FROM thread_replies WHERE root_id=$1 AND id=$2',[id,reply])).rowCount)throw fail(404,'Message not found');if((await c.query('SELECT 1 FROM messages WHERE id=$1',[reply])).rowCount)await active(c,room,actor,reply)}
    return {ok:true};
   })}
  };
