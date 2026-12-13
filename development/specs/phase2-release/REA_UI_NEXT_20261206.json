@@ -1,0 +1,123 @@
+{
+  "branch": "feature/projects-monograph-intake",
+  "baseline_commit": "5b228f552d39a1a6e3aa9dc6d0207f91b794d6b6",
+  "production_version": "0.2.5",
+  "release_gate": "hold",
+  "component_updates": [
+    "PRJ-G07",
+    "MAIL-G01",
+    "CAL-G07"
+  ],
+  "candidate_test_results": {
+    "unit_pass": 180,
+    "calendar_pass_lines": 53,
+    "integrated_grouped": 44
+  },
+  "original_matched_states": 0,
+  "original_open_states": 218,
+  "evidence": [
+    {
+      "path": ".data/rea-ux-next/lark-create-live.json",
+      "sha256": "8e75793cb71eb8accb2aa09a1cb70fd73c103a17073df9d483fb5027dcc12c44"
+    },
+    {
+      "path": ".data/rea-ux-next/lark-create-crop.jpg",
+      "sha256": "91e02d720fdccc52dd1b1c9bd9f8527c1bd81876cc71f6614191364a05ab1d23"
+    },
+    {
+      "path": ".data/rea-ux-next/lark-repeat-full-menu.jpg",
+      "sha256": "6fd72fa76fe4889521402dbb491f95a5c87a654047fa26584bdbaf60b3447d4e"
+    },
+    {
+      "path": ".data/rea-ux-next/candidate-review.jpg",
+      "sha256": "5136c417d705e32695a6a3901f8346f1148945dd005377cdee1795f05e3c51bb"
+    },
+    {
+      "path": ".data/rea-ux-next/host-repeat.log",
+      "sha256": "ee5097c79e4c4bf085f6e49d9d1ff82b8046eefa0d8887d131b6513c26dc8b67"
+    },
+    {
+      "path": ".data/rea-ux-next/calendar-db-browser.log",
+      "sha256": "ef02233e81d63233fa17fb722ae6871276bb7372b7cd5914bd0e0b2d10638943"
+    },
+    {
+      "path": ".data/rea-ux-next/unit.log",
+      "sha256": "0afea74c38bde422557e617cf90ef1a9a05314e7ab7f7026a84e8b58d0141851"
+    },
+    {
+      "path": ".data/rea-ux-next/release-gate.json",
+      "sha256": "9f5d23070ff09636200c789e2e16e4696fa367b2926555685e2320d7e0d265e7"
+    },
+    {
+      "path": ".data/rea-ux-next/release-gate.exit",
+      "sha256": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3"
+    },
+    {
+      "path": ".data/rea-ux-next/captures-repeat/budget-phase-inline-hourly.png",
+      "sha256": "5d84d21e0905373b0fc7b721bd1b338970b41a636fa3ce2813f1a056f2e0a8f5"
+    },
+    {
+      "path": ".data/rea-ux-next/captures-repeat/mail-reader-compact-toolbar.png",
+      "sha256": "e8f935df5f58c2fc935a63bf2288f4e579f98924b913fc83042ebb39fedf3191"
+    },
+    {
+      "path": ".data/rea-ux-next/captures-repeat/mail-reader-move-menu.png",
+      "sha256": "fad4b439df1452b74520b72372841907e532312e9b9be28af72681a9234e0cb9"
+    },
+    {
+      "path": ".data/rea-ux-next/captures-repeat/calendar-initial-repeat.png",
+      "sha256": "bebfb3e6aebcfc8a8b30ec09b8ca61f7b1371efa9d2236706d3c2273b8b16fe5"
+    },
+    {
+      "path": "specs/phase2-release/REA_UI_NEXT_20261206.md",
+      "sha256": "475737067a207277adb9a838ecc4cb9a98902216d5644b14c39b8917c04cca09"
+    }
+  ],
+  "candidate_snapshot": {
+    "development/apps/admin/v016/admin.css": "b934d2b9b6142ec94dcf8d7c50dec5f300366e44965fe0aa566627dcaa929ec9",
+    "development/apps/admin/v016/admin.js": "b60a78f7ab15337eefea9101739ed74a344deaab22ce6124315b24baa34e977d",
+    "development/apps/web/calendar/calendar-ui.js": "b14adc023247c0efa182939d4c0d971429a75b9e0af7d73e620eef71b9bd7541",
+    "development/apps/web/calendar/calendar.css": "188c13d171cc481d1123860c10c25f22da8ec194fc2a287a20738ac590b6c65e",
+    "development/apps/web/mail/mail-ui.js": "d08f80745575173dc9f7adc68ce53471fb337a6f14504780c8fbc8c033d96b1b",
+    "development/apps/web/mail/mail.css": "06f268d91bdd78b7eb78498acbb8095abc742145bc252725b20409d94d5ea9c7",
+    "development/apps/web/project-execution/management-ui.js": "59d8048c642f876435f565b1ad8837d7bd8ed5c11314d7c93c1ece15bd400e93",
+    "development/apps/web/project-execution/master-data-ui.js": "4a7f5b3db04333027cdeaef6d6174a15d586d9d778af79d1e8e52b245ca42907",
+    "development/apps/web/project-execution/rea-workflows.js": "e01de5fb48b8c91c8e0c655bed8af8c064efe29cb5f5ea39390df9e91556db51",
+    "development/apps/web/project-execution/workspace.css": "dcea99352ed3279b9aba2766edbd61af415eecfdcdc081dea98f48dbc1469a27",
+    "development/apps/web/project-execution/workspace.js": "eab8e6da27b9d6822a1777a9c813f0907cb5060857089bce211cf43a16390da2",
+    "development/apps/web/v018/core.js": "75130f61d7419127d4d8ebbe813cf84740236d9224ecf5ce3e248e88e7e5f02d",
+    "development/apps/web/v018/phase2-host.css": "efd7197cc8b668f300b063d4727ff07460560a5772b30996b794c8bbcc6d7cdc",
+    "development/apps/web/v018/phase2-host.js": "081d0f416902e89f0a4febd696385f83f437af848e25bc648a6d9e899088b2af",
+    "development/infra/postgres/project-intake-v1.sql": "2768474a2639ba8ceaa1127194129b72be3f5de9a069a4d8598c0b0d35fba278",
+    "development/infra/run-pg-password-pilot.mjs": "6aeb1f9756dd2fe101c8af5a6d4b3d640a67c6e728f1feeaaae3cb16de6d8111",
+    "development/services/calendar/postgres-calendar.mjs": "ab5de3cda52caa2f731ba197dbe3738b0e71695598aaa9e4fd8abf35bc9a2950",
+    "development/services/calendar/recurrence-service.mjs": "7cbfc867f99cad6f372cf72148e8d3362ec19c8a5c7aad9975fb4db9e4a3a5c6",
+    "development/services/project-execution/host.mjs": "fddf77ec9322a5804bc150340da1c61e8f9c2b31a86792287baa1c51aa313f01",
+    "development/services/project-execution/intake.mjs": "bec29ab9e686904d4de2242087a5c9bcd05129239297680a580219ea83eef145",
+    "development/services/project-execution/management-math.mjs": "f2b91f1a54fe4893442ab8598b04177e4080efcbccb2d91c0f4fb7110870d21b",
+    "development/services/project-execution/management.mjs": "48b4da51665143c755854c247042b482a3e972e5a998d6ee9ea5dbb432284cd5",
+    "development/services/project-execution/master-data.mjs": "9bd7f4feae440c67061301ec9d81fbcc8df0f766d57a40be8ac29fef36c065b6",
+    "development/services/project-execution/routes.mjs": "9037b3f02c90548cba5a5ea13e4184c99e4161d68ebe2bfd60ed787539b52d01",
+    "development/services/project-execution/setup.mjs": "9f8c45a64d49753687fd36d3eebe6455582ffef7fc677ab36001396b426b0277",
+    "development/services/projects/registry.mjs": "5268e0534de74f7873c1a53d63f9fb97f623f7713d2db090d67ab4ca65f3967d",
+    "development/services/server.mjs": "49e0459f47cf652a945b991020d4052c7b24f95c584a2e65ae81d76ec4682614",
+    "development/specs/phase2-release/REA_UI_COMPONENT_CONTRACT_20261206.json": "f6291fdc2e3cf950af82278ae974aedda418ca1e10ac120d96804fa85822d574",
+    "development/specs/phase2-release/REA_UI_CYCLE_2_8_20261206.json": "4269d3091f21203088caaa62bdaa153bed28ad6dae06af0f67a5b2e16fb9a239",
+    "development/specs/phase2-release/REA_UI_CYCLE_2_8_20261206.md": "6aaea7a384469c97a95dc7ca5402d05b8e4c57a92e20aea9465121d886ad2efe",
+    "development/specs/phase2-release/REA_UI_NEXT_20261206.md": "475737067a207277adb9a838ecc4cb9a98902216d5644b14c39b8917c04cca09",
+    "development/specs/phase2-release/REA_UI_REVALIDATION_20261206.json": "cad0c9d44c863fb5610e0aa647a2ce4f0a68e4ae30b159b1345b31230d29e911",
+    "development/specs/project-execution/MONOGRAPH_INTAKE_P1_20261206.md": "a9b78e8b61042868b9fb191cd7222b9aef6d84a6500475556448288310300b20",
+    "development/tests/lead-project-rea-browser.mjs": "c8c85fb0671757195488cfcbcf3dba2d38348d4486dcd9e2e0a04b0fdac2aa8c",
+    "development/tests/lead-project-registration-check.mjs": "ab1811a4b419c6ef561ba72d4976fbeec2a28810c9cb1f15e5355c475469c51d",
+    "development/tests/phase2-calendar-reference-browser.mjs": "27e36b1c6eb4b97877c1bb2fe6546f50efda8edadd2d2a2b216598f67122926a",
+    "development/tests/phase2-existing-host-fixture.mjs": "73a5d23cf112bc74d7485867888bb2835ce3aa195819a25b41b90c9f4303ca20",
+    "development/tests/postgres-calendar-v1.mjs": "f3d1333a989d8c3c100687fb1b51b41a0a73a67469355b3195af58385d56fcb0",
+    "development/tests/postgres-project-execution-v1.mjs": "e7caac4f8ea977125c719e589a2e60d2aaa07d336d7f376ff37aa2e485d6c598",
+    "development/tests/postgres-tasks-v1.mjs": "e43ca3c97f8e342fd5c08faef453b2f30237d607b0ec4d27c8a4a0f3e710228d",
+    "development/tests/project-intake-check.mjs": "9b07eb8635e429071bacfdde710e2e8c080058fb3259ad9087c0e4ade1c9444c",
+    "development/tests/project-management-db-check.mjs": "38c7056e0edfa3b2f25a1d4e3f9ae502d317e058573e1e8582b3e5a0ac8007ca",
+    "development/tests/project-management.test.mjs": "f97b0de95c475b5ee763ca15a1c5b673a7d76ec3165be112620d8cf7f6792e73",
+    "development/tests/rea-ui-component-gate.mjs": "a276a937f381ba256052da5f9b5abfb5e4ccbf55c577b9375a85eae64658c361",
+    "development/tests/worker1-common-ui-browser.mjs": "737d2f0baddff2bc0e0d94d452cfc2abf9980fefaec90c336fa4b820a8acc570"
+  }
+}

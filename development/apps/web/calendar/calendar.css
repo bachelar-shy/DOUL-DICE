@@ -1,0 +1,167 @@
+.dice-calendar-module{display:flex;flex-direction:column;height:100%;min-width:0;min-height:0;background:var(--surface,#fff);color:var(--ink,#202020);font:inherit}
+.dice-calendar-module button,.dice-calendar-module input,.dice-calendar-module select{font:inherit;color:inherit;border:1px solid var(--line,#e9e9e9);background:var(--surface,#fff);border-radius:5px;padding:6px 10px;min-width:0}.dice-calendar-module button{cursor:pointer}.dice-calendar-module button:hover{background:var(--hover,#ededed)}.dice-calendar-module button:disabled{cursor:default;opacity:.55}.dice-calendar-module button.dc-primary{background:var(--accent,#3370ff);color:#fff;border-color:transparent}.dc-header,.dc-toolbar,.dc-dialog-actions{display:flex;gap:8px;align-items:center;padding:12px;border-bottom:1px solid var(--line,#e9e9e9);flex-wrap:wrap}.dc-header h2{font-size:16px;margin:0;flex:1}.dc-layout{display:grid;grid-template-columns:minmax(140px,220px) minmax(0,1fr);flex:1;min-height:0}.dc-sidebar{background:var(--list,#fff);border-right:1px solid var(--line,#e9e9e9);padding:12px;overflow:auto}.dc-sidebar h3{font-size:13px}.dc-check{display:flex;gap:8px;align-items:center;padding:5px 0}.dc-check span{overflow-wrap:anywhere}.dc-main{min-width:0;display:flex;flex-direction:column;overflow:auto}.dc-toolbar strong{flex:1;font-size:13px}.dc-modes{display:flex;gap:2px}.dc-modes button[aria-pressed=true]{background:var(--selected,#e7efff);color:var(--accent-ink,#2b62df)}.dc-status{padding:4px 12px;color:var(--muted,#747474);min-height:16px;font-size:12px}.dc-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-content:start;flex:1}.dc-grid[data-mode=day],.dc-grid[data-mode=agenda]{grid-template-columns:minmax(0,1fr)}.dc-day{min-height:100px;border-right:1px solid var(--line,#e9e9e9);border-bottom:1px solid var(--line,#e9e9e9);padding:6px;min-width:0}.dc-grid:is([data-mode=week],[data-mode=three]) .dc-day,.dc-grid[data-mode=day] .dc-day{min-height:380px}.dc-day h4{margin:0 0 8px;font-size:12px;color:var(--muted,#747474);font-weight:500}.dice-calendar-module .dc-event{display:block;width:100%;margin:4px 0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--selected,#e7efff);border:0;border-left:3px solid var(--accent,#3370ff);font-size:12px;padding:6px}.dc-dialog{background:var(--surface,#fff);color:var(--ink,#202020);border:1px solid var(--line,#e9e9e9);border-radius:8px;width:min(580px,90vw);max-height:90vh;padding:20px;box-sizing:border-box}.dc-dialog::backdrop{background:#0005}.dc-dialog form{display:grid;gap:10px}.dc-dialog h3{margin:0 0 8px}.dc-field{display:grid;grid-template-columns:130px minmax(0,1fr);align-items:center;gap:8px}.dc-field[hidden]{display:none}.dc-field input[type=checkbox]{justify-self:start}.dc-error{color:#b84242;margin:0}.dc-dialog-actions{justify-content:flex-end;border:0;padding:8px 0 0}.dc-dialog-actions button:first-child{margin-right:auto}@media(max-width:720px){.dc-layout{grid-template-columns:minmax(100px,145px) minmax(0,1fr)}.dc-grid:is([data-mode=week],[data-mode=three]),.dc-grid[data-mode=month]{grid-template-columns:repeat(7,minmax(70px,1fr));overflow:auto}.dc-field{grid-template-columns:1fr}}
+
+.dc-grid:is([data-mode=week],[data-mode=three]),.dc-grid[data-mode=day]{align-content:start}.dc-grid:is([data-mode=week],[data-mode=three]){grid-template-columns:repeat(7,minmax(105px,1fr));overflow-x:auto}.dc-grid[data-mode=day] .dc-day,.dc-grid:is([data-mode=week],[data-mode=three]) .dc-day{padding:4px}.dc-all-day{min-height:30px;max-height:140px;overflow:auto}.dc-time-track{position:relative;height:1152px;background:repeating-linear-gradient(to bottom,var(--line,#e9e9e9) 0 1px,transparent 1px 48px);border-bottom:1px solid var(--line,#e9e9e9)}.dc-hour{position:absolute;left:2px;font-size:10px;color:var(--muted,#747474);pointer-events:none}.dice-calendar-module .dc-timed{position:absolute;margin:0;min-height:12px;padding:2px 4px;box-sizing:border-box;white-space:normal;overflow:hidden;z-index:1;line-height:1.15}.dice-calendar-module .dc-timed[draggable=true]{cursor:grab}.dc-main{overflow:auto}.dc-grid{min-width:0}
+
+.dc-grid:is([data-mode=week],[data-mode=three]) .dc-day h4,.dc-grid[data-mode=day] .dc-day h4{height:18px;line-height:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.dc-grid:is([data-mode=week],[data-mode=three]) .dc-all-day,.dc-grid[data-mode=day] .dc-all-day{height:58px;min-height:58px;max-height:58px;overflow:auto}.dc-time-track{margin-left:31px}.dc-hour{left:-31px;width:29px;text-align:right}.dc-grid:is([data-mode=week],[data-mode=three]){grid-template-columns:repeat(7,minmax(105px,1fr))}
+/* REA-observed date navigator, compact header and event form/availability columns. */
+.dc-header{padding:8px 14px;min-height:48px}.dc-layout{grid-template-columns:minmax(178px,224px) minmax(0,1fr)}.dc-sidebar{padding:10px 12px}.dc-sidebar>.dc-primary{width:100%;margin-bottom:14px}.dc-toolbar{padding:7px 10px;gap:5px}.dc-toolbar strong{white-space:nowrap;min-width:110px}.dc-toolbar button{padding:5px 8px}.dc-mini-month{padding:4px 0 12px;border-bottom:1px solid var(--line);margin-bottom:12px}.dc-mini-top{display:flex;align-items:center;justify-content:space-between;gap:3px;margin-bottom:8px}.dc-mini-top strong{font-size:12px;text-align:center}.dice-calendar-module .dc-mini-top button{padding:2px 6px;border-color:transparent}.dc-mini-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center;align-items:center;font-size:11px;color:var(--muted)}.dice-calendar-module .dc-mini-day{height:24px;padding:0;border:0;border-radius:5px;font-size:12px}.dc-mini-day[data-outside=true]{opacity:.45}.dc-mini-day[data-today=true]{color:var(--accent-ink,var(--accent));font-weight:700}.dice-calendar-module .dc-mini-day[aria-pressed=true]{background:var(--accent);color:white;opacity:1}.dc-day[data-today=true]>h4{color:var(--accent-ink,var(--accent));font-weight:700}.dice-calendar-module[data-dim-past=true] .dc-event[data-past=true]{opacity:.48}.dice-calendar-module[data-event-style=text] .dc-event{background:transparent;color:var(--accent-ink,var(--accent))}.dc-event-editor[open]{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:24px;width:min(960px,94vw);max-height:min(680px,90vh);align-items:start}.dc-editor-availability{padding:12px 0 12px 18px;border-left:1px solid var(--line);font-size:13px;line-height:1.5;color:var(--muted)}.dc-editor-availability h3{font-size:14px;color:var(--ink)}@media(max-width:720px){.dc-layout{grid-template-columns:minmax(138px,170px) minmax(0,1fr)}.dc-sidebar{padding:7px}.dc-event-editor[open]{grid-template-columns:1fr}.dc-editor-availability{border-left:0;border-top:1px solid var(--line);padding:12px 0}}
+/* Reference geometry: header 56, calendar navigator 276, one 57px time axis,
+   61px day header and 48px hour pitch. No duplicated clock in day columns. */
+.dc-reference-shell{--dc-hour-pitch:48px;font-size:13px;overflow:hidden}.dc-reference-shell .dc-header{height:56px;min-height:56px;box-sizing:border-box;padding:0 18px;gap:12px;flex:none;flex-wrap:nowrap}.dc-reference-shell .dc-section-tabs{height:100%;display:flex;align-items:stretch;gap:22px;margin-right:auto;min-width:0;overflow-x:auto}.dc-reference-shell .dc-section-tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;padding:0 2px;white-space:nowrap;font-size:14px}.dc-reference-shell .dc-section-tabs button[aria-pressed=true]{color:var(--accent-ink,var(--accent));border-bottom-color:var(--accent);font-weight:600}.dc-reference-shell .dc-header>.dc-primary{height:32px;min-width:94px;padding:0 12px;white-space:nowrap;flex:none}.dc-reference-shell .dc-header>button:not(.dc-primary):not(.dc-new-window){width:28px;height:28px;padding:0;border:0;font-size:19px;flex:none;display:inline-grid;place-items:center}.dc-reference-shell .dc-more{position:relative;flex:none}.dc-reference-shell .dc-more summary{width:28px;height:28px;display:grid;place-items:center;cursor:pointer;font-size:20px;list-style:none;border-radius:5px}.dc-reference-shell .dc-more summary::-webkit-details-marker{display:none}.dc-reference-shell .dc-more-menu{position:absolute;right:0;top:31px;display:flex;flex-direction:column;gap:2px;min-width:158px;padding:6px;background:var(--surface);border:1px solid var(--line);box-shadow:0 4px 16px #0002;border-radius:6px;z-index:20}.dc-reference-shell .dc-more-menu button{border:0;text-align:left;white-space:nowrap;padding:7px 10px}.dc-reference-shell .dc-layout{grid-template-columns:276px minmax(0,1fr);flex:1;min-height:0}.dc-reference-shell :is(.dc-layout,.dc-secondary)[hidden]{display:none!important}.dc-reference-shell .dc-sidebar{padding:8px 12px;overflow:auto}.dc-reference-shell .dc-sidebar h3{font-size:13px;margin:16px 0 6px}.dc-reference-shell .dc-mini-month{height:282px;box-sizing:border-box;padding:2px 0 8px;margin:0;display:flex;flex-direction:column;justify-content:space-between}.dc-reference-shell .dc-mini-top{height:28px;flex:none;margin:0 0 4px}.dc-reference-shell .dc-mini-top strong{font-size:13px}.dc-reference-shell .dc-mini-grid{width:228px;max-width:100%;margin:0 auto;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:30px;gap:2px}.dc-reference-shell .dc-mini-day{height:28px;width:28px;max-width:100%;justify-self:center;font-size:12px;border-radius:50%}.dc-reference-shell .dc-calendar-row{display:flex;align-items:center;gap:4px;min-height:30px}.dc-reference-shell .dc-calendar-row .dc-check{flex:1;min-width:0;overflow:hidden}.dc-reference-shell .dc-calendar-menu,.dc-reference-shell .dc-add-calendar{border:0;background:transparent;color:var(--muted);padding:4px 6px}.dc-reference-shell .dc-field{grid-template-columns:auto minmax(0,1fr)}.dc-reference-shell .dc-main{overflow:hidden}.dc-reference-shell .dc-toolbar{box-sizing:border-box;height:65px;min-height:65px;padding:0 20px;gap:8px;flex-wrap:nowrap;overflow:hidden;flex:none}.dc-reference-shell .dc-toolbar .dc-today{width:52px;height:33px;padding:0;flex:none}.dc-reference-shell .dc-toolbar .dc-date-arrow{width:24px;height:25px;padding:0;flex:none;border:0;font-size:18px}.dc-reference-shell .dc-toolbar strong{font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:550;margin-left:4px}.dc-reference-shell .dc-modes{gap:4px;flex:none}.dc-reference-shell .dc-modes button{min-width:58px;height:25px;padding:0 7px;font-size:12px}.dc-reference-shell .dc-status:empty{display:none}.dc-reference-shell .dc-status{min-height:0;padding:4px 12px;flex:none}.dc-reference-shell .dc-grid{overflow:auto;min-height:0;flex:1;align-content:start;align-items:start}.dc-reference-shell .dc-grid:is([data-mode=week],[data-mode=three]){grid-template-columns:57px repeat(7,minmax(60px,1fr))}.dc-reference-shell .dc-grid[data-mode=day]{grid-template-columns:57px minmax(0,1fr)}.dc-reference-shell .dc-grid:is(:is([data-mode=week],[data-mode=three]),[data-mode=day]) .dc-day{padding:0;min-height:0;border-bottom:0}.dc-reference-shell .dc-day-head{position:sticky;top:0;z-index:3;height:61px;box-sizing:border-box;background:var(--surface);border-bottom:1px solid var(--line);padding:5px 7px 0;overflow:hidden}.dc-reference-shell .dc-day-head h4{margin:0;height:20px;font-size:12px;cursor:pointer}.dc-reference-shell .dc-day[data-today=true] .dc-day-head h4{color:var(--accent-ink,var(--accent));font-weight:650}.dc-reference-shell .dc-grid:is(:is([data-mode=week],[data-mode=three]),[data-mode=day]) .dc-all-day{min-height:0;height:34px;max-height:34px;overflow:auto;padding:0}.dc-reference-shell .dc-time-axis{position:sticky;left:0;background:var(--surface);z-index:4;min-width:0}.dc-reference-shell .dc-time-axis .dc-day-head{z-index:5;padding:5px 4px;text-align:right;display:flex;flex-direction:column;justify-content:space-between;color:var(--muted);font-size:10px}.dc-reference-shell .dc-time-track{margin-left:0;height:1152px;background:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px 48px);border:0;position:relative}.dc-reference-shell .dc-time-axis .dc-time-track{background:var(--surface)}.dc-reference-shell .dc-hour{left:auto;right:7px;width:auto;transform:translateY(-6px);text-align:right;font-size:11px}.dc-reference-shell .dc-create-slot{cursor:crosshair}.dc-reference-shell .dc-current-time{height:1px;background:#e34b4b;position:absolute;left:0;right:0;z-index:2;pointer-events:none}.dc-reference-shell .dc-current-time:before{content:'';position:absolute;left:0;top:-3px;width:7px;height:7px;border-radius:50%;background:#e34b4b}.dc-reference-shell .dc-task-milestone{font-size:11px;padding:1px 4px;text-align:left;display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--accent-ink,var(--accent));border:0;background:var(--selected)}.dc-reference-shell .dc-secondary{flex:1;min-height:0;overflow:auto}.dc-secondary-controls{display:flex;align-items:center;padding:12px 20px;gap:12px;border-bottom:1px solid var(--line)}.dc-secondary-controls h3{margin:0 auto 0 0;font-size:14px}.dc-secondary-body{padding:12px 20px;color:var(--muted)}.dc-availability-table{border:1px solid var(--line);margin-top:20px}.dc-availability-row{display:grid;grid-template-columns:minmax(110px,180px) minmax(0,1fr);align-items:center;min-height:40px;border-bottom:1px solid var(--line);gap:10px;padding:0 8px}.dc-availability-ticks,.dc-editor-hours{display:flex;justify-content:space-between;color:var(--muted);font-size:11px}.dc-availability-track{position:relative;min-height:32px;background:repeating-linear-gradient(to right,var(--line) 0 1px,transparent 1px calc(100% / 12));font-size:11px;color:var(--muted)}.dc-availability-busy{position:absolute;top:3px;height:26px;background:var(--selected);border-left:2px solid var(--accent);box-sizing:border-box;border-radius:3px}.dc-reference-shell .dc-event-editor[open]{width:min(960px,96vw);height:min(680px,94vh);max-height:94vh;grid-template-columns:minmax(0,578fr) minmax(0,364fr);gap:6px;padding:12px;overflow:hidden}.dc-event-editor>form,.dc-event-editor>.dc-editor-availability{overflow:auto;min-height:0;max-height:100%;box-sizing:border-box;padding:16px}.dc-event-editor>form{grid-auto-rows:max-content;gap:9px}.dc-event-editor .dc-description textarea{width:100%;min-height:65px;grid-column:2;font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:5px;box-sizing:border-box;padding:6px;resize:vertical}.dc-attendees{border-top:1px solid var(--line);padding:8px 0}.dc-attendees h4{margin:0 0 8px;font-size:13px}.dc-attendees input{width:100%;box-sizing:border-box}.dc-attendee-results,.dc-attendee-selected{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.dc-attendees .dc-attendee-chip{font-size:11px;padding:3px 6px;background:var(--selected);border:0}.dc-editor-day{margin:12px 0}.dc-editor-day strong{font-size:12px}.dc-editor-availability .dc-availability-track{margin-top:5px}.dc-event-editor .dc-rsvp{display:flex;gap:4px}.dc-reference-shell .dc-mini-day[aria-pressed=true]{background:var(--accent);color:#fff}
+@media(max-width:1100px){.dc-reference-shell .dc-toolbar{padding:0 10px;gap:4px}.dc-reference-shell .dc-modes button{min-width:26px;padding:0 6px}.dc-reference-shell .dc-toolbar strong{font-size:12px}.dc-reference-shell .dc-section-tabs{gap:12px}}@media(max-width:760px){.dc-reference-shell .dc-layout{grid-template-columns:144px minmax(0,1fr)}.dc-reference-shell .dc-sidebar{padding:6px}.dc-reference-shell .dc-mini-month{height:auto}.dc-reference-shell .dc-mini-grid{grid-auto-rows:20px;gap:1px}.dc-reference-shell .dc-mini-day{height:20px;width:20px}.dc-reference-shell .dc-section-tabs{gap:8px}.dc-reference-shell .dc-header{padding:0 8px;gap:4px}.dc-reference-shell .dc-header>.dc-primary{min-width:58px;font-size:12px}.dc-reference-shell .dc-event-editor[open]{grid-template-columns:1fr;overflow:auto}.dc-event-editor>form,.dc-event-editor>.dc-editor-availability{overflow:visible;max-height:none}}
+.dc-reference-shell .dc-day .dc-day-head .dc-all-day-add{position:absolute;right:4px;top:3px;box-sizing:border-box;width:20px;height:20px;padding:0;border:0;color:var(--muted);background:transparent;font-size:15px;line-height:20px;opacity:.6;z-index:1}.dc-reference-shell .dc-day .dc-day-head .dc-all-day-add:hover,.dc-reference-shell .dc-day .dc-day-head .dc-all-day-add:focus-visible{opacity:1;background:var(--selected);color:var(--accent-ink,var(--accent))}.dc-reference-shell .dc-day-head h4{padding-right:20px}
+.dc-reference-shell .dc-all-day-toggle{align-self:flex-end;max-width:100%;padding:2px 0;border:0;font-size:inherit;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dc-reference-shell .dc-all-day-toggle::after{content:' ▾'}
+.dc-reference-shell .dc-all-day-toggle[aria-expanded=true]::after{content:' ▴'}
+.dc-reference-shell .dc-grid[data-all-day-expanded=true]{--dc-all-day-height:min(var(--dc-all-day-content-height),max(34px,min(140px,25dvh)))}
+.dc-reference-shell .dc-grid[data-all-day-expanded=true] .dc-day-head{height:calc(27px + var(--dc-all-day-height))}
+.dc-reference-shell .dc-grid:is([data-mode=week],[data-mode=day],[data-mode=three])[data-all-day-expanded=true] .dc-all-day{height:var(--dc-all-day-height);max-height:var(--dc-all-day-height)}
+/* Module-owned additions; retain beta.3 reference geometry. */
+.dc-reference-shell .dc-time-track .dc-nonworking{position:absolute;left:0;right:0;pointer-events:none;background:color-mix(in srgb,currentColor 4%,transparent);z-index:0}
+.dc-reference-shell .dc-secondary-zone{font-size:9px;line-height:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.dc-event[data-my-response=no]{text-decoration:line-through;opacity:.65}
+.dc-event[data-my-response=maybe]{border-style:dashed}
+.dc-reference-shell .dc-overflow-events{background:var(--hover,#e9f0ff);border:1px solid var(--line,#ccd6eb);border-left:3px solid #3978f6;text-align:left;white-space:normal;padding:3px 6px;z-index:2;color:var(--text,#21354b)}
+.dc-dense-dialog form>.dc-event{display:block;position:static;width:100%;height:auto;min-height:30px;text-align:left;white-space:normal;margin:4px 0}
+.dc-event-detail{width:min(440px,calc(100vw - 36px));max-height:calc(100vh - 40px)}
+.dc-detail-description{white-space:pre-wrap;overflow-wrap:anywhere}
+.dc-detail-guests p{font-size:12px;margin:5px 0}
+.dc-guest-line{display:flex;align-items:center;gap:6px;margin:4px 0}.dc-guest-line>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.dc-editor-day>strong small{display:block;font-size:10px;font-weight:400;opacity:.75}.dc-editor-day[data-attendee-id] .dc-availability-track[data-coverage=unknown]{background:repeating-linear-gradient(135deg,transparent,transparent 6px,var(--hover,#eee) 6px,var(--hover,#eee) 12px);font-size:11px}
+.dc-scheduler-pick{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px;border-bottom:1px solid var(--line,#ddd)}.dc-scheduler-pick>p{flex-basis:100%;font-size:12px;color:var(--muted,#666);margin:2px 0}.dc-scheduler-people,.dc-scheduler-pick .dc-attendee-results{display:flex;gap:5px;flex-wrap:wrap}.dc-availability-row>strong small{display:block;font-size:11px;font-weight:400;opacity:.75}
+.dc-booking-offer-form{border-top:1px solid var(--line,#ddd);padding:10px 0;display:grid;gap:5px}.dc-booking-offer-form>div{display:flex;flex-wrap:wrap;gap:8px}.dc-booking-offer-form p{margin:4px 0;font-size:12px}
+
+/* CAL-G04/G06: retain readable cards in the narrow desktop week, with
+   horizontal scrolling instead of illegible event text. The sticky clock
+   remains visible; dense overlap uses the existing authorized event list. */
+.dc-reference-shell .dc-grid:is([data-mode=week],[data-mode=three]){grid-template-columns:57px repeat(7,minmax(112px,1fr))}
+/* CAL-REA-NARROW-01 fits seven bands in the observed 538px desktop grid,
+   including room for a vertical scrollbar. Smaller panes still scroll. */
+@media (min-width: 761px) {
+ html:not([data-dice-mobile=true]) .dc-reference-shell .dc-grid[data-mode=week]{grid-template-columns:57px repeat(7,minmax(66px,1fr))}
+}
+.dc-reference-shell .dc-grid:is([data-mode=week],[data-mode=three]) .dc-day{min-width:0}
+.dc-reference-shell .dc-timed{border-radius:4px;border-left-width:3px;text-align:left;padding:3px 5px;line-height:1.25;overflow:hidden;overflow-wrap:anywhere}
+.dc-reference-shell .dc-timed.dc-overflow-events{font-weight:600}
+.dc-reference-shell .dc-drag-preview{position:absolute;left:1px;right:1px;z-index:3;pointer-events:none;border-radius:4px;border:1px dashed var(--accent);border-left:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 20%,var(--surface));padding:3px 5px;font-size:11px;color:var(--ink);overflow:hidden;box-sizing:border-box}
+.dc-reference-shell .dc-drag-preview[hidden]{display:none}
+
+/* CAL-G07: repeat rule is part of initial create, under the time fields. */
+.dc-initial-repeat{padding:4px 0 9px;border-bottom:1px solid var(--line)}
+.dc-repeat-options{display:grid;gap:8px;margin:8px 0 0;padding:10px;border:1px solid var(--line);border-radius:5px;background:var(--soft,var(--surface))}
+.dc-repeat-options[hidden]{display:none}
+.dc-repeat-note{margin:0;font-size:11px;color:var(--muted);line-height:1.4}
+
+/* The edge target is a separate keyboard-accessible control, never nested
+   inside the event button. A resize preview has no persistence side effect. */
+.dc-reference-shell .dc-time-track>.dc-resize-handle{position:absolute;z-index:4;height:9px;min-height:0;padding:0;border:0;border-radius:0;background:transparent;transform:translateY(-6px);cursor:ns-resize;touch-action:none}
+.dc-reference-shell .dc-resize-handle:after{content:'';display:block;width:min(28px,55%);height:2px;border-radius:2px;background:var(--muted);opacity:0;margin:auto}
+.dc-reference-shell .dc-resize-handle:hover:after,.dc-reference-shell .dc-resize-handle:focus-visible:after,.dc-reference-shell .dc-resize-handle[data-dragging=true]:after{opacity:1}
+.dc-reference-shell .dc-resize-handle:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.dc-reference-shell .dc-resize-preview{position:absolute;z-index:3;pointer-events:none;border:1px dashed var(--accent);background:color-mix(in srgb,var(--accent) 20%,var(--surface));color:var(--ink);font-size:11px;box-sizing:border-box;padding:4px;overflow:hidden;border-radius:4px}
+.dc-reference-shell .dc-resize-preview[hidden]{display:none}
+.dc-reference-shell .dc-timed[data-resizing=true]{opacity:.35}
+
+
+/* Availability is an independently collapsible pane; no event data changes. */
+.dc-event-editor .dc-availability-toggle{justify-self:end;min-height:30px;font-size:12px}
+.dc-event-editor[data-availability=hidden][open]{grid-template-columns:minmax(0,1fr)}
+.dc-event-editor>.dc-editor-availability[hidden]{display:none!important}
+.dc-event-editor .dc-dialog-actions{flex-wrap:wrap;position:sticky;bottom:0;background:var(--surface,#fff);z-index:2;border-top:1px solid var(--line);padding-top:8px}
+.dc-overflow-events .dc-overflow-time{display:block;font-size:10px;font-weight:500;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Monthly view keeps dense authorized records in an explicit date-detail list. */
+.dc-reference-shell .dc-grid[data-mode=month]{align-items:stretch;grid-auto-rows:minmax(100px,auto)}
+.dc-reference-shell .dc-grid[data-mode=month]:has(>.dc-month-weekday)>.dc-day{
+ box-sizing:border-box;
+}
+.dc-reference-shell .dc-grid[data-mode=month]:has(>.dc-month-weekday){
+ grid-template-columns:repeat(7,minmax(0,1fr));
+ grid-template-rows:32px;
+}
+.dc-reference-shell .dc-grid[data-mode=month]:has(>.dc-month-week){
+ grid-template-columns:28px repeat(7,minmax(0,1fr));
+}
+.dc-grid:has(>.dc-month-week)>.dc-month-weekday:first-child{grid-column-start:2}
+.dc-month-weekday{
+ padding:4px min(18px,15%) 0;
+ border-bottom:1px solid var(--line,#e9e9e9);
+ font-size:12px;
+ line-height:23px;
+ white-space:nowrap;
+ overflow:hidden;
+ text-overflow:ellipsis;
+}
+.dc-month-week{
+ padding-top:9px;
+ border-right:1px solid var(--line,#e9e9e9);
+ border-bottom:1px solid var(--line,#e9e9e9);
+ color:var(--muted,#747474);
+ font-size:11px;
+ line-height:23px;
+ text-align:center;
+}
+.dc-reference-shell .dc-grid[data-mode=month] .dc-day{min-width:0;overflow:hidden;min-height:100px}
+.dc-reference-shell .dc-grid[data-mode=month] .dc-day>:is(.dc-event,.dc-task-milestone){display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0;padding:1px 4px;line-height:15px;font-size:11px}
+.dc-reference-shell .dc-month-more{display:block;font-size:11px;border:0;background:none;color:var(--accent-ink,var(--accent));padding:1px 4px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.dc-month-detail form>.dc-event,.dc-month-detail form>.dc-task-milestone{width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere}
+/* Retain the three source-sized mode controls where the toolbar has room. */
+@media(min-width:1000px){.dc-reference-shell .dc-modes{gap:20px}.dc-reference-shell .dc-modes button{min-width:56px;width:56px;height:23px;padding:0 4px;white-space:nowrap}}
+.dc-event-editor .dc-editor-titlebar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0 0 9px;border-bottom:1px solid var(--line)}
+.dc-event-editor .dc-editor-titlebar h3{margin:0;flex:1}
+.dc-event-editor .dc-editor-expand{font-size:12px;white-space:nowrap}
+.dc-event-editor[data-expanded=true][open]{box-sizing:border-box;width:calc(100vw - 32px);max-width:none;height:calc(100dvh - 32px);max-height:none}
+.dc-event-editor[data-expanded=true]>form,.dc-event-editor[data-expanded=true]>.dc-editor-availability{max-height:100%;height:100%}
+@media(max-width:760px){.dc-event-editor[data-expanded=true][open]{width:100vw;height:100dvh;margin:0;border-radius:0}.dc-event-editor[data-expanded=true]>form,.dc-event-editor[data-expanded=true]>.dc-editor-availability{max-height:none}}
+body[data-dedicated-calendar-window=true]{display:block;margin:0;background:var(--surface);height:100dvh;overflow:hidden}
+#calendar-dedicated-editor{width:100%;height:100dvh;margin:0;box-sizing:border-box}
+.dc-editor-only>.dc-header,.dc-editor-only>.dc-layout,.dc-editor-only>.dc-secondary{display:none!important}
+.dc-editor-only .dc-event-editor[open]{box-sizing:border-box;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;border-radius:0}
+.dc-editor-only .dc-editor-expand{display:none}
+.dc-reference-shell .dc-header>.dc-new-window{width:auto;height:32px;padding:0 10px;border:1px solid var(--line,#e9e9e9);font-size:12px;white-space:nowrap;flex:none;min-width:0}
+@media(max-width:860px){.dc-reference-shell .dc-header>.dc-new-window{max-width:140px;overflow:hidden;text-overflow:ellipsis}}
+@media(max-width:760px){.dc-reference-shell .dc-header>.dc-new-window{max-width:110px;height:28px;padding:0 8px}}
+/* Non-overlapping scrollable editor body above a fixed opaque action footer. */
+.dc-event-editor .dc-editor-body{display:grid;grid-auto-rows:max-content;align-content:start;gap:9px;min-width:0}
+.dc-event-editor .dc-error:empty{display:none}
+@media(min-width:761px){
+ html:not([data-dice-mobile=true]) .dc-reference-shell .dc-event-editor[open]{align-items:stretch;grid-template-rows:minmax(0,1fr)}
+ html:not([data-dice-mobile=true]) .dc-event-editor>form{display:flex;flex-direction:column;overflow:hidden;height:100%;max-height:100%;min-height:0;gap:0}
+ html:not([data-dice-mobile=true]) .dc-event-editor .dc-editor-titlebar{flex:none}
+ html:not([data-dice-mobile=true]) .dc-event-editor .dc-editor-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:10px 10px 10px 0}
+ html:not([data-dice-mobile=true]) .dc-event-editor .dc-error{flex:none;padding:4px 0}
+ html:not([data-dice-mobile=true]) .dc-event-editor .dc-dialog-actions{flex:none;position:static;background:var(--surface,#fff);border-top:1px solid var(--line,#e9e9e9);padding:10px 0 0;margin:0}
+}
+@media(max-width:760px){
+ html:not([data-dice-mobile=true]) .dc-event-editor>form{display:flex;flex-direction:column;height:auto;overflow:visible;max-height:none;gap:9px}
+ html:not([data-dice-mobile=true]) .dc-event-editor .dc-editor-body{overflow:visible;flex:none;padding:0}
+ html:not([data-dice-mobile=true]) .dc-event-editor .dc-dialog-actions{position:static;background:var(--surface,#fff);border-top:1px solid var(--line,#e9e9e9);padding:10px 0 0;margin:0}
+}
+/* Dedicated event editor: compact left fields and full-height availability pane. */
+.dc-event-editor .dc-editor-titlebar{gap:8px}
+.dc-event-editor .dc-event-title{display:block;position:relative}
+.dc-event-editor .dc-event-title>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.dc-event-editor .dc-event-title>input{display:block;width:100%;box-sizing:border-box;font-weight:600}
+@media(min-width:761px){
+ .dc-editor-only .dc-event-editor[open]{align-items:stretch;grid-template-rows:minmax(0,1fr);gap:6px;padding:12px}
+ .dc-editor-only .dc-event-editor>form{padding:14px 22px;max-height:100%;overflow:hidden}
+ .dc-editor-only .dc-event-editor .dc-editor-body{gap:7px;padding:7px 10px 7px 0}
+ .dc-editor-only .dc-editor-titlebar{min-height:32px;padding:0 0 5px}
+ .dc-editor-only .dc-editor-titlebar .dc-availability-toggle{min-height:26px;padding:4px 8px}
+ .dc-editor-only .dc-event-title>input{min-height:30px;padding:5px 8px}
+ .dc-editor-only .dc-event-when{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:8px;align-items:center}
+ .dc-editor-only .dc-event-when>.dc-field{display:flex;flex-direction:column;align-items:stretch;gap:3px;min-width:0}
+ .dc-editor-only .dc-event-when>.dc-field[hidden]{display:none}
+ .dc-editor-only .dc-event-when>.dc-field input{width:100%;box-sizing:border-box}
+ .dc-editor-only .dc-event-editor>.dc-editor-availability{max-height:100%;padding:16px;overflow:auto;align-self:stretch}
+ .dc-editor-only .dc-event-editor .dc-dialog-actions{justify-content:flex-end;column-gap:12px}
+ .dc-editor-only .dc-event-editor .dc-dialog-actions>button:first-child{margin-inline-end:0}
+}
+
+/* Keep the date label flexible while anchoring the view switch to the pane. */
+@media (min-width: 1000px) and (max-width: 1100px) {
+ .dc-reference-shell .dc-toolbar { padding-inline-end: 0; }
+}
+@media (min-width: 1101px) {
+ .dc-reference-shell .dc-toolbar { padding-inline-end: 32px; }
+}

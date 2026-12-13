@@ -28,7 +28,7 @@
 .send-split #send{width:25px;height:27px;padding:4px;background:transparent;color:var(--faint);border:0;border-radius:4px}
 .send-split #send.ready-to-send{color:var(--accent)}
 .send-split #send:hover{background:var(--hover)}
-.send-split #send-options{width:16px;height:24px;padding:2px}
+.send-split #send-options{width:24px;height:24px;padding:2px}
 .send-split #send-options .icon{width:12px;height:12px}
 .composer-menu{position:absolute;right:15px;bottom:61px;z-index:21;width:max-content;min-width:166px;max-width:calc(100% - 18px);padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--surface);box-shadow:var(--shadow)}
 .composer-menu button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:7px 9px;font-size:12px;line-height:18px;border-radius:4px}

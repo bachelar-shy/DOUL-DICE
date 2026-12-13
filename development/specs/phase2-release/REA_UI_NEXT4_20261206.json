@@ -1,0 +1,71 @@
+{
+  "baseline_commit": "5b228f552d39a1a6e3aa9dc6d0207f91b794d6b6",
+  "branch": "feature/projects-monograph-intake",
+  "release_gate": "hold",
+  "unit_pass": 186,
+  "project_grouped": 50,
+  "integrated_grouped": 44,
+  "matched_states_open": 218,
+  "evidence": [
+    {
+      "path": ".data/rea-ux-next4/status.txt",
+      "sha256": "dd39fe15210a93c946ce3f98e5ff2fbaaa4d197e88f15bc92967f8194430d35d"
+    },
+    {
+      "path": ".data/rea-ux-next4/unit.log",
+      "sha256": "f441100f8080f894a8724e096791abbff38e0825f8ffbeaa937fa58c04c775ed"
+    },
+    {
+      "path": ".data/rea-ux-next4/project-db.log",
+      "sha256": "71812ca97e88e296e2c891d608e1d2d4bc02db67417b7cf36f08107af3ac9b04"
+    },
+    {
+      "path": ".data/rea-ux-next4/host.log",
+      "sha256": "d66dcd257f1f7bfe1dbd7acac99b3257ba85a189d5596b5aca878dda931ea180"
+    },
+    {
+      "path": ".data/rea-ux-next4/math.log",
+      "sha256": "652599cf13407728a0fa2970df37c7d8d004e0675611868e34f5ae517960bf2e"
+    },
+    {
+      "path": ".data/rea-ux-next4/release-gate.json",
+      "sha256": "9f5d23070ff09636200c789e2e16e4696fa367b2926555685e2320d7e0d265e7"
+    },
+    {
+      "path": ".data/rea-ux-next4/release-gate.exit",
+      "sha256": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3"
+    },
+    {
+      "path": ".data/rea-ux-next4/visual-review.jpg",
+      "sha256": "6ccdc5e40b56e28171ef6ca83ff83200b1175827e4501e23dff16b3b9edf7013"
+    },
+    {
+      "path": ".data/rea-ux-next4/captures/performance-illustrative-fee.png",
+      "sha256": "31d36ce7df19244c0b01cce4922a5117b03caa8547159adaeb7358d9da849fb0"
+    },
+    {
+      "path": "specs/phase2-release/REA_UI_NEXT4_20261206.md",
+      "sha256": "289223b4c4c4ebfc27527d57bf7cb621ba9c1486007f9473eb369da79412306e"
+    },
+    {
+      "path": "services/project-execution/management-math.mjs",
+      "sha256": "2ec830b7ff07c8f8821bc18eb78751d7d5a2c886cce502b866564967295a44c0"
+    },
+    {
+      "path": "apps/web/project-execution/management-ui.js",
+      "sha256": "a0044589e0c02d91f92e0e731bce8fc22b66b6eb60f00982b3a5f7b95b9f507f"
+    },
+    {
+      "path": "tests/project-management.test.mjs",
+      "sha256": "dc8cecd0ddce1c7fe9e4dca573a900da8b680d31581e0362f74f22e1efe5ef4f"
+    },
+    {
+      "path": "tests/project-management-db-check.mjs",
+      "sha256": "c589c4fee1624b21050358e30732a223546bc127b794acdc99e9588d24c86350"
+    },
+    {
+      "path": "tests/lead-project-rea-browser.mjs",
+      "sha256": "203abeb8015cfb57b5409f6a057071f88330e69aeccc4cbfe4ec19d1ffd9000d"
+    }
+  ]
+}

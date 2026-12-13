@@ -1,0 +1,44 @@
+# Monograph-first continuation: independent management work areas (P0 candidate)
+
+Date: 2026-12-06 ICT. Baseline release v0.2.4, commit 143c65da59e2d2486aee65b3ec3614f9131c9811.
+Primary evidence: MONOGRAPH_AUTHENTICATED_REA_20261206.md, authenticated Monograph demo; continuation evidence in development/.data/monograph-live-20261206-150841/continuation/manifest.json.
+
+## Additional observed interaction states
+
+- 111/112 fixed-fee phase card: "Show assigned team" opens the row-level allocation editor, with drag handles, role hours, role percentage, row menu and a budget-copy action. Expanding did not edit the data. 113/114 phase editor/cancel: Phase type, Phase name, Link a phase, Date range, Fixed fee/Hourly fee, Percent, Budget; inline Save/Cancel. 115/116 repeat for a populated hourly project. Cancelled both; no persistent edit was performed.
+- 117/118 settings permission policy list and Admin policy detail: Basic info, Time tracking, Lead, Project planning, Invoicing & bills, Client management, Staffing, Reports, Staff management, Consultants management, Account administration. Read-only observation of the policy; not evidence of role-specific enforcement.
+- 119 restored project list. Nine additional captured screen/state records, including repeats and return states. The original 89 verified observations are not re-counted as nine new features. A transient Chrome window lookup failure was recovered using the original authenticated tab; no credentials, vendor API or real data mutations.
+- Source persisted creation, extraction, actual finance, other-user permissions and write-side transitions remain open. Do not label source equivalence complete.
+
+## Implemented candidate
+
+- Separate DICE management rail with Home, Projects, Staff, Time, Money, Analytics and Contacts; second-level work views; project context and back to portfolio. Existing DICE global app shell remains independent, and Pipeline is deliberately absent until lead workflow is implemented. EN/KR/VI labels. Narrow viewport uses existing responsive behavior.
+- Projects: Gantt, milestones, authorized deliverables, existing task links, built-in setup catalog and archive. Template catalog reads versioned built-ins from the existing project setup API; apply to selected eligible empty managed project invokes the existing wizard with the template preselected; no project/phase creation before confirmation. This is not a custom firm template master.
+- Home: accessible project dashboard counts and explicit coverage/unknown; no fabricated firm totals. Deliverables: authorized paginated cross-project rows and search, links to existing project deliverable tools.
+- Staff: existing person-scoped workforce grant and own capacity plus existing project allocation; no cross-project employee directory/role editing. Time: existing private weekly drafts/submit/manager review. No overhead/activity master yet.
+- Money: per accessible project's reported contract ledger summary, no cross-currency addition. Analytics: per-project estimated amounts with original currency and explicit basis; missing or inaccessible records omitted with coverage count. Contacts: separate client and consultant projections over existing project-scoped records; no deduplication, no invented company master.
+- Detail: independent Budget (phase estimate/Money Gantt, budget edits, contract import), Profit estimates (declared/current-rate estimates and reported billed contribution), Financials (contracts/expenses/CSV). Phase amount formatting uses phase's own currency and scale, not the first project's aggregate basis. Existing DOUL Plan, Milestones & tasks, QA, issues, files/source links and contract drafts retained. No source code/branding copied.
+- All views use existing authenticated APIs, registry UUIDs, employee IDs, project-scoped permissions, explicit finance/workforce grants and immutable existing records. No new API or schema migration. No auto grants. No production deployment or Git push in this task.
+
+## P0 shared data contract (design, not yet deployed schema)
+
+The following are independent domain ownership contracts for subsequent P1/P2/P3 work. Reuse existing tables; add versioned entities only after approved migration and ACL tests. No generic JSON duplicate master or live backfill by name.
+
+| Domain | Canonical key/owner | Required attributes and lifecycle | Data/privacy rule |
+|---|---|---|---|
+| Project | dice_tasks.projects.id | Existing name/code/archive/membership; versioned color, category, client link, dates, billable/fee strategy, source and revision | Reuse existing UUID and identity; no duplicate project records; creation super-admin / request approval retained |
+| Party/company | future organization party UUID | Company/person name, roles client/consultant (same firm may have both), status, normalized lookup aliases, source references | Explicit organization directory access policy; no automatic merge by spelling; reconcile existing project party records through reviewed mapping |
+| Contact | future party-contact UUID | Party FK, names, display, email/phone/ext, primary designation, active/archive | No employee-identity replacement or automatic invite; project and contract associations use canonical party IDs |
+| Template | versioned template UUID + revision | Category, phase types/order, planned duration/deliverable/role defaults, active/archived, exact revision copied to project | Existing built-in setup keys remain immutable source until custom master implemented; template copy transaction and receipt |
+| Phase | existing execution phases.id | Phase type, linked phase (cycle check), planned dates/state and ordered display; versioned fee type and budget link | Existing IDs preserved; linked phase is not silently schedule dependency; validate cross-project links |
+| Fee basis | future versioned project fee record | Declared firm service fee, consultant fee, direct expenses, currency/minor units/tax basis, evidence, effective date/revision | Separate planned fee from signed/approved contract; unknown is null; reconcile phase allocation without silently modifying signed amounts |
+| Role/rate | future role UUID + immutable effective-dated rates | Role label/status, billing rate, currency, scale, effective dates, person/phase allocation link | Employee profile ID stays canonical; compensation restricted separately; historical rate snapshots, overlaps forbidden |
+| Activity/overhead | future controlled category UUID | Activity name, charge classification, overhead category, applicable period, active/archive | Link work records without replacing existing IDs; distinguish logged, submitted and approved; do not backfill unclassified history as billable |
+| Workforce | existing work records and workforce declarations | Person/project/phase/date allocation, actual, revision, declared availability, leave, role/rate snapshot | Current project membership and explicit per-person visibility; no unrelated project identity exposure; HR approval separate |
+| Finance | existing contract/finance-report UUID and future governed invoice line/expense/consultant links | Phase fee, earned/certified, logged, write-off, invoice, paid/open/overdue, credit, allocation; exact currency/scale/tax/date/source | DICE reports are not postings or payments; authorization, accounting review and immutable event correction; no automatic actual payment |
+
+## Acceptance and remaining gates
+
+- Candidate gate: isolated DICE host browser fixtures test grouped navigation, no manager controls for member, global deliverable search, authorized template handoff/cancel, budget edit, approved hours valuation, separate profit/financials, expense/CSV, money gantt, grant/revoke and old app regressions. Unit checks verify menu authority, language labels, archive filtering and exact minor-unit formatting.
+- Source-candidate visual comparison on Projects and Timesheet was inspected. Candidate intentionally retains DICE common rail/theme; it adds independent management rail/subnav. Missing source features include Pipeline, custom template master, project numbering/color, source date/zoom behavior and precise Gantt fee display, activity/overhead and team timesheets, independent consultant fee/expense planners, historical role/rate/master and project-level time-series Performance. One fixture image contains an existing host "Unavailable" toast; not treated as source parity.
+- P1 next: actual canonical intake and shared master persistence, fee-split and phase/rate data model; then P2 staffing/activity/overhead; P3 cumulative performance/financial/claims; P4 organization analytics and approved accounting mapping; P5 source/candidate matching, persistent and negative cases. Do not claim complete P0 domain model until persistent masters, constraints, grants and migration tests exist.

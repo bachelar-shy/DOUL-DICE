@@ -66,9 +66,9 @@ function invalidateWebSession(requestToken,{reload=true}={}){
  clearSavedWebSession();token='';
  if(reload&&person&&!$('app').classList.contains('hidden'))location.reload()
 }
-async function api(path,method='GET',data){
+async function api(path,method='GET',data,options={}){
   const requestToken=token;
-  const r=await fetch(path,{method,headers:{...(requestToken?{Authorization:'Bearer '+requestToken}:{}),...(data?{'Content-Type':'application/json'}:{})},...(data?{body:JSON.stringify(data)}:{})});
+  const r=await fetch(path,{method,...(options.signal?{signal:options.signal}:{}),headers:{...(requestToken?{Authorization:'Bearer '+requestToken}:{}),...(data?{'Content-Type':'application/json'}:{}),...(options.idempotencyKey?{'Idempotency-Key':options.idempotencyKey}:{})},...(data?{body:JSON.stringify(data)}:{})});
   if(r.status===401)invalidateWebSession(requestToken);
   const j=await r.json();if(!r.ok)throw Object.assign(Error(j.error||'Request failed'),{status:r.status});return j;
 }
@@ -445,14 +445,17 @@ function updateComposer(){
 function setReply(m,quoteRange=null){
   if(queued[room]||sending||!m||m.hidden||m.recalled)return;
   if(quoteRange&&quoteRange.revision!==(m.revision||0)){notify('Message unavailable');return}
-  if(reply&&(reply.id!==m.id||!sameDraftQuote(reply.quoteRange,quoteRange)))stashQuoteDraft();
-  reply={...m,quoteRange};restoreQuoteDraft(m.id,quoteRange);
+  const same=reply?.id===m.id&&sameDraftQuote(reply.quoteRange,quoteRange);
+  if(reply&&!same)stashQuoteDraft();
+  // Cancelling an untouched, pre-existing room draft must leave it in the composer.
+  const preexistingText=same?reply.preexistingText:$('text').value;
+  reply={...m,quoteRange,preexistingText};restoreQuoteDraft(m.id,quoteRange);
   updateComposer();saveDrafts();$('text').focus();
 }
 function refreshReplySource(m){
   if(reply?.id!==m.id)return;
-  const {quoteRange}=reply;
-  reply=m.hidden||m.recalled||(quoteRange&&quoteRange.revision!==(m.revision||0))?null:{...m,quoteRange};
+  const {quoteRange,preexistingText}=reply;
+  reply=m.hidden||m.recalled||(quoteRange&&quoteRange.revision!==(m.revision||0))?null:{...m,quoteRange,preexistingText};
   updateComposer();
 }
 function replyQuoteLabel(m){
@@ -471,7 +474,7 @@ function refreshQuotes(m){
   }
 }
 function openEditor(id){
-  const item=rendered.get(id);if(!item||item.m.forwarded||item.m.hidden||item.m.recalled||item.m.sender_id!==person.id||item.contents.querySelector('.message-editor'))return;
+  const item=rendered.get(id);if(!item||item.m.forwarded||item.m.typed_card_kind||item.m.hidden||item.m.recalled||item.m.sender_id!==person.id||item.contents.querySelector('.message-editor'))return;
   const r=room,g=generation,revision=item.m.revision||0,original=item.m.text;
   const form=document.createElement('form');form.className='message-editor';
   const input=document.createElement('textarea');input.setAttribute('aria-label',t('Edit message'));input.maxLength=4000;input.value=original;
@@ -506,6 +509,7 @@ async function refreshRooms(){
  const revoked=rooms.filter(item=>!visible.has(item.id));
  rooms=data.rooms;
  for(const item of revoked){
+  forgetTranslationRoom(item.id);
   const roots=new Set(item.id===room?rendered.keys():[]);
   if(outboxReady){
    try{for(const root of await queueOp('block-room','room',item.id,roots))roots.add(root)}
@@ -524,7 +528,7 @@ async function refreshRooms(){
   if(dedicatedChatId)document.title=t('Message unavailable')+' · DICE';
   updateComposer();
  }
- renderRooms();renderGroupBanner();const current=rooms.find(r=>r.id===room);
+ renderRooms();renderGroupBanner();if($('app').dataset.nav==='contacts'&&organizationDirectory.mounted&&organizationDirectory.section==='groups')renderDirectoryUI();const current=rooms.find(r=>r.id===room);
  if(current){$('roomname').textContent=current.name;if(sidePanel==='details')loadGroupInfo()}
 }
 function atEnd(){const el=$('timeline');return el.scrollHeight-el.scrollTop-el.clientHeight<35}
@@ -541,15 +545,16 @@ async function sync(){
      if(g!==generation)return;
     }
     await refreshSocial(g,r);if(g!==generation)return;
+    void window.diceRefreshMailCards?.({force:true});
     if(initialEntry&&reply?.pending&&!rendered.has(reply.id)){reply=null;updateComposer();saveDrafts()}
     if(!positionInitialHistory()&&follow)$('timeline').scrollTop=$('timeline').scrollHeight;
     if(g!==generation)return;
-    if(document.visibilityState==='visible'&&!$('app').classList.contains('rooms-open')&&atEnd()&&cursor>lastRead){
+    if(document.visibilityState==='visible'&&!$('app').classList.contains('rooms-open')&&(document.documentElement.dataset.diceMobile!=='true'||($('app').dataset.nav==='messages'&&($('mtg-center')?.hidden??true)))&&atEnd()&&cursor>lastRead){
       const read=await api('/api/rooms/'+r+'/read','POST',{seq:cursor});if(g!==generation)return;lastRead=read.last_seq;
     }
     const state=await api('/api/rooms/'+r+'/read');if(g!==generation)return;const changed=JSON.stringify(readers)!==JSON.stringify(state.readers);readers=state.readers;if(mentionSession&&changed)renderMentionPicker();renderReceipts();if(changed){if(sidePanel==='search')renderSenderFilter();if(sidePanel==='details')loadGroupInfo();}
     await refreshLabels();await refreshRooms();if(g===generation){refreshScheduled();pullSyncedDraft(r);if($('inbox-dialog').open)refreshInbox(true);queueFlaggedView()}if(sidePanel==='details'&&g===generation)loadGroupInfo();if(g===generation)setStatus('Connected · local test');
-  }catch(e){if(g===generation)setStatus('Offline / retrying')}finally{syncing=false;if(syncRequested){syncRequested=false;queueMicrotask(requestSync)}}
+  }catch(e){if(g===generation){setStatus('Offline / retrying');void window.diceRefreshMailCards?.({offline:true})}}finally{syncing=false;if(syncRequested){syncRequested=false;queueMicrotask(requestSync)}}
 }
 function choose(r){
   if(sending||dedicatedChatId&&r.id!==dedicatedChatId)return;
@@ -572,7 +577,7 @@ async function activateSession(accessToken,authenticatedUser=null){
   if(typeof initializeNativeTasks==='function')await initializeNativeTasks();
   $('admin-open').classList.toggle('hidden',!me.capabilities.length);
   loadWorkflowPreferences();await synchronizeWorkflowPreferences();loadDrafts();
-  translationEnabled=(await api('/api/translation/status')).enabled;loadTranslationPrefs();
+  const translationStatus=await api('/api/translation/status');translationEnabled=translationStatus.enabled;translationProvider=translationStatus.provider??'disabled';loadTranslationPrefs();
   $('user').textContent=person.name+(loginMode==='fixture'?' · '+t('Test account'):'');
   renderProfile();
   await refreshProfileDirectory();await refreshLabels();await refreshRooms();
@@ -581,8 +586,13 @@ async function activateSession(accessToken,authenticatedUser=null){
   try{await loadQueue(dedicatedChatId);outboxReady=true;await updateOutboxReview()}
   catch{outboxReady=false}
   $('login').classList.add('hidden');$('app').classList.remove('hidden');finishWebStartup();applyPanels();
-  if(target)choose(target);else{$('roomname').textContent=t('Create a chat to start');setStatus('Connected');$('app').classList.add('rooms-open');$('send').disabled=true;}
-  startUpdates();startActivity();if(!dedicatedChatId)followInitialLink()
+  void window.diceFeedbackBoot?.({getToken:()=>token,getActor:()=>person?.id,info:window.diceFeedbackInfo,getModule:()=>{if($('settings-dialog')?.open)return 'settings';if($('mtg-center')&&!$('mtg-center').hidden)return 'meetings';return ({messages:'messenger',contacts:'contacts',tasks:'tasks',calendar:'calendar',mail:'mail',projects:'projects'})[$('app').dataset.nav]||'messenger'}});
+  if(target&&document.documentElement.dataset.diceMobile!=='true')choose(target);else{if(document.documentElement.dataset.diceMobile==='true')showNavigation('messages');$('roomname').textContent=t('Create a chat to start');setStatus('Connected');$('app').classList.add('rooms-open');$('send').disabled=true;}
+  startUpdates();startActivity();if(!dedicatedChatId){
+   const requested=initialSessionQuery.get('dice_project'),start=initialSessionQuery.get('project_start');
+   if(window.dicePhase2Capabilities?.projects===true&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requested??'')){window.diceInitialProject={id:requested.toLowerCase(),start:start==='template'?'template':start==='contract_review'&&window.dicePhase2Capabilities?.projectIntake?'contract_review':'manual'};initialSessionQuery.delete('dice_project');initialSessionQuery.delete('project_start');showNavigation('projects')}
+   else followInitialLink()
+  }
 }
 async function login(id,password){
   if(loginBusy)return;loginBusy=true;
@@ -595,11 +605,20 @@ async function login(id,password){
 }
 document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>login(b.dataset.user));
 $('pilot-login').onsubmit=e=>{e.preventDefault();login($('login-user').value,$('login-password').value)};
-const appInfo=api('/api/info').then(info=>{autoRetryEnabled=['0.0.23','0.0.24','0.0.25'].includes(info.version);loginMode=info.mode;workflowSyncEnabled=!!info.chat_list_sync;extendedProfiles=!!info.profile_directory;$('my-profile-open').classList.toggle('hidden',!extendedProfiles);$('fixture-note').classList.toggle('hidden',loginMode!=='fixture');$('fixture-login').classList.toggle('hidden',loginMode!=='fixture');$('pilot-login').classList.toggle('hidden',!info.password_login);return info}).catch(e=>{$('loginerr').textContent=t(e.message)});
+const appInfo=api('/api/info').then(info=>{window.diceFeedbackInfo={enabled:info.feedback===true,version:info.version};autoRetryEnabled=['0.0.23','0.0.24','0.0.25'].includes(info.version);loginMode=info.mode;workflowSyncEnabled=!!info.chat_list_sync;extendedProfiles=!!info.profile_directory;$('my-profile-open').classList.toggle('hidden',!extendedProfiles);$('fixture-note').classList.toggle('hidden',loginMode!=='fixture');$('fixture-login').classList.toggle('hidden',loginMode!=='fixture');$('pilot-login').classList.toggle('hidden',!info.password_login);return info}).catch(e=>{$('loginerr').textContent=t(e.message)});
 async function restoreWebSession(){
  const info=await appInfo;
- if(nativeSearchMode){finishWebStartup();return}
+ if(nativeSearchMode||dedicatedMailWindow||dedicatedCalendarWindow){finishWebStartup();return}
  if(initialSessionQuery.get('oidc_preview')==='1'&&info?.oidc_preview)return;
+ if(info?.doul_sso){
+  $('oidc-preview-login').classList.remove('hidden');$('oidc-preview-login').onclick=()=>location.assign('/auth/doul/start');
+  if(initialSessionQuery.get('doul_sso')==='1'){
+   history.replaceState(null,'',location.pathname);loginBusy=true;clearSavedWebSession();token='';
+   try{const result=await api('/api/auth/doul/session','POST',{});await activateSession(result.token,result.user)}
+   catch(e){token='';person=null;$('loginerr').textContent=t(e.message)}
+   finally{loginBusy=false;finishWebStartup(!person)}return
+  }
+ }
  if(loginBusy||person||(dedicatedChatId&&window.opener))return;
  const stored=savedWebSession();
  if(!stored||info?.mode!=='pilot'||initialSessionQuery.get('search-window')==='1'){finishWebStartup(true);return}
@@ -621,12 +640,15 @@ $('new-chat').onclick=async()=>{
   try{people=(await api('/api/people')).people;renderPeople()}catch(e){$('chat-error').textContent=t(e.message)}
 };
 function showNavigation(view){
-  const isTasks=view==='tasks'&&typeof tasksPreviewEnabled!=='undefined'&&tasksPreviewEnabled,isContacts=view==='contacts';$('app').dataset.nav=isTasks?'tasks':isContacts?'contacts':'messages';applyWorkflowPreferences();
-  $('message-list-panel').classList.toggle('hidden',isContacts||isTasks);
+  const isTasks=view==='tasks'&&typeof tasksPreviewEnabled!=='undefined'&&tasksPreviewEnabled,isContacts=view==='contacts',isPhase2=['calendar','mail','projects'].includes(view)&&window.dicePhase2Capabilities?.[view]===true;
+  $('app').dataset.nav=isPhase2?view:isTasks?'tasks':isContacts?'contacts':'messages';applyWorkflowPreferences();
+  $('message-list-panel').classList.toggle('hidden',isContacts||isTasks||isPhase2);
   $('contacts-panel').classList.toggle('hidden',!isContacts);
   if($('tasks-sidebar'))$('tasks-sidebar').classList.toggle('hidden',!isTasks);
   if($('tasks-main'))$('tasks-main').classList.toggle('hidden',!isTasks);
-  for(const id of ['nav-messages','nav-contacts','nav-tasks']){const el=$(id);if(!el)continue;if(id===(isTasks?'nav-tasks':isContacts?'nav-contacts':'nav-messages'))el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')}
+  if($('phase2-main'))$('phase2-main').classList.toggle('hidden',!isPhase2);
+  const active='nav-'+$('app').dataset.nav;
+  for(const id of ['nav-messages','nav-contacts','nav-tasks','nav-calendar','nav-mail','nav-projects']){const el=$(id);if(!el)continue;if(id===active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')}
   document.dispatchEvent(new Event('dice-navigation-change'));
 }
 function renderDirectory(){renderDirectoryUI()}

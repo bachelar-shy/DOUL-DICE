@@ -136,6 +136,12 @@ try{
   await page.locator('[data-detail-tab=basic]').click();
   await page.locator('#employee-more').click();assert.equal(await page.locator('#employee-more-actions').isVisible(),true);
   assert.ok(await page.locator('#employee-more-actions button').count()>=3);
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await page.locator('#employee-more-actions button').nth(1).evaluate(e=>e===document.activeElement),true);
+  await page.keyboard.press('Escape');assert.equal(await page.locator('#employee-more-actions').isVisible(),false);assert.equal(await page.locator('#employee-detail').isVisible(),true);
+  assert.equal(await page.locator('#employee-more').evaluate(e=>e===document.activeElement),true);
+  await page.locator('#employee-more').click();
+
   if(lang==='en'){
    await page.locator('#employee-more-actions button').first().click();await page.locator('#edit[open]').waitFor();
    assert.equal(await page.locator('#edit-fields input[name=name]').inputValue(),'QA One');
@@ -146,10 +152,10 @@ try{
   await page.screenshot({path:join(out,'employee-drawer-'+lang+'.png')});
   await page.locator('#employee-next').click();assert.notEqual(await page.locator('#employee-detail-fields dd').first().textContent(),'qa-one');
   await page.locator('#employee-prev').click();assert.equal(await page.locator('#employee-detail-fields dd').first().textContent(),'qa-one');
-  await page.locator('#employee-detail-close').click();await page.locator('#employee-detail:not([open])').waitFor({state:'attached'});
+  await page.locator('#employee-detail-close').click();await page.locator('#employee-detail:not([open])').waitFor({state:'attached'});await page.waitForFunction(()=>document.activeElement?.dataset.employeeId==='qa-one');
   if(lang==='en'){
-   await row.locator('input[type=checkbox]').check();
-   await page.locator('.batch-selection button').click();await page.locator('#edit[open]').waitFor();
+   await row.locator('input[type=checkbox]').check();await page.locator('.batch-selection').getByRole('button',{name:'Clear selection',exact:true}).click();assert.equal(await row.locator('input[type=checkbox]').isChecked(),false);await row.locator('input[type=checkbox]').check();
+   await page.locator('.batch-selection').getByRole('button',{name:'Change department',exact:true}).click();await page.locator('#edit[open]').waitFor();
    assert.equal(await page.locator('#edit-fields select').inputValue(),'');
    assert.equal(await page.locator('#edit-fields select').evaluate(e=>e.checkValidity()),false);
    await page.locator('#edit-fields select').selectOption(design.id);await page.locator('#edit-form button[type=submit]').click();

@@ -1,6 +1,26 @@
 // All visible interface labels (not user messages) use this local dictionary.
 // Language/theme preferences belong to this browser; no third-party translation.
 const translations={
+ "Show message details":["\uba54\uc2dc\uc9c0 \uc0c1\uc138 \ud45c\uc2dc", "Hi\u1ec7n chi ti\u1ebft tin nh\u1eafn"],
+ "Unread notification display":["\uc77d\uc9c0 \uc54a\uc740 \uc54c\ub9bc \ud45c\uc2dc", "Hi\u1ec3n th\u1ecb th\u00f4ng b\u00e1o ch\u01b0a \u0111\u1ecdc"],
+ "Gray number":["\ud68c\uc0c9 \uc22b\uc790", "S\u1ed1 m\u00e0u x\u00e1m"],
+ "Red dot":["\ube68\uac04 \uc810", "Ch\u1ea5m \u0111\u1ecf"],
+ "Hide":["\uc228\uae30\uae30", "\u1ea8n"],
+ "Notification appearance in this browser only.":["\uc774 \ube0c\ub77c\uc6b0\uc800\uc758 \uc54c\ub9bc \ud45c\uc2dc \ubc29\uc2dd\ub9cc \ubcc0\uacbd\ud569\ub2c8\ub2e4.", "Ch\u1ec9 thay \u0111\u1ed5i c\u00e1ch hi\u1ec3n th\u1ecb th\u00f4ng b\u00e1o trong tr\u00ecnh duy\u1ec7t n\u00e0y."],
+ "You have received a message.":["\uba54\uc2dc\uc9c0\ub97c \ubc1b\uc558\uc2b5\ub2c8\ub2e4.", "B\u1ea1n \u0111\u00e3 nh\u1eadn \u0111\u01b0\u1ee3c tin nh\u1eafn."],
+ "Could not save preference":["\uc124\uc815\uc744 \uc800\uc7a5\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4.", "Kh\u00f4ng th\u1ec3 l\u01b0u t\u00f9y ch\u1ecdn."],
+
+ "My Groups":["\ub0b4 \uadf8\ub8f9","Nh\u00f3m c\u1ee7a t\u00f4i"],
+ "No groups found":["\uadf8\ub8f9\uc774 \uc5c6\uc2b5\ub2c8\ub2e4","Kh\u00f4ng t\u00ecm th\u1ea5y nh\u00f3m"],
+ "Reassign task":["\ub2f4\ub2f9\uc790 \uc7ac\uc9c0\uc815", "Giao l\u1ea1i c\u00f4ng vi\u1ec7c"],
+ "Check deadline":["\ud655\uc778\uae30\ud55c", "H\u1ea1n ki\u1ec3m tra"],
+ "Previous execution and tracking history will be preserved.":["\uae30\uc874 \uc2e4\ud589 \ubc0f \ud655\uc778\uc5c5\ubb34 \uc774\ub825\uc774 \ubcf4\uc874\ub429\ub2c8\ub2e4.", "L\u1ecbch s\u1eed th\u1ef1c hi\u1ec7n v\u00e0 theo d\u00f5i tr\u01b0\u1edbc \u0111\u00e2y s\u1ebd \u0111\u01b0\u1ee3c gi\u1eef l\u1ea1i."],
+ "Task history verified":["\uc5c5\ubb34 \uc774\ub825 \uc815\ud569 \ud655\uc778", "\u0110\u00e3 ki\u1ec3m tra l\u1ecbch s\u1eed c\u00f4ng vi\u1ec7c"],
+ "Task history incomplete":["\uc5c5\ubb34 \uc774\ub825 \uc77c\ubd80 \ubbf8\ud655\uc778", "L\u1ecbch s\u1eed c\u00f4ng vi\u1ec7c ch\u01b0a \u0111\u1ea7y \u0111\u1ee7"],
+ "Task event assignment_reassigned":["\uc5c5\ubb34 \uc7ac\uc9c0\uc815", "\u0110\u00e3 giao l\u1ea1i c\u00f4ng vi\u1ec7c"],
+ "Task event assignment_replacement_created":["\uc7ac\uc9c0\uc815 \uc2e4\ud589\uc5c5\ubb34 \uc0dd\uc131", "T\u1ea1o c\u00f4ng vi\u1ec7c \u0111\u01b0\u1ee3c giao l\u1ea1i"],
+ "Task event requester_check_superseded":["\uc774\uc804 \ud655\uc778\uc5c5\ubb34 \ubcf4\ub958", "T\u1ea1m d\u1eebng theo d\u00f5i tr\u01b0\u1edbc \u0111\u00e2y"],
+
 "Archived project: read only":["\ubcf4\uad00 \ud504\ub85c\uc81d\ud2b8: \uc77d\uae30 \uc804\uc6a9", "D\u1ef1 \u00e1n l\u01b0u tr\u1eef: ch\u1ec9 \u0111\u1ecdc"],
 
  "Cancelled task request":["\ucde8\uc18c\ub41c \uc5c5\ubb34 \uc9c0\uc2dc", "Y\u00eau c\u1ea7u c\u00f4ng vi\u1ec7c \u0111\u00e3 h\u1ee7y"],
@@ -184,6 +204,7 @@ const translations={
  "Reopen task":["다시 진행", "Mở lại công việc"],
  "Subtasks":["세부 업무", "Công việc con"],
  "Add subtask":["세부 업무 추가", "Thêm công việc con"],
+ "Retry":["다시 시도", "Thử lại"],
  "Task service unavailable":["업무 서비스를 사용할 수 없습니다", "Dịch vụ công việc không khả dụng"],
  "Task operation rejected; check required fields and permissions":["필수 입력 및 업무 권한을 확인하세요", "Kiểm tra trường bắt buộc và quyền"],
  "Task changed; refresh and retry":["업무가 변경되었습니다. 새로고침 후 다시 시도하세요", "Công việc đã thay đổi. Làm mới và thử lại"],
@@ -254,7 +275,7 @@ const translations={
  "Workspace":["\uc791\uc5c5 \uacf5\uac04", "Kh\u00f4ng gian l\u00e0m vi\u1ec7c"],
  "Notifications":["\uc54c\ub9bc", "Th\u00f4ng b\u00e1o"],
  "All important messages":["\uc804\uccb4 \uc911\uc694 \uba54\uc2dc\uc9c0", "T\u1ea5t c\u1ea3 tin nh\u1eafn quan tr\u1ecdng"],
- "Archived chats":["\ubcf4\uad00\ub41c \ucc44\ud305", "Cu\u1ed9c tr\u00f2 chuy\u1ec7n l\u01b0u tr\u1eef"],
+ "Archived chats":["\ubcf4\uad00\ub41c \ucc44\ud305", "\u0110\u00e3 l\u01b0u tr\u1eef"],
  "Archive chat":["\ucc44\ud305 \ubcf4\uad00", "L\u01b0u tr\u1eef cu\u1ed9c tr\u00f2 chuy\u1ec7n"],
  "Unarchive chat":["\ubcf4\uad00 \ud574\uc81c", "B\u1ecf l\u01b0u tr\u1eef"],
  "Draft":["\ucd08\uc548", "B\u1ea3n nh\u00e1p"],
@@ -314,6 +335,7 @@ const translations={
  'Translation supports up to 2000 characters':['번역은 최대 2000자입니다','Chỉ dịch tối đa 2000 ký tự'],'Translation busy; retry shortly':['번역 처리 중입니다. 다시 시도하세요','Đang xử lý bản dịch, thử lại sau'],
  'Translation rate limit':['번역 요청 한도에 도달했습니다','Đã đạt giới hạn yêu cầu dịch'],'Message changed; retry':['메시지가 변경되었습니다. 다시 시도하세요','Tin nhắn đã thay đổi, thử lại'],
  'Translate plain text without mentions':['멘션 없는 일반 텍스트를 번역하세요','Dịch văn bản không có đề cập'],'Applying translation replaces draft formatting.':['번역문 적용 시 기존 서식이 해제됩니다.','Áp dụng bản dịch sẽ xóa định dạng cũ.'],
+ 'API translation':['API 번역','Dịch qua API'],
  'Local translation preview':['로컬 번역 시험 기능','Dịch cục bộ thử nghiệm'],'View image':['이미지 보기','Xem ảnh'],'Image preview unavailable':['이미지를 미리 볼 수 없습니다','Không thể xem trước ảnh'],
  'Loading image…':['이미지 로드 중…','Đang tải ảnh…'],'Previous image':['이전 이미지','Ảnh trước'],'Next image':['다음 이미지','Ảnh tiếp theo'],'Zoom in':['확대','Phóng to'],'Zoom out':['축소','Thu nhỏ'],
  'Copy message link':['메시지 링크 복사','Sao chép liên kết tin nhắn'],'Group sharing is restricted':['그룹 공유가 제한되어 있습니다','Nhóm hạn chế chia sẻ'],
@@ -456,6 +478,16 @@ const translations={
  'Open {name}':['{name} 열기','Mở {name}'],
  'Edit my profile':['내 프로필 편집','Chỉnh sửa hồ sơ'],
  'Choose photo':['사진 선택','Chọn ảnh'],
+ 'Edit profile photo':['프로필 사진 편집','Chỉnh sửa ảnh hồ sơ'],
+ 'Current profile photo':['현재 프로필 사진','Ảnh hồ sơ hiện tại'],
+ 'Upload Photo':['사진 업로드','Tải ảnh lên'],
+ 'Move photo with arrow keys':['방향키로 사진 이동','Di chuyển ảnh bằng phím mũi tên'],
+ 'Drag photo to adjust the visible area':['사진을 드래그하여 표시 영역을 조정하세요','Kéo ảnh để điều chỉnh vùng hiển thị'],
+ 'Photo zoom':['사진 확대 비율','Mức thu phóng ảnh'],
+ 'Rotate photo':['회전','Xoay ảnh'],
+ 'Reset photo':['초기화','Đặt lại'],
+ 'Apply photo':['적용','Áp dụng'],
+ 'Photo dimensions too large':['사진 해상도가 너무 큽니다','Độ phân giải ảnh quá lớn'],
  'Remove photo':['사진 삭제','Xóa ảnh'],
  'Display name':['표시 이름','Tên hiển thị'],
  'About me':['자기소개','Giới thiệu'],
@@ -496,7 +528,7 @@ function updateStaticLabels(){
  document.querySelectorAll('[data-i18n]').forEach(e=>{e.textContent=t(e.dataset.i18n)});
  document.querySelectorAll('[data-i18n-placeholder]').forEach(e=>{e.placeholder=t(e.dataset.i18nPlaceholder)});
  document.querySelectorAll('[data-i18n-aria]').forEach(e=>{e.setAttribute('aria-label',t(e.dataset.i18nAria))});
- document.querySelectorAll('[data-label]').forEach(e=>{e.title=t(e.dataset.label);e.setAttribute('aria-label',t(e.dataset.label))});
+ document.querySelectorAll('[data-label]').forEach(e=>{e.title=t(e.dataset.label);if(e.id==='rail-search')e.removeAttribute('aria-label');else e.setAttribute('aria-label',t(e.dataset.label))});
  document.querySelectorAll('[data-test-login]').forEach(e=>{e.textContent=t('Continue as {name}',{name:e.dataset.testLogin})});
 }
 function applyTheme(){const current=themeChoice==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):themeChoice;document.documentElement.dataset.theme=current}

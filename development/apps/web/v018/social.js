@@ -32,6 +32,7 @@ function showReactionPicker(id,x,y){
  picker.style.left=Math.max(4,Math.min(x,innerWidth-rect.width-4))+'px';picker.style.top=Math.max(4,Math.min(y,innerHeight-rect.height-4))+'px';
 }
 function wipeUnavailable(item,hidden,recalled){
+ item.contents.querySelector('.dice-native-mail-card')?.remove();
  const m=item.m;m.hidden=hidden;m.recalled=recalled;refreshQuoteDraftMarker(item);
  clearMessageTranslation(item);removeMessageMedia(m.id);closeTextPreview(m.id);closeFileInformation(m.id);closeReactionProfile(m.id);item.surface.classList.remove('attachment-only');
  m.text=hidden?'':'Message recalled';m.reply_text=null;m.reply_sender=null;m.attachment=null;m.mentions=[];
@@ -90,7 +91,7 @@ async function refreshSocial(g=generation,r=room){
  if(sidePanel==='thread')await refreshThread();
 }
 function attachSocialControls(item){
- item.translationBox=textNode('div','translation-box hidden','');item.surface.insertBefore(item.translationBox,item.surface.querySelector('.msg-actions'));
+ item.translationBox=textNode('div','translation-box hidden','');item.bubble.after(item.translationBox);
  item.reactionBox=document.createElement('div');item.reactionBox.className='reactions';item.contents.append(item.reactionBox);
  item.mentionFlag=textNode('div','mention-flag hidden','');item.contents.append(item.mentionFlag);
  item.fileBox=document.createElement('div');item.fileBox.className='file-messages';item.surface.insertBefore(item.fileBox,item.surface.querySelector('.msg-actions'));

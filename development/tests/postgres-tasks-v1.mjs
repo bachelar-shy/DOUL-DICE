@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os';import {join} from 'node:path';import {DatabaseSy
 import {createDice} from '../services/server.mjs';import {createPostgresMessages} from '../services/postgres-messages.mjs';
 import {promisify} from 'node:util';
 import {createPostgresTasks} from '../services/tasks/postgres-tasks.mjs';
+import {createDocumentRepository} from '../services/documents/repository.mjs';
 const {Pool}=createRequire(import.meta.url)('pg'),run=promisify(execFile);
 const name='dice-native-task-qa-'+randomBytes(5).toString('hex'),password=randomBytes(24).toString('hex');
 const checks=[];function pass(s){checks.push(s);console.log('PASS '+s)}
@@ -16,7 +17,7 @@ const rejects=(p,status)=>assert.rejects(p,{status});
 const a='fixture-admin',b='fixture-worker',c='fixture-colleague',d='fixture-outsider';
 const general='00000000-0000-4000-8000-000000000001';
 try{
- await run('docker',['run','--rm','-d','--name',name,'--publish','127.0.0.1::5432','--memory','512m','--cpus','2','--tmpfs','/var/lib/postgresql/data:rw,size=384m','-e','POSTGRES_PASSWORD','-e','POSTGRES_DB=dice_tasks_fixture','postgres:17-alpine'],{env:{...process.env,POSTGRES_PASSWORD:password},timeout:35000});started=true;
+ await run('docker',['run','--rm',...(process.env.DICE_TEST_PERSONAL_ORDER==='1'?['--pull=never']:[]),'-d','--name',name,'--publish','127.0.0.1::5432','--memory','512m','--cpus','2','--tmpfs','/var/lib/postgresql/data:rw,size=384m','-e','POSTGRES_PASSWORD','-e','POSTGRES_DB=dice_tasks_fixture','postgres:17-alpine'],{env:{...process.env,POSTGRES_PASSWORD:password},timeout:35000});started=true;
  const address=(await run('docker',['port',name,'5432/tcp'],{timeout:8000})).stdout.trim();assert.match(address,/^127\.0\.0\.1:\d+$/);
  pool=new Pool({host:'127.0.0.1',port:Number(address.split(':')[1]),user:'postgres',password,database:'dice_tasks_fixture',max:8,connectionTimeoutMillis:2000});pool.on('error',()=>{});
  for(let i=0;;i++){try{await pool.query('SELECT 1');break}catch(e){if(i>=60)throw e;await new Promise(r=>setTimeout(r,200))}}
@@ -37,12 +38,17 @@ try{
  await pool.query("CREATE ROLE dice_runtime LOGIN PASSWORD '"+runtimePassword+"'");
  await pool.query("GRANT USAGE ON SCHEMA public TO dice_runtime; GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO dice_runtime; GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO dice_runtime");
  await pool.query(await readFile(new URL('../infra/postgres/tasks-runtime-grants.sql',import.meta.url),'utf8'));
+ await pool.query(await readFile(new URL('../infra/postgres/projects-links-schema-v1.sql',import.meta.url),'utf8'));
+ await pool.query(await readFile(new URL('../infra/postgres/project-registration-requests-v1.sql',import.meta.url),'utf8'));
+ await pool.query(await readFile(new URL('../infra/postgres/ai-schema-v1.sql',import.meta.url),'utf8'));
+ await pool.query(await readFile(new URL('../infra/postgres/documents-schema-v1.sql',import.meta.url),'utf8'));
  runtimePool=new Pool({host:'127.0.0.1',port:Number(address.split(':')[1]),user:'dice_runtime',password:runtimePassword,database:'dice_tasks_fixture',max:8,connectionTimeoutMillis:2000});runtimePool.on('error',()=>{});
- service=createPostgresTasks(runtimePool,{clock:()=>now,draftProvider:provider});
+ service=createPostgresTasks(runtimePool,{clock:()=>now,draftProvider:provider,projectLinks:true});
  assert.equal((await runtimePool.query('SELECT current_user AS u')).rows[0].u,'dice_runtime');
  await assert.rejects(runtimePool.query('UPDATE dice_tasks.schema_version SET version=99'),{code:'42501'});
  await assert.rejects(runtimePool.query('DELETE FROM dice_tasks.events'),{code:'42501'});
  pass('restricted native Tasks runtime role, immutable audit and schema privileges');
+ const {checkAiBudget}=await import('./ai-budget-pg-check.mjs');await checkAiBudget({pool,runtimePool,now,pass});
 
  assert.equal(await service.ready(),true);
  const {rows:[count]}=await pool.query('SELECT count(*)::int n FROM dice_tasks.items');assert.equal(count.n,0);
@@ -51,6 +57,7 @@ try{
  const p=await service.createProject(a,{code:'SYN-1',name:'Synthetic project',members:[b,c]});
  assert.ok((await service.catalog(b)).categories.some(x=>x.id===p.category_id));
  assert.ok(!(await service.catalog(d)).categories.some(x=>x.id===p.category_id));pass('project administration and member scope');
+ const {checkTaskBadgeCounts}=await import('./task-badge-pg-check.mjs');await checkTaskBadgeCounts({pool,actor:a,member:b,other:d,project:p.project_id,category:p.category_id,general,now,pass});
  const mk=(overrides={})=>({title:'Synthetic task',category:general,task_type:'action',preset:'2',create_request_id:randomUUID(),...overrides});
  const input=mk({title:'Private project task',category:p.category_id});
  const first=await service.command(b,'create',input),id=first.created_task_id;
@@ -88,6 +95,7 @@ try{
  assert.equal(info.events.find(e=>e.kind==='done').details.changes.status.after,'done');
  assert.equal(info.events.find(e=>e.kind==='reopen').details.changes.status.after,'active');
  assert.ok(info.events.every(e=>typeof e.event_id==='string'&&e.details.history_version===1));
+ assert.equal(info.history_integrity.complete,true);assert.equal(info.history_integrity.revision,info.task.revision);
  assert.equal(new Set(info.events.map(e=>e.event_id)).size,info.events.length);
  pass('Level 1 initial state and append-only before/after audit with stable event IDs');
  assert.ok(info.events.some(e=>e.kind==='done'));await assert.rejects(pool.query('DELETE FROM dice_tasks.events WHERE item_id=$1',[id]),{code:'23514'});pass('completion/reopen and append-only history');
@@ -147,6 +155,31 @@ try{
  await rejects(service.command(b,'resume',{id:cancelled.created_task_id,expected_revision:cancelledAfter.task.revision}),409);
  assert.equal((await service.detail(a,cancelled.requester_check_id)).task.status,'active');
  pass('assignment withdrawal is terminal for execution; tracking remains explicit');
+ // Reassignment of a new request must not alter its original accountable ID,
+ // expose previous comments to the replacement, or claim prior acceptance.
+ const moving=await service.command(a,'create',mk({title:'Fixture reassign request',category:p.category_id,task_type:'followup',assign_employee:b,requested_due:later(5)}),source);
+ const movingInfo=await service.detail(b,moving.created_task_id);
+ const move={assignment_id:movingInfo.assignment.id,assignment_revision:1,assignee:c,request_id:randomUUID(),requested_due:later(7),check_due:later(4),note:'Fixture responsibility change'};
+ await rejects(service.command(b,'assignment_reassign',move),403);
+ await rejects(service.command(a,'assignment_reassign',move),403);
+ assert.equal((await service.detail(b,moving.created_task_id)).assignment.state,'pending');
+ await pool.query("INSERT INTO public.members(room_id,user_id) VALUES('fixture-room',$1)",[c]);
+ const moved=await service.command(a,'assignment_reassign',move);
+ assert.notEqual(moved.created_task_id,moving.created_task_id);assert.notEqual(moved.requester_check_id,moving.requester_check_id);
+ assert.equal((await service.command(a,'assignment_reassign',move)).created_task_id,moved.created_task_id);
+ await rejects(service.command(a,'assignment_reassign',{...move,note:'Changed'}),409);
+ await rejects(service.command(a,'assignment_reassign',{...move,request_id:randomUUID()}),409);
+ const prior=await service.detail(b,moving.created_task_id),replacement=await service.detail(c,moved.created_task_id);
+ assert.equal(prior.assignment.state,'cancelled');assert.equal(prior.task.user,b);assert.equal(prior.task.status,'hold');
+ assert.equal(replacement.assignment.state,'pending');assert.equal(replacement.task.user,c);assert.equal(replacement.task.due,later(7));assert.equal(replacement.source_files[0].sha256,fileHash);
+ assert.equal((await service.detail(a,moving.requester_check_id)).task.status,'hold');
+ assert.equal((await service.detail(a,moved.requester_check_id)).task.due,later(4));
+ assert.equal(prior.events.find(e=>e.kind==='assignment_reassigned').details.replacement_item_id,moved.created_task_id);
+ assert.equal(replacement.events.find(e=>e.kind==='assignment_replacement_created').details.previous_item_id,moving.created_task_id);
+ assert.equal(prior.history_integrity.complete,true);assert.equal(replacement.history_integrity.complete,true);
+ await rejects(service.detail(b,moved.created_task_id),404);
+ pass('atomic reassignment, pinned source ACL, idempotency, old execution and independent tracking history');
+
 
  await pool.query("DELETE FROM public.members WHERE room_id='fixture-room' AND user_id=$1",[b]);const restricted=await service.detail(b,aid);assert.deepEqual(restricted.sources,[]);assert.deepEqual(restricted.source_files,[]);assert.equal(restricted.task.source_restricted,true);assert.deepEqual(restricted.comments,[]);assert.deepEqual(restricted.events,[]);
  assert.equal((await service.detail(a,aid)).sources.length,1);
@@ -163,7 +196,23 @@ try{
  seed=createDice({database,mode:'pilot'});await seed.provisionBatch([a,b,c,d].map(id=>({id,name:id,password:pw})));await seed.start();await seed.close();seed=null;
  const db=new DatabaseSync(database);db.prepare("INSERT INTO dice_meta VALUES('identity_only','1')").run();db.close();
  const core=createPostgresMessages(runtimePool);
- svc=createDice({database,mode:'pilot',uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:true,nativeTasks:service});
+ let phase2Fixture=null;
+ if(process.env.DICE_PHASE2_HOST_FIXTURE==='1'){
+  const {setupPhase2HostFixture}=await import('./phase2-existing-host-fixture.mjs');
+  phase2Fixture=await setupPhase2HostFixture({pool,runtimePool,owner:a,recipient:b});
+  service=createPostgresTasks(runtimePool,{clock:()=>now,draftProvider:provider,projectLinks:true,projectAdapters:phase2Fixture.projectAdapters});
+ }
+
+ let projectExecution=null;if(phase2Fixture){for(let v=1;v<=8;v++)await pool.query(await readFile(new URL('../infra/postgres/project-execution-schema-v'+v+'.sql',import.meta.url),'utf8'));await pool.query(await readFile(new URL('../infra/postgres/project-setup-receipts-v1.sql',import.meta.url),'utf8'));await pool.query(await readFile(new URL('../infra/postgres/project-management-schema-v1.sql',import.meta.url),'utf8'));await pool.query(await readFile(new URL('../infra/postgres/project-master-data-v1.sql',import.meta.url),'utf8'));await pool.query(await readFile(new URL('../infra/postgres/project-fee-allocations-v1.sql',import.meta.url),'utf8'));await pool.query(await readFile(new URL('../infra/postgres/project-phase-team-plan-v1.sql',import.meta.url),'utf8'));await pool.query(await readFile(new URL('../infra/postgres/project-hourly-drafts-v1.sql',import.meta.url),'utf8'));await pool.query(await readFile(new URL('../infra/postgres/project-intake-v1.sql',import.meta.url),'utf8'));await pool.query(await readFile(new URL('../infra/postgres/project-work-activity-v1.sql',import.meta.url),'utf8'));await pool.query(await readFile(new URL('../infra/postgres/project-work-classification-v2.sql',import.meta.url),'utf8'));await pool.query(await readFile(new URL('../infra/postgres/project-execution-workflow-v1.sql',import.meta.url),'utf8'));
+ const {createMasterData}=await import('../services/project-execution/master-data.mjs'),master=createMasterData(runtimePool),fixtureRole=randomUUID();
+ await master.saveRole(a,fixtureRole,{expected_revision:0,value:{code:'FIXTURE-TEAM-PLAN',display_name:'Fixture plan architect',active:true,reason:'Synthetic team fee test'}},randomUUID());
+ await master.saveRate(a,fixtureRole,{effective_from:'2025-01-01',currency:'VND',scale:0,billing_minor:'600000',reason:'Synthetic team fee test'},randomUUID());
+ await master.assignRole(a,{person_id:b,effective_from:'2025-01-01',role_id:fixtureRole,reason:'Synthetic team fee test'},randomUUID());
+ await pool.query("INSERT INTO public.departments(id,name,parent_id) VALUES('fixture-design-parent','Fixture design',NULL),('fixture-design-child','Fixture architecture','fixture-design-parent')");
+ await pool.query("UPDATE public.employee_profiles SET department_id='fixture-design-child' WHERE user_id=$1",[b]);
+ const {createProjectExecutionHost}=await import('../services/project-execution/host.mjs');projectExecution=createProjectExecutionHost(runtimePool,{financeMode:'internal_records',workforceMode:'self_declared',managementMode:'internal_review',masterMode:'internal_review',intakeMode:'internal_review'});assert.equal(await projectExecution.ready(),true);await assert.rejects(runtimePool.query('UPDATE dice_project_execution.schema_version SET version=8'),{code:'42501'});}
+ const documents=createDocumentRepository(runtimePool);
+ svc=createDice({database,mode:'pilot',uiVersion:'v024',mobilePreview:process.env.DICE_ANDROID_PREVIEW==='1'?'postgres-fixture':false,postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:true,nativeTasks:service,documentService:documents,projectExecution,...(phase2Fixture?{phase2:phase2Fixture.phase2}:{})});
  const base=await svc.start();
  const request=async(path,token,status=200,data)=>{
   const response=await fetch(base+path,{method:data===undefined?'GET':'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(data===undefined?{}:{'Content-Type':'application/json'})},body:data===undefined?undefined:JSON.stringify(data),signal:AbortSignal.timeout(10000)});
@@ -171,7 +220,25 @@ try{
  };
  const login=async user=>(await request('/api/auth/login',null,200,{user,password:pw})).token;
  const tokenA=await login(a),tokenB=await login(b),tokenD=await login(d);
+ if(phase2Fixture){const {checkRegistration}=await import('./lead-project-registration-check.mjs');await checkRegistration({request,pool,runtimePool,member:b,tokenA,tokenB,tokenD,pass});const {checkProjectSetup}=await import('./lead-project-setup-check.mjs');const {projectId:copyProject}=await checkProjectSetup({service,base,request,pool,runtimePool,actor:a,member:b,tokenA,tokenB,tokenD,pass});phase2Fixture.createTeamCopyDestination=async()=>{const res=await fetch(base+'/api/projects/'+copyProject+'/execution/phases',{method:'POST',headers:{Authorization:'Bearer '+tokenA,'Content-Type':'application/json','Idempotency-Key':randomUUID()},body:JSON.stringify({name:'Team copy destination',state:'planned',forecast_start:'2026-12-01',forecast_finish:'2026-12-31'})});assert.equal(res.status,200,await res.text())}}
  assert.equal((await request('/api/info')).tasks_native_api,true);
+ assert.equal((await request('/api/info')).documents_v1,true);
+ const docProject=await service.createProject(a,{code:'DOC-FIXTURE',name:'Document fixture',members:[b]});
+ const {checkDocuments}=await import('./documents-pg-check.mjs');
+ const documentProof=await checkDocuments({repo:documents,pool,runtimePool,request,actor:a,member:b,other:d,tokenA,tokenB,tokenD,project:docProject,pass});
+
+ if(phase2Fixture){
+  assert.equal((await request('/api/info')).phase2.mail,true);
+  assert.equal((await request('/api/info')).project_execution,true);const kp='/api/projects/'+phase2Fixture.projectId+'/execution/';await request(kp+'phases',null,401);await request(kp+'phases',tokenD,403);const kcreate=await fetch(base+kp+'phases',{method:'POST',headers:{Authorization:'Bearer '+tokenA,'Content-Type':'application/json','Idempotency-Key':randomUUID()},body:JSON.stringify({name:'Lead integrated phase'})});assert.equal(kcreate.status,200,await kcreate.text());assert.ok((await request(kp+'phases',tokenB)).items.some(x=>x.name==='Lead integrated phase'));const kdenied=await fetch(base+kp+'phases',{method:'POST',headers:{Authorization:'Bearer '+tokenB,'Content-Type':'application/json','Idempotency-Key':randomUUID()},body:JSON.stringify({name:'Denied member change'})});assert.equal(kdenied.status,403);assert.deepEqual((await request('/api/info')).project_execution_capabilities,{finance_records:true,workforce_declarations:true,management:true,master_data:true,intake:true});pass('LEAD_K canonical project membership, restricted runtime create/read');const {checkV020Policy}=await import('./lead-v020-policy-check.mjs');phase2Fixture.v020Policy=await checkV020Policy({base,pool,project:phase2Fixture.projectId,actor:a,member:b,other:d,tokenA,tokenB,tokenD});
+  await request('/api/phase2/v1/mail/accounts',null,401);
+  assert.ok((await request('/api/phase2/v1/calendars',tokenB)).calendars.some(x=>x.id===phase2Fixture.calendarId));
+  await request('/api/phase2/v1/mail/messages/'+phase2Fixture.sourceId,tokenB,404);
+  assert.equal((await request('/api/phase2/v1/mail/chat-cards/'+phase2Fixture.chatMessageId,tokenB)).subject,phase2Fixture.sharedSubject);
+  await request('/api/phase2/v1/mail/chat-cards/'+phase2Fixture.botChatId,tokenD,404);
+  assert.ok(Array.isArray((await request('/api/projects',tokenB)).projects));
+  pass('H01 real DICE HTTP session, scoped mail card and mailbox denial, common project API');
+ }
+
  assert.equal((await request('/api/info')).tasks_sample,undefined);
  await request('/api/tasks/access',null,401);
  await request('/api/dev/login',null,404,{user:a});
@@ -288,6 +355,22 @@ try{
  await request('/api/admin/tasks/projects',tokenA,200,{id:newProject.project_id,name:'HTTP project',archived:false,reason:'Fixture reactivation',expected_revision:archiveRev+1});
  assert.equal((await service.detail(b,guardSource.created_task_id)).task.project_archived,false);
  pass('administrator project archive/reactivation preserves read-only history');
+ const scopedRev=(await service.adminProjects(a)).projects.find(x=>x.id===newProject.project_id).revision;
+ await request('/api/admin/tasks/membership-role',tokenB,403,{project_id:newProject.project_id,user_id:b,role:'manager',reason:'Unauthorized',expected_revision:scopedRev});
+ await request('/api/admin/tasks/membership-role',tokenA,200,{project_id:newProject.project_id,user_id:b,role:'manager',reason:'Fixture delegation',expected_revision:scopedRev});
+ assert.ok((await request('/api/me',tokenB)).capabilities.includes('tasks_admin'));
+ const scoped=await request('/api/admin/tasks/projects',tokenB);
+ assert.equal(scoped.scope,'project');assert.deepEqual(scoped.projects.map(x=>x.id),[newProject.project_id]);assert.ok(!scoped.accounts.some(x=>x.id===d));assert.ok(!scoped.categories.some(x=>x.id===general));
+ const managedCat=await request('/api/admin/tasks/categories',tokenB,200,{name:'Scoped category',project_id:newProject.project_id});
+ await request('/api/admin/tasks/categories',tokenB,200,{id:managedCat.id,name:'Scoped category renamed',enabled:true,expected_revision:1});
+ await request('/api/admin/tasks/categories',tokenB,403,{name:'Unauthorized global',project_id:null});
+ await request('/api/admin/tasks/categories',tokenB,403,{name:'Unauthorized other project',project_id:p.project_id});
+ await request('/api/admin/tasks/membership',tokenB,403,{project_id:newProject.project_id,user_id:d,enabled:true,expected_revision:scopedRev+1});
+ await request('/api/admin/tasks/projects',tokenB,403,{id:newProject.project_id,name:'Unauthorized lifecycle',archived:true,reason:'Unauthorized',expected_revision:scopedRev+1});
+ await request('/api/admin/tasks/membership-role',tokenA,200,{project_id:newProject.project_id,user_id:b,role:'member',reason:'Fixture delegation revoked',expected_revision:scopedRev+1});
+ await request('/api/admin/tasks/projects',tokenB,403);assert.ok(!(await request('/api/me',tokenB)).capabilities.includes('tasks_admin'));
+ pass('explicit project manager category authority, cross-project denial and immediate role revocation');
+
 
 
  const duplicate=await service.command(b,'create',mk({title:'Synthetic AI proposal'}));
@@ -315,11 +398,67 @@ try{
  assert.equal(dayView.active_page.total,101);assert.equal(dayView.tasks.length,1);
  const filteredSource=await service.view(b,new URLSearchParams('scope=all&q=unique%20late-page&source_room=fixture-room'));
  assert.ok(filteredSource.source_cards[browserSource.created_task_id]);assert.equal(filteredSource.tasks.length,1);
+ assert.deepEqual(found.badge_counts,dayView.badge_counts);assert.deepEqual((await request('/api/tasks/view?scope=all&q=unique%20late-page',tokenB)).badge_counts,found.badge_counts);
  pass('server-side search and calendar across pages, independent authorized source cards');
+ const {checkCommonProjects}=await import('./common-projects-pg-check.mjs');
+ await checkCommonProjects({pool,service,actor:a,member:b,other:d,now,pass,phase2Adapters:!!phase2Fixture});
+ const commonList=await request('/api/projects',tokenB);
+ assert.equal(commonList.contract_version,1);
+ const projectId=commonList.projects.find(x=>x.code==='COMMON-PROJ-FIXTURE').id;
+ const commonAdmin=await request('/api/admin/projects',tokenA),legacyAdmin=await request('/api/admin/tasks/projects',tokenA);
+ assert.deepEqual(commonAdmin,legacyAdmin);
+ assert.ok((await request('/api/me',tokenA)).capabilities.includes('projects_admin'));
+ await request('/api/projects/'+projectId+'/overview',tokenD,403);
+ await request('/api/projects/'+projectId+'/overview',null,401);
+ assert.equal((await request('/api/projects/'+projectId+'/overview',tokenB)).project.id,projectId);
+ pass('authenticated common project API and old/new admin alias identity');
 
+
+ if(process.env.DICE_ANDROID_ROUND5==='1'&&phase2Fixture){phase2Fixture.round5Categories=[];for(const suffix of ['A','B']){const data={name:'Round5 fixture category '+suffix,project_id:phase2Fixture.projectId};const category=await service.createCategory(a,data);phase2Fixture.round5Categories.push({...category,...data})}}
+ if(process.env.DICE_ANDROID_PREVIEW==='1'){const {checkMobileHost}=await import('./android-mobile-host-check.mjs');await checkMobileHost({base,actor:b,credential:pw,phase2Fixture});}
  if(process.env.DICE_CHROME_PATH){
   const {checkNativeTaskBrowser}=await import('./browser-native-tasks-check.mjs');
-  await checkNativeTaskBrowser({base,actor:b,credential:pw,adminActor:a,adminCredential:pw});
+  await checkNativeTaskBrowser({base,actor:b,credential:pw,adminActor:a,adminCredential:pw,phase2Fixture});
+ }
+ if(process.env.DICE_TEST_PERSONAL_ORDER==='1'){
+  const rankList='/api/tasks/view?scope=all&sort=custom&order_view=list';
+  const rankBoard=rankList.replace('order_view=list','order_view=board');
+  const saveRank='/api/tasks/personal-order';
+  assert.equal((await request(rankList,tokenB)).active_page.order_revision,null);
+  await pool.query(await readFile(new URL('../infra/postgres/task-personal-order-v1.sql',import.meta.url),'utf8'));
+  const snapshot=await request(rankList,tokenB),{custom_order:before,order_revision:revision}=snapshot.active_page;
+  assert.equal(revision,0);
+  const candidates=snapshot.tasks.filter(task=>task.status==='active'&&!task.project_archived&&!task.source_restricted&&
+   !snapshot.assignments[task.id]&&+new Date(task.due)>+now);
+  assert.ok(candidates.length>=3);
+  const [first,middle,last]=candidates;
+  const move={id:last.id,target:first.id,after:false,presentation:'list',revision};
+  await request(saveRank,null,401,move);
+  await request(saveRank,tokenD,409,move);
+  await request(saveRank,tokenB,400,{...move,actor:d});
+  const concurrent=await Promise.all([
+   request(saveRank,tokenB,200,move).then(()=>200).catch(error=>{if(error.actual===409)return 409;throw error}),
+   request(saveRank,tokenB,200,{...move,id:middle.id}).then(()=>200).catch(error=>{if(error.actual===409)return 409;throw error})
+  ]);
+  assert.deepEqual(concurrent.sort(),[200,409]);
+  const fresh=await login(b);
+  const after=await request(rankList,fresh);
+  assert.equal(after.active_page.order_revision,1);
+  assert.equal((await request(rankList,tokenB)).tasks[0].id,after.tasks[0].id);
+  assert.ok(after.active_page.custom_order.indexOf(last.id)<before.indexOf(last.id)||
+   after.active_page.custom_order.indexOf(middle.id)<before.indexOf(middle.id));
+  assert.deepEqual((await request(rankBoard,fresh)).active_page.custom_order,before);
+  await request(saveRank,fresh,200,{...move,presentation:'board'});
+  assert.deepEqual((await request(rankList,fresh)).active_page.custom_order,after.active_page.custom_order);
+  assert.equal((await request(rankList,tokenD)).active_page.order_revision,0);
+  assert.equal((await service.detail(b,last.id)).task.revision,last.revision);
+  await assert.rejects(runtimePool.query('DELETE FROM dice_tasks.personal_order'),{code:'42501'});
+  // Roll back the additive table inside this disposable synthetic database.
+  await pool.query('DROP TABLE dice_tasks.personal_order');
+  const rolledBack=await request(rankList,fresh);
+  assert.equal(rolledBack.active_page.order_revision,null);
+  assert.deepEqual(rolledBack.active_page.custom_order,before);
+  pass('PC PERSONAL ORDER authenticated isolated rank, concurrent revisions, separate board, and rollback');
  }
  await request('/api/auth/logout',tokenB,200,{});
  await request('/api/tasks/items',tokenB,401);
@@ -337,7 +476,40 @@ try{
    const sql='SELECT count(*)::int AS n,md5(COALESCE(string_agg(to_jsonb(t)::text,E\'\\n\' ORDER BY to_jsonb(t)::text),\'\')) AS digest FROM dice_tasks.'+t+' t';
    assert.deepEqual((await restored.query(sql)).rows,(await pool.query(sql)).rows,t)
   }
-  const serviceRestored=createPostgresTasks(restored,{clock:()=>now});assert.equal(await serviceRestored.ready(),true);
+  for(const t of ['schema_version','call_budget','daily_usage']){
+   const sql="SELECT count(*)::int AS n,md5(COALESCE(string_agg(to_jsonb(t)::text,'|' ORDER BY to_jsonb(t)::text),'')) AS digest FROM dice_ai."+t+" t";
+   assert.deepEqual((await restored.query(sql)).rows,(await pool.query(sql)).rows,t)
+  }
+  for(const t of ['schema_version','messenger_links','link_events']){
+   const sql="SELECT count(*)::int AS n,md5(COALESCE(string_agg(to_jsonb(t)::text,'|' ORDER BY to_jsonb(t)::text),'')) AS digest FROM dice_projects."+t+" t";
+   assert.deepEqual((await restored.query(sql)).rows,(await pool.query(sql)).rows,t)
+  }
+  for(const t of ['schema_version','documents','versions']){
+   const sql="SELECT count(*)::int AS n,md5(COALESCE(string_agg(to_jsonb(t)::text,'|' ORDER BY to_jsonb(t)::text),'')) AS digest FROM dice_documents."+t+" t";
+   assert.deepEqual((await restored.query(sql)).rows,(await pool.query(sql)).rows,t)
+  }
+  if(phase2Fixture){
+   for(const t of ['schema_version','phases','work_records','work_versions','workforce_day_versions','management_versions','project_intake_versions','phase_team_plan_versions','project_party_versions','project_fee_versions','phase_fee_versions','phase_order_versions']){
+    const sql="SELECT count(*)::int n,md5(COALESCE(string_agg(to_jsonb(t)::text,'|' ORDER BY to_jsonb(t)::text),'')) digest FROM dice_project_execution."+t+" t";
+    assert.deepEqual((await restored.query(sql)).rows,(await pool.query(sql)).rows,t)
+   }
+   const {createUtilizationReport}=await import('../services/project-execution/utilization.mjs');
+   const args=[b,phase2Fixture.projectId,'2026-11',2];const before=await createUtilizationReport(pool).read(...args);
+   // The later authenticated Monograph timesheet flow approves an additional
+   // 150 minutes. Verify that independent fixture record, then include it only
+   // when its date belongs to the report period (the browser uses local today).
+   const extra=(await pool.query(`SELECT r.work_date::text AS day,v.minutes,v.state FROM dice_project_execution.work_records r
+    JOIN LATERAL (SELECT minutes,state,note FROM dice_project_execution.work_versions WHERE project_id=r.project_id AND record_id=r.id ORDER BY revision DESC LIMIT 1) v ON true
+    WHERE r.person_id=$1 AND r.kind='actual' AND v.note='Monograph workflow browser fixture'`,[b])).rows;
+   assert.equal(extra.length,process.env.DICE_CHROME_PATH?1:0);if(extra.length){assert.equal(extra[0].state,'approved');assert.equal(extra[0].minutes,150)}
+   const expected=1080+(extra[0]&&extra[0].day>='2026-11-01'&&extra[0].day<'2027-01-01'?150:0);
+   assert.equal(before.totals.approved_minutes,expected);assert.deepEqual(await createUtilizationReport(restored).read(...args),before);
+   console.log('PASS PROJECT_RESTORE exact project, staffing, fee, intake and utilization data digests')
+  }
+  const restoredDocuments=createDocumentRepository(restored);
+  assert.equal((await restoredDocuments.readVersion(documentProof.member,documentProof.id,1)).content_base64,documentProof.original);
+  await rejects(restoredDocuments.detail(d,documentProof.id),404);
+  const serviceRestored=createPostgresTasks(restored,{clock:()=>now,projectLinks:true});assert.equal(await serviceRestored.ready(),true);
   const restoredCheck=await serviceRestored.detail(a,checkId);assert.equal(restoredCheck.task.status,'done');assert.equal(restoredCheck.requester_check.action_item_id,aid);
   await rejects(serviceRestored.detail(d,checkId),403);
   assert.equal((await serviceRestored.view(b,new URLSearchParams('scope=all&q=unique%20late-page'))).tasks[0].id,lateSearch.created_task_id);

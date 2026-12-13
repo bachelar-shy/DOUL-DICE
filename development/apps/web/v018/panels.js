@@ -272,7 +272,7 @@ function initPanelsUI(){
   $('ui-theme').value=themeChoice;
   if(settings.open)return;
   settingsOrigin=$(origin);
-  settings.showModal();
+  if(settings.dataset.centralSettings==='true'&&innerWidth>680)settings.show();else settings.showModal();
  };
  $('settings-close').onclick=()=>settings.close();
  settings.addEventListener('close',()=>{

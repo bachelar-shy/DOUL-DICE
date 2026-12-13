@@ -1,0 +1,3199 @@
+{
+  "version": "2026-12-06.2",
+  "baseline": {
+    "version": "0.2.5",
+    "commit": "5b228f552d39a1a6e3aa9dc6d0207f91b794d6b6",
+    "previous_ledger": {
+      "path": "candidate:/.data/rea-remaining-20261206/private-manifests/REA_UI_REVALIDATION_20261206.json",
+      "sha256": "cad0c9d44c863fb5610e0aa647a2ce4f0a68e4ae30b159b1345b31230d29e911"
+    }
+  },
+  "authority": "authenticated original read-only source captures plus archived source; development acceptance not certified",
+  "components": [
+    {
+      "id": "CAL-G01",
+      "parent": "CAL-V01",
+      "module": "Calendar",
+      "priority": "P0",
+      "component": "Application and calendar rail",
+      "observed_source": "Native Lark selected Calendar. Main rail and calendar sidebar are separate.",
+      "source_state": "live_readonly",
+      "source_evidence": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/lark-bounded-current.json",
+          "sha256": "9316f343d6ad9c3f80401c06f3915d04a789901e2f363b18f3db18f6326e205d"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/lark-retry-rea.json",
+          "sha256": "fe683a5217fe3d532b94dbc01ada335728e99552b3118b5785b9b73076aadfc1"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/lark-bounded-current.png",
+          "sha256": "e3682a909cda4607b9a61a048a3a08d18a14caa7edfe6b703feb7d958576f5ce"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-geometry.json",
+          "sha256": "71aefadf621650ab0c2f604e96ea2e85565ae2266b5e61b89f8c479137e83d0f"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-week.json",
+          "sha256": "a20c50a3af24dbc688d76fde30e5c30bdcfe42cdb2d8948b02001ed7228a6738"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-day.json",
+          "sha256": "7e073b51fe9eccdf4420b6d307839d809929ce9e39bffd03ac2821fb8a4f50dd"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-month.json",
+          "sha256": "a73ec0d4480f26baa8c0364bfc890b8a3bef14cdc6a9663a6f20263198a1e60e"
+        }
+      ],
+      "candidate_baseline": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-wide.png",
+          "sha256": "841d3c637aa72a6b8dd5216095cfdef5a33f83196c45102b928ba678ecceacf8"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-day.png",
+          "sha256": "5c56405ffcad370d501984c6163e51f3f098bdcdf00387ef923c2c65e91b5d6e"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-month.png",
+          "sha256": "15d1fec50c3a01a1dae4db5031b36f34b7dcfaaeb1f6938566502513bdd83737"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-week.png",
+          "sha256": "841d3c637aa72a6b8dd5216095cfdef5a33f83196c45102b928ba678ecceacf8"
+        }
+      ],
+      "candidate_baseline_finding": "Day/week/month implemented. At 1000px width an overlapping timed event is about 33.4px wide; sidebar retains 276px. Event titles truncate.",
+      "geometry_reference": {
+        "source_viewport": [
+          1788,
+          653
+        ],
+        "source_app_rail_w": 180,
+        "source_calendar_sidebar_w": 276,
+        "candidate_app_rail_w": 180,
+        "candidate_calendar_sidebar_w": 276
+      },
+      "required_states": [
+        {
+          "id": "wide",
+          "description": "1788px source-size week",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "medium",
+          "description": "1400px width",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "narrow",
+          "description": "1000px width",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "resize",
+          "description": "Sidebar and grid resize without overlap",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Calendar visibility and selected app; no duplicate user/calendar identity.",
+      "acceptance": "Measure viewport-relative rails, available grid width, visible controls and overflow at matching sizes; source difference justified, not arbitrary.",
+      "gate": "open"
+    },
+    {
+      "id": "CAL-G02",
+      "parent": "CAL-V01",
+      "module": "Calendar",
+      "priority": "P0",
+      "component": "Calendar mode control and date axes",
+      "observed_source": "Live pointer replay Day -> Month -> Week restored; each active segment visibly changed. Day/week/month are distinct grids.",
+      "source_state": "live_readonly",
+      "source_evidence": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/calendar-live-day.json",
+          "sha256": "91670525bb4aaa4ecee4725f86ca376b178651408364ec6036b2ed6e0808925b"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/calendar-live-day.png",
+          "sha256": "3b387f5ec0878688241cc43b3c26dcd8623e0bcfbb5f6809db61dec2a58c2b4b"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/calendar-live-month.json",
+          "sha256": "610bb440e4a8a0fd25db761ce384f15191592b605fc307c7d5962794551ba5a0"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/calendar-live-month.png",
+          "sha256": "6c2a8dc2b1d2f854a5f85289c3aa9915dd97d5631c8a4a20921e8ba2827c2b89"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/calendar-live-week.json",
+          "sha256": "9316f343d6ad9c3f80401c06f3915d04a789901e2f363b18f3db18f6326e205d"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/calendar-live-week.png",
+          "sha256": "ed0442880cbd2f4b6ffb58d7c20a5d667878eb855b5b3d984c4b069d1b2ba09b"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/calendar-mode-validation.jpg",
+          "sha256": "7aff09dea2b10fba2495a7f742f7d42816ac4d62f70992a97b1a7d534d1872c0"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-geometry.json",
+          "sha256": "71aefadf621650ab0c2f604e96ea2e85565ae2266b5e61b89f8c479137e83d0f"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-week.json",
+          "sha256": "a20c50a3af24dbc688d76fde30e5c30bdcfe42cdb2d8948b02001ed7228a6738"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-day.json",
+          "sha256": "7e073b51fe9eccdf4420b6d307839d809929ce9e39bffd03ac2821fb8a4f50dd"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-month.json",
+          "sha256": "a73ec0d4480f26baa8c0364bfc890b8a3bef14cdc6a9663a6f20263198a1e60e"
+        }
+      ],
+      "candidate_baseline": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-wide.png",
+          "sha256": "841d3c637aa72a6b8dd5216095cfdef5a33f83196c45102b928ba678ecceacf8"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-day.png",
+          "sha256": "5c56405ffcad370d501984c6163e51f3f098bdcdf00387ef923c2c65e91b5d6e"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-month.png",
+          "sha256": "15d1fec50c3a01a1dae4db5031b36f34b7dcfaaeb1f6938566502513bdd83737"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-week.png",
+          "sha256": "841d3c637aa72a6b8dd5216095cfdef5a33f83196c45102b928ba678ecceacf8"
+        }
+      ],
+      "candidate_baseline_finding": "Day/week/month implemented. At 1000px width an overlapping timed event is about 33.4px wide; sidebar retains 276px. Event titles truncate.",
+      "geometry_reference": {
+        "source_view_switch": [
+          1542,
+          83,
+          208,
+          23
+        ],
+        "source_viewport": [
+          1788,
+          653
+        ]
+      },
+      "required_states": [
+        {
+          "id": "day",
+          "description": "One date and hourly grid",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "month",
+          "description": "Month date grid",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "week",
+          "description": "Seven day columns and hourly axis",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "restore",
+          "description": "Return to previous week",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "selected",
+          "description": "Active segment and accessible mode stay synchronized",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "One canonical date range, timezone and mode. Mode changes do not create events.",
+      "acceptance": "Screenshot both selected mode and populated calendar; compare active selection and date header. Do not accept solely a click result.",
+      "gate": "open"
+    },
+    {
+      "id": "CAL-G03",
+      "parent": "CAL-V01",
+      "module": "Calendar",
+      "priority": "P0",
+      "component": "Time grid, date header and scrolling",
+      "observed_source": "Live source week shows equal-width day columns, subtle hour separators and all-day/header area.",
+      "source_state": "live_readonly",
+      "source_evidence": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/lark-bounded-current.json",
+          "sha256": "9316f343d6ad9c3f80401c06f3915d04a789901e2f363b18f3db18f6326e205d"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/lark-bounded-current.png",
+          "sha256": "e3682a909cda4607b9a61a048a3a08d18a14caa7edfe6b703feb7d958576f5ce"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-geometry.json",
+          "sha256": "71aefadf621650ab0c2f604e96ea2e85565ae2266b5e61b89f8c479137e83d0f"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-week.json",
+          "sha256": "a20c50a3af24dbc688d76fde30e5c30bdcfe42cdb2d8948b02001ed7228a6738"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-day.json",
+          "sha256": "7e073b51fe9eccdf4420b6d307839d809929ce9e39bffd03ac2821fb8a4f50dd"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-month.json",
+          "sha256": "a73ec0d4480f26baa8c0364bfc890b8a3bef14cdc6a9663a6f20263198a1e60e"
+        }
+      ],
+      "candidate_baseline": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-wide.png",
+          "sha256": "841d3c637aa72a6b8dd5216095cfdef5a33f83196c45102b928ba678ecceacf8"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-day.png",
+          "sha256": "5c56405ffcad370d501984c6163e51f3f098bdcdf00387ef923c2c65e91b5d6e"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-month.png",
+          "sha256": "15d1fec50c3a01a1dae4db5031b36f34b7dcfaaeb1f6938566502513bdd83737"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-week.png",
+          "sha256": "841d3c637aa72a6b8dd5216095cfdef5a33f83196c45102b928ba678ecceacf8"
+        }
+      ],
+      "candidate_baseline_finding": "Day/week/month implemented. At 1000px width an overlapping timed event is about 33.4px wide; sidebar retains 276px. Event titles truncate.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "scroll",
+          "description": "Vertical time scroll",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "today",
+          "description": "Today and now indicator",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "all_day",
+          "description": "All-day row expanded and collapsed",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "date_nav",
+          "description": "Previous, next, date selection",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Start/end local dates, all-day flag and timezone. Keep all-day and timed events separate.",
+      "acceptance": "Observe source populated scroll, today and all-day states first; compare actual visible axis, row spacing and pinned headers.",
+      "gate": "open"
+    },
+    {
+      "id": "CAL-G04",
+      "parent": "CAL-V01",
+      "module": "Calendar",
+      "priority": "P0",
+      "component": "Event block, color and overlap",
+      "observed_source": "The original uses colored event shapes on a real calendar grid; actual overlap transitions remain to be captured.",
+      "source_state": "live_readonly",
+      "source_evidence": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/lark-bounded-current.png",
+          "sha256": "e3682a909cda4607b9a61a048a3a08d18a14caa7edfe6b703feb7d958576f5ce"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-geometry.json",
+          "sha256": "71aefadf621650ab0c2f604e96ea2e85565ae2266b5e61b89f8c479137e83d0f"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-week.json",
+          "sha256": "a20c50a3af24dbc688d76fde30e5c30bdcfe42cdb2d8948b02001ed7228a6738"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-day.json",
+          "sha256": "7e073b51fe9eccdf4420b6d307839d809929ce9e39bffd03ac2821fb8a4f50dd"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-month.json",
+          "sha256": "a73ec0d4480f26baa8c0364bfc890b8a3bef14cdc6a9663a6f20263198a1e60e"
+        }
+      ],
+      "candidate_baseline": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-wide.png",
+          "sha256": "841d3c637aa72a6b8dd5216095cfdef5a33f83196c45102b928ba678ecceacf8"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-day.png",
+          "sha256": "5c56405ffcad370d501984c6163e51f3f098bdcdf00387ef923c2c65e91b5d6e"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-month.png",
+          "sha256": "15d1fec50c3a01a1dae4db5031b36f34b7dcfaaeb1f6938566502513bdd83737"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-week.png",
+          "sha256": "841d3c637aa72a6b8dd5216095cfdef5a33f83196c45102b928ba678ecceacf8"
+        }
+      ],
+      "candidate_baseline_finding": "Day/week/month implemented. At 1000px width an overlapping timed event is about 33.4px wide; sidebar retains 276px. Event titles truncate.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "single",
+          "description": "Single event with title and time",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "overlap",
+          "description": "Two and three simultaneous events",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "narrow",
+          "description": "Readable narrow event or accessible overflow",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "all_day",
+          "description": "Multi-day and all-day event",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "selection",
+          "description": "Hover, selected, declined and cancelled states",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Calendar event UUID, availability/status, time interval, source calendar and permission.",
+      "acceptance": "Same synthetic event set; compare positions, clipping, colors, collision, overflow and accessible title. Existing narrow candidate event width 33.4px is a measured gap, not a source failure.",
+      "gate": "open"
+    },
+    {
+      "id": "CAL-G05",
+      "parent": "CAL-V02",
+      "module": "Calendar",
+      "priority": "P0",
+      "component": "Event editor and availability pane",
+      "observed_source": "Earlier original capture shows separate 960x680 window; current DICE modal is 960px wide but 613.8px tall in the same-height host.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-create-geometry.json",
+          "sha256": "876cd2bd104ea7f1c9052c78987b50dc937c45b5c4300015e1c94190e5e42301"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-create-cancel.json",
+          "sha256": "40260e78604dd24edaba77b41f2106505fc84f5a310010ef18db4f05b1051c32"
+        }
+      ],
+      "candidate_baseline": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-editor.png",
+          "sha256": "6d1a3e31a5005d519ab66dbb75d1deddd0f15de70eceee58b598e91712d87f9f"
+        }
+      ],
+      "candidate_baseline_finding": "Source separate 960x680 window; candidate 960px modal with 569.4px form, 358.6px availability; not same window behavior.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "blank",
+          "description": "Create new blank event",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "attendees",
+          "description": "Attendee add/remove and right availability track",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "edit",
+          "description": "Edit existing event",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "cancel",
+          "description": "Cancel without changes",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "errors",
+          "description": "Invalid interval and busy conflict",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Event fields, availability and existing account/calendar IDs. No real invite/send during test.",
+      "acceptance": "Compare original window/panel behavior, field order, toolbar, two-pane geometry, scroll and focus; do not force a separate OS window if an equivalent web workflow is approved.",
+      "gate": "open"
+    },
+    {
+      "id": "CAL-G06",
+      "parent": "CAL-V03",
+      "module": "Calendar",
+      "priority": "P0",
+      "component": "Drag and resize",
+      "observed_source": "Existing source archive shows scheduling interface, but matching event mutation replay is not yet available.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-scheduler.json",
+          "sha256": "5f8f4317c8d85fdd6b9a6c4649feb36a3165652a6d144f82ebc9a50e4b2edf57"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-day.json",
+          "sha256": "7e073b51fe9eccdf4420b6d307839d809929ce9e39bffd03ac2821fb8a4f50dd"
+        }
+      ],
+      "candidate_baseline": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-week.png",
+          "sha256": "841d3c637aa72a6b8dd5216095cfdef5a33f83196c45102b928ba678ecceacf8"
+        }
+      ],
+      "candidate_baseline_finding": "Original scheduler UI observed; current audit did not replay event mutation.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "drag_create",
+          "description": "Drag-select a free slot",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "move",
+          "description": "Move within and across days",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "resize",
+          "description": "Resize event start/end",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "collision",
+          "description": "Conflict and cancelled action",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "persist",
+          "description": "Reload after approved synthetic save",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Date interval, stable ID, revision and existing calendar ACL.",
+      "acceptance": "Only synthetic calendar and users; compare drag ghost, handles, snap interval, feedback and stored dates; do not count API-only tests.",
+      "gate": "open"
+    },
+    {
+      "id": "CAL-G07",
+      "parent": "CAL-V03",
+      "module": "Calendar",
+      "priority": "P0",
+      "component": "Repeating event workflow",
+      "observed_source": "Recurrence control requires matched original editing states.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-scheduler.json",
+          "sha256": "5f8f4317c8d85fdd6b9a6c4649feb36a3165652a6d144f82ebc9a50e4b2edf57"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-day.json",
+          "sha256": "7e073b51fe9eccdf4420b6d307839d809929ce9e39bffd03ac2821fb8a4f50dd"
+        }
+      ],
+      "candidate_baseline": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/calendar-week.png",
+          "sha256": "841d3c637aa72a6b8dd5216095cfdef5a33f83196c45102b928ba678ecceacf8"
+        }
+      ],
+      "candidate_baseline_finding": "Original scheduler UI observed; current audit did not replay event mutation.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "repeat",
+          "description": "Open recurrence choices",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "scope",
+          "description": "Single / following / series where supported",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "cancel",
+          "description": "Cancel",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "persist",
+          "description": "Read after synthetic save",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Recurrence rule and exceptions; stable occurrence identity.",
+      "acceptance": "Confirm source choices before implementing; compare scope, warnings and actual generated occurrences.",
+      "gate": "open"
+    },
+    {
+      "id": "CAL-G08",
+      "parent": "CAL-V04",
+      "module": "Calendar",
+      "priority": "P1",
+      "component": "Rooms and scheduler visualization",
+      "observed_source": "Source archive contains separate Rooms and Scheduler views.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-rooms.json",
+          "sha256": "c1fd3e1392c0fd0b1e6bdaee3a151f0c6ae94df32f5682e3b8a4bfa71ef5059d"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-scheduler.json",
+          "sha256": "5f8f4317c8d85fdd6b9a6c4649feb36a3165652a6d144f82ebc9a50e4b2edf57"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/calendar-create-controls.json",
+          "sha256": "5f8e40bd339f77d8271c0e574ab492345a3edad7bcb54a82aca098b87bf7ec1a"
+        }
+      ],
+      "candidate_baseline": [],
+      "candidate_baseline_finding": "Prior screen/control evidence only; no matched state replay in current audit.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "rooms",
+          "description": "Room list, filters and available slots",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "scheduler",
+          "description": "Multi-person time grid",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "unavailable",
+          "description": "Unavailable/conflict state",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "cancel",
+          "description": "Return to calendar",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Resource IDs, attendees, availability, booking constraints.",
+      "acceptance": "Compare time axis and resource/attendee rows, reservation workflow and denied actions without real booking.",
+      "gate": "open"
+    },
+    {
+      "id": "PRJ-G01",
+      "parent": "PRJ-V01",
+      "module": "Projects",
+      "priority": "P0",
+      "component": "Two-level management navigation",
+      "observed_source": "Monograph screenshot shows 64px icon rail and 161px context sidebar; project workspace retains those rails.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": ".data/monograph-live-20261206-150841/09-projects-ready.json",
+          "sha256": "638c9ecef3cad6150ec8daf9ab3bc21f221fb5e5312aa81b9cc84585475fea07"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/09-projects-ready.png",
+          "sha256": "bc41f077716f541e121e86d42f832fa4a2e463e7ae17945fa3f11a610d42bac7"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/65-fixed-sample.json",
+          "sha256": "3760eef5b40ee8b595189a955ac78d70582a4c966ceabefc2fd417cbf61a7734"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/65-fixed-sample.png",
+          "sha256": "24a7052ac93f32a7ecbb9897030f03747114006e4dc182b5f06a72938b268850"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/09-projects-ready.json",
+          "sha256": "638c9ecef3cad6150ec8daf9ab3bc21f221fb5e5312aa81b9cc84585475fea07"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/09-projects-ready.png",
+          "sha256": "bc41f077716f541e121e86d42f832fa4a2e463e7ae17945fa3f11a610d42bac7"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/65-fixed-sample.json",
+          "sha256": "3760eef5b40ee8b595189a955ac78d70582a4c966ceabefc2fd417cbf61a7734"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/65-fixed-sample.png",
+          "sha256": "24a7052ac93f32a7ecbb9897030f03747114006e4dc182b5f06a72938b268850"
+        }
+      ],
+      "candidate_baseline": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/projects-portfolio.png",
+          "sha256": "9bb5511dd4d78c411e1a9e14a5237e376941646f9342180d18c582a6f1162701"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/projects-overview.png",
+          "sha256": "ccf16f4996363ad6a8ee6a2e406812f6175424663b4df3a43e59f6599adf4923"
+        }
+      ],
+      "candidate_baseline_finding": "Current app reserves 450px before main area (180+80+184 plus margins); Gantt panel 470px high on 847px viewport; primitive bars rather than complete source graphic states.",
+      "geometry_reference": {
+        "source_rail_w": 64,
+        "source_subnav_w": 161,
+        "source_content_x": 225,
+        "candidate_content_x": 450
+      },
+      "required_states": [
+        {
+          "id": "portfolio",
+          "description": "Projects area and global project submenu",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "detail",
+          "description": "Project identity and per-project submenu",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "other_area",
+          "description": "Switch Staff/Time/Money/Analytics",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "back",
+          "description": "Return to portfolio",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "compact",
+          "description": "Responsive menu and keyboard focus",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Selected module/project/view, existing permissions; DICE global apps remain reachable.",
+      "acceptance": "Source normalized first content x=225; deployed candidate x=450 at 1920px. Target use of viewport, labels and states must be reviewed without removing DICE global navigation.",
+      "gate": "open"
+    },
+    {
+      "id": "PRJ-G02",
+      "parent": "PRJ-V01",
+      "module": "Projects",
+      "priority": "P0",
+      "component": "Project list identity, color and usage ring",
+      "observed_source": "Source has colored project-number chip, project name, secondary active/staffed line and circular percentage per project.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": ".data/monograph-live-20261206-150841/09-projects-ready.png",
+          "sha256": "bc41f077716f541e121e86d42f832fa4a2e463e7ae17945fa3f11a610d42bac7"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/09-projects-ready.json",
+          "sha256": "638c9ecef3cad6150ec8daf9ab3bc21f221fb5e5312aa81b9cc84585475fea07"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/09-projects-ready.png",
+          "sha256": "bc41f077716f541e121e86d42f832fa4a2e463e7ae17945fa3f11a610d42bac7"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/65-fixed-sample.json",
+          "sha256": "3760eef5b40ee8b595189a955ac78d70582a4c966ceabefc2fd417cbf61a7734"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/65-fixed-sample.png",
+          "sha256": "24a7052ac93f32a7ecbb9897030f03747114006e4dc182b5f06a72938b268850"
+        }
+      ],
+      "candidate_baseline": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/projects-portfolio.png",
+          "sha256": "9bb5511dd4d78c411e1a9e14a5237e376941646f9342180d18c582a6f1162701"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/projects-overview.png",
+          "sha256": "ccf16f4996363ad6a8ee6a2e406812f6175424663b4df3a43e59f6599adf4923"
+        }
+      ],
+      "candidate_baseline_finding": "Current app reserves 450px before main area (180+80+184 plus margins); Gantt panel 470px high on 847px viewport; primitive bars rather than complete source graphic states.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "populated",
+          "description": "Distinct project identities/colors",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "zero",
+          "description": "Explicit zero usage",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "missing",
+          "description": "Unknown or unauthorized finance",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "over_budget",
+          "description": "Value beyond 100% with readable label",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "search",
+          "description": "Search, sort, filter and selection",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Canonical project UUID/code, explicit color, membership and verified budget usage basis. Source ring formula is not yet established.",
+      "acceptance": "Do not invent financial denominator from screenshots. Use approved explicit DICE metric label until source semantics confirmed. Compare row layout, ring geometry, accessible tooltip and permission masking.",
+      "gate": "open"
+    },
+    {
+      "id": "PRJ-G03",
+      "parent": "PRJ-V01",
+      "module": "Projects",
+      "priority": "P0",
+      "component": "Gantt time scale and canvas",
+      "observed_source": "Live zoom actions changed Days to Weeks and restored Days. Source has grouped month/date labels, today control, past-area hatching and timeline tracks.",
+      "source_state": "live_readonly",
+      "source_evidence": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/monograph-current.json",
+          "sha256": "61de2d8edb8032dada2172830e06719d6015c5140b940fe4e2df958a2ee37632"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/monograph-current.png",
+          "sha256": "bc41f077716f541e121e86d42f832fa4a2e463e7ae17945fa3f11a610d42bac7"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/monograph-zoom-restored.json",
+          "sha256": "7eb0ba0dd5f408736c789a6a8942d58889042ecaf3366b2e7aba982d60e6e8fc"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/monograph-zoom-restored.png",
+          "sha256": "88cc538eb3395579adff12d2d769b91943f86e6572113361e3ba71677473bb90"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/monograph-days-restored.json",
+          "sha256": "7be6db5f5d1d298b23b2959d94f767022bcdd02c87a82d3e248c549abdaf5080"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/monograph-days-restored.png",
+          "sha256": "87828ddd4fc645a4185ea34750db33aa737d05c45e1ebe95cc37efd47a046c3c"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/09-projects-ready.json",
+          "sha256": "638c9ecef3cad6150ec8daf9ab3bc21f221fb5e5312aa81b9cc84585475fea07"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/09-projects-ready.png",
+          "sha256": "bc41f077716f541e121e86d42f832fa4a2e463e7ae17945fa3f11a610d42bac7"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/65-fixed-sample.json",
+          "sha256": "3760eef5b40ee8b595189a955ac78d70582a4c966ceabefc2fd417cbf61a7734"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/65-fixed-sample.png",
+          "sha256": "24a7052ac93f32a7ecbb9897030f03747114006e4dc182b5f06a72938b268850"
+        }
+      ],
+      "candidate_baseline": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/projects-portfolio.png",
+          "sha256": "9bb5511dd4d78c411e1a9e14a5237e376941646f9342180d18c582a6f1162701"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/projects-overview.png",
+          "sha256": "ccf16f4996363ad6a8ee6a2e406812f6175424663b4df3a43e59f6599adf4923"
+        }
+      ],
+      "candidate_baseline_finding": "Current app reserves 450px before main area (180+80+184 plus margins); Gantt panel 470px high on 847px viewport; primitive bars rather than complete source graphic states.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "day",
+          "description": "Day header and month band",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "week",
+          "description": "Week ranges and month band",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "zoom",
+          "description": "Zoom transition preserves context",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "today",
+          "description": "Return to today",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "scroll",
+          "description": "Horizontal and vertical scrolling with pinned project list",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "empty",
+          "description": "Empty timeline",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Calendar range, project/phase dates, timezone, view-only zoom state.",
+      "acceptance": "Verify actual visible labels before and after zoom; compare available viewport, scroll alignment and today marker.",
+      "gate": "open"
+    },
+    {
+      "id": "PRJ-G04",
+      "parent": "PRJ-V01",
+      "module": "Projects",
+      "priority": "P0",
+      "component": "Money Gantt phase bars and milestones",
+      "observed_source": "Source project overview displays phase rows, schedule timeline and milestone action; portfolio reference current date may place historic demo phases outside view.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": ".data/monograph-live-20261206-150841/65-fixed-sample.png",
+          "sha256": "24a7052ac93f32a7ecbb9897030f03747114006e4dc182b5f06a72938b268850"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/65-fixed-sample.json",
+          "sha256": "3760eef5b40ee8b595189a955ac78d70582a4c966ceabefc2fd417cbf61a7734"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/09-projects-ready.json",
+          "sha256": "638c9ecef3cad6150ec8daf9ab3bc21f221fb5e5312aa81b9cc84585475fea07"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/09-projects-ready.png",
+          "sha256": "bc41f077716f541e121e86d42f832fa4a2e463e7ae17945fa3f11a610d42bac7"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/65-fixed-sample.json",
+          "sha256": "3760eef5b40ee8b595189a955ac78d70582a4c966ceabefc2fd417cbf61a7734"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/65-fixed-sample.png",
+          "sha256": "24a7052ac93f32a7ecbb9897030f03747114006e4dc182b5f06a72938b268850"
+        }
+      ],
+      "candidate_baseline": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/projects-portfolio.png",
+          "sha256": "9bb5511dd4d78c411e1a9e14a5237e376941646f9342180d18c582a6f1162701"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/projects-overview.png",
+          "sha256": "ccf16f4996363ad6a8ee6a2e406812f6175424663b4df3a43e59f6599adf4923"
+        }
+      ],
+      "candidate_baseline_finding": "Current app reserves 450px before main area (180+80+184 plus margins); Gantt panel 470px high on 847px viewport; primitive bars rather than complete source graphic states.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "phase",
+          "description": "Visible scheduled phase bar",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "overlap",
+          "description": "Multiple phases",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "milestone",
+          "description": "Milestone marker and details",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "hover",
+          "description": "Phase/fee/time tooltip",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "resize",
+          "description": "Date change if supported by source",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "missing",
+          "description": "Missing schedule or restricted finance",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Phase UUID, actual/forecast dates, baseline and approved fee facts; milestone ID and state.",
+      "acceptance": "Collect source with phases actually in visible range; do not treat an empty historic date canvas as evidence of bar rendering or drag behavior.",
+      "gate": "open"
+    },
+    {
+      "id": "PRJ-G05",
+      "parent": "PRJ-V02",
+      "module": "Projects",
+      "priority": "P0",
+      "component": "Budget fee tabs and KPI band",
+      "observed_source": "Source has Firm services / Consultant fees / Direct expenses tabs, total fee, service fee, unallocated and allocated percent in a horizontal band.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": ".data/monograph-live-20261206-150841/68-fixed-sample-budget.json",
+          "sha256": "99504f5fe351d1d706e19a67943fbf8e0d69f5bcee640a2dfb32b4b604f86c13"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/68-fixed-sample-budget.png",
+          "sha256": "036baeeb1159e7b33389bfa6c095d095380d0b7d88f5baef6fb6c08ab568e9aa"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/68-fixed-sample-budget.json",
+          "sha256": "99504f5fe351d1d706e19a67943fbf8e0d69f5bcee640a2dfb32b4b604f86c13"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/68-fixed-sample-budget.png",
+          "sha256": "036baeeb1159e7b33389bfa6c095d095380d0b7d88f5baef6fb6c08ab568e9aa"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/113-phase-edit-form.json",
+          "sha256": "6487799fefca8da5414959234ca67fd0e08f40383fbc1cc912ddf775886c4b8e"
+        }
+      ],
+      "candidate_baseline": [],
+      "candidate_baseline_finding": "Prior source phase editor and assigned-team observation retained; current production uses old planner, candidate changes not accepted.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "firm",
+          "description": "Firm services with phase allocation",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "consultant",
+          "description": "Consultant fee view",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "direct",
+          "description": "Direct expense view",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "unallocated",
+          "description": "Nonzero remainder",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "zero",
+          "description": "Zero distinct from unknown",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "denied",
+          "description": "Finance permission denied",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Existing declared fee plan, original currency and scale; no duplicate phase budget amounts or automatic signed contract writes.",
+      "acceptance": "Compare tab states, values, formatting, allocation totals, and actual permission; detailed consultant/direct allocation still requires source comparison.",
+      "gate": "open"
+    },
+    {
+      "id": "PRJ-G06",
+      "parent": "PRJ-V02",
+      "module": "Projects",
+      "priority": "P0",
+      "component": "Phase index and phase cards",
+      "observed_source": "Source has Phase type selector and vertical phase index, right-hand cards with dates, fee and percent, edit/delete handles.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": ".data/monograph-live-20261206-150841/68-fixed-sample-budget.json",
+          "sha256": "99504f5fe351d1d706e19a67943fbf8e0d69f5bcee640a2dfb32b4b604f86c13"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/68-fixed-sample-budget.png",
+          "sha256": "036baeeb1159e7b33389bfa6c095d095380d0b7d88f5baef6fb6c08ab568e9aa"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/112-assigned-team-expanded.json",
+          "sha256": "dd462d47486f8c51437c3e5327aae3e1bf9ef265a2050ce7666a3719cb2c5af2"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/112-assigned-team-expanded.png",
+          "sha256": "eefeb14cdbbc14a1fb3c244879dacb0003501b813ecc2f3a17c8de7fe32965e4"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/68-fixed-sample-budget.json",
+          "sha256": "99504f5fe351d1d706e19a67943fbf8e0d69f5bcee640a2dfb32b4b604f86c13"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/68-fixed-sample-budget.png",
+          "sha256": "036baeeb1159e7b33389bfa6c095d095380d0b7d88f5baef6fb6c08ab568e9aa"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/113-phase-edit-form.json",
+          "sha256": "6487799fefca8da5414959234ca67fd0e08f40383fbc1cc912ddf775886c4b8e"
+        }
+      ],
+      "candidate_baseline": [],
+      "candidate_baseline_finding": "Prior source phase editor and assigned-team observation retained; current production uses old planner, candidate changes not accepted.",
+      "geometry_reference": {
+        "first_card_drag_handle": [
+          649,
+          367,
+          24,
+          112
+        ],
+        "first_card_edit": [
+          1517,
+          367,
+          31,
+          56
+        ]
+      },
+      "required_states": [
+        {
+          "id": "list",
+          "description": "Multiple phase cards and index",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "add",
+          "description": "Select phase type and add",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "open",
+          "description": "Expand assigned team",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "reorder",
+          "description": "Reorder phase",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "edit",
+          "description": "Edit phase inline",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "remove",
+          "description": "Removal warning and cancel",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Phase ID/order/type, date interval, fee type, existing budget revision; delete governed by downstream dependencies.",
+      "acceptance": "Match source card structure and actual interactive states; no destructive source removal or unauthorized write.",
+      "gate": "open"
+    },
+    {
+      "id": "PRJ-G07",
+      "parent": "PRJ-V02",
+      "module": "Projects",
+      "priority": "P0",
+      "component": "Inline phase editor",
+      "observed_source": "Source observed Phase name, Link a phase, Date range, Fixed fee/Hourly fee, Percent, Budget, Save/Cancel.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": ".data/monograph-live-20261206-150841/113-phase-edit-form.json",
+          "sha256": "6487799fefca8da5414959234ca67fd0e08f40383fbc1cc912ddf775886c4b8e"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/113-phase-edit-form.png",
+          "sha256": "c392b28244e536082b3700814fbe8892ba1fdcf0728a65993dba8f759e1f45b4"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/116-hourly-phase-form.json",
+          "sha256": "4bee2991379089b2b06f72d6b47ccea34a75d7af797829fb2247c21a659bb305"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/68-fixed-sample-budget.json",
+          "sha256": "99504f5fe351d1d706e19a67943fbf8e0d69f5bcee640a2dfb32b4b604f86c13"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/68-fixed-sample-budget.png",
+          "sha256": "036baeeb1159e7b33389bfa6c095d095380d0b7d88f5baef6fb6c08ab568e9aa"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/113-phase-edit-form.json",
+          "sha256": "6487799fefca8da5414959234ca67fd0e08f40383fbc1cc912ddf775886c4b8e"
+        }
+      ],
+      "candidate_baseline": [],
+      "candidate_baseline_finding": "Prior source phase editor and assigned-team observation retained; current production uses old planner, candidate changes not accepted.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "fixed",
+          "description": "Fixed-fee edit",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "hourly",
+          "description": "Hourly-fee edit",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "linked",
+          "description": "Link same-project phase",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "invalid",
+          "description": "Over-allocation, date error and cycle",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "cancel",
+          "description": "Cancel without data change",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "save",
+          "description": "Save and reload synthetic phase",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Use existing phase and budget services transactionally; same-project link and version validation.",
+      "acceptance": "Compare input arrangement and transitions, including no modal substitution unless approved. Verify fixed/hourly field changes and persistence; source write-side remains unverified.",
+      "gate": "open"
+    },
+    {
+      "id": "PRJ-G08",
+      "parent": "PRJ-V02",
+      "module": "Projects",
+      "priority": "P0",
+      "component": "Assigned-team allocation editor",
+      "observed_source": "Expanded original shows ROLE & BILLABLE RATE, HOURS, PERCENT, BUDGET, role menu, drag handles and Copy budget to phase.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": ".data/monograph-live-20261206-150841/112-assigned-team-expanded.json",
+          "sha256": "dd462d47486f8c51437c3e5327aae3e1bf9ef265a2050ce7666a3719cb2c5af2"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/112-assigned-team-expanded.png",
+          "sha256": "eefeb14cdbbc14a1fb3c244879dacb0003501b813ecc2f3a17c8de7fe32965e4"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/68-fixed-sample-budget.json",
+          "sha256": "99504f5fe351d1d706e19a67943fbf8e0d69f5bcee640a2dfb32b4b604f86c13"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/68-fixed-sample-budget.png",
+          "sha256": "036baeeb1159e7b33389bfa6c095d095380d0b7d88f5baef6fb6c08ab568e9aa"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/113-phase-edit-form.json",
+          "sha256": "6487799fefca8da5414959234ca67fd0e08f40383fbc1cc912ddf775886c4b8e"
+        }
+      ],
+      "candidate_baseline": [],
+      "candidate_baseline_finding": "Prior source phase editor and assigned-team observation retained; current production uses old planner, candidate changes not accepted.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "collapsed",
+          "description": "Assigned team count",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "expanded",
+          "description": "Allocation rows",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "edit",
+          "description": "Role, hours and percent edit",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "copy",
+          "description": "Copy computed budget to phase with explicit confirmation",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "reorder",
+          "description": "Role order",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "historical",
+          "description": "Effective-rate change does not silently rewrite approved facts",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Role/rate effective date, person/phase allocations, planned hours and amount snapshot; distinguish role plan from actual staff booking.",
+      "acceptance": "Implement actual role/phase allocation model first; exact rate formula must be validated separately. Compare changes in phase cards and remaining fee after synthetic save.",
+      "gate": "open"
+    },
+    {
+      "id": "PRJ-G09",
+      "parent": "PRJ-V03",
+      "module": "Projects",
+      "priority": "P0",
+      "component": "Cumulative Performance chart",
+      "observed_source": "Fresh Fee -> Hours -> Fee replay confirmed different y-axis units and legend: Invoiced disappears in Hours mode. Planned, Staffed, Logged, planned completion and budget markers remain.",
+      "source_state": "live_readonly",
+      "source_evidence": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/monograph-performance-live.json",
+          "sha256": "e4ef7b0e5d0d4c1d47e4b77fc7ccbaf532ea53a8ab7bc92e86ee30915f1e1371"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/monograph-performance-live.png",
+          "sha256": "3dfc76770eee77907be2ff0f15426298a25f8f70f94bf5e32427be835c6b2b1c"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/monograph-performance-hours.json",
+          "sha256": "2c6f38b23dafbb3ed4643f8a398c1089b926eef7cffb1da2acc64d9d67620f05"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/monograph-performance-hours.png",
+          "sha256": "443f8d4eb7dcbfcbc390391d87f1d2b9336e09ed43ce69161d0c056ea92b3f8b"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/monograph-performance-fee-restored.json",
+          "sha256": "e4ef7b0e5d0d4c1d47e4b77fc7ccbaf532ea53a8ab7bc92e86ee30915f1e1371"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/monograph-performance-fee-restored.png",
+          "sha256": "00de1ad23f1d95828284ddddb6514326c6c3dacb4c9bd26bacc823b986abecc5"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/performance-mode-verified.jpg",
+          "sha256": "2bf827f0105eaefefce0f59e3321605f5dc58079cc1391022a509a3a47301897"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/70-fixed-sample-performance.json",
+          "sha256": "e4ef7b0e5d0d4c1d47e4b77fc7ccbaf532ea53a8ab7bc92e86ee30915f1e1371"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/70-fixed-sample-performance.png",
+          "sha256": "d755a3ab84e274ae2d0372e364397543a6231103965043cb735aa23263011972"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/47-utilization.png",
+          "sha256": "f136d6d952cf14f8378685b3ef17ab2942321f0176bc2e4a1e5182f02a60bd7c"
+        }
+      ],
+      "candidate_baseline": [],
+      "candidate_baseline_finding": "Exact current release financial chart states not independently captured in this audit; source demo charts observed.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "fee",
+          "description": "Money axis, planned/staffed/logged/invoiced series",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "hours",
+          "description": "Hours axis, no invoiced line",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "restore",
+          "description": "Fee restored",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "legend",
+          "description": "Toggle each series; source hint observed, click still pending",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "non_billable",
+          "description": "Exclude non-billable toggle",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "hover",
+          "description": "Point tooltip and exact matching table month",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "empty",
+          "description": "No data",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "denied",
+          "description": "Finance ACL denial",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Period cumulative planned/staffed/logged/invoiced facts in same currency/scale or hours; explicit unknowns; source calculations not inferred from sample chart.",
+      "acceptance": "Implement reproducible time series from canonical records, no generated fake line. Match legend/unit/state changes and monthly table reconciliation. Verify chart and table at identical synthetic dates.",
+      "gate": "open"
+    },
+    {
+      "id": "PRJ-G10",
+      "parent": "PRJ-V04",
+      "module": "Projects",
+      "priority": "P0",
+      "component": "Staffing project cards and detail",
+      "observed_source": "Source Staffing projects shows card grid with project color, status, active-phase count and right affordance; detail has project budget.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": ".data/monograph-live-20261206-150841/17-staff-projects.png",
+          "sha256": "743a409d4caf85c16b69f7d4b70c6fd3277ed748dedca51af839b53371a537e4"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/109-fixed-staffing.png",
+          "sha256": "20cf12908239893417dc096e71fb74f5ec4ca49553393d99191d87ccb015f0bf"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/17-staff-projects.png",
+          "sha256": "743a409d4caf85c16b69f7d4b70c6fd3277ed748dedca51af839b53371a537e4"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/21-time-ready.png",
+          "sha256": "5d507137331e35e302454ba01ea92d782067b77e65f236f5fef7dbc5c5cfe1da"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/47-utilization.png",
+          "sha256": "f136d6d952cf14f8378685b3ef17ab2942321f0176bc2e4a1e5182f02a60bd7c"
+        }
+      ],
+      "candidate_baseline": [],
+      "candidate_baseline_finding": "Source allocation/time/analysis screens available; no matched populated employee-week comparison.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "grid",
+          "description": "Project cards with active phases",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "search",
+          "description": "Filter and search",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "detail",
+          "description": "Project staffing detail",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "empty",
+          "description": "No active phases",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Project/phase membership and staffing authorization; no broad employee disclosure.",
+      "acceptance": "Compare card density and detail handoff; show actual phase and staffing totals.",
+      "gate": "open"
+    },
+    {
+      "id": "PRJ-G11",
+      "parent": "PRJ-V04",
+      "module": "Projects",
+      "priority": "P0",
+      "component": "Staffing time allocation visualization",
+      "observed_source": "Source staffing detail and people/project routes observed; full populated staff-time interaction not established.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": ".data/monograph-live-20261206-150841/17-staff-projects.png",
+          "sha256": "743a409d4caf85c16b69f7d4b70c6fd3277ed748dedca51af839b53371a537e4"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/21-time-ready.png",
+          "sha256": "5d507137331e35e302454ba01ea92d782067b77e65f236f5fef7dbc5c5cfe1da"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/47-utilization.png",
+          "sha256": "f136d6d952cf14f8378685b3ef17ab2942321f0176bc2e4a1e5182f02a60bd7c"
+        }
+      ],
+      "candidate_baseline": [],
+      "candidate_baseline_finding": "Source allocation/time/analysis screens available; no matched populated employee-week comparison.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "people",
+          "description": "People timeline or grid",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "project",
+          "description": "Project timeline",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "block",
+          "description": "Phase allocation block with hours",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "capacity",
+          "description": "Over-capacity and available hours",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "drag",
+          "description": "Drag or edit allocation if source supports",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "deny",
+          "description": "Staff/private scope denied",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Existing staff IDs, planned assignments, dates, capacity, leave and role rate; approved access.",
+      "acceptance": "First collect populated source states, then compare time scale, block graphics, capacity and saved changes; no unverified behavior claims.",
+      "gate": "open"
+    },
+    {
+      "id": "PRJ-G12",
+      "parent": "PRJ-V04",
+      "module": "Projects",
+      "priority": "P0",
+      "component": "Timesheet and activity columns",
+      "observed_source": "Original weekly timesheet has project+phase selector, Add overhead, Activity, weekday and Hours columns, week navigation, Export/Submit and Suggestions.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": ".data/monograph-live-20261206-150841/21-time-ready.json",
+          "sha256": "669e9ccd486f1948cad4624dbcbdfe980acfa0801291b1cb4b4510ed8acc8bb4"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/21-time-ready.png",
+          "sha256": "5d507137331e35e302454ba01ea92d782067b77e65f236f5fef7dbc5c5cfe1da"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/17-staff-projects.png",
+          "sha256": "743a409d4caf85c16b69f7d4b70c6fd3277ed748dedca51af839b53371a537e4"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/21-time-ready.png",
+          "sha256": "5d507137331e35e302454ba01ea92d782067b77e65f236f5fef7dbc5c5cfe1da"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/47-utilization.png",
+          "sha256": "f136d6d952cf14f8378685b3ef17ab2942321f0176bc2e4a1e5182f02a60bd7c"
+        }
+      ],
+      "candidate_baseline": [],
+      "candidate_baseline_finding": "Source allocation/time/analysis screens available; no matched populated employee-week comparison.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "empty",
+          "description": "Empty week",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "add_phase",
+          "description": "Add project phase",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "activity",
+          "description": "Select activity",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "overhead",
+          "description": "Add overhead",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "edit",
+          "description": "Hours cells and row totals",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "submit",
+          "description": "Submit review and rejected correction",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "week",
+          "description": "Change week with unsaved edit guard",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Existing work records, activity/overhead master, dates, hours, submission state; immutable approval history.",
+      "acceptance": "No new actual time until synthetic fixture; compare input and keyboard behavior, totals, status, save and review.",
+      "gate": "open"
+    },
+    {
+      "id": "PRJ-G13",
+      "parent": "PRJ-V03",
+      "module": "Projects",
+      "priority": "P0",
+      "component": "Utilization analytics chart",
+      "observed_source": "Source screenshot shows headline utilization, worked/billable/non-billable hours, period filter, bar/line legend and monthly detail table. Current capture is zero data.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": ".data/monograph-live-20261206-150841/47-utilization.json",
+          "sha256": "f51ed886bb2b65c21343abcdd6e18c776afbada8fe8a2db52105be030abaf614"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/47-utilization.png",
+          "sha256": "f136d6d952cf14f8378685b3ef17ab2942321f0176bc2e4a1e5182f02a60bd7c"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/70-fixed-sample-performance.json",
+          "sha256": "e4ef7b0e5d0d4c1d47e4b77fc7ccbaf532ea53a8ab7bc92e86ee30915f1e1371"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/70-fixed-sample-performance.png",
+          "sha256": "d755a3ab84e274ae2d0372e364397543a6231103965043cb735aa23263011972"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/47-utilization.png",
+          "sha256": "f136d6d952cf14f8378685b3ef17ab2942321f0176bc2e4a1e5182f02a60bd7c"
+        }
+      ],
+      "candidate_baseline": [],
+      "candidate_baseline_finding": "Exact current release financial chart states not independently captured in this audit; source demo charts observed.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "zero",
+          "description": "Zero source month series",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "populated",
+          "description": "Worked and billable/non-billable series",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "range",
+          "description": "Period filter",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "hover",
+          "description": "Point/period detail",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "unknown",
+          "description": "Missing capacity or ACL",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Canonical time records, charge classification, period and declared capacity; explicit denominator and no hidden zero fill.",
+      "acceptance": "Do not derive populated source formula from empty view. Validate denominator and exact monthly reconciliation with source and fixture before acceptance.",
+      "gate": "open"
+    },
+    {
+      "id": "PRJ-G14",
+      "parent": "PRJ-V05",
+      "module": "Projects",
+      "priority": "P0",
+      "component": "New project method selection",
+      "observed_source": "Source New project form Step 1 has Auto-generate project from contract, Use a template, Manually create project.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": ".data/monograph-live-20261206-150841/77-new-project-menu.json",
+          "sha256": "ebc831ae8961bfa10bff74e5d0a449df8136657fb69d3bf143f0bd14d678e6a8"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/77-new-project-menu.png",
+          "sha256": "6e14902d09c9c80b0edad28e458f35f9f3ed973b3c1e453ccab9cc29492a9413"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/77-new-project-menu.png",
+          "sha256": "6e14902d09c9c80b0edad28e458f35f9f3ed973b3c1e453ccab9cc29492a9413"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/88-create-manual-step2.png",
+          "sha256": "c39bd580e344bc9d46cc5183828b4e36bd36adba03c91dc21ceb1b181232c868"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/113-phase-edit-form.json",
+          "sha256": "6487799fefca8da5414959234ca67fd0e08f40383fbc1cc912ddf775886c4b8e"
+        }
+      ],
+      "candidate_baseline": [],
+      "candidate_baseline_finding": "Current production admin handoff; newer dev intake/UI changes remain unaccepted and not deployed.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "manual",
+          "description": "Manual selected",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "template",
+          "description": "Template selected",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "contract",
+          "description": "Contract review chosen",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "cancel",
+          "description": "Close without creating",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "back",
+          "description": "Back retains draft",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Draft client-side only before explicit creation; canonical project registration rights.",
+      "acceptance": "Do not label DICE contract review as automatic extraction until implemented. Compare method cards, defaults and step transition.",
+      "gate": "open"
+    },
+    {
+      "id": "PRJ-G15",
+      "parent": "PRJ-V05",
+      "module": "Projects",
+      "priority": "P0",
+      "component": "Project registration fields and setup handoff",
+      "observed_source": "Source manual Step 2 shows Project name, project number/color, Client, Project start date and Billable; existing DICE intake is unaccepted.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": ".data/monograph-live-20261206-150841/88-create-manual-step2.json",
+          "sha256": "ee5503f9050b90caab7a33ec3fe9911b7d2151ecb3abd385aa862a0e12d7007b"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/88-create-manual-step2.png",
+          "sha256": "c39bd580e344bc9d46cc5183828b4e36bd36adba03c91dc21ceb1b181232c868"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/77-new-project-menu.png",
+          "sha256": "6e14902d09c9c80b0edad28e458f35f9f3ed973b3c1e453ccab9cc29492a9413"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/88-create-manual-step2.png",
+          "sha256": "c39bd580e344bc9d46cc5183828b4e36bd36adba03c91dc21ceb1b181232c868"
+        },
+        {
+          "path": ".data/monograph-live-20261206-150841/113-phase-edit-form.json",
+          "sha256": "6487799fefca8da5414959234ca67fd0e08f40383fbc1cc912ddf775886c4b8e"
+        }
+      ],
+      "candidate_baseline": [],
+      "candidate_baseline_finding": "Current production admin handoff; newer dev intake/UI changes remain unaccepted and not deployed.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "fields",
+          "description": "Input name/code/color/client/date/billable",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "invalid",
+          "description": "Required fields and duplicate code",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "template",
+          "description": "Template preview and selection",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "save",
+          "description": "One canonical project created",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "handoff",
+          "description": "Open same project in setup",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "denied",
+          "description": "Request path for non-authorized user",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Existing canonical project UUID, party/contact master, profile category, member and task category; explicit finance grant.",
+      "acceptance": "Match actual registration from workspace and verify no duplicate master, successful handoff, retry and canceled input. Test development branch separately from deployed 0.2.5.",
+      "gate": "open"
+    },
+    {
+      "id": "ADM-G01",
+      "parent": "ADM-V01",
+      "module": "Admin",
+      "priority": "P0",
+      "component": "Mode switch, breadcrumbs, hierarchical menu",
+      "observed_source": "Live member and admin permissions pages confirmed; distinct navigation and current breadcrumb.",
+      "source_state": "live_readonly",
+      "source_evidence": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/admin-member-confirmed.json",
+          "sha256": "d9476526365ae39c8921b893a5163351458d7db466d95f6700afc5bdc06f901e"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/admin-member-confirmed.png",
+          "sha256": "d0cb47749abbce0a3b4598bb2afb2fe849a937cfd7c23185b9b5e9cede3aaaee"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/admin-permission-confirmed.json",
+          "sha256": "a17c52fa0018f946fd0224bc373d929a45fc629e370b253c267a6cab58b98c9f"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/admin-permission-confirmed.png",
+          "sha256": "6ed86d9c1fd34717ca40ecd5466a7f861179bb69be214c252469aad425510ec1"
+        },
+        {
+          "path": "source:/.data/lark-admin-deep.2DYofQ/combined-admin-route-ledger.json",
+          "sha256": "8205672f67af241eea807df6d0463f0744908c3a61177ebf6089eecfee71f2a5"
+        },
+        {
+          "path": "source:/analysis/lark-admin-deep-audit-20261205.md",
+          "sha256": "55b6b569ba6c278dc63aea0d330fe35a64b509f41f5c61d121885dc4d2fb6725"
+        }
+      ],
+      "candidate_baseline": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/admin-members.png",
+          "sha256": "94451a331ecedd387779990b6b17e2b26762e63b665970dfb206aef81bfe52b2"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/admin-product.png",
+          "sha256": "72676857b054daa6368cc22243fea8f58008e026dca931beedb28aacdef90324"
+        }
+      ],
+      "candidate_baseline_finding": "Grouped mode switch and global search implemented; current org tree and table start y=352.1; original document describes different top layout. 103 source routes are not verified parity.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "org",
+          "description": "Organization management",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "product",
+          "description": "Product settings",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "search",
+          "description": "Feature search",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "collapse",
+          "description": "Collapse/expand groups",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "role",
+          "description": "Restricted administrator view",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Existing organization/admin ACL and feature availability.",
+      "acceptance": "Compare matched viewport menu tree, labels, search, selection, collapsed state and breadcrumbs, not number of routes alone.",
+      "gate": "open"
+    },
+    {
+      "id": "ADM-G02",
+      "parent": "ADM-V02",
+      "module": "Admin",
+      "priority": "P0",
+      "component": "Department tree and employee table",
+      "observed_source": "Original 1920x847 web area: tree x272,y249,w239; table x532,y289,w1356; three visible Details control positions have 45px row pitch. Candidate tree x274,y352.1,w240; table x526,y352.1,w1372; row height 51.7.",
+      "source_state": "live_readonly",
+      "source_evidence": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/admin-member-confirmed.json",
+          "sha256": "d9476526365ae39c8921b893a5163351458d7db466d95f6700afc5bdc06f901e"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/admin-member-confirmed.png",
+          "sha256": "d0cb47749abbce0a3b4598bb2afb2fe849a937cfd7c23185b9b5e9cede3aaaee"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/admin-detail-targets.json",
+          "sha256": "9fe2289d36539ed6094448fc604ef95f3e1fdc2ed9ba1e6d807511f115b7189e"
+        },
+        {
+          "path": "source:/.data/lark-admin-deep.2DYofQ/member-details-open-v2.json",
+          "sha256": "014f86a98d11e3b0e1880cf6bd83d5813fb287a0e4bc49160daa4d466ca2408b"
+        },
+        {
+          "path": "source:/analysis/lark-admin-deep-audit-20261205.md",
+          "sha256": "55b6b569ba6c278dc63aea0d330fe35a64b509f41f5c61d121885dc4d2fb6725"
+        }
+      ],
+      "candidate_baseline": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/admin-members.png",
+          "sha256": "94451a331ecedd387779990b6b17e2b26762e63b665970dfb206aef81bfe52b2"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/admin-detail.png",
+          "sha256": "7c82f2dc8c490923ac60a08e57cfe2ab2c576a9c95eecb4b4ca6c4e6f5bd22f1"
+        }
+      ],
+      "candidate_baseline_finding": "Original observed tree width 239px and table width 1356px; DICE 240 and 1372px; DICE drawer width 452px vs source supplied screenshot approx 438px (different viewport, not exact match). Table/drawer structure exists, dense layout and actual control states not certified.",
+      "geometry_reference": {
+        "source_webframe": [
+          0,
+          151,
+          1920,
+          847
+        ],
+        "source_tree": [
+          272,
+          249,
+          239,
+          240
+        ],
+        "source_table": [
+          532,
+          289,
+          1356,
+          538
+        ],
+        "source_details_row_pitch": 45,
+        "candidate_tree": [
+          274,
+          352.1,
+          240,
+          239.8
+        ],
+        "candidate_table": [
+          526,
+          352.1,
+          1372,
+          292.9
+        ],
+        "candidate_row_height": 51.7
+      },
+      "required_states": [
+        {
+          "id": "base",
+          "description": "Tree and employee table",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "expanded",
+          "description": "Nested department",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "selection",
+          "description": "Department and row selection",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "scroll",
+          "description": "Long list with sticky headers",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "empty",
+          "description": "No matching employee",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Existing department hierarchy and employee IDs, filters and ACL.",
+      "acceptance": "Normalize browser chrome offset; compare widths, row pitch and density at equal viewport. Reproduce tree selection and table scroll with synthetic dataset, without exposing real employees.",
+      "gate": "open"
+    },
+    {
+      "id": "ADM-G03",
+      "parent": "ADM-V02",
+      "module": "Admin",
+      "priority": "P0",
+      "component": "List toolbar, filters and bulk selection",
+      "observed_source": "Live source has Status, All Members, Add Members at x1755,y241 relative to web content and table headers at y304.",
+      "source_state": "live_readonly",
+      "source_evidence": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/admin-member-confirmed.json",
+          "sha256": "d9476526365ae39c8921b893a5163351458d7db466d95f6700afc5bdc06f901e"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/admin-status-targets.json",
+          "sha256": "4990d8fe7a60da68fb38bcfd1da42447b9e8ed789129bd78dbb9ed7a4e6f3834"
+        },
+        {
+          "path": "source:/.data/lark-admin-deep.2DYofQ/member-details-open-v2.json",
+          "sha256": "014f86a98d11e3b0e1880cf6bd83d5813fb287a0e4bc49160daa4d466ca2408b"
+        },
+        {
+          "path": "source:/analysis/lark-admin-deep-audit-20261205.md",
+          "sha256": "55b6b569ba6c278dc63aea0d330fe35a64b509f41f5c61d121885dc4d2fb6725"
+        }
+      ],
+      "candidate_baseline": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/admin-members.png",
+          "sha256": "94451a331ecedd387779990b6b17e2b26762e63b665970dfb206aef81bfe52b2"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/admin-detail.png",
+          "sha256": "7c82f2dc8c490923ac60a08e57cfe2ab2c576a9c95eecb4b4ca6c4e6f5bd22f1"
+        }
+      ],
+      "candidate_baseline_finding": "Original observed tree width 239px and table width 1356px; DICE 240 and 1372px; DICE drawer width 452px vs source supplied screenshot approx 438px (different viewport, not exact match). Table/drawer structure exists, dense layout and actual control states not certified.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "filter",
+          "description": "Open status and member-type filters",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "search",
+          "description": "Employee search",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "sort",
+          "description": "Column sorting if supported",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "selection",
+          "description": "Select rows and bulk action availability",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "cancel",
+          "description": "Close menu without changes",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Scoped employee queries, selection only; no bulk action without authorization.",
+      "acceptance": "Compare exact source options and popup anchor, apply/clear and count updates; current live source open-only controls recorded, not all interactions.",
+      "gate": "open"
+    },
+    {
+      "id": "ADM-G04",
+      "parent": "ADM-V02",
+      "module": "Admin",
+      "priority": "P0",
+      "component": "Employee right drawer",
+      "observed_source": "Archived original member details records Previous/Next and Basic Info; live detail controls verified. Candidate has right drawer but state parity remains open.",
+      "source_state": "live_readonly",
+      "source_evidence": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/admin-detail-targets.json",
+          "sha256": "9fe2289d36539ed6094448fc604ef95f3e1fdc2ed9ba1e6d807511f115b7189e"
+        },
+        {
+          "path": "source:/.data/lark-admin-deep.2DYofQ/member-details-open-v2.json",
+          "sha256": "014f86a98d11e3b0e1880cf6bd83d5813fb287a0e4bc49160daa4d466ca2408b"
+        },
+        {
+          "path": "source:/.data/lark-admin-deep.2DYofQ/member-details-open-v2.json",
+          "sha256": "014f86a98d11e3b0e1880cf6bd83d5813fb287a0e4bc49160daa4d466ca2408b"
+        },
+        {
+          "path": "source:/analysis/lark-admin-deep-audit-20261205.md",
+          "sha256": "55b6b569ba6c278dc63aea0d330fe35a64b509f41f5c61d121885dc4d2fb6725"
+        }
+      ],
+      "candidate_baseline": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/admin-members.png",
+          "sha256": "94451a331ecedd387779990b6b17e2b26762e63b665970dfb206aef81bfe52b2"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/admin-detail.png",
+          "sha256": "7c82f2dc8c490923ac60a08e57cfe2ab2c576a9c95eecb4b4ca6c4e6f5bd22f1"
+        }
+      ],
+      "candidate_baseline_finding": "Original observed tree width 239px and table width 1356px; DICE 240 and 1372px; DICE drawer width 452px vs source supplied screenshot approx 438px (different viewport, not exact match). Table/drawer structure exists, dense layout and actual control states not certified.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "open",
+          "description": "Open details",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "tabs",
+          "description": "Basic/job/custom info tabs where observed",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "prev_next",
+          "description": "Previous and Next",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "more",
+          "description": "More menu",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "close",
+          "description": "Close and preserve list position",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "denied",
+          "description": "Protected field and edit permission",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Selected employee ID, permission-filtered profile fields; no reading unrelated sensitive data in test.",
+      "acceptance": "Compare drawer width/anchor, tab layout, previous/next, scroll, focus return and private-field visibility with synthetic employees.",
+      "gate": "open"
+    },
+    {
+      "id": "ADM-G05",
+      "parent": "ADM-V03",
+      "module": "Admin",
+      "priority": "P0",
+      "component": "Employee registration and invitation form",
+      "observed_source": "Original Add Members control live; prior form opening was entitlement-gated.",
+      "source_state": "live_readonly",
+      "source_evidence": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/admin-member-confirmed.json",
+          "sha256": "d9476526365ae39c8921b893a5163351458d7db466d95f6700afc5bdc06f901e"
+        },
+        {
+          "path": "source:/.data/lark-admin-deep.2DYofQ/overlay-review-v4/member.json",
+          "sha256": "1b8ec848d473731a90cabd1bb5cec08f8c2cd0c55dd5b2640ce9f3ce1c2596cc"
+        },
+        {
+          "path": "source:/.data/lark-admin-deep.2DYofQ/overlay-review-v4/member.json",
+          "sha256": "1b8ec848d473731a90cabd1bb5cec08f8c2cd0c55dd5b2640ce9f3ce1c2596cc"
+        },
+        {
+          "path": "source:/.data/lark-admin-deep.2DYofQ/internal-admin-scope-v5/field.json",
+          "sha256": "ed3abc281bc426f64a2ad1226710712a485eb158904e47331e8c3e9ab4b45e91"
+        },
+        {
+          "path": "source:/analysis/lark-admin-no-purchase-scope-20261205-v7.md",
+          "sha256": "9726c9417157bccabd1467935d51284c8f164dde6cc90fb12e2cc69262d4e5af"
+        }
+      ],
+      "candidate_baseline": [],
+      "candidate_baseline_finding": "Source direct add and role forms encounter entitlement gate. Official visuals/documentation supplement but do not establish current live form.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "add",
+          "description": "Authorized add form or observed entitlement gate",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "invite",
+          "description": "Invite flow without sending",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "validation",
+          "description": "Required fields, duplicate account and department",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "cancel",
+          "description": "Cancel without mutation",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "create",
+          "description": "Synthetic employee creation in DICE only",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Existing identity and employee profile, explicit organization admin.",
+      "acceptance": "No subscription purchase, real invitation or account creation on source. Mark original form blocked until legitimately observable; use independent acceptance for DICE, not source parity.",
+      "gate": "blocked_source_entitlement"
+    },
+    {
+      "id": "ADM-G06",
+      "parent": "ADM-V03",
+      "module": "Admin",
+      "priority": "P0",
+      "component": "Batch import and field management",
+      "observed_source": "Archived field settings and import documentation; current source import form not replayed.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": "source:/.data/lark-admin-deep.2DYofQ/overlay-review-v4/member.json",
+          "sha256": "1b8ec848d473731a90cabd1bb5cec08f8c2cd0c55dd5b2640ce9f3ce1c2596cc"
+        },
+        {
+          "path": "source:/.data/lark-admin-deep.2DYofQ/internal-admin-scope-v5/field.json",
+          "sha256": "ed3abc281bc426f64a2ad1226710712a485eb158904e47331e8c3e9ab4b45e91"
+        },
+        {
+          "path": "source:/analysis/lark-admin-no-purchase-scope-20261205-v7.md",
+          "sha256": "9726c9417157bccabd1467935d51284c8f164dde6cc90fb12e2cc69262d4e5af"
+        }
+      ],
+      "candidate_baseline": [],
+      "candidate_baseline_finding": "Source direct add and role forms encounter entitlement gate. Official visuals/documentation supplement but do not establish current live form.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "fields",
+          "description": "Field definitions and order",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "template",
+          "description": "Import template shape",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "preview",
+          "description": "Dry-run valid and invalid records",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "errors",
+          "description": "Row-level validation",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "cancel",
+          "description": "Cancel before creation",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Versioned field definitions, employee IDs, safe imports, explicit review.",
+      "acceptance": "Use synthetic CSV only; no real staff export/import; compare source authorized states or mark blocked.",
+      "gate": "open"
+    },
+    {
+      "id": "ADM-G07",
+      "parent": "ADM-V04",
+      "module": "Admin",
+      "priority": "P0",
+      "component": "Administrator roles list",
+      "observed_source": "Live original permission page exposes Create Role, Role name and Add Administrator actions.",
+      "source_state": "live_readonly",
+      "source_evidence": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/admin-permission-confirmed.json",
+          "sha256": "a17c52fa0018f946fd0224bc373d929a45fc629e370b253c267a6cab58b98c9f"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/admin-permission-confirmed.png",
+          "sha256": "6ed86d9c1fd34717ca40ecd5466a7f861179bb69be214c252469aad425510ec1"
+        },
+        {
+          "path": "source:/.data/lark-admin-deep.2DYofQ/overlay-review-v4/role.json",
+          "sha256": "440146d2c566ef58d2d22fd5ca932ec92d760c108f9c3a51e9a1d6e6b0e4affe"
+        },
+        {
+          "path": "source:/.data/lark-admin-deep.2DYofQ/internal-admin-scope-v5/member-permissions.json",
+          "sha256": "536b2ffdfa6fcf85baec66aa683e29ad5da33356fc7114aee15996820f1b2008"
+        },
+        {
+          "path": "source:/analysis/lark-admin-final-integrated-verification-20261205-v8.md",
+          "sha256": "40e404b528c93eed182b5b2d3ff4b7bd05e3b73bb401455de8b07a91c602bd3a"
+        }
+      ],
+      "candidate_baseline": [],
+      "candidate_baseline_finding": "Role editor original blocked by plan gate; current role parity remains open.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "role_list",
+          "description": "Built-in and custom role rows",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "select",
+          "description": "Open role detail",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "create",
+          "description": "Open authorized form or entitlement gate",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "assign",
+          "description": "Open administrator assignment preview",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "restricted",
+          "description": "Non-super-admin denial",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Existing role, scoped permission and admin identities; audit changes.",
+      "acceptance": "Compare table and buttons, scope and unavailable states; no real policy edits, role grants or source purchase.",
+      "gate": "open"
+    },
+    {
+      "id": "ADM-G08",
+      "parent": "ADM-V04",
+      "module": "Admin",
+      "priority": "P0",
+      "component": "Role editor and permission tree",
+      "observed_source": "Earlier original Create Role/assignment forms gated by plan; permission tree semantics cannot be inferred.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": "source:/.data/lark-admin-deep.2DYofQ/overlay-review-v4/role.json",
+          "sha256": "440146d2c566ef58d2d22fd5ca932ec92d760c108f9c3a51e9a1d6e6b0e4affe"
+        },
+        {
+          "path": "source:/.data/lark-admin-deep.2DYofQ/overlay-review-v4/role.json",
+          "sha256": "440146d2c566ef58d2d22fd5ca932ec92d760c108f9c3a51e9a1d6e6b0e4affe"
+        },
+        {
+          "path": "source:/.data/lark-admin-deep.2DYofQ/internal-admin-scope-v5/member-permissions.json",
+          "sha256": "536b2ffdfa6fcf85baec66aa683e29ad5da33356fc7114aee15996820f1b2008"
+        },
+        {
+          "path": "source:/analysis/lark-admin-final-integrated-verification-20261205-v8.md",
+          "sha256": "40e404b528c93eed182b5b2d3ff4b7bd05e3b73bb401455de8b07a91c602bd3a"
+        }
+      ],
+      "candidate_baseline": [],
+      "candidate_baseline_finding": "Role editor original blocked by plan gate; current role parity remains open.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "tree",
+          "description": "Permission hierarchy if source available",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "scope",
+          "description": "Department / organization scope",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "partial",
+          "description": "Tri-state/partial selection if supported",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "protected",
+          "description": "Protected role constraints",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "save",
+          "description": "DICE synthetic assignment, audit and revoke",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Existing permissions with server checks; no self-grant.",
+      "acceptance": "Source blocked remains explicit; independent DICE security gate mandatory, no claim of original role editor equivalence.",
+      "gate": "blocked_source_entitlement"
+    },
+    {
+      "id": "ADM-G09",
+      "parent": "ADM-V05",
+      "module": "Admin",
+      "priority": "P1",
+      "component": "Department/group hierarchy and policy forms",
+      "observed_source": "Archived source department detail and group tabs; exact visual state and policy controls require further replay.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": "source:/.data/lark-admin-deep.2DYofQ/internal-admin-scope-v5/department-detail-after.json",
+          "sha256": "53b6bb44abc3e23468981b970c79ce9431e7358d48aa489af8f8cece0f200738"
+        },
+        {
+          "path": "source:/.data/lark-admin-deep.2DYofQ/internal-admin-scope-v5/group-tabs-initial.json",
+          "sha256": "7c6100a75b7a5b1a6719057e94266a41371a75e1e2fd179aed0168d9220c34e7"
+        },
+        {
+          "path": "source:/analysis/lark-admin-final-integrated-verification-20261205-v8.md",
+          "sha256": "40e404b528c93eed182b5b2d3ff4b7bd05e3b73bb401455de8b07a91c602bd3a"
+        }
+      ],
+      "candidate_baseline": [],
+      "candidate_baseline_finding": "Source detail controls captured. Candidate not replayed in this audit.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "dept",
+          "description": "Department detail and hierarchy",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "group",
+          "description": "Group tab and member list",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "settings",
+          "description": "Application/security settings",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "cancel",
+          "description": "Form cancel",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "deny",
+          "description": "Restricted scope",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Organization master, membership and policy revisions.",
+      "acceptance": "No source policy or employee mutations; compare same synthetic hierarchy, tabs and settings, server authorization.",
+      "gate": "open"
+    },
+    {
+      "id": "MSG-G01",
+      "parent": "MSG-V01",
+      "module": "Messenger",
+      "priority": "P0",
+      "component": "Conversation layout and split panes",
+      "observed_source": "Current fixture shows three chat/list/filter columns and integrated card; original/candidate content differs.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/baseline.json",
+          "sha256": "fbf14e0b5e17d5e844ba53948b04bb4514d85b2b8a3c807d2871b5ef38bae651"
+        },
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/resize-700.json",
+          "sha256": "e313348369fe447e3c729bec0afffefcf5f4bdba2f20a5104d799ebc5e246d34"
+        },
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/resize-900.json",
+          "sha256": "45b410d47be5b939f6022defd3997ca87e8e7e71048b69d63b02d4aef197b33f"
+        },
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/resize-1200.json",
+          "sha256": "b70c263e350f2bdd071d8bb8c6b53f9688517d8727903ad30dba0f0c73092289"
+        },
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/list-drag.json",
+          "sha256": "c4d319b43d0865dfe6ce554197bb11f26cbe7730a291c70951c33c8921353a0d"
+        }
+      ],
+      "candidate_baseline": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/messenger.png",
+          "sha256": "457221efc5dc1ca5f527719e02d6e57381c3a98ba031b8e71b054a131b7dfb30"
+        }
+      ],
+      "candidate_baseline_finding": "Current fixture shows three chat/list/filter columns and integrated card; original/candidate content differs.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "wide",
+          "description": "Wide list and conversation",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "compact",
+          "description": "Narrow viewport",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "resize",
+          "description": "Drag pane divider",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "empty",
+          "description": "Empty selection",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Reuse canonical records and authorized state; source semantic details to be verified.",
+      "acceptance": "Matched conversation and panel geometry, text density, resizing, unread states and keyboard shortcuts.",
+      "gate": "open"
+    },
+    {
+      "id": "MSG-G02",
+      "parent": "MSG-V02",
+      "module": "Messenger",
+      "priority": "P0",
+      "component": "Hover toolbar and message actions",
+      "observed_source": "Original hover toolbar captured previously; candidate card sample not matched interaction.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/message-context-menu.json",
+          "sha256": "1905ef3317c08a8644b8053124318a23e52894068b9b7bfe96d79f976c73e69e"
+        },
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/thread-menu.json",
+          "sha256": "e3d0c7bc0ddf739ccfb362336823bf1f3ffb3df3335b1f94092a4e9f189d43cf"
+        },
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/thread-reply-open.json",
+          "sha256": "dc99f64255e0f62acee0cdf0d611982566cb8fc7dafbe73817fcb64b38b95ea9"
+        },
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/attachment-menu.json",
+          "sha256": "ddc84e91786f05097829e81c936c68f4e1700ba791b1fb8ede449ec3d2f40af6"
+        }
+      ],
+      "candidate_baseline": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/messenger.png",
+          "sha256": "457221efc5dc1ca5f527719e02d6e57381c3a98ba031b8e71b054a131b7dfb30"
+        }
+      ],
+      "candidate_baseline_finding": "Original hover toolbar captured previously; candidate card sample not matched interaction.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "own",
+          "description": "Own message hover",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "other",
+          "description": "Other message hover",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "react",
+          "description": "Reaction picker",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "read",
+          "description": "Read-receipt list",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "thread",
+          "description": "Reply/thread panel",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "file",
+          "description": "Attachment and preview",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "cancel",
+          "description": "Dismiss",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Reuse canonical records and authorized state; source semantic details to be verified.",
+      "acceptance": "Same own/other messages, hover positions, reaction picker, reply/thread, read list, file previews, cancel/negative cases.",
+      "gate": "open"
+    },
+    {
+      "id": "MSG-G03",
+      "parent": "MSG-V03",
+      "module": "Messenger",
+      "priority": "P1",
+      "component": "Composer, draft and creation flow",
+      "observed_source": "Earlier original interaction evidence; current matched tests not replayed.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/draft-roundtrip.json",
+          "sha256": "7fb2157f79b2537e7715f935cc2e19d0cf07f571dd2a50459613ca7d06805e1a"
+        },
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/formatting-open.json",
+          "sha256": "afee34acc68da75b3371664f262ce7f3b289c32cca25d81525a527aaa68f9be4"
+        },
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/global-search.json",
+          "sha256": "cf4d14e2c771f17df773e0942442fb74a66e07be49a2e10194526c4ee68dbd10"
+        },
+        {
+          "path": "source:/.data/rea-evidence/lark-reanalysis-20261202/new-group-form.json",
+          "sha256": "e80952ca52c143f1b326c126483c822f90798ee04ff8ec64ff2bb5e3f14d0410"
+        }
+      ],
+      "candidate_baseline": [],
+      "candidate_baseline_finding": "Earlier original interaction evidence; current matched tests not replayed.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "format",
+          "description": "Formatting controls",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "mention",
+          "description": "Mention selection",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "draft",
+          "description": "Draft persistence",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "group",
+          "description": "Group creation",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "search",
+          "description": "Global search",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Reuse canonical records and authorized state; source semantic details to be verified.",
+      "acceptance": "Compare draft persistence, selection/formatting, attachment menu, mention/search and group creation.",
+      "gate": "open"
+    },
+    {
+      "id": "CON-G01",
+      "parent": "CON-V01",
+      "module": "Contacts",
+      "priority": "P0",
+      "component": "Directory tree and profile hover",
+      "observed_source": "Current synthetic directory list visible; hierarchy and profile hover not matched.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": "source:/analysis/lark-surface-detail-20261203.md",
+          "sha256": "4d32d6ce1179ae844bc4abb7953ad3c68dfb55a67a8552e72f085b88c314c58d"
+        },
+        {
+          "path": "source:/analysis/lark-behavior-coverage.md",
+          "sha256": "87ec035519c74b6039665b2771d663e911f7d5cb53a09f4732353f6ee83b9d27"
+        }
+      ],
+      "candidate_baseline": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/contacts.png",
+          "sha256": "0fd330682b71c4069a6a51d70a3eec0b8d6469abd106cab5e11cc0cc35dd63f0"
+        }
+      ],
+      "candidate_baseline_finding": "Current synthetic directory list visible; hierarchy and profile hover not matched.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "tree",
+          "description": "Nested departments",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "profile",
+          "description": "Hover/profile card",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "search",
+          "description": "Find person",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "group",
+          "description": "Group details",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "private",
+          "description": "Restricted profile",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Reuse canonical records and authorized state; source semantic details to be verified.",
+      "acceptance": "Nested department view, person profile card, contact/group navigation, search/filter, empty state and permissions.",
+      "gate": "open"
+    },
+    {
+      "id": "TASK-G01",
+      "parent": "TASK-V01",
+      "module": "Tasks",
+      "priority": "P0",
+      "component": "Task graphical views and editing",
+      "observed_source": "Current task row ~80px and large blank detail region in sample; no claim of original row geometry.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": "source:/analysis/lark-functional-contracts-20261202.md",
+          "sha256": "fe5854c48888ff0089b3667ffd98f5335fee3b74d54658bc8538d9487c68c09b"
+        },
+        {
+          "path": "source:/analysis/lark-behavior-coverage.md",
+          "sha256": "87ec035519c74b6039665b2771d663e911f7d5cb53a09f4732353f6ee83b9d27"
+        }
+      ],
+      "candidate_baseline": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/tasks.png",
+          "sha256": "09df069b39f0eb61e0be808962592ccff5be978aff17a7e1ba442d1cce0946bd"
+        }
+      ],
+      "candidate_baseline_finding": "Current task row ~80px and large blank detail region in sample; no claim of original row geometry.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "list",
+          "description": "Compact list",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "create",
+          "description": "Inline create",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "subtask",
+          "description": "Subtask expansion",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "drag",
+          "description": "Reorder",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "board",
+          "description": "Board/calendar only if source confirmed",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "save",
+          "description": "Synthetic edit and reload",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Reuse canonical records and authorized state; source semantic details to be verified.",
+      "acceptance": "Matched list density, board/calendar if in scope, subtasks, drag/ordering, due-date, create and edit workflows.",
+      "gate": "open"
+    },
+    {
+      "id": "MAIL-G01",
+      "parent": "MAIL-V01",
+      "module": "Mail",
+      "priority": "P0",
+      "component": "Folder/list/reader pane and responsive behavior",
+      "observed_source": "Candidate reader 338px at 1000px viewport; buttons dominate header, row 88.1px. Source layout observed, full raster parity unknown.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/mail-wide-geometry.json",
+          "sha256": "41e8f55b0012a4a708bab003976ee1792bff4e2486f8689d843b371afff199b1"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/mail-width-1000.json",
+          "sha256": "c43123b8854c7f509c18d47c800ffbc7856644b541837bb26d833229964ff633"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/mail-width-1400.json",
+          "sha256": "5caa20bc955036db721bdd7ce51cd4ffa5d410f6bebe2c18af4dff6daff3bc49"
+        }
+      ],
+      "candidate_baseline": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/mail-wide.png",
+          "sha256": "bee0d916cf0a68c94c511fb102bd59863b2f1dcc1b84c60c9f4ab0ec0c8475f7"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/mail-1000.png",
+          "sha256": "d2fc3493a5456e4778d234ee9b5a0c3e2d4fd9d4086e18931da2d3287e21eb8d"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/mail-1400.png",
+          "sha256": "4f4cd6f0a486c9e0f7ce47fa848b210c7e93673fd7fcba605397fa89af9075ca"
+        }
+      ],
+      "candidate_baseline_finding": "Candidate reader 338px at 1000px viewport; buttons dominate header, row 88.1px. Source layout observed, full raster parity unknown.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "wide",
+          "description": "Three-pane reading",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "narrow",
+          "description": "Narrow view and overflow",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "thread",
+          "description": "Thread expansion",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "search",
+          "description": "Search/filter",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "resize",
+          "description": "Pane resize",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Reuse canonical records and authorized state; source semantic details to be verified.",
+      "acceptance": "Compare three panes at source widths, reading, threading, toolbar icons, folder navigation, search, filters and narrow mode.",
+      "gate": "open"
+    },
+    {
+      "id": "MAIL-G02",
+      "parent": "MAIL-V02",
+      "module": "Mail",
+      "priority": "P0",
+      "component": "Compose/editor and draft window",
+      "observed_source": "Original separate 778x700 window; candidate 778x587.7 modal in 653px viewport. No equivalence inferred.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/mail-compose-geometry.json",
+          "sha256": "bbe6cddb94c63421cb04da8704caa3e6e6e9d061637028f0b5353a69f1a9d0e2"
+        },
+        {
+          "path": "source:/.data/rea-evidence/phase2-contract-gate-20261206.lUK0AR/mail-compose-controls.json",
+          "sha256": "b42cf90ebad8324d285eed3e50abd67e9ac33122a693d4ae2ef3401a011a0aff"
+        }
+      ],
+      "candidate_baseline": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/mail-compose.png",
+          "sha256": "8946b5cbe2c99eb0a98d3f108229af76a704d8b223fbd9eb6985e8901122ba06"
+        }
+      ],
+      "candidate_baseline_finding": "Original separate 778x700 window; candidate 778x587.7 modal in 653px viewport. No equivalence inferred.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "compose",
+          "description": "New composer",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "fields",
+          "description": "Recipients and subject",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "format",
+          "description": "Editor toolbar",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "attachment",
+          "description": "Attachment preview",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "draft",
+          "description": "Draft/save/cancel",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "send",
+          "description": "Synthetic send review only",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Reuse canonical records and authorized state; source semantic details to be verified.",
+      "acceptance": "Fields, editor toolbar, attachments, signature, drafting, preview, cancellation and send review; never send real email.",
+      "gate": "open"
+    },
+    {
+      "id": "MAIL-G03",
+      "parent": "MAIL-V03",
+      "module": "Mail",
+      "priority": "P1",
+      "component": "Mail-to-chat graphical card",
+      "observed_source": "Card sample observed; source responsive and read-state records exist, matched geometry/actions remain open.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": "source:/.data/rea-evidence/phase2-mail-card-p0-20261206.ZkeJac/mail-assistant-responsive-requirements.md",
+          "sha256": "3541ee9647a694f08030987a546d8c2727e9d7fb02716402345fcc7220cc6497"
+        }
+      ],
+      "candidate_baseline": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/messenger.png",
+          "sha256": "457221efc5dc1ca5f527719e02d6e57381c3a98ba031b8e71b054a131b7dfb30"
+        }
+      ],
+      "candidate_baseline_finding": "Card sample observed; source responsive and read-state records exist, matched geometry/actions remain open.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "card",
+          "description": "Card and hover",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "reader",
+          "description": "Shared reader",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "resize",
+          "description": "Responsive card",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "state",
+          "description": "Read/unread",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "revoke",
+          "description": "Access revoked",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Reuse canonical records and authorized state; source semantic details to be verified.",
+      "acceptance": "Shared vs assistant cards, hover actions, detail window, translation, unread state, access revocation and responsive sizing.",
+      "gate": "open"
+    },
+    {
+      "id": "MTG-G01",
+      "parent": "MTG-V01",
+      "module": "Meetings",
+      "priority": "P1",
+      "component": "Meeting and call visual states",
+      "observed_source": "Center rendered with actual DB service and deliberately disabled media adapter; call states not checked; source actual runtime not certified.",
+      "source_state": "archived_observation",
+      "source_evidence": [
+        {
+          "path": "source:/analysis/lark-meetings-web-research-20261205.md",
+          "sha256": "12c14737101883c58453281973cd99acd654da600fc432d72cf9f119ee043d38"
+        }
+      ],
+      "candidate_baseline": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/captures-stable/meetings.png",
+          "sha256": "3246856ab3d85869b2cdb8d423bd415f8ace7077799f6f8b1ac79b56ccb449e9"
+        }
+      ],
+      "candidate_baseline_finding": "Center rendered with actual DB service and deliberately disabled media adapter; call states not checked; source actual runtime not certified.",
+      "geometry_reference": {},
+      "required_states": [
+        {
+          "id": "center",
+          "description": "Meeting center",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "incoming",
+          "description": "Incoming call",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "active",
+          "description": "Active call tiles",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "share",
+          "description": "Screen share and presenter",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "device",
+          "description": "Device and audio/video states",
+          "comparison": "open",
+          "matched_evidence": []
+        },
+        {
+          "id": "record",
+          "description": "Recording role/indicator",
+          "comparison": "open",
+          "matched_evidence": []
+        }
+      ],
+      "data_binding": "Reuse canonical records and authorized state; source semantic details to be verified.",
+      "acceptance": "Source and candidate center, incoming/active call, tile/grid, sharing, device, recording and role states; authorized synthetic users only.",
+      "gate": "open"
+    }
+  ],
+  "live_source_replay": {
+    "calendar": {
+      "rea": {
+        "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/lark-retry-rea.json",
+        "sha256": "fe683a5217fe3d532b94dbc01ada335728e99552b3118b5785b9b73076aadfc1"
+      },
+      "mode_transition": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/calendar-mode-validation.jpg",
+          "sha256": "7aff09dea2b10fba2495a7f742f7d42816ac4d62f70992a97b1a7d534d1872c0"
+        }
+      ],
+      "verified": "Day -> Month -> Week; screenshots and bounded geometry confirm"
+    },
+    "projects": {
+      "performance_transition": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/performance-mode-verified.jpg",
+          "sha256": "2bf827f0105eaefefce0f59e3321605f5dc58079cc1391022a509a3a47301897"
+        }
+      ],
+      "verified": "Fee -> Hours -> Fee; currency/time axis, legend change and restoration visually confirmed"
+    },
+    "admin": {
+      "member": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/admin-member-confirmed.json",
+          "sha256": "d9476526365ae39c8921b893a5163351458d7db466d95f6700afc5bdc06f901e"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/admin-member-confirmed.png",
+          "sha256": "d0cb47749abbce0a3b4598bb2afb2fe849a937cfd7c23185b9b5e9cede3aaaee"
+        }
+      ],
+      "permissions": [
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/admin-permission-confirmed.json",
+          "sha256": "a17c52fa0018f946fd0224bc373d929a45fc629e370b253c267a6cab58b98c9f"
+        },
+        {
+          "path": "candidate:/.data/rea-ux-revalidation-20261206.qaZ3ip/source-replay.3mPt7i/admin-permission-confirmed.png",
+          "sha256": "6ed86d9c1fd34717ca40ecd5466a7f861179bb69be214c252469aad425510ec1"
+        }
+      ],
+      "verified": "Correct active tab ID and page labels; read-only list and roles views"
+    }
+  },
+  "excluded_capture_notes": [
+    "admin-live-members.json/png captured Monograph after delayed project navigation; excluded from Admin source evidence",
+    "The 24-second REA native scenario timed out; successful 180-node observe call is separate. Do not count timeout as capture.",
+    "Fresh native REA observation is bounded to 180 nodes; not entire app coverage.",
+    "No vendor save, invite, paid-plan access or real staff policy change; original persistent writes unverified.",
+    "Previous DICE Projects UI candidate remains unvalidated; this contract compares v0.2.5 baseline, not unreleased layout."
+  ],
+  "required_for_release": [
+    "Every required state has matched source and candidate evidence with exact viewport, synthetic data/fixture, actual interaction and persisted outcome when applicable.",
+    "Source-entitlement blocked states remain open; independent acceptance or explicit scope waiver must be recorded, never promoted to original parity.",
+    "Original graph formulas are not inferred from screenshot values; define actual data binding, unknowns and ACL.",
+    "No functional-test-only or screenshot-only pass."
+  ]
+}

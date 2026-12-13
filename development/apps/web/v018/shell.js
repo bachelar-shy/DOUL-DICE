@@ -42,7 +42,7 @@ function renderRoomsUI(){
  const filtered=rooms.filter(r=>matchRoomFilter(r,mode)&&(!q||r.name.toLocaleLowerCase().includes(q)));
  list.replaceChildren();
  for(const r of filtered){
-  const b=document.createElement('button');b.type='button';b.className='room'+(room===r.id?' active':'')+(r.unread||r.marked_unread?' unread':'');b.dataset.room=r.id;b.setAttribute('aria-label',r.name);
+  const b=document.createElement('button');b.type='button';b.className='room'+(room===r.id?' active':'')+(r.unread||r.marked_unread?' unread':'');b.dataset.room=r.id;if(room===r.id)b.setAttribute('aria-current','true');if(r.unread||r.marked_unread)b.setAttribute('aria-description',r.unread?String(r.unread)+' '+t('Unread'):t('Unread'));
   const avatar=roomAvatarWithBadges(r);
   const main=document.createElement('div');main.className='room-main';
   const top=document.createElement('div');top.className='room-top';top.append(textNode('span','room-name',r.name),textNode('span','room-time',roomDate(r.last_message_at)));
@@ -50,7 +50,8 @@ function renderRoomsUI(){
   if(r.muted)bottom.append(icon('mute'));else if(r.pinned)bottom.append(icon('pin'));
   const prefix=r.last_message_sender?r.last_message_sender+': ':'';
   bottom.append(textNode('span','room-preview',r.last_message_at?prefix+(r.last_message_recalled?t('Message recalled'):r.last_message_text.replace(/\s+/g,' ')):t('No messages yet')));
-  if(r.has_draft)bottom.append(textNode('span','draft-tag',t('Draft')));if(r.mentions)bottom.append(textNode('span','room-mention','@'+r.mentions));main.append(top,bottom);b.append(avatar,main);b.onclick=()=>choose(r);attachRoomMenu(b,r);list.append(b);
+  if(r.has_draft)bottom.append(textNode('span','draft-tag',t('Draft')));if(r.mentions)bottom.append(textNode('span','room-mention','@'+r.mentions));// Native button name contains the visible chat name, time and preview; no duplicate summary.
+  main.append(top,bottom);b.append(avatar,main);b.onclick=()=>choose(r);attachRoomMenu(b,r);list.append(b);
  }
  if(!filtered.length)list.append(textNode('div','empty-list',t('No chats match this filter')));
  const pinned=rooms.filter(r=>r.pinned&&!r.archived);
@@ -120,8 +121,14 @@ function refreshOpenOrganizationContacts(data){
  d.departments=departments;d.people=people;d.starredContactIds=starred;
  if(d.ready&&JSON.stringify([departments,people,starred])===JSON.stringify(previous))return;
  d.ready=true;
- const starButton=document.querySelector('.directory-profile-dialog [data-star-contact]');
- if(starButton)starButton.setAttribute('aria-pressed',String(starred.includes(starButton.dataset.starContact)));
+ const dialog=document.querySelector('.directory-profile-dialog[open]');
+ if(dialog){
+  const id=dialog.dataset.contactId;
+  const current=people.find(p=>p.id===id);
+  const department=departments.find(dept=>dept.id===current?.department_id);
+  if(!current||directoryProfileSnapshot(current,department)!==dialog.dataset.contactSnapshot)dialog.close();
+  else dialog.querySelector('[data-star-contact]')?.setAttribute('aria-pressed',String(starred.includes(id)));
+ }
  if(typeof rememberProfileAvatars==='function')rememberProfileAvatars(people);
  if($('app').dataset.nav!=='contacts')return;
  const anchor=document.activeElement?.dataset.directoryTarget,scroll=$('contact-directory').scrollTop;
@@ -135,8 +142,7 @@ async function loadOrganizationContacts(){
  mountOrganizationDirectory();
  if(organizationDirectory.request)return organizationDirectory.request;
  $('contacts-error').textContent='';
- const epoch=organizationDirectory.starredContactWriteEpoch;
- organizationDirectory.request=api('/api/directory').then(data=>acceptProfileDirectory(data,epoch))
+ organizationDirectory.request=requestProfileDirectory()
   .catch(e=>{$('contacts-error').textContent=t(e.message)}).finally(()=>{
    organizationDirectory.request=null;
    $('contact-directory').setAttribute('aria-busy','false');
@@ -148,53 +154,88 @@ async function loadOrganizationContacts(){
 }
 async function chatWithContact(contact,button){
  if(sending||button.disabled)return;
+ const actor=person;
  button.disabled=true;$('contacts-error').textContent='';
  try{
   const result=await api('/api/rooms','POST',{kind:'direct',members:[contact.id]});
+  if(person!==actor)return;
   await refreshRooms();
-  if($('app').dataset.nav==='contacts'){
+  if(person===actor&&$('app').dataset.nav==='contacts'){
    $('room-mode').value='all';$('room-filter').value='';choose(result.room);
   }
- }catch(e){$('contacts-error').textContent=t(e.message)}
- finally{button.disabled=false}
+ }catch(e){
+  if(person===actor){
+   $('contacts-error').textContent=t(e.message);
+   if([403,404].includes(e.status))void refreshProfileDirectory();
+  }
+ }finally{button.disabled=false}
+}
+// A read-only quick preview uses the same authorized directory DTO as Details.
+// It lives in the row so a directory refresh or navigation cannot leave a stale card.
+function attachDirectoryPreview(row,anchor,contact,department){
+ const tip=document.createElement('div');tip.className='directory-quick-profile';tip.id='directory-preview-'+crypto.randomUUID();tip.hidden=true;tip.setAttribute('role','tooltip');
+ const heading=document.createElement('div');heading.className='directory-quick-profile-head';heading.append(makeAvatar(contact.id,contact.name),textNode('strong','',contact.name));tip.append(heading);
+ const meta=[contact.job_title,department?.name].filter(Boolean);if(meta.length)tip.append(textNode('p','directory-meta',meta.join(' · ')));
+ if(contact.bio)tip.append(textNode('p','directory-quick-bio',contact.bio));
+ row.append(tip);let timer;
+ const hide=()=>{clearTimeout(timer);tip.hidden=true;anchor.removeAttribute('aria-describedby')};
+ const show=()=>{if(!anchor.isConnected||$('app').dataset.nav!=='contacts'||document.querySelector('dialog[open]'))return;
+  tip.hidden=false;const b=anchor.getBoundingClientRect(),size=tip.getBoundingClientRect(),gap=6;
+  tip.style.left=Math.max(8,Math.min(b.left+16,innerWidth-size.width-8))+'px';tip.style.top=Math.max(8,Math.min(b.bottom+gap+size.height<=innerHeight-8?b.bottom+gap:b.top-gap-size.height,innerHeight-size.height-8))+'px';
+  anchor.setAttribute('aria-describedby',tip.id)
+ };
+ anchor.addEventListener('pointerenter',e=>{if(e.pointerType==='touch')return;clearTimeout(timer);timer=setTimeout(show,250)});
+ anchor.addEventListener('pointerleave',hide);anchor.addEventListener('focus',show);anchor.addEventListener('blur',hide);anchor.addEventListener('click',hide,{capture:true});
+ anchor.addEventListener('keydown',e=>{if(e.key==='Escape'&&!tip.hidden){e.preventDefault();e.stopPropagation();hide()}});
+}
+function directoryProfileSnapshot(contact,department){
+ return JSON.stringify([contact.name,contact.job_title,contact.bio,contact.department_id,department?.name,contact.avatar_updated_at]);
 }
 function openDirectoryProfile(contact,department,origin){
  const dialog=document.createElement('dialog');dialog.className='directory-profile-dialog';dialog.setAttribute('aria-labelledby','directory-profile-title');
+ dialog.dataset.contactId=contact.id;
+ dialog.dataset.contactSnapshot=directoryProfileSnapshot(contact,department);
  const title=textNode('h2','',contact.name);title.id='directory-profile-title';
  const head=document.createElement('header');head.className='directory-profile-head';
  head.append(makeAvatar(contact.id,contact.name),title);
  const body=document.createElement('div');body.className='directory-profile-body';
- const meta=[contact.job_title,department?.name].filter(Boolean);
+ const meta=[contact.job_title,department?.name].filter(Boolean);head.classList.add('directory-profile-identity');
  if(meta.length)body.append(textNode('p','directory-meta',meta.join(' · ')));
  if(contact.bio)body.append(textNode('p','directory-bio',contact.bio));
  const footer=document.createElement('div');footer.className='directory-profile-actions';
  const close=directoryButton(t('Close'),'subtle-button');close.onclick=()=>dialog.close();
- const message=directoryButton(t('Chat'),'primary');message.onclick=()=>{dialog.close();chatWithContact(contact,origin)};
+ const message=directoryButton(t('Chat'),'primary');message.onclick=()=>{if(!dialog.open)return;dialog.close();chatWithContact(contact,origin)};
  if(organizationDirectory.starredContactsAvailable){
   const star=directoryButton(t('Star contact'),'subtle-button');star.dataset.starContact=contact.id;star.prepend(icon('star'));
   star.setAttribute('aria-pressed',String(organizationDirectory.starredContactIds.includes(contact.id)));
   const error=textNode('p','note','');error.setAttribute('role','alert');error.hidden=true;body.append(error);
   star.onclick=async()=>{
-   if(star.disabled)return;
+   if(!dialog.open||star.disabled)return;
    error.hidden=true;star.disabled=true;
-   const d=organizationDirectory;
+   const d=organizationDirectory,actor=person;
    try{
     const {starred_contact_ids}=await api('/api/me/starred-contacts','POST',{user_id:contact.id,starred:!d.starredContactIds.includes(contact.id)});
+    if(person!==actor)return;
     d.starredContactWriteEpoch++;
     refreshOpenOrganizationContacts({departments:d.departments,people:d.people,starred_contact_ids});
-   }catch(e){error.textContent=t(e.message);error.hidden=false}
+   }catch(e){
+    if(person===actor&&dialog.open){
+     error.textContent=t(e.message);error.hidden=false;
+     if([403,404].includes(e.status))void refreshProfileDirectory();
+    }
+   }
    finally{star.disabled=false}
   };
   footer.append(star);
  }
- if(document.documentElement.dataset.meetings==='true'&&contact.id!==person?.id){for(const [mode,label] of [['audio','Audio call'],['video','Video call']]){const b=directoryButton(t(label),'subtle-button');b.onclick=()=>{dialog.close();document.dispatchEvent(new CustomEvent('dice-contact-call',{detail:{user_id:contact.id,mode}}))};footer.append(b)}}
+ if(document.documentElement.dataset.meetings==='true'&&contact.id!==person?.id){for(const [mode,label] of [['audio','Audio call'],['video','Video call']]){const b=directoryButton(t(label),'subtle-button');b.onclick=()=>{if(!dialog.open)return;dialog.close();document.dispatchEvent(new CustomEvent('dice-contact-call',{detail:{user_id:contact.id,mode}}))};footer.append(b)}}
  footer.append(close,message);dialog.append(head,body,footer);
  dialog.addEventListener('close',()=>{
   dialog.remove();
   if($('app').dataset.nav!=='contacts')return;
   const replacement=Array.from($('contact-directory').querySelectorAll('[data-directory-target]'))
    .find(button=>button.dataset.directoryTarget===origin.dataset.directoryTarget);
-  (replacement||$('directory-title')).focus({preventScroll:true});
+  (origin?.isConnected?origin:replacement||$('directory-title')).focus({preventScroll:true});
  },{once:true});
  document.body.append(dialog);dialog.showModal();close.focus();
 }
@@ -206,7 +247,7 @@ function renderDirectoryUI(){
  const q=fold($('contact-filter').value.trim()),allMembers=d.section==='members',starred=d.section==='starred';
  const flat=allMembers||starred;
  const tabs=$('directory-navigation');tabs.replaceChildren();
- const sections=[['organization','Organization','group'],['members','All members','member']];
+ const sections=[['organization','Organization','group'],['members','All members','member'],['groups','My Groups','group']];
  if(d.starredContactsAvailable)sections.push(['starred','Starred Contacts','star']);
  for(const [view,label,symbol] of sections){
   const button=directoryButton('','directory-tab');button.dataset.directoryTarget='tab:'+view;button.append(icon(symbol),textNode('span','',t(label)));
@@ -218,7 +259,7 @@ function renderDirectoryUI(){
  }
  const crumb=$('directory-breadcrumb');crumb.replaceChildren();
  const title=$('directory-title');
- title.textContent=q?t('Search results'):starred?t('Starred Contacts'):allMembers?t('All members'):current?.name||t('Organization');
+ title.textContent=q?t('Search results'):d.section==='groups'?t('My Groups'):starred?t('Starred Contacts'):allMembers?t('All members'):current?.name||t('Organization');
  if(!q&&!flat&&current){
   const trail=[{id:null,name:t('Organization')},...directoryParentTrail(byId,current)];
   for(const [i,parent] of trail.slice(0,-1).entries()){
@@ -230,11 +271,25 @@ function renderDirectoryUI(){
   }
  }
  const container=$('contact-directory');
- container.replaceChildren();
+ container.onscroll=()=>{for(const tip of container.querySelectorAll('.directory-quick-profile:not([hidden])')){tip.hidden=true;const anchor=tip.parentElement?.querySelector('.directory-person-detail');anchor?.removeAttribute('aria-describedby')}};container.replaceChildren();
  container.setAttribute('aria-busy',String(!!d.request));
  if(!d.ready){
   if(d.request)container.append(textNode('p','note directory-empty',t('Loading contacts…')));
   return;
+ }
+ // My Groups is a separate native Contacts view. Reuse the existing
+ // authorized room list; do not discover or query unjoined rooms.
+ if(d.section==='groups'){
+  const groups=rooms.filter(r=>r.kind==='group'&&(!q||fold(r.name).includes(q)));
+  if(!groups.length)container.append(textNode('p','note directory-empty',t('No groups found')));
+  for(const g of groups){
+   const row=directoryButton('','directory-department');row.dataset.directoryTarget='group:'+g.id;
+   row.append(icon('group'),textNode('span','directory-person-name',g.name),icon('chevron'));
+   row.setAttribute('aria-label',t('Open {name}',{name:g.name}));
+   row.onclick=async()=>{try{await refreshRooms();const current=rooms.find(r=>r.id===g.id&&r.kind==='group');if(!current){renderDirectoryUI();return}choose(current)}catch(e){$('contacts-error').textContent=t(e.message)}};
+   container.append(row)
+  }
+  return
  }
  const parentId=current?.id??null;
  const departments=flat?[]:d.departments.filter(p=>q?fold(p.name).includes(q):p.parent_id===parentId);
@@ -270,7 +325,7 @@ function renderDirectoryUI(){
    detail.onclick=()=>openDirectoryProfile(p,department,detail);
    const chat=directoryButton(t('Chat'),'directory-chat subtle-button');chat.dataset.directoryTarget='chat:'+p.id;
    chat.setAttribute('aria-label',t('Chat with {name}',{name:p.name}));chat.onclick=()=>chatWithContact(p,chat);
-   row.append(detail,chat);section.append(row);
+   row.append(detail,chat);attachDirectoryPreview(row,detail,p,department);section.append(row);
   }
  }
  if(!departments.length&&!members.length){

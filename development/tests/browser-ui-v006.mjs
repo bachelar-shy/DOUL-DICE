@@ -32,7 +32,7 @@ try{
  const errors=[];for(const p of [a,b])p.on('pageerror',e=>errors.push(e.message));
  await Promise.all([a.goto(base),b.goto(base)]);
  await a.getByRole('button',{name:'Continue as Minh'}).click();await b.getByRole('button',{name:'Continue as Jiwon'}).click();
- await a.getByRole('button',{name:'General',exact:true}).click();await b.locator('#back').click();await b.getByRole('button',{name:'General',exact:true}).click();
+ await a.locator('#rooms [data-room="general"]').click();await b.locator('#back').click();await b.locator('#rooms [data-room="general"]').click();
  await a.locator('.bubble').getByText('Please review the equipment plan.',{exact:true}).waitFor();
  assert.equal(await a.locator('.message.grouped').count(),1);assert.equal(await a.locator('.date-separator').count(),1);
  assert.ok(await a.locator('#favorites .favorite').count()>=1);
@@ -55,7 +55,7 @@ try{
  await a.locator('#global-results .global-result').first().click();await a.locator('.message.highlight').waitFor();
  assert.equal(await a.locator('#text').inputValue(),'Unsent synthetic design draft');
  await b.locator('#back').click();await b.locator('#mobile-global-search').click();await b.locator('#global-query').fill('CONFIDENTIAL-SYNTHETIC-NEEDLE');
- await b.locator('#global-results').getByText('No results',{exact:true}).waitFor();await b.locator('#global-close').click();await b.getByRole('button',{name:'General',exact:true}).click();
+ await b.locator('#global-results').getByText('No results',{exact:true}).waitFor();await b.locator('#global-close').click();await b.locator('#rooms [data-room="general"]').click();
  // Use both canonical encodings and mixed case across the page boundary.
  for(let i=0;i<52;i++)await send(shared,bToken,
   (i%2?'PHÂN TRANG':'phân trang'.normalize('NFD'))+' '+String(i).padStart(2,'0'));

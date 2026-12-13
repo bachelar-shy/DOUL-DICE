@@ -110,6 +110,7 @@ h1,h2,h3,p{margin:0}
 .room{display:flex;align-items:center;gap:9px;width:100%;min-height:61px;border:0;padding:7px 7px;text-align:left;background:transparent;border-radius:6px;overflow:hidden}
 .room:hover{background:var(--hover)}.room.active{background:var(--selected)}
 .room-avatar,.avatar{display:grid;place-items:center;flex:none;overflow:hidden;border-radius:50%;width:37px;height:37px;font-size:13px;font-weight:650;color:white;letter-spacing:-.2px;background:#7d90c5}
+:is(.avatar,.room-avatar)[data-tone]{color:#151515}
 .avatar[data-tone="0"],.room-avatar[data-tone="0"]{background:#718cf0}.avatar[data-tone="1"],.room-avatar[data-tone="1"]{background:#329b9c}.avatar[data-tone="2"],.room-avatar[data-tone="2"]{background:#bc7d5d}.avatar[data-tone="3"],.room-avatar[data-tone="3"]{background:#a080c9}.avatar[data-tone="4"],.room-avatar[data-tone="4"]{background:#4485be}
 .room-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.room-top,.room-bottom{display:flex;align-items:center;gap:6px;min-width:0}
 .room-name{flex:1;font-size:13px;font-weight:610;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

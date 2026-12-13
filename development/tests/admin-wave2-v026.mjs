@@ -10,6 +10,7 @@ import {createDice} from '../services/server.mjs';
 import {createPostgresMessages} from '../services/postgres-messages.mjs';
 import {Pool} from 'pg';
 import {chromium} from 'playwright';
+import {checkAdminReaControls,checkAdminReaPermissionView} from './admin-rea-controls-browser.mjs';
 const run=promisify(execFile),name='dice-admin-wave2-qa-'+randomBytes(5).toString('hex'),dockerPassword=randomBytes(24).toString('hex');
 const dir=await mkdtemp(join(tmpdir(),'dice-admin-wave2-')),database=join(dir,'identity.sqlite'),out=resolve(process.argv[2]);await mkdir(out,{recursive:true});
 const results=[];let pool,seed,a,b,browser,started=false,removed=false;
@@ -166,6 +167,16 @@ try{
   const page=await ctx.newPage();page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));
   await page.goto(X+'/admin');await page.locator('#pilot').waitFor();await page.locator('#username').fill('admin-test');await page.locator('#password').fill(password);await page.locator('#pilot button[type=submit]').click();
   await page.locator('#console').waitFor();await page.locator('[data-page=employees]').click();await page.locator('.employee-table').waitFor();
+  if(lang==='en'){
+   await checkAdminReaControls(page,{
+    readRoster:async()=>(await get()).employees,
+    readDepartments:async()=>(await req(Y,P+'departments',A)).departments,
+    readGroup:async()=>(await getCatalog()).groups.find(g=>g.id===g2.id),
+    rowExists,department:design,alternateDepartment:spare,group:g2
+   });
+   pass('admin_rea_controls',{empty:true,defaultRosterOrder:true,nativeFilterCancel:true,directValidationAndCancel:true,csvCancel:true,departmentAndGroupCancel:true,crossListenerReadback:true});
+   await page.locator('[data-page=employees]').click();await page.locator('.employee-table').waitFor()
+  }
   await page.locator('.employee-departments [data-department="'+structure.id+'"]').click();
   const row=page.locator('tbody tr').filter({has:page.locator('.employee-identity small',{hasText:'qa-one'})});
   await row.waitFor();assert.ok((await row.locator('td').nth(1).textContent()).includes('QA Design'));
@@ -199,9 +210,9 @@ try{
    await page.getByRole('button',{name:'Import employees',exact:true}).click();await page.locator('#csv-import[open]').waitFor();
    const csv=async content=>page.locator('#csv-file').setInputFiles({name:'qa.csv',mimeType:'text/csv',buffer:Buffer.from(content)});
    await csv('id,name,department_id,job_title\nqa-one,Duplicate,,x\n');
-   await page.locator('#csv-error').getByText('Duplicate or existing account in CSV',{exact:true}).waitFor();assert.equal(await page.locator('#csv-submit').isDisabled(),true);
+   await page.locator('#csv-error').getByText('Duplicate or existing account in CSV (CSV row 2)',{exact:true}).waitFor();assert.equal(await page.locator('#csv-submit').isDisabled(),true);
    await csv('id,name,department_id,job_title\nqa-csv-one,"QA, CSV",'+design.id+',Designer\nqa-csv-two,QA CSV Two,,Engineer\n');
-   await page.locator('#csv-preview tbody tr').nth(1).waitFor();assert.equal(await page.locator('#csv-preview tbody tr').count(),2);
+   await page.locator('#csv-preview tbody tr').nth(1).waitFor();assert.equal(await page.locator('#csv-preview tbody tr').count(),2);assert.equal(await page.locator('#csv-preview .csv-import-summary').innerText(),'Selected 2 employees');
    assert.equal((await rowExists('qa-csv-one')).pg,0);
    await page.screenshot({path:join(out,'csv-preview-en.png')});
    await page.locator('#csv-cancel').click();assert.equal((await rowExists('qa-csv-one')).pg,0);
@@ -217,8 +228,25 @@ try{
  // Ordinary organization admins can view groups but cannot grant capacity.
  const op=await browser.newPage({locale:'en-US',viewport:{width:1440,height:900}});
  await op.goto(X+'/admin');await op.locator('#pilot').waitFor();await op.locator('#username').fill('org-test');await op.locator('#password').fill(password);await op.locator('#pilot button[type=submit]').click();await op.locator('#console').waitFor();
- await op.locator('[data-org-page=orggroups]').click();await op.getByText('QA engineering rule',{exact:true}).waitFor();assert.equal(await op.getByRole('button',{name:'New user group',exact:true}).count(),0);assert.equal(await op.locator('#product-mode').isVisible(),false);await op.close();
+ await op.locator('[data-org-page=orggroups]').click();await op.getByText('QA engineering rule',{exact:true}).waitFor();assert.equal(await op.getByRole('button',{name:'New user group',exact:true}).count(),0);assert.equal(await op.locator('#product-mode').isVisible(),false);
+ await checkAdminReaPermissionView(op,'org_admin',{groupName:g2.name,departmentName:design.name});await op.close();
  pass('organization_ui_authorization');
+
+ const itPage=await browser.newPage({locale:'en-US',viewport:{width:1440,height:900}});
+ itPage.on('pageerror',e=>errors.push(e.message));
+ await itPage.goto(X+'/admin');await itPage.locator('#pilot').waitFor();await itPage.locator('#username').fill('it-test');await itPage.locator('#password').fill(password);await itPage.locator('#pilot button[type=submit]').click();await itPage.locator('#console').waitFor();
+ await checkAdminReaPermissionView(itPage,'it_admin');await itPage.close();
+ const denied={id:'qa-controls-denied',name:'QA denied creation',password,department_id:design.id};
+ await post(I,{action:'create',...denied},403,Y);
+ await post(I,{action:'create-batch',accounts:[denied]},403,Y);
+ await mutate(P+'departments',{action:'rename',id:design.id,name:'QA denied rename'},403,I,Y);
+ const existingGroup=(await getCatalog()).groups.find(g=>g.id===g2.id);
+ await mutate(group,groupData(existingGroup,{group_limit:6}),403,O,Y);
+ assert.deepEqual(await rowExists(denied.id),{pg:0,local:0});
+ assert.deepEqual((await req(Y,P+'departments',A)).departments.find(d=>d.id===design.id),design);
+ assert.deepEqual((await getCatalog()).groups.find(g=>g.id===g2.id),existingGroup);
+ assert.deepEqual(errors,[]);
+ pass('admin_rea_controls_permission',{itRosterRead:true,itCreateAndBatch403:true,itRename403:true,orgAdminAccountAndDepartmentControls:true,orgAdminGroupWrite403:true,crossListenerReadback:true});
 }finally{
  await browser?.close();await a?.close();await b?.close();await seed?.close();await pool?.end();
  if(started){await run('docker',['stop','-t','3',name],{timeout:15000});try{await run('docker',['container','inspect',name],{timeout:5000})}catch{removed=true}}

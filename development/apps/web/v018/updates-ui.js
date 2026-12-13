@@ -1,6 +1,6 @@
 // Durable event cursors remain authoritative. A per-account long poll wakes sync.
 let updateController=null,updateRevision=null,syncRequested=false,readWake=null;
-function requestSync(){if(!person)return;synchronizeWorkflowPreferences();refreshProfileDirectory();if(room)sync();else refreshRooms().then(()=>{if(!room&&rooms.length)choose(rooms[0])}).catch(()=>{})}
+function requestSync(){if(!person)return;synchronizeWorkflowPreferences();refreshProfileDirectory();if(room)sync();else refreshRooms().then(()=>{if(!room&&rooms.length&&document.documentElement.dataset.diceMobile!=='true')choose(rooms[0])}).catch(()=>{})}
 function startUpdates(){
  if(updateController)updateController.abort();const control=new AbortController();updateController=control;updateRevision=null;
  async function loop(){

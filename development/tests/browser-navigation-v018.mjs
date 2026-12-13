@@ -17,10 +17,12 @@ try{
  browser=await chromium.launch({headless:true,executablePath:process.env.DICE_CHROME_PATH});
  const a=await browser.newPage({viewport:{width:1440,height:900},locale:'en-US',colorScheme:'dark'}),errors=[];
  a.setDefaultTimeout(15000);a.on('pageerror',e=>errors.push(e.message));
- await a.goto(base);await a.getByRole('button',{name:'Continue as Minh'}).click();await a.waitForFunction(()=>!entryPending&&!!person);
- assert.equal(await a.locator('.rail-menu button').count(),2);
+ await a.goto(base);await a.getByRole('button',{name:'Continue as Minh'}).click();await a.waitForFunction(()=>!entryPending&&!!person);await a.locator('#app:not(.hidden)').waitFor();
+ assert.deepEqual(await a.locator('.rail-menu button:visible').evaluateAll(es=>es.map(e=>e.id)),['nav-messages','nav-contacts']);
+ for(const id of ['nav-tasks','nav-calendar','nav-mail'])assert.equal(await a.locator('#'+id).isVisible(),false);
  assert.equal(await a.locator('#nav-unread,#nav-pinned,#archive-open').count(),0);
  const nav=await a.locator('.rail').boundingBox(),avatar=await a.locator('#rail-profile').boundingBox(),search=await a.locator('#rail-search').boundingBox();assert.ok(avatar.y+avatar.height<search.y&&avatar.y-nav.y<20);
+ assert.equal(await a.locator('.rail-top .dice-rail-brand img:visible').count(),1);
  assert.equal(await a.locator('#logout').isVisible(),false);
  await a.locator('#rail-profile').click();await a.locator('#profile-menu').waitFor();await a.locator('#settings-open').click();await a.locator('#settings-dialog').waitFor();await a.locator('#settings-close').click();
  await a.locator('#nav-create').click();await a.locator('#create-group').click();await a.locator('#new-chat-dialog').waitFor();assert.equal(await a.locator('#chat-kind').inputValue(),'group');await a.locator('#new-chat-close').click();

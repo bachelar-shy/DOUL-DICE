@@ -133,7 +133,17 @@ try{
   assert.equal(await page.locator('#edit-fields input[name=name]').inputValue(),'Unsaved test text');
   assert.equal(await page.locator('html').getAttribute('lang'),next);
   await page.locator('#edit-cancel').click();await page.locator('html[lang='+lang+']').waitFor();await page.locator('.employee-overview').waitFor();
-  await page.reload();await page.locator('#pilot').waitFor();assert.equal(await page.locator('#admin-language').inputValue(),lang);assert.equal(await page.locator('html').getAttribute('lang'),lang);
+  // A valid admin session survives same-tab reload. Only sign-out returns to login.
+  await page.reload();
+  await page.locator('#console').waitFor();
+  assert.equal(await page.locator('#pilot').isVisible(),false);
+  assert.equal(await page.locator('html').getAttribute('lang'),lang);
+  await page.locator('#signout').click();
+  await page.locator('#pilot').waitFor();
+  await page.reload();
+  await page.locator('#pilot').waitFor();
+  assert.equal(await page.locator('#console').isVisible(),false);
+  assert.equal(await page.locator('#admin-language').inputValue(),lang);assert.equal(await page.locator('html').getAttribute('lang'),lang);
   await ctx.close();
   pass('admin-'+lang+'-locale-flow',{login:true,menus:true,registration:true,batch:true,filters:true,accountState:true,audit:true,departmentNavigation:true,details:true,desktopTableFit:true,sharedPreference:true,editPreserved:true});
  }

@@ -19,6 +19,7 @@ try{
   return res.json();
  }
  const {token}=await request('/api/dev/login',{body:{user:'minh'}});
+ const group=(await request('/api/rooms',{token,body:{kind:'group',name:'Fixture authorized design group',members:['jiwon']},expected:201})).room;
  const department=(await request('/api/admin/departments',{token,body:{action:'create',name:'Engineering'}}))
   .departments.find(d=>d.name==='Engineering');
  const name='Tổ công trình';
@@ -81,6 +82,14 @@ try{
 
  await page.setViewportSize({width:1280,height:800});
  await page.locator('#nav-contacts').click();
+ await page.getByRole('button',{name:'My Groups',exact:true}).click();
+ assert.equal(await heading.textContent(),'My Groups');
+ await page.locator('#contact-filter').fill('not an existing group');await page.getByText('No groups found',{exact:true}).waitFor();
+ await page.locator('#contact-filter').fill('design group');
+ await page.getByRole('button',{name:'Open '+group.name,exact:true}).click();
+ await page.locator('#roomname').getByText(group.name,{exact:true}).waitFor();
+ await page.locator('#nav-contacts').click();
+ await page.getByRole('button',{name:'All members',exact:true}).click();
  await page.getByRole('button',{name:'Chat with Jiwon'}).click();
  await page.locator('#roomname').getByText('Jiwon',{exact:true}).waitFor();
  assert.deepEqual(errors,[]);

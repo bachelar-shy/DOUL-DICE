@@ -1,0 +1,60 @@
+{
+  "status": "candidate_not_production_approved",
+  "parent": "134caa9",
+  "case_counts": {
+    "fixture_subset_linked": 115,
+    "open_no_matched_fixture": 40
+  },
+  "verified": {
+    "unit_tests": 145,
+    "calendar_fixture_groups_previous": 35,
+    "mail_fixture_groups": 34,
+    "common_project_route_groups": 27,
+    "combined_recovery_group": 1,
+    "combined_restored_tables": 159,
+    "native_tasks_groups": 31,
+    "authenticated_host_checks": [
+      "H01 HTTP authentication and scope",
+      "H02 Calendar/Mail navigation",
+      "H03 responsive card and revocation",
+      "H04 assistant deep-link",
+      "H05 assistant native share"
+    ],
+    "baseline_pair_restore_previous": 5
+  },
+  "card_widths_px": [
+    {
+      "window": 1788,
+      "card": 607
+    },
+    {
+      "window": 1600,
+      "card": 607
+    },
+    {
+      "window": 1400,
+      "card": 497
+    },
+    {
+      "window": 1200,
+      "card": 412
+    },
+    {
+      "window": 1000,
+      "card": 212
+    }
+  ],
+  "regressions_resolved": [
+    "intrinsic inline-size collapse",
+    "narrow side-hover reservation caused 97px card",
+    "test reload race during session revocation"
+  ],
+  "limitations": [
+    "Common Project/Task snapshot from unpublished A-H worktree, not all A-H changes; original worktrees preserved.",
+    "K execution research gate remains open per PLAN.md.",
+    "159-table recovery is synthetic PostgreSQL snapshot, not production paired identity/key/DB restore.",
+    "No actual external provider or paid AI call; account authorization and production key/retention/worker policies required.",
+    "No main merge, production deployment, signed installer, full Lark equivalence, or complete external device tests."
+  ],
+  "release_gate": "Review remaining common changes and restricted runtime roles, approve external test accounts and production policy, finish reference acceptance and release rehearsal before deployment."
+}

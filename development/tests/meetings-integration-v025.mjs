@@ -53,7 +53,7 @@ try{
   recordingReader=await createRecordingReader({nasRoot:fixtureArchive.nas,mountRoot:mount});
  }
  const meetings=createPostgresMeetings(pool,{media,recordingReader,createGroupInTransaction:core.createMeetingGroupInTransaction});
- svc=createDice({database:join(tmp,'auth.sqlite'),postgresCore:core,postgresWebFixture:true,meetingService:meetings,uiVersion:'v024'});
+ svc=createDice({database:join(tmp,'auth.sqlite'),postgresCore:core,postgresWebFixture:true,meetingService:meetings,mobilePreview:process.env.DICE_ANDROID_MEETING_ONLY==='1',uiVersion:'v024'});
  await svc.provision({id:'qa-third',name:'Third QA',password:pw});await svc.provision({id:'qa-other',name:'Outside QA',password:pw});
  const base=await svc.start();const call=(path,t,data,status)=>req(base,path,t,data,status);
  const login=async u=>(await call('/api/dev/login',null,{user:u})).token;
@@ -100,6 +100,7 @@ try{
  await call(sp,C,{action:'join'});assert.equal((await call(sp,C)).meeting.my_state,'admitted');await call(sp,A,{action:'end'});
  pass('selected_room_invites_and_negative_authorization',{subset:true,nonmember_denied:true,nonhost_denied:true,idempotent:true});
  browser=await chromium.launch({headless:true,executablePath:process.env.DICE_CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=document-user-activation-required']});
+ if(process.env.DICE_ANDROID_MEETING_ONLY==='1'){const {checkMobileMeetings}=await import('./android-mobile-meetings-check.mjs');await checkMobileMeetings({browser,base,group,pass});if(process.env.DICE_ANDROID_MEDIA_ROUND3==='1'){const {checkMobileMedia}=await import('./android-mobile-media-round3.mjs');await checkMobileMedia({browser,base,direct,pass,call,A,B,media,mediaRoom,until,out});}await writeFile(out,JSON.stringify({status:'pass',results,limits:['isolated PG','mobile phone viewport','real meeting API',process.env.DICE_ANDROID_MEDIA_ROUND3==='1'?'synthetic browser media; native Android camera and screen capture not validated':'media not tested in phone viewport']},null,2)+'\n',{mode:0o600});}else{
  const ca=await browser.newContext({locale:'en-US',viewport:{width:1360,height:880},permissions:['camera','microphone']}),cb=await browser.newContext({locale:'en-US',viewport:{width:1180,height:800},permissions:['camera','microphone']});
  // Observe real Web Audio buffers in Chromium. No autoplay override or microphone
  // needed for ring output. An analyser attached to each production gain measures
@@ -135,12 +136,38 @@ try{
  assert.equal(await playing(pb,3.2)+await playing(second,3.2),1);
  const held=await pb.evaluate(async()=>(await navigator.locks.query()).held.filter(x=>x.name==='dice.meeting.sound.jiwon').length);assert.equal(held,1);
  pass('ringtone_ringback_actual_browser_audio_and_cross_tab_lock',{caller_pcm_signal:true,receiver_pcm_signal:true,user_gesture_required:true,receiver_tabs:2,one_ringtone:true});
- await pb.screenshot({path:out.replace(/\.json$/,'-incoming.png')});await pb.locator('#mtg-accept-incoming').click();
+ await pb.screenshot({path:out.replace(/\.json$/,'-incoming.png')});
+ // Hold the actual accept response and media token separately. The real
+ // PostgreSQL admission must update the UI before the SFU handshake completes.
+ let releaseAccept,releaseToken,acceptCalls=0;
+ const acceptGate=new Promise(r=>releaseAccept=r),tokenGate=new Promise(r=>releaseToken=r);
+ const guardedRoute=async route=>{
+  const req=route.request(),p=new URL(req.url()).pathname;
+  if(req.method()==='POST'&&p.endsWith('/token')){await tokenGate;return route.continue()}
+  if(req.method()==='POST'&&req.postDataJSON()?.action==='accept'){
+   acceptCalls++;await acceptGate;return route.continue();
+  }
+  return route.continue()
+ };
+ await pb.route('**/api/meetings/**',guardedRoute);
+ try{
+  await pb.locator('#mtg-accept-incoming').click();
+  await pb.locator('#mtg-accept').waitFor();assert.equal(await pb.locator('#mtg-accept').isDisabled(),true);
+  await pb.locator('#mtg-accept').evaluate(b=>b.click());assert.equal(acceptCalls,1);
+  releaseAccept();
+  await pb.locator('#mtg-end').waitFor();assert.equal(await pb.locator('#mtg-end').isEnabled(),true);
+  assert.equal(await pb.locator('#mtg-state').textContent(),'active');
+  assert.equal(await pb.locator('#mtg-accept').count(),0);
+  assert.equal(await pb.locator('#mtg-error').textContent(),'');
+  assert.equal(acceptCalls,1);
+  pass('accept_admission_before_media_and_duplicate_guard',{duplicate_posts:acceptCalls,active_before_media:true,end_enabled:true});
+ }finally{releaseAccept();releaseToken()}
  await until(async()=>await playing(pa)===0&&await playing(pb)===0&&await playing(second)===0,15000);
  pass('ringtone_stops_on_remote_accept',{all_three_pages_silent:true});await second.close();
 
  await Promise.all([pa.locator('#mtg-media-status').filter({hasText:'Connected'}).waitFor({timeout:30000}),pb.locator('#mtg-media-status').filter({hasText:'Connected'}).waitFor({timeout:30000})]);
  await until(async()=>await pa.locator('#mtg-grid .mtg-tile').count()===2&&await pb.locator('#mtg-grid .mtg-tile').count()===2);
+ await pb.unroute('**/api/meetings/**',guardedRoute);
  const currentCall=(await call('/api/meetings',A)).meetings.find(x=>x.room_id===direct.id&&x.state==='active');assert.ok(currentCall);
  const stale=await call('/api/meetings/'+currentCall.id+'/token',A,{});
  for(const page of [pa,pb]){await page.locator('#mtg-mic').click();await page.locator('#mtg-camera').click()}
@@ -215,7 +242,7 @@ try{
   await p.goto(base);await p.locator('#login-user').fill(user);await p.locator('#login-password').fill(pw);await p.locator('#pilot-login button[type=submit]').click();await p.locator('#app').waitFor()
  }
  for(const p of [pa,pb,pc,pd])await p.evaluate(async id=>{await refreshRooms();choose(rooms.find(r=>r.id===id))},group4.id);
- await pa.setViewportSize({width:1788,height:653});await pa.locator('#mtg-open').click();assert.ok(await pa.locator('#mtg-center').isVisible());assert.equal(await pa.locator('#mtg-open').getAttribute('aria-current'),'page');
+ await pa.setViewportSize({width:1788,height:653});const {checkStandaloneSettings}=await import('./worker1-common-ui-browser.mjs');await checkStandaloneSettings(pa,{meetings:true});pass('worker1_common_meeting_settings_bridge',{nativeSettings:true,reminderControl:true,optionalProvidersAbsent:true});await pa.locator('#mtg-open').click();assert.ok(await pa.locator('#mtg-center').isVisible());assert.equal(await pa.locator('#mtg-open').getAttribute('aria-current'),'page');
  const tile=await pa.locator('#mtg-join-new').boundingBox();assert.ok(Math.abs(tile.width-147)<1&&Math.abs(tile.height-114)<1,JSON.stringify(tile));
  await pa.screenshot({path:out.replace(/\.json$/,'-home.png')});
  await pa.locator('#mtg-history-open').click();await pa.locator('#mtg-history-dialog').waitFor();const history=pa.locator('#mtg-history-results [data-history-id]');assert.ok(await history.count()>0);
@@ -421,6 +448,7 @@ try{
 
  assert.equal(pageErrors.length,0,JSON.stringify(pageErrors));pass('browser_no_uncaught_errors');
  await writeFile(out,JSON.stringify({status:'pass',results,limits:['synthetic isolated PG','same Mac, independent browser contexts','fake devices','no real screen-picker or Egress','no external-network/TURN test']},null,2)+'\n',{mode:0o600});
+ }
 }catch(e){console.error('Meeting integration failed:',e.message);await writeFile(out,JSON.stringify({status:'failed',results,error:e.message},null,2)+'\n',{mode:0o600});process.exitCode=1}
 finally{
  await browser?.close().catch(()=>{});await svc?.close().catch(()=>{});await pool?.end().catch(()=>{});

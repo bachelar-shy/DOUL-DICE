@@ -1,0 +1,99 @@
+{
+  "baseline_commit": "5b228f552d39a1a6e3aa9dc6d0207f91b794d6b6",
+  "branch": "feature/projects-monograph-intake",
+  "release_gate": "hold",
+  "unit_pass": 186,
+  "integrated_grouped": 44,
+  "admin_grouped": 9,
+  "matched_states_open": 218,
+  "evidence": [
+    {
+      "path": ".data/rea-ux-next5/unit.log",
+      "sha256": "a78343309ac6f22c291957e414ae5f13e97417aedca27595af1e75d6a9e3ed48"
+    },
+    {
+      "path": ".data/rea-ux-next5/unit.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".data/rea-ux-next5/admin.log",
+      "sha256": "17ba0e83753f5051259b8d23c5207bfcce851e2cb60155b6a63590365f2ecfb9"
+    },
+    {
+      "path": ".data/rea-ux-next5/admin.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".data/rea-ux-next5/host-final.log",
+      "sha256": "0b0f3c5ea59ff5045121422f69208219020616f8a8a3d4b2d6ab7ced20ed96ec"
+    },
+    {
+      "path": ".data/rea-ux-next5/host-final.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".data/rea-ux-next5/release-gate.json",
+      "sha256": "9f5d23070ff09636200c789e2e16e4696fa367b2926555685e2320d7e0d265e7"
+    },
+    {
+      "path": ".data/rea-ux-next5/release-gate.exit",
+      "sha256": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3"
+    },
+    {
+      "path": ".data/rea-ux-next5/staffing-final-visual-review.jpg",
+      "sha256": "f18784ea16812a0d1e4095ca67c0e9bf72ba253488773c81cae101492a9603fa"
+    },
+    {
+      "path": ".data/rea-ux-next5/final-captures/staffing-project-cards-1920.png",
+      "sha256": "2c99237061bb7a4b19d51c6592db8165321c9b67bb073c9bd42b998acfdf09d9"
+    },
+    {
+      "path": ".data/rea-ux-next5/final-captures/staffing-project-cards-1000.png",
+      "sha256": "0885cf3815da48300b7447501daaf58109cb53a0a0c96954a9d51688526284a1"
+    },
+    {
+      "path": ".data/rea-ux-next5/final-captures/staffing-project-cards-720.png",
+      "sha256": "782a86fcb5113e8a7ade46b8563e8b236fa98d7ded187aed8ef0269c9d909420"
+    },
+    {
+      "path": ".data/rea-ux-next5/admin/employee-drawer-en.png",
+      "sha256": "a330ee8ee7af03cb08017822b002399b07f90a53ab3107f20c56dbdeef9568d9"
+    },
+    {
+      "path": ".data/rea-ux-next5/admin/employee-drawer-ko.png",
+      "sha256": "0ea50d5e85c856c46e202efc9e64bce166b15185e5d6d29a9d3e11b75c1c6781"
+    },
+    {
+      "path": ".data/rea-ux-next5/admin/employee-drawer-vi.png",
+      "sha256": "c7b9eb6ab8251c5884fd0f92555a842d83b08db9d1b4d80c10afb571a4df20dc"
+    },
+    {
+      "path": "specs/phase2-release/REA_UI_NEXT5_20261206.md",
+      "sha256": "9776d110e182ad4021c1af546718b136612b8aa9358a4adb2929b9b07a8eee6a"
+    },
+    {
+      "path": "apps/web/project-execution/rea-workflows.js",
+      "sha256": "8ea685cbf84830890d2c0d7a63aee5d04ba038a95062e418a0d23cbb54f271a6"
+    },
+    {
+      "path": "apps/web/project-execution/workspace.js",
+      "sha256": "e63e7b54edc4aa4c721adde0d4a0df1d9c327319d4ed57ee2aaf34ff9f9af02b"
+    },
+    {
+      "path": "apps/web/project-execution/workspace.css",
+      "sha256": "253fdbf265c532f86ed2058d6125d1d949668ea84ff360861cc28bcbb21cf49b"
+    },
+    {
+      "path": "apps/admin/v016/admin.js",
+      "sha256": "44d8531e3f10f83d16a05f261e5dfb5abcf8cc9a8e61b33222f5a9dbda87a136"
+    },
+    {
+      "path": "tests/lead-project-rea-browser.mjs",
+      "sha256": "79a292baf19d31f0ffe3402569e33882b9f4d84b16607ed0f7b072760290c12c"
+    },
+    {
+      "path": "tests/admin-wave1-v026.mjs",
+      "sha256": "ebe0c9ca0146f7f36e5e3626bbd2bc6b673e50372b2b7435a1409396792b64df"
+    }
+  ]
+}

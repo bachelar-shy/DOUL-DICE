@@ -46,6 +46,12 @@
 .reply-context{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;background:var(--soft);border:1px solid var(--line);border-bottom:0;border-radius:8px 8px 0 0;padding:7px 10px;margin-bottom:-1px}
 .reply-context span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .quote-draft-dot{position:absolute;top:1px;right:1px;width:7px;height:7px;border-radius:50%;background:#df334d;pointer-events:none}
+/* Keep the resting marker visible when the action strip is collapsed. */
+.message-surface:has(>.quote-draft-dot:not(.hidden)) .reply-button{position:relative}
+.message-surface:has(>.quote-draft-dot:not(.hidden)) .reply-button::after{content:"";position:absolute;top:1px;right:1px;width:7px;height:7px;border-radius:50%;background:#df334d;pointer-events:none}
+.message:is(.action-hover,.menu-open,.reaction-open,:focus-visible) .message-surface>.quote-draft-dot,
+.message-surface:focus-within>.quote-draft-dot{opacity:0}
+@media(pointer:coarse){.message-surface>.quote-draft-dot{opacity:0}}
 .reply-context:not(.hidden)+#form{border-radius:0 0 8px 8px}
 #pending{font-size:11px;color:var(--danger);min-height:0;padding-top:3px}
 #pending:empty{display:none}

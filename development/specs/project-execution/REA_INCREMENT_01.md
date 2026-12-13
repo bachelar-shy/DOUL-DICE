@@ -1,0 +1,21 @@
+# REA K0 increment 01 — actual shipped artifacts (2026-12-06 ICT)
+
+Evidence root (private local artifacts, do not commit): /Users/automation/DOUL/dice/.data/rea-evidence/project-products-20261206.7drTkA. REA 7.0.0 with project-local Node 26.12.1. Public vendor-distributed files only; no account access, license bypass, installation or application execution. Existing main and production unchanged.
+
+## Scope revision
+Scope history 2026-12-06: Newforma was initially excluded. Latest owner decision restores Newforma Project Center only and adds Projectworks. Monograph remains mandatory. NPC companion Newforma Web App evidence below may be reused for its own limited scope; Konekt remains excluded. NPC native and Projectworks artifacts remain to be acquired. DOUL functional scope unchanged.
+
+## Observations
+- Newforma Web App (newforma.cloud, distinct from Konekt): public main and runtime scripts, 1,879,997 bytes total, SHA256 in artifact-manifest.json. REA structure-only result parent ev_219d59957614dde1a066fec2f94da8fea30a54660b4f9fb760b614bbf8de9c22: 2 parsed JS, 305 modules, 419413 AST nodes, 1697 findings, 0 parse failures. Static application coverage partial; no semantic IR or authenticated original behavior. These are module counts, not business features.
+- Monograph Web: public login-page application bundle 2,746,912 bytes. REA 20s and 60s per-source attempts both provider_timeout; partial Evidence retained. No complete web graph. Login-required feature flows remain open.
+- Monograph Desktop v1.1.4 Apple Silicon: official DMG 152,923,145 bytes, SHA256 2cd5a6ec47ef4a1cb534a4f2746202ccaf5de5ceb489a1e0b2fa3e711629fc7e. hdiutil verify VALID, read-only mounted/detached. codesign --verify --strict exit 0 (not a full Gatekeeper/notarization assessment). Main Mach-O arm64 53,200 bytes, SHA256 ee6de5f986ba057cdcfb7ecdd00a48d383e07b044523496176635f0dda4e2d54. REA inspect-artifact and inspect-macho-function-starts completed; LC_FUNCTION_STARTS and LC_DATA_IN_CODE absent, not proof that no functions exist. Evidence ev_e55d9b3f4747d6736dfe84b544827d5ff8457051113ba0e37e1f912464ab0383. Electron framework and helpers identified.
+- Monograph Desktop app.asar 7,831,639 bytes, SHA256 4d2eaf8956d4741c6017b3d2ab3a51d80fa584869eee50e841e3ca381360e8ed. REA container inventory parent ev_cc3741a5e7fa043823b8d0c7cc9938dd9c86fab96ada0e6a257985260cfb0b9c, 56 file occurrences, 29 directory occurrences. Vite main.cjs, preload.cjs, renderer bundle identified; unpacked native ax-window-title helper listed but not acquired/analyzed.
+- Targeted ASAR preload analysis (semantic requested, exact .vite/build/preload.cjs) returned parent ev_cab26d64c111e3c07fb99291610bfa0506aca148704f9a1bd73f6a71f719017f. 6104 bytes, 1255 AST nodes, 69 findings, 3 context bridge APIs, 71 exposed members, 63 IPC operations and 49 literal channels. Only 1 of 4 source scopes parsed; semantics and IPC correspondence partial. Do not interpret these counts as implemented features or verified end-to-end behavior.
+- Newforma Konekt public login redirect confirmed; authenticated project client artifact not acquired. Newforma Project Center native Windows installer/binaries not acquired; authorized distribution/test entitlement remains dependency.
+
+## Next evidence gates
+1. Monograph ASAR: bounded main/renderer structure and semantic analysis, cross-boundary feature tracing for project/phase/time entry, timer lifecycle, offline sync; separately analyze authorized native helper (no activity collection). Do not infer application behavior solely from preload.
+2. Monograph Web: smaller source-scoped or longer-budget analysis, authorized test workspace needed for full project/financial flows. Preserve timeout limitations.
+3. NPC: authorized Windows client/add-in artifact acquisition, native/managed inspection and functional tracing. Previous Newforma Web App result is limited companion evidence only. Konekt excluded.
+3a. Projectworks: acquire legitimate public web client assets, bounded structure/semantic analysis, then authorized trial workflow observation. No paid subscription or signup without authorization.
+4. All: actual synthetic original UI cases, independent DOUL design, compare original vs candidate, verified ledger. No research-complete claim; no feature implementation or production migration in this increment.

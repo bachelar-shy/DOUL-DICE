@@ -107,7 +107,7 @@ export function createCoreRoutes(core,{adminEnabled=false,sessionAdmin=false}={}
    if(method==='POST'){const names={'chat-flag':'chatFlag','marked-unread':'markedUnread','translation-preferences':'translationPreferences'};json(res,200,await core[names[k]||k](r,actor,await body(req)));return}
   }
 
-  if(url.pathname==='/api/updates'&&method==='GET'){const r=await wait(actor,url.searchParams,res);if(res.destroyed)return;identity.user(req);if(sessionAdmin){const s=identity.sessionInfo(req),seconds=await core.domainAdmin.sessionSeconds();if(Date.now()>=s.expires_at-86400000+seconds*1000){identity.logout(req);throw fail(401,'Session expired by organization policy')}}json(res,200,r);return}
+  if(url.pathname==='/api/updates'&&method==='GET'){const r=await wait(actor,url.searchParams,res);if(res.destroyed)return;identity.user(req);if(sessionAdmin){const s=identity.sessionInfo(req),seconds=await core.domainAdmin.sessionSeconds();if(Date.now()>=(s.issued_at??s.expires_at-86400000)+seconds*1000){identity.logout(req);throw fail(401,'Session expired by organization policy')}}json(res,200,r);return}
   if(url.pathname==='/api/me/chat-list'){
    if(method==='GET'){json(res,200,await core.chatList(actor));return}
    if(method==='POST'){const r=await core.saveChatList(actor,await body(req));json(res,200,r);return}

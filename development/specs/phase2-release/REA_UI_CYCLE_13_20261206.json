@@ -1,0 +1,150 @@
+{
+  "baseline_commit": "5b228f552d39a1a6e3aa9dc6d0207f91b794d6b6",
+  "branch": "feature/projects-monograph-intake",
+  "unit_passed": 189,
+  "project_grouped": 50,
+  "meetings_passed": 40,
+  "integrated_grouped": 44,
+  "restore": "pass",
+  "release_gate": "hold",
+  "matched_states_open": 218,
+  "blocked_components": 2,
+  "evidence": [
+    {
+      "path": "specs/phase2-release/REA_UI_CYCLE_13_20261206.md",
+      "sha256": "3832e9a23a475e12715ce3009999e12ed696853d821be888b862784e72784ab9"
+    },
+    {
+      "path": ".data/rea-ux-cycle-13/unit.log",
+      "sha256": "e7e48d91f8a22d15de782e53f7120d0d7b967c242efec2bc72bf4a2fe8dcea94"
+    },
+    {
+      "path": ".data/rea-ux-cycle-13/unit.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".data/rea-ux-cycle-13/meetings.log",
+      "sha256": "92ee4216f4fc3966a5479583c185cf6e4a1c5e2f40794b4030ecd1177a9c884e"
+    },
+    {
+      "path": ".data/rea-ux-cycle-13/meetings.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".data/rea-ux-cycle-13/meetings/integration.json",
+      "sha256": "4de776170ba88906b7b73f3306be8a66908100d5149c50a28cc67de0a0cf128e"
+    },
+    {
+      "path": ".data/rea-ux-cycle-13/project-final.log",
+      "sha256": "b265c999e07091adc81f99ed5549dab84277a794c547ad06c0a96b04d9770d2b"
+    },
+    {
+      "path": ".data/rea-ux-cycle-13/project-final.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".data/rea-ux-cycle-13/host-final.log",
+      "sha256": "71405b5f5cc256d931cbbe3b1fd408d0bfc3d6a23409bf744157427cb9441615"
+    },
+    {
+      "path": ".data/rea-ux-cycle-13/host-final.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": ".data/rea-ux-cycle-13/host-final-expected-total-failure.log",
+      "sha256": "494d35463dcb172de7bd328bcea910e3d305aca577de9b26bd6a7304b2e6a38c"
+    },
+    {
+      "path": ".data/rea-ux-cycle-13/release-gate.json",
+      "sha256": "9f5d23070ff09636200c789e2e16e4696fa367b2926555685e2320d7e0d265e7"
+    },
+    {
+      "path": ".data/rea-ux-cycle-13/release-gate.exit",
+      "sha256": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3"
+    },
+    {
+      "path": ".data/rea-ux-cycle-13/utilization-visual-comparison.jpg",
+      "sha256": "06c4a6c32ac7bacc04142d07224a7af098308343f1afb7591ba6163de53ded38"
+    },
+    {
+      "path": ".data/rea-ux-cycle-13/final-captures/monthly-utilization-positive.png",
+      "sha256": "9f89b8595c8a3ef33343f5034d925db0e5ee1bee024353e591b229aa24da19d9"
+    },
+    {
+      "path": ".data/rea-ux-cycle-13/final-captures/monthly-utilization-unknown.png",
+      "sha256": "3727e7bd248444f08f57cca6252427134f99d45709022ab5c55fc52ba58b3421"
+    },
+    {
+      "path": ".data/rea-ux-cycle-13/final-captures/project-daily-utilization.png",
+      "sha256": "b020d06c8a579bd8f737ab950becc127b0f926e93299154a17070bbf55a1a015"
+    },
+    {
+      "path": ".data/rea-ux-cycle-13/meetings/integration-call.png",
+      "sha256": "7b7deaa8f3906361ae6c587abbb4cfb0a7b0b8cf3f52a7eab9b6bcb8afe2010f"
+    },
+    {
+      "path": ".data/rea-ux-cycle-13/meetings/integration-group-share.png",
+      "sha256": "02b66263b0e3181142d1c39342c474fa78722bc53fb2f9195a98369278a7d779"
+    },
+    {
+      "path": "services/project-execution/utilization.mjs",
+      "sha256": "7092e089ed558f1f0f4a824ba9bc1bedb6fc105263555f52e538ac3a2445671f"
+    },
+    {
+      "path": "services/project-execution/utilization-math.mjs",
+      "sha256": "d8826dd9893a384bf4bf2597eae4c17fc4551bdaa7d9d55487282733ec8431a4"
+    },
+    {
+      "path": "services/project-execution/routes.mjs",
+      "sha256": "c973288c9233ad08089518345515ccc1c2a03f82bc669498509589aedf23bb75"
+    },
+    {
+      "path": "services/server.mjs",
+      "sha256": "2269c0fc48d037cb72ff8e11a66652e3beb9b9d2e0f1411323f7ddd875a3eb7a"
+    },
+    {
+      "path": "apps/web/project-execution/utilization-ui.js",
+      "sha256": "94981901656a07dc8ff87b4f467b2133393381daa2ed27f7c4beea7a0aa37738"
+    },
+    {
+      "path": "apps/web/project-execution/workspace.js",
+      "sha256": "88ca05deb430bbdea5a36715876f9cc96f190acaa796f00daf167d0a18cde718"
+    },
+    {
+      "path": "apps/web/project-execution/workspace.css",
+      "sha256": "f3ad55f88c06ba3a070e6cef28da1e5b5e5d1e83ba7a98323bcb46a46fb80807"
+    },
+    {
+      "path": "apps/web/project-execution/monograph-shell.js",
+      "sha256": "f3c11ae56287d5d4e2cb4f9feadbfefc8934e762805c99d3a6a82b527a76fe36"
+    },
+    {
+      "path": "tests/project-utilization-math.test.mjs",
+      "sha256": "b8252ec5f69fe41cd60a4b15249d6e85655efb3d3b028d8e5c8f568889c2c8f5"
+    },
+    {
+      "path": "tests/lead-v020-policy-check.mjs",
+      "sha256": "98b3f0187d1c284343f9a45fa3a170a17849ee500cc19900f96e567ecac2f88d"
+    },
+    {
+      "path": "tests/phase2-existing-host-fixture.mjs",
+      "sha256": "7c758e2211705b04e2e6b9d8d0640a3404b022bcc1f5c6115786d8424f0a8da3"
+    },
+    {
+      "path": "tests/project-intake-check.mjs",
+      "sha256": "da485f7842db5e5aa578be34075d3ca72eb6d3d6c367d4aa3277c66a69e214c5"
+    },
+    {
+      "path": "tests/project-master-data-check.mjs",
+      "sha256": "c15d9a485da5ac0329779bb1c490b7a1000e4b3d8c62a09488af12bc6f3578d4"
+    },
+    {
+      "path": "tests/postgres-tasks-v1.mjs",
+      "sha256": "f23cf30ba6d984f4c9310fcbf81b5855462a5154017549ffc59e82c010d29028"
+    },
+    {
+      "path": "tests/browser-project-execution-fixture.mjs",
+      "sha256": "e69208399dd702a8100516ea27532bc0faa9bbac13e3ba96ee32634003204f49"
+    }
+  ]
+}

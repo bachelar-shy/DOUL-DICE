@@ -1,0 +1,275 @@
+// Real isolated PG17 + HTTP + Chromium. No live data, accounts, credentials or API calls.
+import assert from 'node:assert/strict';
+import {randomBytes,randomUUID,createHash} from 'node:crypto';
+import {readFile,mkdtemp,rm,mkdir,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+import {chromium} from 'playwright';
+import {withIsolatedPcWebDatabase} from './pc-web-ci-db-bridge.mjs';
+import {createDice} from '../services/server.mjs';
+import {createPostgresMessages} from '../services/postgres-messages.mjs';
+import {createPostgresFeedbackHost} from '../services/feedback/postgres-host.mjs';
+import {deriveFeedbackEncryption} from '../services/feedback/repository-postgres.mjs';
+import {createImageDecodeVerifier} from '../services/feedback/image-decode.mjs';
+const out=resolve(process.argv[2]),prefix='/api/phase2/v1/feedback',checks=[];
+const pass=(name,detail={})=>{checks.push({name,...detail});console.log('PASS '+name)};
+await mkdir(out,{recursive:true});
+const fixture=join(out,'fixtures'),image=await readFile(join(fixture,'synthetic.png'));
+const verifyImage=await createImageDecodeVerifier('/opt/homebrew/bin/ffmpeg');
+const encryption=deriveFeedbackEncryption(randomBytes(32));
+const dir=await mkdtemp(join(tmpdir(),'dice-feedback-qa-')),db=join(dir,'identity.sqlite');
+let server,browser,seed;
+try{
+ await withIsolatedPcWebDatabase('/Users/automation/.colima/doul-ci/docker.sock',async({pool,openPool})=>{
+  try{
+  for(const f of ['compatibility-schema-v15','core-schema-v16','workspace-schema-v17','stream-notify-v18'])await pool.query(await readFile(new URL('../infra/postgres/'+f+'.sql',import.meta.url),'utf8'));
+  const pw=randomBytes(24).toString('hex');
+  await pool.query("CREATE ROLE dice_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD '"+pw+"'; GRANT USAGE ON SCHEMA public TO dice_runtime; GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO dice_runtime; GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO dice_runtime");
+  const originalSchema=(await pool.query("SELECT table_schema,table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY 1,2")).rows;
+  await pool.query(await readFile(new URL('../infra/postgres/feedback-schema-v1.sql',import.meta.url),'utf8'));
+  assert.deepEqual((await pool.query("SELECT table_schema,table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY 1,2")).rows,originalSchema);
+  const runtime=openPool('dice_runtime',pw),role=(await runtime.query('SELECT current_user AS role,rolsuper FROM pg_roles WHERE rolname=current_user')).rows[0];assert.equal(role.role,'dice_runtime');assert.equal(role.rolsuper,false);
+  const people=[['fb-staff','Feedback Reporter','member'],['fb-other','Other Reporter','member'],['fb-it','IT Administrator','it_admin'],['fb-triage','Feedback Triage','member'],['fb-manager','Feedback Manager','member'],['fb-admin','Feedback Administrator','super_admin']];
+  const password=randomBytes(24).toString('hex');
+  seed=createDice({database:db,mode:'pilot'});await seed.provisionBatch(people.map(([id,name])=>({id,name,password})));await seed.start();await seed.close();seed=null;
+  const sqlite=new DatabaseSync(db);try{sqlite.prepare("INSERT INTO dice_meta VALUES('identity_only','1')").run()}finally{sqlite.close()}
+  for(const [id,name,r] of people){await pool.query('INSERT INTO public.users(id,name) VALUES($1,$2)',[id,name]);await pool.query('INSERT INTO public.employee_profiles(user_id,role) VALUES($1,$2)',[id,r])}
+  const host=createPostgresFeedbackHost(runtime,{verifyImage,encryption});
+  assert.equal(await host.ready(),true);
+  const open=()=>createDice({database:db,mode:'pilot',uiVersion:'v024',postgresCore:createPostgresMessages(runtime),postgresPasswordIdentity:true,postgresWebFixture:true,postgresDomainAdmin:true,feedbackHost:createPostgresFeedbackHost(runtime,{verifyImage,encryption})});
+  server=open();let base=await server.start();
+  const call=async(path,actor,status=200,data,method=data===undefined?'GET':'POST',key=randomUUID(),raw=false)=>{
+   const r=await fetch(base+path,{method,headers:{...(actor?{Authorization:'Bearer '+actor}:{}),...(method!=='GET'?{'Content-Type':'application/json','Idempotency-Key':key}:{})},body:method==='GET'?undefined:JSON.stringify(data??{}),signal:AbortSignal.timeout(30000)});
+   if(raw){assert.equal(r.status,status,path);return r}
+   const json=await r.json();assert.equal(r.status,status,path+' expected '+status+' received '+r.status+' '+(json.error??''));return json
+  };
+  const login=async user=>(await call('/api/auth/login',null,200,{user,password})).token;
+  let U=await login('fb-staff'),O=await login('fb-other'),I=await login('fb-it'),T=await login('fb-triage'),M=await login('fb-manager'),A=await login('fb-admin');
+  const f=(path,actor,status,data,method,key,raw)=>call(prefix+path,actor,status,data,method,key,raw);
+  const capabilities=await f('/capabilities',U,200);assert.equal(capabilities.is_triage,false);
+  await f('/capabilities',null,401);
+  await f('/admin/reports',U,403);await f('/admin/reports',I,403);await f('/admin/assignees',U,403);
+  await f('/admin/roles',A,200,{action:'grant',user_id:'fb-triage',role:'feedback_triage'});
+  await f('/admin/roles',A,200,{action:'grant',user_id:'fb-manager',role:'feedback_manager'});
+  assert.equal((await f('/capabilities',T,200)).is_triage,true);
+  assert.equal((await f('/capabilities',M,200)).is_manager,true);
+  assert.deepEqual((await call('/api/me',T)).capabilities,['feedback_admin']);
+  await f('/admin/roles',T,403);await f('/admin/packages',T,403);
+  assert.equal((await f('/admin/assignees',T,200)).items.length,people.length);
+  pass('authentication, explicit role isolation and minimal directory access');
+  const data=(bytes=image,name='synthetic.png',mime='image/png')=>({filename:name,content_type:mime,data_base64:bytes.toString('base64')});
+  const key=randomUUID();
+  const [att1,att2]=await Promise.all([f('/attachments',U,201,data(),'POST',key),f('/attachments',U,201,data(),'POST',key)]);
+  assert.equal(att1.attachment.id,att2.attachment.id);
+  const id=att1.attachment.id;
+  await f('/attachments/'+id+'/content',O,403);await f('/attachments/'+id+'/content',A,403);
+  let content=await f('/attachments/'+id+'/content',U,200,undefined,'GET',undefined,true);
+  assert.equal(content.headers.get('content-type'),'image/png');
+  assert.equal(content.headers.get('cache-control'),'private, no-store');
+  assert.equal(content.headers.get('x-content-type-options'),'nosniff');
+  const bytes=Buffer.from(await content.arrayBuffer());
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),att1.attachment.sha256);
+  const sealed=(await pool.query('SELECT b.content,a.encryption_key_id,a.encryption_nonce,a.encryption_tag FROM dice_feedback.attachment_blobs b JOIN dice_feedback.attachments a USING(storage_key) WHERE a.id=$1',[id])).rows[0];
+  assert.equal(sealed.encryption_key_id,'feedback-v1');assert.equal(sealed.encryption_nonce.length,12);assert.equal(sealed.encryption_tag.length,16);assert.ok(!sealed.content.equals(bytes));
+  const altered=Buffer.from(sealed.content);altered[0]^=1;
+  await pool.query('UPDATE dice_feedback.attachment_blobs SET content=$1 WHERE storage_key=(SELECT storage_key FROM dice_feedback.attachments WHERE id=$2)',[altered,id]);
+  await f('/attachments/'+id+'/content',U,409);
+  await pool.query('UPDATE dice_feedback.attachment_blobs SET content=$1 WHERE storage_key=(SELECT storage_key FROM dice_feedback.attachments WHERE id=$2)',[sealed.content,id]);
+  pass('encrypted image bytes at rest, authenticated decryption and tamper rejection');
+  await f('/attachments',U,415,data(Buffer.from('<svg/>'),'evil.png'));
+  for(const [ext,mime] of [['jpg','image/jpeg'],['webp','image/webp']]){
+   const a=(await f('/attachments',U,201,data(await readFile(join(fixture,'synthetic.'+ext)),'synthetic.'+ext,mime))).attachment;
+   assert.equal(a.width,320);assert.equal(a.height,180);
+   await f('/attachments/'+a.id+'/delete',U,200,{});
+  }
+  assert.equal(Number((await pool.query('SELECT count(*) n FROM dice_feedback.attachment_blobs')).rows[0].n),1);
+  pass('real PNG JPEG WebP decode, safe binary delivery, draft ownership and upload deduplication');
+  const report={category:'bug',description:'QA calendar layout overlap reproduced on test screen.',context:{module:'calendar',locale:'en',viewport:'1440x900'},attachment_ids:[id]};
+  await f('/reports',U,400,{...report,context:{module:'calendar',chat_content:'forbidden'}});
+  await f('/reports',O,403,report);
+  const op=randomUUID();
+  const rr=await Promise.all([f('/reports',U,201,report,'POST',op),f('/reports',U,201,report,'POST',op),f('/reports',U,201,report,'POST',op)]);
+  let r=rr[0].report;assert.ok(rr.every(x=>x.report.id===r.id));assert.equal(r.attachments.length,1);
+  assert.match(r.fb_number,/^FB-\d{8}-\d{4,}$/);
+  assert.equal(Number((await pool.query('SELECT count(*) n FROM dice_feedback.reports')).rows[0].n),1);
+  await f('/reports',U,409,{...report,description:'different feedback request'},'POST',op);
+  await f('/reports/'+r.id,O,403);
+  await f('/attachments/'+id+'/content',O,403);
+  content=await f('/attachments/'+id+'/content',T,200,undefined,'GET',undefined,true);assert.equal((await content.arrayBuffer()).byteLength,bytes.length);
+  await f('/attachments/'+id+'/delete',U,409,{});
+  pass('atomic image bind, duplicate submission replay, payload conflict and report privacy');
+  const mutate=async(kind,body,actor=T,method='POST')=>{const x=await f('/admin/reports/'+r.id+kind,actor,200,{expected_revision:r.revision,...body},method);r=x.report;return r};
+  await mutate('',{priority:'p1',severity:'high',assignee_id:'fb-manager'},T,'PATCH');
+  await f('/admin/reports/'+r.id,T,409,{expected_revision:1,priority:'p3'},'PATCH');
+  const results=await f('/admin/reports?priority=p1&module=calendar&q=overlap&assignee_id=fb-manager',T,200);assert.equal(results.items.length,1);
+  await mutate('/transition',{to_status:'triage'});await mutate('/transition',{to_status:'in_progress'});await mutate('/transition',{to_status:'verification'});
+  await f('/admin/reports/'+r.id+'/transition',T,409,{expected_revision:r.revision,to_status:'resolved'});
+  await mutate('/verification',{note:'QA verified visual reproduction and fix.'});assert.ok(r.verified_at);assert.equal(r.deployed_at,null);
+  await mutate('/transition',{to_status:'resolved'});assert.ok(r.completion_notice_pending);
+  await mutate('/deployment',{deployed_version:'0.2.6-beta.5'});
+  await f('/admin/reports/'+r.id+'/comments',T,201,{visibility:'private',body:'Private triage note.'});
+  await f('/admin/reports/'+r.id+'/comments',T,201,{visibility:'public',body:'Public completion response.'});
+  let own=(await f('/reports/'+r.id,U,200)).report;
+  assert.equal(own.comments.length,1);assert.equal(own.comments[0].body,'Public completion response.');assert.ok(!Object.hasOwn(own,'audit'));assert.ok(!Object.hasOwn(own,'assignee_id'));
+  assert.equal((await f('/my/reports',U,200)).pending_notices,1);
+  await f('/reports/'+r.id+'/notices/ack',U,200,{});
+  own=(await f('/reports/'+r.id,U,200)).report;
+  await f('/reports/'+r.id+'/reopen',U,200,{expected_revision:own.revision,reason:'Issue still occurs at reduced viewport.'});
+  r=(await f('/reports/'+r.id,T,200)).report;assert.equal(r.status,'reopened');assert.equal(r.verified_at,null);assert.equal(r.deployed_at,null);
+  pass('triage, optimistic revision, status gates, separate verification/deployment, public/private comments and reopen');
+  const r2=(await f('/reports',O,201,{...report,description:'Another calendar overlap in the same component.',attachment_ids:[]})).report;
+  await f('/admin/reports/'+r2.id+'/duplicate',T,200,{expected_revision:r2.revision,canonical_report_id:r.id,reason:'Same reproduction and location.'});
+  await f('/admin/reports/'+r.id+'/duplicate',T,409,{expected_revision:r.revision,canonical_report_id:r2.id,reason:'Cycle must be rejected.'});
+  const payload={title:'Calendar layout QA',report_ids:[r.id,r2.id],priority:'p1',accountable_lane:'B_user_ui',scope_summary:'Review both reports and fix the shared layout cause.',observed_behavior:'Layout overlap reported by two fixture users.',reproduction_steps:'Open calendar and resize viewport.',acceptance_criteria:['No overlapping buttons','Both source records remain available']};
+  const pkg=(await f('/admin/packages',M,201,payload)).package;
+  assert.equal(pkg.report_ids.length,2);assert.equal(pkg.approval_state,'draft');
+  await f('/admin/packages/'+pkg.id+'/links',M,409,{expected_revision:pkg.revision,approval_state:'released',release_version:'0.2.6-beta.5'},'PATCH');
+  const updated=(await f('/admin/packages/'+pkg.id+'/links',M,200,{expected_revision:pkg.revision,approval_state:'approved_for_handoff',linked_tasks:[{id:'QA-1',label:'Calendar review'}]},'PATCH')).package;
+  assert.equal(updated.approval_state,'approved_for_handoff');
+  const exp=await f('/admin/packages/'+pkg.id+'/export?format=json',M,200,undefined,'GET',undefined,true);const exported=await exp.json();assert.match(exported.security_notice,/UNTRUSTED_USER_EVIDENCE/);assert.equal(exported.untrusted_reports.length,2);
+  assert.ok(!JSON.stringify(exported).includes(image.toString('base64')));
+  await f('/admin/packages/'+pkg.id+'/export',T,403);
+  pass('non-destructive duplicate graph, manager-only batch package and untrusted-evidence export');
+  const nBefore=(await pool.query('SELECT count(*)::int n FROM dice_feedback.reports')).rows[0].n;
+  // Fail after the report mutation, before the receipt is committed.
+  await pool.query("CREATE FUNCTION dice_feedback.qa_fail_receipt() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fixture failure' USING ERRCODE='P0001'; END $$; CREATE TRIGGER qa_fail_receipt BEFORE INSERT ON dice_feedback.idempotency_receipts FOR EACH ROW EXECUTE FUNCTION dice_feedback.qa_fail_receipt()");
+  const retryKey=randomUUID(),rollbackReport={...report,attachment_ids:[],description:'QA transactional receipt failure must roll back the report.'};
+  try{await f('/reports',U,500,rollbackReport,'POST',retryKey);assert.equal((await pool.query('SELECT count(*)::int n FROM dice_feedback.reports')).rows[0].n,nBefore)}
+  finally{await pool.query('DROP TRIGGER qa_fail_receipt ON dice_feedback.idempotency_receipts; DROP FUNCTION dice_feedback.qa_fail_receipt()')}
+  await f('/reports',U,201,rollbackReport,'POST',retryKey);
+  assert.equal((await pool.query('SELECT count(*)::int n FROM dice_feedback.reports')).rows[0].n,nBefore+1);
+  await assert.rejects(runtime.query('DELETE FROM dice_feedback.reports'),{code:'42501'});
+  await assert.rejects(runtime.query('UPDATE dice_feedback.audit_log SET action=action'),{code:'42501'});
+  await assert.rejects(runtime.query('DELETE FROM dice_feedback.idempotency_receipts'),{code:'42501'});
+  pass('atomic rollback after receipt fault; immutable originals, audit and receipts');
+  const draft=(await f('/attachments',O,201,data())).attachment;
+  await pool.query("UPDATE dice_feedback.attachments SET expires_at=now()-interval '1 minute' WHERE id=$1",[draft.id]);
+  await f('/attachments/'+draft.id+'/content',O,404);
+  await f('/admin/attachments/cleanup-orphans',T,403,{dry_run:true});
+  assert.equal((await f('/admin/attachments/cleanup-orphans',M,200,{dry_run:true,limit:10})).matched_count,1);
+  assert.equal((await f('/admin/attachments/cleanup-orphans',M,200,{dry_run:false,limit:10})).deleted_count,1);
+  await f('/attachments/'+draft.id+'/content',O,404);
+  assert.equal((await pool.query('SELECT count(*)::int n FROM dice_feedback.attachment_blobs')).rows[0].n,1);
+  pass('bounded expired-draft cleanup with attached images preserved');
+  await f('/admin/roles',A,200,{action:'revoke',user_id:'fb-triage'});
+  await f('/admin/reports',T,403);await f('/reports/'+r.id,T,403);
+  assert.deepEqual((await call('/api/me',T)).capabilities,[]);
+  await f('/admin/roles',A,200,{action:'grant',user_id:'fb-triage',role:'feedback_triage'});
+  pass('existing session loses feedback permissions immediately on role revocation');
+  await server.close();server=open();base=await server.start();
+  U=await login('fb-staff');A=await login('fb-admin');T=await login('fb-triage');M=await login('fb-manager');
+  assert.equal((await f('/reports/'+r.id,U,200)).report.id,r.id);
+  assert.equal((await f('/admin/packages/'+pkg.id+'/export?format=json',M,200,undefined,'GET',undefined,true)).status,200);
+  pass('service restart retains reports, images, package and role assignments');
+  browser=await chromium.launch({headless:true,executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});
+  const errors=[];
+  async function newPage(locale='en-US',viewport={width:1440,height:900}){
+   const p=await browser.newPage({locale,viewport,acceptDownloads:true});
+   p.setDefaultTimeout(16000);p.on('pageerror',err=>errors.push(err.message));
+   await p.addInitScript({path:'/Volumes/DOUL-SSD/work/DICE/herdr-command/evidence/pc-web-release-20261213-103148/uiqa-20261213-113213/tools/node_modules/axe-core/axe.min.js'});
+   await p.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
+   return p
+  }
+  async function signIn(p,account,isAdmin=false){
+   await p.goto(base+(isAdmin?'/admin?page=feedback':'/'));
+   if(isAdmin){await p.locator('#username').fill(account);await p.locator('#password').fill(password);await p.locator('#pilot button[type=submit]').click()}
+   else{await p.locator('#login-user').fill(account);await p.locator('#login-password').fill(password);await p.locator('#pilot-login button[type=submit]').click()}
+  }
+  const page=await newPage('ko-KR');
+  await signIn(page,'fb-staff');
+  const fab=page.locator('#dice-feedback-button');await fab.waitFor({state:'visible'});
+  const assertFab=async p=>{const metrics=await p.evaluate(()=>{const fab=document.querySelector('#dice-feedback-button').getBoundingClientRect(),c=document.querySelector('.chat>.composer').getBoundingClientRect();return {fabBottom:fab.bottom,composerTop:c.top,fabVisible:fab.width>0}});assert.ok(metrics.fabVisible&&metrics.fabBottom<=metrics.composerTop-4,JSON.stringify(metrics))};
+  await assertFab(page);
+  await page.screenshot({path:join(out,'01-user-floating-button-ko.png')});
+  await fab.click();const dialog=page.locator('#dice-feedback-dialog');await dialog.waitFor({state:'visible'});
+  await dialog.locator('#fb-category').selectOption('improvement');
+  await dialog.locator('#fb-description').fill('QA user feedback browser flow with attached synthetic image.');
+  await dialog.locator('#fb-file').setInputFiles(join(fixture,'synthetic.png'));
+  await dialog.locator('.fb-preview').waitFor();await dialog.locator('#fb-include-context').uncheck();
+  assert.equal(await dialog.locator('#fb-module').inputValue(),'messenger');
+  async function submitVisible(p){const g=await p.evaluate(()=>{const d=document.querySelector('#dice-feedback-dialog').getBoundingClientRect(),b=document.querySelector('#fb-submit').getBoundingClientRect();return {ok:b.bottom<=d.bottom&&b.top>=d.top&&b.bottom<=innerHeight,bottom:b.bottom,dialogBottom:d.bottom}});assert.ok(g.ok,JSON.stringify(g))}
+  await submitVisible(page);
+  await page.screenshot({path:join(out,'02-user-compose-ko.png')});
+  const axePath='/Volumes/DOUL-SSD/work/DICE/herdr-command/evidence/pc-web-release-20261213-103148/uiqa-20261213-113213/tools/node_modules/axe-core/axe.min.js';
+  async function axe(p,selector,label){
+   assert.ok(await p.evaluate(()=>!!window.axe),'Accessibility harness missing');
+   const result=await p.evaluate(async selector=>{const r=await axe.run(selector,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}});return {violations:r.violations.map(x=>({id:x.id,nodes:x.nodes.map(n=>n.target)})),incomplete:r.incomplete.map(x=>({id:x.id,count:x.nodes.length}))}},selector);
+   await writeFile(join(out,'axe-'+label+'.json'),JSON.stringify(result,null,2)+'\n');
+   assert.deepEqual(result.violations,[],JSON.stringify(result.violations));
+   return result
+  }
+  await axe(page,'#dice-feedback-dialog','user-ko-light');
+  // Max five images, compact viewport, long locale strings and dark theme:
+  // actual user widget with real auth, not a detached mock.
+  await page.setViewportSize({width:1366,height:768});
+  await page.evaluate(()=>{document.documentElement.dataset.theme='dark'});
+  await dialog.locator('#fb-file').setInputFiles([join(fixture,'synthetic.png'),join(fixture,'synthetic.jpg'),join(fixture,'synthetic.webp'),join(fixture,'synthetic.png')]);
+  assert.equal(await dialog.locator('.fb-preview').count(),5);
+  await submitVisible(page);await page.screenshot({path:join(out,'02b-user-compose-ko-dark-five-images.png')});
+  await axe(page,'#dice-feedback-dialog','user-ko-dark');
+  for(let i=0;i<4;i++)await dialog.locator('.fb-preview button').last().click();
+  await page.evaluate(()=>{document.documentElement.dataset.theme='light'});await page.setViewportSize({width:1440,height:900});
+  pass('PC floating button clear of composer, sticky submit with five images, dark theme and selected WCAG automated checks');
+  await dialog.locator('#fb-submit').click();
+  await dialog.getByText(/제보 등록 완료/).waitFor();
+  const browserReport=(await f('/my/reports',U,200)).items.find(x=>x.description.startsWith('QA user feedback browser flow'));
+  assert.ok(browserReport);assert.deepEqual(Object.keys(browserReport.context),['module']);
+  await dialog.getByRole('button',{name:'내 제보',exact:true}).click();await dialog.getByRole('button').filter({hasText:browserReport.fb_number}).click();
+  await dialog.locator('.fb-image-tile img[src^="blob:"]').waitFor();
+  await page.screenshot({path:join(out,'03-user-report-ko.png')});
+  await dialog.getByRole('button',{name:'닫기',exact:true}).click();await fab.waitFor({state:'visible'});
+  pass('actual staff browser login, floating button, draft upload, context opt-out, submit and authenticated image preview');
+  const admin=await newPage('en-US',{width:1536,height:864});await signIn(admin,'fb-admin',true);
+  const panel=admin.locator('#feedback-admin');await panel.waitFor();
+  await panel.getByRole('button',{name:browserReport.fb_number,exact:true}).click();
+  const detail=panel.locator('#fb-admin-detail');await detail.getByRole('button',{name:'Save changes',exact:true}).waitFor();
+  await detail.getByLabel('Priority',{exact:true}).selectOption('p2');await detail.getByLabel('Assignee',{exact:true}).selectOption('fb-manager');
+  await detail.getByRole('button',{name:'Save changes',exact:true}).click();
+  await admin.waitForFunction(()=>document.querySelector('#fb-admin-detail select[aria-label="Priority"]')?.value==='p2');
+  await page.waitForTimeout(500);
+  assert.equal((await f('/reports/'+browserReport.id,A,200)).report.priority,'p2');
+  await admin.screenshot({path:join(out,'04-admin-triage-en.png')});
+  await axe(admin,'#feedback-admin','admin-en');
+  await panel.getByRole('checkbox',{name:'Select report '+browserReport.fb_number,exact:true}).check();
+  await panel.getByRole('button',{name:'Create development package',exact:true}).click();
+  const create=admin.getByRole('dialog',{name:'Create development package',exact:true});
+  await create.getByLabel('Title',{exact:true}).fill('UI test development package');
+  await create.getByLabel('Scope summary',{exact:true}).fill('Review the browser report and implement a controlled fix.');
+  await create.getByLabel('Observed behavior',{exact:true}).fill('A browser-originated improvement.');
+  await create.getByLabel('Acceptance criteria (one per line)',{exact:true}).fill('Reported image is preserved\nReview the original report');
+  await create.getByRole('button',{name:'Create development package',exact:true}).click();
+  const pack=panel.locator('#fb-package-detail');await pack.waitFor();
+  const [download]=await Promise.all([admin.waitForEvent('download'),pack.getByRole('button',{name:'Export JSON',exact:true}).click()]);
+  assert.match(download.suggestedFilename(),/^FBPKG-\d{8}-\d{4,}\.json$/);
+  await admin.screenshot({path:join(out,'05-admin-package-en.png')});
+  const taskRefs=pack.locator('details').filter({has:admin.locator('summary').filter({hasText:'Task references'})});
+  await taskRefs.locator('summary').click();await taskRefs.getByRole('button',{name:'Add reference',exact:true}).click();
+  await taskRefs.getByLabel('Reference ID',{exact:true}).fill('QA-UI-1');await taskRefs.getByLabel('Label',{exact:true}).fill('Review feedback UI');
+  await pack.getByRole('button',{name:'Save changes',exact:true}).click();
+  await admin.waitForFunction(()=>Array.from(document.querySelectorAll('#fb-package-detail summary')).some(x=>x.textContent.includes('Task references · 1')));
+
+  pass('actual admin navigation, classify, assign, batch development package creation and authenticated export');
+  // Verify direct feedback role, without organization/admin permissions.
+  const triage=await newPage('vi-VN');await signIn(triage,'fb-triage',true);
+  const tpanel=triage.locator('#feedback-admin');await tpanel.waitFor();
+  assert.equal(await tpanel.getByRole('button',{name:'Các gói phát triển',exact:true}).count(),0);
+  assert.equal(await triage.locator('[data-page=employees]:visible').count(),0);
+  await triage.screenshot({path:join(out,'06-triage-role-vi.png')});
+  await axe(triage,'#feedback-admin','triage-vi');
+  const other=await newPage('vi-VN',{width:1366,height:768});await signIn(other,'fb-other');
+  await other.locator('#dice-feedback-button').click();
+  const od=other.locator('#dice-feedback-dialog');
+  await od.getByRole('button',{name:'Góp ý của tôi',exact:true}).click();
+  await od.getByText(r2.fb_number,{exact:true}).waitFor();
+  assert.equal(await od.getByText(browserReport.fb_number,{exact:true}).count(),0);
+  await other.screenshot({path:join(out,'07-user-own-vi.png')});
+  assert.deepEqual(errors,[]);
+  pass('Vietnamese UI, direct triage-only admin role and other employee privacy; no page errors');
+  const receipt={status:'pass',checks,scope:'real disposable PostgreSQL 17 + authenticated local HTTP and Chromium; synthetic accounts/images only'};
+  await writeFile(join(out,'postgres-browser.json'),JSON.stringify(receipt,null,2)+'\n');
+  console.log(JSON.stringify(receipt));
+  }catch(e){console.error('TEST FAILURE',e.message);throw e}
+  finally{if(browser){await browser.close();browser=null}if(server){await server.close();server=null}if(seed){await seed.close();seed=null}}
+ });
+}finally{if(browser)await browser.close();if(server)await server.close();if(seed)await seed.close();await rm(dir,{recursive:true,force:true})}

@@ -8,8 +8,8 @@ const safeUrl=(value,protocols)=>{
  return u;
 };
 export const mediaRoom=(id,generation)=>'dice-meeting-'+id+'-g'+generation;
-export function createLiveKitMedia({serverUrl,browserUrl,apiKey,apiSecret,egress=false,egressOutputDirectory,maxParticipants=30}){
- const server=safeUrl(serverUrl,['https:','http:']),browser=safeUrl(browserUrl,['wss:','ws:']);
+export function createLiveKitMedia({serverUrl,browserUrl,lanBrowserUrl=null,apiKey,apiSecret,egress=false,egressOutputDirectory,maxParticipants=30}){
+ const server=safeUrl(serverUrl,['https:','http:']),browser=safeUrl(browserUrl,['wss:','ws:']),lan=lanBrowserUrl===null?null:safeUrl(lanBrowserUrl,['wss:']);
  if(typeof apiKey!=='string'||typeof apiSecret!=='string'||apiSecret.length<32)throw Error('Private LiveKit credentials required');
  if(egress&&(!egressOutputDirectory||!/^\/[a-zA-Z0-9_./-]+$/.test(egressOutputDirectory)))throw Error('Fixed private egress output mount required');
  if(!Number.isInteger(maxParticipants)||maxParticipants<2||maxParticipants>30)throw Error('Invalid media room capacity');
@@ -17,7 +17,7 @@ export function createLiveKitMedia({serverUrl,browserUrl,apiKey,apiSecret,egress
  const egressClient=egress?new EgressClient(server.origin,apiKey,apiSecret,{requestTimeout:8}):null;
  async function guarded(fn){try{return await fn()}catch(e){throw deny(503,'Media service unavailable')}}
  return {
-  browserOrigin:browser.origin,recordingAvailable:!!egressClient,
+  browserOrigin:browser.origin,browserOrigins:[...new Set([browser.origin,...(lan?[lan.origin]:[])])],recordingAvailable:!!egressClient,
   async ready(){return guarded(()=>rooms.listRooms([])).then(()=>true)},
   async ensure(name){
    const existing=await guarded(()=>rooms.listRooms([name]));
@@ -31,7 +31,7 @@ export function createLiveKitMedia({serverUrl,browserUrl,apiKey,apiSecret,egress
   async token({name,identity,displayName,canShare}){
    const token=new AccessToken(apiKey,apiSecret,{identity,name:displayName,ttl:'60s'});
    token.addGrant({room:name,roomJoin:true,canSubscribe:true,canPublish:true,canPublishData:true,canPublishSources:[TrackSource.MICROPHONE,TrackSource.CAMERA,...(canShare?[TrackSource.SCREEN_SHARE,TrackSource.SCREEN_SHARE_AUDIO]:[])],canUpdateOwnMetadata:false});
-   return {url:browser.origin,token:await token.toJwt(),expiresIn:60};
+   return {url:browser.origin,...(lan?{lanUrl:lan.origin}:{}),token:await token.toJwt(),expiresIn:60};
   },
   async setShare(name,identity,allow){
    const participant=(await this.participants(name)).find(p=>p.identity===identity);

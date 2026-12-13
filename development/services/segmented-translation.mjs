@@ -56,7 +56,7 @@ const koreanTerminology=[
  ['trao văn kiện',/문(?:건|서)|협력\s*문/u],['báo chí',/언론|기자|취재진/u],
  ['belarus',/벨라루스|벨로루시|Belarus/iu],['việt nam',/베트남|Vietnam/iu]
 ];
-function technicalValues(text){
+export function technicalValues(text){
  const figures=[...text.matchAll(/[+−-]?\d+(?:[.,:/-]\d+)*(?:[ \u00A0\u202F]*[%‰])?/gu)].map(([value])=>{
   const compact=value.replace(/−/gu,'-').replace(/[ \u00A0\u202F]/gu,'');
   // A single one- or two-place decimal can use either locale's separator.

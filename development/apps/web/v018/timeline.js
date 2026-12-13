@@ -18,7 +18,7 @@ function renderMessageUI(m){
    if(existing.m.revision!==m.revision)clearMessageTranslation(existing);
    existing.m=m;renderFormatted(existing.bubble,m.recalled?t('Message recalled'):m.text,m.recalled||m.hidden?[]:m.format||[],m.recalled||m.hidden?[]:m.mention_spans||[]);existing.edited.textContent=m.revision?t('Edited'):'';
    if(existing.quote)existing.quote.textContent=replyQuoteLabel(m);
-   decorateMessage(existing);refreshQuotes(m);refreshReplySource(m);refreshQuoteDraftMarker(existing);if(typeof renderTaskSourceCards==='function')renderTaskSourceCards(existing);
+   decorateMessage(existing);refreshQuotes(m);refreshReplySource(m);refreshQuoteDraftMarker(existing);if(typeof renderTaskSourceCards==='function')renderTaskSourceCards(existing);window.diceRenderMailCard?.(existing);
    return;
  }
  $('timeline').querySelector('.timeline-welcome')?.remove();
@@ -35,7 +35,7 @@ function renderMessageUI(m){
  const surface=document.createElement('div');surface.className='message-surface';contents.append(surface);
  const bubble=textNode('div','bubble',m.text);bubble.title=new Date(m.created_at).toLocaleString(uiLanguage(),{dateStyle:'medium',timeStyle:'medium'});renderFormatted(bubble,m.text,m.format||[],m.mention_spans||[]);surface.append(bubble);
  const edited=textNode('div','edited-label',m.revision?t('Edited'):'');contents.append(edited);
- const actions=document.createElement('div');actions.className='msg-actions';
+ const actions=document.createElement('div');actions.className='msg-actions';actions.setAttribute('role','group');actions.setAttribute('aria-label',t('More actions'));
  const btn=document.createElement('button');btn.className='reply-button';btn.type='button';iconButton(btn,'reply','Reply');btn.onclick=()=>{hideMessageMenu();setReply(rendered.get(m.id).m)};actions.append(btn);
  const own=m.sender_id===person.id;
  const react=document.createElement('button');react.className='reaction-trigger';react.type='button';iconButton(react,'like','React');
@@ -44,8 +44,8 @@ function renderMessageUI(m){
  react.addEventListener('pointerleave',scheduleReactionClose);
  react.addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();const r=react.getBoundingClientRect();showReactionPicker(m.id,r.left,r.bottom+2);$('reaction-picker').querySelector('button')?.focus()}});
  actions.prepend(react);
- const forward=document.createElement('button');forward.type='button';forward.className='hover-forward';iconButton(forward,'forward','Forward');forward.onclick=()=>{if(!sharingRestricted()&&availableItem(m.id)?.m.forwarded?.kind!=='combined')openForward([m.id])};actions.append(forward);
- const thread=document.createElement('button');thread.type='button';iconButton(thread,'thread','Reply in thread');thread.onclick=()=>openThread(m.id);actions.append(thread);
+ const forward=document.createElement('button');forward.type='button';forward.className='hover-forward';iconButton(forward,'forward','Forward');forward.onclick=()=>{if(!sharingRestricted()&&!availableItem(m.id)?.m.typed_card_kind&&availableItem(m.id)?.m.forwarded?.kind!=='combined')openForward([m.id])};actions.append(forward);
+ const thread=document.createElement('button');thread.type='button';iconButton(thread,'thread','Reply in thread');thread.onclick=()=>openThread(m.id,null,thread);actions.append(thread);
  const more=document.createElement('button');more.type='button';iconButton(more,'more','More actions');more.onclick=e=>{const r=e.currentTarget.getBoundingClientRect();showMessageMenu(m.id,r.right,r.bottom+2,e.currentTarget)};actions.append(more);
  // Anchor to the visible content or individual attachment, not the entire row.
  let actionAnchor=surface,leaveTimer=null;
@@ -84,6 +84,11 @@ function renderMessageUI(m){
   clearTimeout(leaveTimer);leaveTimer=setTimeout(()=>block.classList.remove('action-hover'),180);
  });
  block.addEventListener('focusin',()=>positionActions());
+ actions.addEventListener('keydown',e=>{
+  const buttons=[...actions.querySelectorAll('button:not(:disabled)')].filter(b=>b.getClientRects().length),i=buttons.indexOf(document.activeElement);if(i<0||!buttons.length)return;
+  const n=e.key==='ArrowRight'?(i+1)%buttons.length:e.key==='ArrowLeft'?(i+buttons.length-1)%buttons.length:e.key==='Home'?0:e.key==='End'?buttons.length-1:-1;
+  if(n>=0){e.preventDefault();buttons[n].focus({preventScroll:true})}
+ });
  block.refreshHoverPosition=()=>positionActions();
  const receipt=document.createElement('button');receipt.type='button';receipt.className='receipt';
  if(own){
@@ -102,7 +107,7 @@ function renderMessageUI(m){
  for(const event of ['pointerup','pointercancel','pointerleave'])block.addEventListener(event,cancelTouch);
  block.addEventListener('contextmenu',e=>{if(selectionMode||e.target.closest('.message-editor'))return;e.preventDefault();showMessageMenu(m.id,e.clientX,e.clientY)});
  block.addEventListener('keydown',e=>{if(!selectionMode&&(e.key==='ContextMenu'||e.shiftKey&&e.key==='F10')){e.preventDefault();const r=block.getBoundingClientRect();showMessageMenu(m.id,r.left+50,r.top+20)}});
- $('timeline').append(block);const item={m,block,receipt,bubble,surface,quote,edited,contents,meta,quoteDraftMarker};rendered.set(m.id,item);attachSocialControls(item);attachActionControls(item);item.flagMarker=textNode('div','flag-marker hidden','');item.contents.append(item.flagMarker);decorateMessage(item);refreshQuotes(m);refreshReplySource(m);refreshQuoteDraftMarker(item);if(typeof renderTaskSourceCards==='function')renderTaskSourceCards(item);
+ $('timeline').append(block);const item={m,block,receipt,bubble,surface,quote,edited,contents,meta,quoteDraftMarker};rendered.set(m.id,item);attachSocialControls(item);attachActionControls(item);item.flagMarker=textNode('div','flag-marker hidden','');item.contents.append(item.flagMarker);decorateMessage(item);refreshQuotes(m);refreshReplySource(m);refreshQuoteDraftMarker(item);if(typeof renderTaskSourceCards==='function')renderTaskSourceCards(item);window.diceRenderMailCard?.(item);
 }
 // The live room endpoint returns each current member once. A changed membership
 // intentionally changes the denominator for older messages on this client.
@@ -167,13 +172,13 @@ function showMessageMenu(id,x,y,anchor=null){
  const quoteRange=selectedReplyRange(item);
  const menu=$('message-menu');menu.replaceChildren();
  const actions=[['reply','Reply',()=>setReply(availableItem(id)?.m,quoteRange)],['messages','Reply in thread',()=>openThread(id)],['smile','React',()=>showReactionPicker(id,x,y)]];
- if(item.m.sender_id===person.id){if(!item.m.forwarded)actions.push(['edit','Edit',()=>openEditor(id)]);actions.push(['read','Read details',()=>showReadDetails(id)])}
- if(!sharingRestricted()&&item.m.forwarded?.kind!=='combined')actions.push(['forward','Forward',()=>openForward([id])]);
+ if(item.m.sender_id===person.id){if(!item.m.forwarded&&!item.m.typed_card_kind)actions.push(['edit','Edit',()=>openEditor(id)]);actions.push(['read','Read details',()=>showReadDetails(id)])}
+ if(!sharingRestricted()&&!item.m.typed_card_kind&&item.m.forwarded?.kind!=='combined')actions.push(['forward','Forward',()=>openForward([id])]);
  actions.push(['pin',isPinned(id)?'Unpin message':'Pin message',()=>toggleMessagePin(id,!isPinned(id))],['select','Multiselect',()=>startSelection(id)]);
  actions.push(['flag',isFlagged(id)?'Unflag message':'Flag message',()=>toggleFlag(id,!isFlagged(id))]);
- if(translationEnabled&&!item.surface.classList.contains('attachment-only')&&item.m.text.length<=2000&&item.m.forwarded?.kind!=='combined')actions.push(['messages','Translate',()=>translateMessage(id)]);
+ if(translationEnabled&&!item.m.typed_card_kind&&!item.surface.classList.contains('attachment-only')&&item.m.text.length<=2000&&item.m.forwarded?.kind!=='combined')actions.push(['messages','Translate',()=>translateMessage(id)]);
  if(!sharingRestricted())actions.push(['copy','Copy text',async()=>{try{if(sharingRestricted())return;await navigator.clipboard.writeText(rendered.get(id).m.text);notify('Copied')}catch(e){notify('Could not copy text')}}],['copy','Copy message link',()=>copyMessageLink(id)]);
- if(typeof tasksPreviewEnabled!=='undefined'&&tasksPreviewEnabled&&!sharingRestricted()&&item.m.forwarded?.kind!=='combined')actions.push(['select','Create task from message',()=>openTaskCreate({roomId:room,messageId:id,title:item.m.text,revision:item.m.revision??0})]);
+ if(typeof tasksPreviewEnabled!=='undefined'&&tasksPreviewEnabled&&!sharingRestricted()&&!item.m.typed_card_kind&&item.m.forwarded?.kind!=='combined')actions.push(['select','Create task from message',()=>openTaskCreate({roomId:room,messageId:id,title:item.m.text,revision:item.m.revision??0})]);
  actions.push(['trash','Delete for me',()=>confirmMessageAction(id,'hide')]);
  if(item.m.sender_id===person.id)actions.push(['recall','Recall message',()=>confirmMessageAction(id,'recall')]);
  for(const [ico,label,fn] of actions){const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');iconButton(b,ico,label,true);b.onclick=()=>{hideMessageMenu(true);fn()};menu.append(b)}

@@ -13,7 +13,7 @@
 
 /* Verified member-directory pattern: persistent department filter, readable
  * localized data and a non-mutating detail view. */
-.employee-workspace{display:grid;grid-template-columns:172px minmax(0,1fr);align-items:start;gap:14px}.employee-departments{min-width:0;border:1px solid var(--line);background:white;border-radius:8px;padding:10px 6px}.employee-departments h3{font-size:12px;font-weight:650;line-height:1.4;margin:4px 8px 9px;color:#455367}.employee-department-list{display:flex;flex-direction:column;gap:3px;max-height:58vh;overflow:auto}.employee-department-button{display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:left;border:0;border-radius:5px;padding:7px 8px;font-size:12px;min-width:0;line-height:1.45}.employee-department-button span{overflow-wrap:anywhere}.employee-department-button small{flex:none;font-size:11px;color:#68778b}.employee-department-button.selected{background:#e8f0ff;color:var(--accent);font-weight:600}.employee-results{min-width:0}.employee-table table{white-space:normal;table-layout:fixed;min-width:790px}.employee-table th,.employee-table td{padding:10px 8px;overflow-wrap:anywhere;white-space:normal;vertical-align:middle}.employee-table th:nth-child(1){width:17%}.employee-table th:nth-child(2){width:12%}.employee-table th:nth-child(3){width:9%}.employee-table th:nth-child(4){width:10%}.employee-table th:nth-child(5){width:13%}.employee-table th:nth-child(6){width:16%}.employee-table th:nth-child(7){width:23%}.employee-table .employee-identity{gap:7px;min-width:0;align-items:flex-start}.employee-table .employee-identity>div{min-width:0}.employee-table .employee-identity small{white-space:normal;overflow-wrap:anywhere}.employee-table .employee-avatar{width:28px;height:28px;font-size:12px}.employee-table .status-tag{white-space:normal;align-items:flex-start;max-width:100%;overflow-wrap:anywhere}.employee-table .status-tag:before{flex:none;margin-top:4px}.employee-table .row-actions{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.employee-table .row-actions button{margin:0;max-width:100%;white-space:normal;text-align:left;line-height:1.35}.employee-table button.employee-detail-link{display:block;margin:3px 0 0;padding:0;border:0;background:none;color:var(--accent);font-size:11px;line-height:1.3}.employee-detail-link:hover{text-decoration:underline}.detail-field{display:grid;grid-template-columns:minmax(105px,40%) minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.detail-field dt{font-size:12px;color:#68778b}.detail-field dd{margin:0;font-size:13px;overflow-wrap:anywhere}#employee-detail{width:min(530px,calc(100% - 24px));max-height:90dvh;overflow:auto}#employee-detail-fields{margin:0}#employee-detail-time{margin:0 0 12px}@media(max-width:1300px){.employee-workspace{grid-template-columns:minmax(0,1fr)}.employee-departments{padding:8px}.employee-department-list{max-height:160px;display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}.employee-table table{min-width:790px}}@media(max-width:480px){.employee-department-list{grid-template-columns:repeat(2,minmax(0,1fr))}.detail-field{grid-template-columns:1fr;gap:4px}}
+.employee-workspace{display:grid;grid-template-columns:172px minmax(0,1fr);align-items:start;gap:14px}.employee-departments{min-width:0;border:1px solid var(--line);background:white;border-radius:8px;padding:10px 6px}.employee-departments h3{font-size:12px;font-weight:650;line-height:1.4;margin:4px 8px 9px;color:#455367}.employee-department-list{display:flex;flex-direction:column;gap:3px;max-height:58vh;overflow:auto}.employee-department-button{display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:left;border:0;border-radius:5px;padding:7px 8px;font-size:12px;min-width:0;line-height:1.45}.employee-department-button span{overflow-wrap:anywhere}.employee-department-button small{flex:none;font-size:11px;color:#46566b}.employee-department-button.selected{background:#e8f0ff;color:var(--accent);font-weight:600}.employee-results{min-width:0}.employee-table table{white-space:normal;table-layout:fixed;min-width:790px}.employee-table th,.employee-table td{padding:10px 8px;overflow-wrap:anywhere;white-space:normal;vertical-align:middle}.employee-table th:nth-child(1){width:17%}.employee-table th:nth-child(2){width:12%}.employee-table th:nth-child(3){width:9%}.employee-table th:nth-child(4){width:10%}.employee-table th:nth-child(5){width:13%}.employee-table th:nth-child(6){width:16%}.employee-table th:nth-child(7){width:23%}.employee-table .employee-identity{gap:7px;min-width:0;align-items:flex-start}.employee-table .employee-identity>div{min-width:0}.employee-table .employee-identity small{white-space:normal;overflow-wrap:anywhere}.employee-table .employee-avatar{width:28px;height:28px;font-size:12px}.employee-table .status-tag{white-space:normal;align-items:flex-start;max-width:100%;overflow-wrap:anywhere}.employee-table .status-tag:before{flex:none;margin-top:4px}.employee-table .row-actions{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.employee-table .row-actions button{margin:0;max-width:100%;white-space:normal;text-align:left;line-height:1.35}.employee-table button.employee-detail-link{display:block;margin:3px 0 0;padding:0;border:0;background:none;color:var(--accent);font-size:11px;line-height:1.3}.employee-detail-link:hover{text-decoration:underline}.detail-field{display:grid;grid-template-columns:minmax(105px,40%) minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.detail-field dt{font-size:12px;color:#68778b}.detail-field dd{margin:0;font-size:13px;overflow-wrap:anywhere}#employee-detail{width:min(530px,calc(100% - 24px));max-height:90dvh;overflow:auto}#employee-detail-fields{margin:0}#employee-detail-time{margin:0 0 12px}@media(max-width:1300px){.employee-workspace{grid-template-columns:minmax(0,1fr)}.employee-departments{padding:8px}.employee-department-list{max-height:160px;display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}.employee-table table{min-width:790px}}@media(max-width:480px){.employee-department-list{grid-template-columns:repeat(2,minmax(0,1fr))}.detail-field{grid-template-columns:1fr;gap:4px}}
 
 /* v026 administrator workbench: evidence-led independent design. */
 :root{--admin-nav-width:228px;--admin-header:60px}
@@ -77,3 +77,73 @@ dialog.detail-drawer[open]{display:block}#employee-detail.detail-drawer{width:mi
 .join-page .login-card{margin:8vh auto;position:relative}.join-logo{width:130px;height:auto;display:block;margin-bottom:24px}.join-language{display:flex;align-items:center;gap:6px;position:absolute;top:24px;right:22px}.join-language span{display:none}.join-language select{max-width:115px}.join-page h1{margin:12px 0}.join-page #join-result{white-space:pre-wrap;line-height:1.5;font-size:13px}.join-page #join-form{margin:20px 0}
 
 #session-startup{min-height:calc(100dvh - 57px);display:grid;place-items:center;color:#68778b;font-size:13px}
+
+/* NAV01/NAV03: authorized grouped navigation, breadcrumb and keyboard search. */
+#console.admin-nav-collapsed{grid-template-columns:minmax(0,1fr)}
+.admin-page-heading{display:flex;align-items:center;gap:12px;min-width:0}
+.admin-page-heading>div{min-width:0}
+#admin-nav-toggle{width:32px;height:32px;flex:none;font-size:22px;line-height:1;padding:0}
+#admin-breadcrumb{line-height:1.35;overflow-wrap:anywhere;margin-bottom:4px}
+.nav-section h2,#nav > .note,#admin-breadcrumb,.employee-metric.selected span{color:#5f6f83}
+#feature-results button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left}
+.feature-result-group{font-size:11px;color:#64748b;font-weight:400}
+#feature-results button:focus-visible,#admin-nav-toggle:focus-visible,.nav-section button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.admin-loading{padding:16px 0;color:#64748b;font-size:13px}
+@media(min-width:1201px){#console{--admin-nav-width:252px}.nav-section button{min-height:40px}}
+
+/* Source geometry: desktop search allocation and department pane width.
+   Retain a readable 34px input instead of reproducing the AX text-only height. */
+@media(min-width:1201px){
+ .employee-workspace{grid-template-columns:240px minmax(0,1fr)}
+ .employee-department-list{min-height:192px}
+ .feature-search-wrap{max-width:352px}
+}
+#feature-results{max-height:min(65dvh,480px);overflow:auto}
+/* MG-B01 two-step registration using the existing canonical admin API. */
+#edit-fields .mono-intake-step{color:#667085;font-size:13px;margin:4px 0}
+#edit-fields .mono-intake-option{display:flex;flex-direction:row;align-items:center;gap:12px;padding:13px;border:1px solid var(--line);border-radius:6px;margin:8px 0}
+#edit-fields .mono-intake-option input{width:16px;height:16px;min-height:0;flex:none;margin:0;accent-color:var(--accent)}
+#edit-fields .mono-intake-option span{display:grid;gap:4px}
+#edit-fields .mono-intake-option small{font-size:12px;color:#667085}
+#edit-fields .mono-intake-option:has(input:checked){border-color:var(--accent);background:#f0f5ff}
+
+/* ADM-G02/G03: compact controls, independently expandable hierarchy,
+   visible selection and counters without extra header bands. */
+.employee-header{align-items:center;margin:2px 0 8px;gap:10px}
+.employee-header h2{margin:0 0 2px}
+.employee-header p{font-size:12px}
+.employee-tools{margin-bottom:6px;gap:6px}
+.employee-meta{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px 12px;margin:0 0 8px}
+.employee-meta .employee-overview{margin:0;gap:4px}
+.employee-meta .employee-metric{padding:4px 7px;border-radius:4px;min-height:28px}
+.employee-meta .employee-metric strong{font-size:13px}
+.employee-meta .employee-count{margin:0;font-size:12px}
+.employee-meta .batch-selection{margin:0}
+.employee-meta .batch-selection button{padding:4px 8px}
+.employee-department-row{display:flex;align-items:center;min-width:0;gap:1px}
+.employee-department-row[hidden]{display:none}
+.employee-department-row>.employee-department-button{flex:1;min-width:0;min-height:31px;padding:5px 6px}
+.employee-tree-toggle,.employee-tree-spacer{width:20px;height:26px;flex:none}
+.employee-tree-toggle{padding:0;border:0;background:transparent;font-size:16px;color:#65768c}
+.employee-table tbody td{padding-top:3px;padding-bottom:3px}
+.employee-table .employee-avatar{width:30px;height:30px;font-size:12px;flex:none}
+.employee-table .row-actions{gap:3px}
+.employee-table .row-actions button{padding:3px 5px;font-size:11px}
+@media(max-width:900px){.employee-meta{justify-content:flex-start}.employee-meta .employee-updated{white-space:normal}}
+/* Keep the source's approximately 45px desktop employee pitch without clipping wrapped identities. */
+@media(min-width:1400px){.employee-table tbody tr{height:45px}.employee-table tbody td{padding-top:2px;padding-bottom:2px}.employee-table .employee-avatar{width:28px;height:28px}.employee-table .employee-identity{gap:5px}.employee-table .row-actions button{line-height:1.2}}
+.employee-member-pane{min-width:0}
+.employee-member-pane>.employee-tools{margin:0 0 8px;align-items:center}
+/* Reserve space for the roster controls and keep focused cells below the sticky header. */
+.employee-table{max-height:max(180px,calc(100dvh - 300px));scroll-padding-block-start:3rem}
+@media(min-width:1201px){.main:has(.employee-workspace){padding-left:20px;padding-right:32px}.employee-workspace{gap:20px}.employee-member-pane>.employee-tools{min-height:32px}.employee-departments{position:sticky;top:10px}}
+
+.employee-lookup{display:flex;gap:4px;margin-bottom:8px}
+.employee-lookup input{min-width:0;width:100%;padding:6px}
+.employee-lookup button{padding:4px 8px}
+.employee-lookup-results{max-height:clamp(160px,50dvh,520px);overflow:auto}
+.employee-lookup-hit{display:block;width:100%;text-align:start;overflow-wrap:anywhere;margin-top:4px}
+.employee-lookup-hit small{display:block}
+
+/* PC accessibility: existing employee lookup explanatory text, no geometry change. */
+#employee-lookup-hint{color:#46566b}

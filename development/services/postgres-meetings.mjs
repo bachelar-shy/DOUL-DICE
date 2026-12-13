@@ -393,7 +393,7 @@ export function createPostgresMeetings(pool,{media,recordings=null,recordingRead
   }finally{busy=false}
  }
  return {
-  browserOrigin:media.browserOrigin,
+  browserOrigin:media.browserOrigin,browserOrigins:media.browserOrigins??[media.browserOrigin],
   async schemaReady(){return (await one(pool,"SELECT value FROM dice_meta WHERE key='meeting_schema'"))?.value==='1'},
   async health(){return await this.schemaReady()&&await media.ready()},
   start(){stopping=false;timer=setInterval(()=>void reconcile().catch(()=>{}),5000);timer.unref();recordingWorker?.start()},

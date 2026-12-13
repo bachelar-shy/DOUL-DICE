@@ -55,3 +55,10 @@
  .directory-tab{white-space:nowrap;min-height:34px}
  .directory-header,.directory-workspace #contact-directory{padding-inline:12px}
 }
+/* Directory quick preview: no extra profile request and no protected fields. */
+.directory-quick-profile{position:fixed;z-index:580;box-sizing:border-box;width:min(294px,calc(100vw - 16px));padding:13px 15px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);box-shadow:0 8px 26px #18294328;pointer-events:none;text-align:left;overflow:hidden}
+.directory-quick-profile[hidden]{display:none}
+.directory-quick-profile-head{display:flex;align-items:center;gap:10px;min-width:0}
+.directory-quick-profile-head strong{overflow-wrap:anywhere}
+.directory-quick-profile .directory-meta{margin:8px 0 0}
+.directory-quick-bio{font-size:12px;line-height:1.4;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:6px 0 0}

@@ -1,0 +1,1643 @@
+{
+  "baseline_main": "1b4a5ad",
+  "total_unique_cases": 155,
+  "counts": {
+    "fixture_subset_linked": 114,
+    "open_no_matched_fixture": 41
+  },
+  "scope": "Calendar/Mail reference obligations, deduplicated. Provider parser coverage is partial only.",
+  "cases": [
+    {
+      "id": "C01",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I26",
+        "I27"
+      ],
+      "remaining_acceptance": "Display zone/default view persistence; common theme and platform behavior still require host test."
+    },
+    {
+      "id": "C02",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I03",
+        "I07",
+        "I11"
+      ],
+      "remaining_acceptance": "Native creation with guests API; guest editor and actual invitation delivery remain."
+    },
+    {
+      "id": "C03",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I21",
+        "I28"
+      ],
+      "remaining_acceptance": "Timed and all-day reviewed drag; cancel/no-write and resize-handle parity need dedicated verification."
+    },
+    {
+      "id": "C04",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I19",
+        "I20"
+      ],
+      "remaining_acceptance": "Individual timed reminder and due acknowledgement; default reminder rules and background delivery pending."
+    },
+    {
+      "id": "C05",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I07"
+      ],
+      "remaining_acceptance": "Native participant RSVP states; external invitation and occurrence RSVP pending."
+    },
+    {
+      "id": "C06",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I13",
+        "I17",
+        "I24",
+        "I31",
+        "I32"
+      ],
+      "remaining_acceptance": "Existing series guest inclusion/exclusion and personal RSVP/reminder/direct room booking; adding new guests to one occurrence, approval-controlled occurrence booking and native delivery remain."
+    },
+    {
+      "id": "C07",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I13",
+        "I23",
+        "I24",
+        "I31"
+      ],
+      "remaining_acceptance": "Rule changes preserve exception and attendance/reminder identity; following-series split and series guest editing remain."
+    },
+    {
+      "id": "C08",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I13",
+        "I15",
+        "I31"
+      ],
+      "remaining_acceptance": "Organizer series/occurrence cancellation and guest exclusion/decline; external attendance sync remains."
+    },
+    {
+      "id": "C09",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I22"
+      ],
+      "remaining_acceptance": "Private single-event move between own same-scope calendars; broader shared/series moves pending."
+    },
+    {
+      "id": "C10",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I26"
+      ],
+      "remaining_acceptance": "Existing internal attendee acceptance of transfer; full transfer UI and provider delivery pending."
+    },
+    {
+      "id": "C11",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I26"
+      ],
+      "remaining_acceptance": "Transfer to current attendee only; explicit external and recurrence negatives need dedicated coverage."
+    },
+    {
+      "id": "C12",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I22"
+      ],
+      "remaining_acceptance": "Single native event duplicate only; individual recurring occurrence copy pending."
+    },
+    {
+      "id": "C13",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I05",
+        "I22"
+      ],
+      "remaining_acceptance": "Native detail and destination checks; explicit read-only detail duplication and busy-only negative coverage pending."
+    },
+    {
+      "id": "C14",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I05",
+        "I08",
+        "I26",
+        "I27"
+      ],
+      "remaining_acceptance": "Internal grants and busy/detail/edit; public/external policy matrix pending."
+    },
+    {
+      "id": "C15",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I06",
+        "I27"
+      ],
+      "remaining_acceptance": "Delegated edit and audit; complete delegated management workflow pending."
+    },
+    {
+      "id": "C16",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "External guest organization policy and authorization required."
+    },
+    {
+      "id": "C17",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Native event share card/link/QR and expiration not implemented."
+    },
+    {
+      "id": "C18",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Explicit series share scope and recipient authorization not implemented."
+    },
+    {
+      "id": "C19",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I16",
+        "I17"
+      ],
+      "remaining_acceptance": "Selected calendar busy-only projection; complete member/group availability pending."
+    },
+    {
+      "id": "C20",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I18",
+        "I20",
+        "I29",
+        "I32"
+      ],
+      "remaining_acceptance": "Approval request remains pending when approval conflicts; actual external-provider recovery remains."
+    },
+    {
+      "id": "C21",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I25",
+        "I29",
+        "I32"
+      ],
+      "remaining_acceptance": "Single timed event request/approve/reject/cancel and current revision/overlap guard; recurring approval and native administrator host integration remain."
+    },
+    {
+      "id": "C22",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I25",
+        "I29",
+        "I30"
+      ],
+      "remaining_acceptance": "Inactive resource and active reservation guard plus approval policy; configurable booking capacity/time policies remain."
+    },
+    {
+      "id": "C23",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I25",
+        "I30"
+      ],
+      "remaining_acceptance": "Explicit authorized release tick checks policy and check-in; production scheduler, QR and configurable check-in window remain."
+    },
+    {
+      "id": "C24",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Employee departure/handover retention policy not integrated."
+    },
+    {
+      "id": "C25",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Google OAuth, pairing, sync direction and test account required."
+    },
+    {
+      "id": "C26",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Exchange provider/OAuth test account required."
+    },
+    {
+      "id": "C27",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "calendar-provider-change-plan.test.mjs"
+      ],
+      "remaining_acceptance": "Google page mapping and opaque final sync cursor with deletion review; actual OAuth, remote pull, cursor storage and transactional reconciliation remain."
+    },
+    {
+      "id": "C28",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I33",
+        "I35"
+      ],
+      "remaining_acceptance": "Owner-selected finite ICS export, exclusive all-day dates, UTC time and Chrome download; series rules, third-party import compatibility, delegated export policy and live host remain."
+    },
+    {
+      "id": "A01",
+      "priority": "P1",
+      "domain": "admin",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I05",
+        "I27"
+      ],
+      "remaining_acceptance": "Internal grants; organization-wide/external policy pending."
+    },
+    {
+      "id": "A02",
+      "priority": "P1",
+      "domain": "admin",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Actual email alias lifecycle/provider admin authority pending."
+    },
+    {
+      "id": "A03",
+      "priority": "P1",
+      "domain": "admin",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J26"
+      ],
+      "remaining_acceptance": "Delegation/revoke only; public mailbox handover/removal pending."
+    },
+    {
+      "id": "A04",
+      "priority": "P1",
+      "domain": "admin",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Organization external recipient policy approval/integration pending."
+    },
+    {
+      "id": "A05",
+      "priority": "P1",
+      "domain": "admin",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Mail retention/deletion/restore and provider reconciliation pending."
+    },
+    {
+      "id": "A06",
+      "priority": "P1",
+      "domain": "admin",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J24"
+      ],
+      "remaining_acceptance": "Synthetic quarantine fail-closed; real review/release and administration pending."
+    },
+    {
+      "id": "A07",
+      "priority": "P1",
+      "domain": "admin",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Provider sending limits and approved policy pending."
+    },
+    {
+      "id": "A08",
+      "priority": "P1",
+      "domain": "admin",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Mailing-list approval and actual sending policy pending."
+    },
+    {
+      "id": "A09",
+      "priority": "P1",
+      "domain": "admin",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Real provider delivery audit/monitoring pending."
+    },
+    {
+      "id": "A10",
+      "priority": "P1",
+      "domain": "admin",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Encrypted per-device mail cache controls pending."
+    },
+    {
+      "id": "X01",
+      "priority": "P0",
+      "domain": "integration",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I06",
+        "I22",
+        "I23"
+      ],
+      "remaining_acceptance": "Native CAS and stale rule/move; full concurrent integrated host verification pending."
+    },
+    {
+      "id": "X02",
+      "priority": "P0",
+      "domain": "integration",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I04",
+        "I12",
+        "I21",
+        "I28"
+      ],
+      "remaining_acceptance": "Native date/instant, DST recurrence and geometry; complete cross-platform timezone verification pending."
+    },
+    {
+      "id": "X03",
+      "priority": "P0",
+      "domain": "integration",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "calendar-provider-change-plan.test.mjs",
+        "mail-provider-change-plan.test.mjs"
+      ],
+      "remaining_acceptance": "Synthetic Google/MS incremental pages and expired cursor handling; no actual provider data, deletion, or full resync persistence."
+    },
+    {
+      "id": "X04",
+      "priority": "P0",
+      "domain": "integration",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "mail-provider-change-plan.test.mjs"
+      ],
+      "remaining_acceptance": "Unknown/partial send outcomes produce reconciliation-required, never automatic retry; actual send worker and provider reconciliation remain."
+    },
+    {
+      "id": "X05",
+      "priority": "P0",
+      "domain": "integration",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I08",
+        "J09",
+        "J15",
+        "J26",
+        "DP03"
+      ],
+      "remaining_acceptance": "Disabled account/current source ACL; OAuth and token revocation pending."
+    },
+    {
+      "id": "X06",
+      "priority": "P0",
+      "domain": "integration",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "IP03",
+        "K10"
+      ],
+      "remaining_acceptance": "Read-only native Task projection; live host and full date precision pending."
+    },
+    {
+      "id": "X07",
+      "priority": "P0",
+      "domain": "integration",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "DP01",
+        "DP04",
+        "DP09",
+        "DP10",
+        "DP11"
+      ],
+      "remaining_acceptance": "Explicit reviewed Task creation via native transaction, manually entered title/deadline, source journal and project checks; shared-card source and complete meeting minutes flow remain."
+    },
+    {
+      "id": "X08",
+      "priority": "P0",
+      "domain": "integration",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Native offline/cross-device restart and recovery pending."
+    },
+    {
+      "id": "X09",
+      "priority": "P0",
+      "domain": "integration",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I05",
+        "I08",
+        "I22",
+        "I29",
+        "I31",
+        "J07",
+        "J19",
+        "J24",
+        "J31",
+        "JP01",
+        "JP02",
+        "K09",
+        "DP10",
+        "DP11"
+      ],
+      "remaining_acceptance": "Extended isolated negative ACL and atomic task source guard; production host/role tests remain."
+    },
+    {
+      "id": "X10",
+      "priority": "P0",
+      "domain": "integration",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I11",
+        "I21",
+        "I32",
+        "J11",
+        "J12",
+        "J31",
+        "J32",
+        "DP09",
+        "DP11"
+      ],
+      "remaining_acceptance": "Extended fixture web multilingual/responsive and new UI checks; exact desktop parity and keyboard remain."
+    },
+    {
+      "id": "C29",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I34"
+      ],
+      "remaining_acceptance": "Internal attendee self check-in within the timed window with revision pinning and immutable receipt; full native UI, QR, organizer attendance report and device verification remain."
+    },
+    {
+      "id": "C30",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "One-to-one booking/scheduler and complete availability pending."
+    },
+    {
+      "id": "C31",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Native Meetings/meeting notes source-link and permissions pending."
+    },
+    {
+      "id": "C32",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Document source linkage and access verification pending."
+    },
+    {
+      "id": "C33",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "IP03",
+        "K10"
+      ],
+      "remaining_acceptance": "Task milestones in read-only panel; date-only precision and full timeline layout pending."
+    },
+    {
+      "id": "C34",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "QR room booking/check-in and expiry pending."
+    },
+    {
+      "id": "C35",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I18",
+        "I25",
+        "I30"
+      ],
+      "remaining_acceptance": "Explicit early release and configured no-check-in release tick; QR and native delivery remain."
+    },
+    {
+      "id": "A11",
+      "priority": "P1",
+      "domain": "admin",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "All-staff calendar scope/organization authorization pending."
+    },
+    {
+      "id": "A12",
+      "priority": "P1",
+      "domain": "admin",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I25",
+        "I29",
+        "I32"
+      ],
+      "remaining_acceptance": "Scoped injected administrator authority, catalog grant and approval panel; actual organizational role mapping and deployment remain."
+    },
+    {
+      "id": "A13",
+      "priority": "P1",
+      "domain": "admin",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "QR room check-in policy pending."
+    },
+    {
+      "id": "A14",
+      "priority": "P1",
+      "domain": "admin",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I25",
+        "I29",
+        "I32"
+      ],
+      "remaining_acceptance": "Single-event request form and approval policy; administrator-configurable form fields and recurring approvals remain."
+    },
+    {
+      "id": "A15",
+      "priority": "P1",
+      "domain": "admin",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I25",
+        "I30"
+      ],
+      "remaining_acceptance": "Active-booking deactivation guard and configured unclaimed-release tick; bulk migration/reconciliation remains."
+    },
+    {
+      "id": "A16",
+      "priority": "P1",
+      "domain": "admin",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "External sender warnings and provider metadata pending."
+    },
+    {
+      "id": "A17",
+      "priority": "P1",
+      "domain": "admin",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Native host navigation defaults by platform/group pending."
+    },
+    {
+      "id": "A18",
+      "priority": "P1",
+      "domain": "admin",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J08"
+      ],
+      "remaining_acceptance": "Verified sender identity separated from login; actual DOUL Auth and aliases pending."
+    },
+    {
+      "id": "X11",
+      "priority": "P0",
+      "domain": "integration",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Actual email calendar invitation generation and delivery pending."
+    },
+    {
+      "id": "X12",
+      "priority": "P0",
+      "domain": "integration",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "External RSVP from mail and provider reconciliation pending."
+    },
+    {
+      "id": "X13",
+      "priority": "P0",
+      "domain": "integration",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Mail-event sync policy and external provider required."
+    },
+    {
+      "id": "X14",
+      "priority": "P0",
+      "domain": "integration",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Transactional cross-provider send/event retry contract pending."
+    },
+    {
+      "id": "X15",
+      "priority": "P0",
+      "domain": "integration",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J15",
+        "J26"
+      ],
+      "remaining_acceptance": "Delegated read revocation; offline cache revocation pending."
+    },
+    {
+      "id": "X16",
+      "priority": "P0",
+      "domain": "integration",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I18",
+        "I25",
+        "I29",
+        "I30",
+        "I31"
+      ],
+      "remaining_acceptance": "Native exclusion, approval conflict, recurring direct room booking and release; approval-controlled recurrence and QR remain."
+    },
+    {
+      "id": "U01",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I11",
+        "I21"
+      ],
+      "remaining_acceptance": "Day/week/month navigation and native grid geometry; exact original density/platform parity pending."
+    },
+    {
+      "id": "U02",
+      "priority": "P1",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I17",
+        "I20"
+      ],
+      "remaining_acceptance": "Availability and resource dialogs; original Rooms/Scheduler tabs pending."
+    },
+    {
+      "id": "U03",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I11"
+      ],
+      "remaining_acceptance": "Event editor create/edit; exact original dialog geometry and cancel evidence pending."
+    },
+    {
+      "id": "U05",
+      "priority": "P0",
+      "domain": "calendar",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "I21"
+      ],
+      "remaining_acceptance": "Five fixture widths no document overflow; original full shell/platform comparison pending."
+    },
+    {
+      "id": "M01",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J08",
+        "J16"
+      ],
+      "remaining_acceptance": "Verified sender and new/reply draft selection; changing existing draft sender pending."
+    },
+    {
+      "id": "M02",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J08",
+        "J14"
+      ],
+      "remaining_acceptance": "Recipient fields and fixture queue only; actual sends and separate send modes pending."
+    },
+    {
+      "id": "M03",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J18",
+        "J21",
+        "J24"
+      ],
+      "remaining_acceptance": "Bounded synthetic attachments and envelope validation; provider limits and large link attachments pending."
+    },
+    {
+      "id": "M04",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J14",
+        "J16"
+      ],
+      "remaining_acceptance": "Plain-text reply/reply-all/forward draft; actual delivery and RFC threading pending."
+    },
+    {
+      "id": "M05",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J02"
+      ],
+      "remaining_acceptance": "Native thread and message APIs; conversation mode UI pending."
+    },
+    {
+      "id": "M06",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J05",
+        "J11"
+      ],
+      "remaining_acceptance": "Native state and read/star UI; archive/trash/spam full UI and provider sync pending."
+    },
+    {
+      "id": "M07",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J29",
+        "J32"
+      ],
+      "remaining_acceptance": "Nested private filing overlay, rename/reparent/order, explicit membership and safe empty-folder deactivation; native provider folders, drag and destructive subtree trash semantics remain."
+    },
+    {
+      "id": "M08",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J22",
+        "J27"
+      ],
+      "remaining_acceptance": "Personal colored labels and classification; provider-wide labels pending."
+    },
+    {
+      "id": "M09",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J22"
+      ],
+      "remaining_acceptance": "Incoming exact sender or subject label filter; rule ordering/other actions and overlapping rule dedicated test pending."
+    },
+    {
+      "id": "M10",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J27",
+        "J30",
+        "J32"
+      ],
+      "remaining_acceptance": "Priority/Other, manual and explicit sender rule, future last-action hint, counts and notification suppression; original classifier accuracy, organization directory and provider synchronization remain."
+    },
+    {
+      "id": "M11",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J02",
+        "J27"
+      ],
+      "remaining_acceptance": "Folder/global and label search APIs; full provider/global search pending."
+    },
+    {
+      "id": "M12",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J18",
+        "J20",
+        "J21"
+      ],
+      "remaining_acceptance": "Small encrypted fixture files; large-file link and streaming pending."
+    },
+    {
+      "id": "M13",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Explicit attachment reuse into draft and outgoing send scanning pending."
+    },
+    {
+      "id": "M14",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J24"
+      ],
+      "remaining_acceptance": "Synthetic scan blocked/unavailable denies download/share; real scan and quarantine release pending."
+    },
+    {
+      "id": "M15",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J22",
+        "J27"
+      ],
+      "remaining_acceptance": "Saved signature selection; default/per-identity and rich signature policy pending."
+    },
+    {
+      "id": "M16",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Automatic reply policy and provider delivery pending."
+    },
+    {
+      "id": "M17",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Automatic forwarding policy and provider delivery pending."
+    },
+    {
+      "id": "M18",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J25",
+        "J28",
+        "J31"
+      ],
+      "remaining_acceptance": "Opt-in exact sender rules, disable and native transaction-compatible typed card writer; real scheduler/provider and external policy remain."
+    },
+    {
+      "id": "M19",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J06",
+        "J12",
+        "J13",
+        "J31"
+      ],
+      "remaining_acceptance": "Manual share with native transactional writer, scoped card resolution and detail; production shell mount and native edit/forward behavior remain."
+    },
+    {
+      "id": "M20",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J22",
+        "J27"
+      ],
+      "remaining_acceptance": "Personal contact catalog and selection; shared directory/contact sync pending."
+    },
+    {
+      "id": "M21",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J27"
+      ],
+      "remaining_acceptance": "Explicit saved contact selection; predictive autocomplete and org directory pending."
+    },
+    {
+      "id": "M22",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Native desktop default mail client registration pending."
+    },
+    {
+      "id": "M23",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Complete keyboard shortcut mapping and verification pending."
+    },
+    {
+      "id": "M24",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J22",
+        "J27"
+      ],
+      "remaining_acceptance": "Personal plain-text templates and explicit application; rich/shared templates pending."
+    },
+    {
+      "id": "M25",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Rich-to-plain draft conversion and rich editor pending."
+    },
+    {
+      "id": "M26",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J08"
+      ],
+      "remaining_acceptance": "Explicit recipient hash on fixture queue; preview/send UX pending."
+    },
+    {
+      "id": "M27",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "mail-provider-change-plan.test.mjs"
+      ],
+      "remaining_acceptance": "Bounded per-recipient normalized synthetic outcomes with unknown states retained; actual provider delivery telemetry remains."
+    },
+    {
+      "id": "M28",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J08"
+      ],
+      "remaining_acceptance": "Fixture scheduled job explicit offset; actual delivery worker/timezone UI pending."
+    },
+    {
+      "id": "M29",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J08"
+      ],
+      "remaining_acceptance": "Fixture cancel returns to draft; real provider cancellation pending."
+    },
+    {
+      "id": "M30",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J15",
+        "J26"
+      ],
+      "remaining_acceptance": "Delegated mailbox scope; actual public mailbox lifecycle/switching policy pending."
+    },
+    {
+      "id": "M31",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J20"
+      ],
+      "remaining_acceptance": "Browser download; native desktop opening and malware handling pending."
+    },
+    {
+      "id": "M32",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "PST/MBOX import authorization and provenance pending."
+    },
+    {
+      "id": "M33",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Real provider account setup and supported OAuth/standard transport pending."
+    },
+    {
+      "id": "M34",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J24"
+      ],
+      "remaining_acceptance": "Attachment scan gate; sender/security warning and real scanner pending."
+    },
+    {
+      "id": "M35",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Encrypted offline cache policy and revocation pending."
+    },
+    {
+      "id": "M36",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J03",
+        "J04",
+        "J09",
+        "J23",
+        "J30",
+        "J31"
+      ],
+      "remaining_acceptance": "Private notification card through native writer, read separation, retry and smart suppression; live inbound transport, actual scheduler and desktop delivery remain."
+    },
+    {
+      "id": "MC01",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J12"
+      ],
+      "remaining_acceptance": "Fixture picker entry; native host parity pending."
+    },
+    {
+      "id": "MC02",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J06",
+        "J12"
+      ],
+      "remaining_acceptance": "Eligible chat selection; individual-chat parity and native publisher pending."
+    },
+    {
+      "id": "MC03",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J06",
+        "J13"
+      ],
+      "remaining_acceptance": "Group target scope; actual project group policy adapter pending."
+    },
+    {
+      "id": "MC04",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J13",
+        "J12"
+      ],
+      "remaining_acceptance": "Atomic multi-chat selection and per-target isolation; native publisher pending."
+    },
+    {
+      "id": "MC05",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J13",
+        "J12"
+      ],
+      "remaining_acceptance": "Explicit note retained; native card appearance pending."
+    },
+    {
+      "id": "MC06",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J12"
+      ],
+      "remaining_acceptance": "Picker selection/deselection and scoped confirmation; cancel/no-post dedicated test pending."
+    },
+    {
+      "id": "MC07",
+      "priority": "P1",
+      "domain": "mail-card",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Native create-chat and share atomic integration pending."
+    },
+    {
+      "id": "MC08",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J06",
+        "J11",
+        "J12",
+        "J31"
+      ],
+      "remaining_acceptance": "Native transaction-bound typed reference with core history and fixture UI; production Messenger mounting, edit/forward restrictions and exact original geometry remain."
+    },
+    {
+      "id": "MC09",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J17",
+        "J31"
+      ],
+      "remaining_acceptance": "Scoped card resolution and refetched modal detail; independent desktop window and host parity remain."
+    },
+    {
+      "id": "MC10",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J07",
+        "J17",
+        "J31"
+      ],
+      "remaining_acceptance": "Native typed resolver fails closed for revoked/unauthorized source; external provider deletion remains."
+    },
+    {
+      "id": "MC11",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J19",
+        "J20",
+        "J21",
+        "J24"
+      ],
+      "remaining_acceptance": "Explicit selected encrypted fixture download; real provider and scanner pending."
+    },
+    {
+      "id": "MC12",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J18"
+      ],
+      "remaining_acceptance": "Fixture size limit; actual large-attachment policy pending."
+    },
+    {
+      "id": "MC13",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J14",
+        "J15",
+        "J17"
+      ],
+      "remaining_acceptance": "Native draft authority separated from card grants; direct authorized card reply UI pending."
+    },
+    {
+      "id": "MC14",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J15",
+        "J26"
+      ],
+      "remaining_acceptance": "Read/send/delegation distinction; actual public mailbox restrictions pending."
+    },
+    {
+      "id": "MC15",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Actual external mail provider integration pending."
+    },
+    {
+      "id": "MC16",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J06",
+        "J13",
+        "J14"
+      ],
+      "remaining_acceptance": "Bcc excluded from card/reply all; provider policy review pending."
+    },
+    {
+      "id": "MC17",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J07",
+        "J31"
+      ],
+      "remaining_acceptance": "Current membership and epoch checks; native live shell/cross-device checks remain."
+    },
+    {
+      "id": "MC18",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J07",
+        "J17"
+      ],
+      "remaining_acceptance": "Share revoke/ACL; provider deletion/move lifecycle pending."
+    },
+    {
+      "id": "MC19",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J07",
+        "J13",
+        "J17",
+        "J31"
+      ],
+      "remaining_acceptance": "Revocation invalidates typed card; core recall/hide and cache lifecycle tests remain."
+    },
+    {
+      "id": "MC20",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J06",
+        "J13",
+        "J31"
+      ],
+      "remaining_acceptance": "Transaction-bound typed reference and native receipt; ambiguous network and provider retry verification remain."
+    },
+    {
+      "id": "MC21",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Core card search/forward/notifications scope pending."
+    },
+    {
+      "id": "MC22",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Native Task creation from authorized shared mail pending."
+    },
+    {
+      "id": "MC23",
+      "priority": "P1",
+      "domain": "mail-card",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Native event creation from authorized shared mail pending."
+    },
+    {
+      "id": "MC24",
+      "priority": "P1",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J25",
+        "J28",
+        "J31"
+      ],
+      "remaining_acceptance": "Opt-in exact-sender rules and tested typed publication path; approved production dispatch remains."
+    },
+    {
+      "id": "MC25",
+      "priority": "P1",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J25"
+      ],
+      "remaining_acceptance": "Disabled rule cancels pending job; actual policy-revocation and unavailable target dedicated test pending."
+    },
+    {
+      "id": "MC26",
+      "priority": "P1",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J25"
+      ],
+      "remaining_acceptance": "Bounded rule implementation; exact 300/5 caps and multiple-account policy need boundary tests."
+    },
+    {
+      "id": "MC27",
+      "priority": "P1",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J02",
+        "J25"
+      ],
+      "remaining_acceptance": "Source receipt and one job per source/room; provider retry and worker scheduling pending."
+    },
+    {
+      "id": "MC28",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J06",
+        "J13",
+        "J25",
+        "J31"
+      ],
+      "remaining_acceptance": "Immutable card reference, source/version and publication audit; actual production audit review remains."
+    },
+    {
+      "id": "MC29",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J11",
+        "J12"
+      ],
+      "remaining_acceptance": "KR/VI/EN fixture card/picker; exact original hover/geometry and all desktop platforms pending."
+    },
+    {
+      "id": "MC30",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J07",
+        "J13"
+      ],
+      "remaining_acceptance": "Restricted group/epoch denied; external recipients require common policy."
+    },
+    {
+      "id": "MB01",
+      "priority": "P0",
+      "domain": "mail-assistant",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J03",
+        "J04",
+        "J23",
+        "J30",
+        "J31"
+      ],
+      "remaining_acceptance": "Fixture incoming creates private native typed card and authorized deep-link callback; live provider, native badge and scheduler remain."
+    },
+    {
+      "id": "MB02",
+      "priority": "P0",
+      "domain": "mail-assistant",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J02",
+        "J04",
+        "J23"
+      ],
+      "remaining_acceptance": "Source replay, native publication replay and retry dedup; actual multi-provider arrivals pending."
+    },
+    {
+      "id": "MB03",
+      "priority": "P0",
+      "domain": "mail-assistant",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J04",
+        "J17",
+        "J23",
+        "J31"
+      ],
+      "remaining_acceptance": "Native notification card resolves exact mailbox message and current entitlement; full shell Mail navigation and provider deletion remain."
+    },
+    {
+      "id": "MB04",
+      "priority": "P0",
+      "domain": "mail-assistant",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J04"
+      ],
+      "remaining_acceptance": "Independent mail and room read states in fixture; full cross-device badge sync pending."
+    },
+    {
+      "id": "MB05",
+      "priority": "P0",
+      "domain": "mail-assistant",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J09",
+        "J23",
+        "J30"
+      ],
+      "remaining_acceptance": "Preferences and smart Other suppression; native banner/sound/privacy preview remain."
+    },
+    {
+      "id": "MB06",
+      "priority": "P0",
+      "domain": "mail-assistant",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J01",
+        "J15",
+        "J26"
+      ],
+      "remaining_acceptance": "Fixture mailbox identity, grants and revoke; real shared/multiple provider accounts pending."
+    },
+    {
+      "id": "MB07",
+      "priority": "P0",
+      "domain": "mail-assistant",
+      "status": "open_no_matched_fixture",
+      "test_groups": [],
+      "remaining_acceptance": "Provider account/security/system notices and delivery policy pending."
+    },
+    {
+      "id": "MB08",
+      "priority": "P0",
+      "domain": "mail-assistant",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J03",
+        "J23"
+      ],
+      "remaining_acceptance": "Initial import excluded and bounded retries; offline/device convergence pending."
+    },
+    {
+      "id": "MB09",
+      "priority": "P0",
+      "domain": "mail-assistant",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J04",
+        "J25",
+        "J31"
+      ],
+      "remaining_acceptance": "Separate manual/automatic group share and private bot notification, typed publication; live host verification remains."
+    },
+    {
+      "id": "MB10",
+      "priority": "P0",
+      "domain": "mail-assistant",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J11",
+        "J23"
+      ],
+      "remaining_acceptance": "Responsive fixture card and privacy; original translation/hover/badge and OS notification pending."
+    },
+    {
+      "id": "U04",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J11"
+      ],
+      "remaining_acceptance": "Native compose fixture; exact original window and cancel parity pending."
+    },
+    {
+      "id": "U06",
+      "priority": "P0",
+      "domain": "mail",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J11"
+      ],
+      "remaining_acceptance": "Responsive fixture samples; full native shell widths pending."
+    },
+    {
+      "id": "U07",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J17",
+        "J20",
+        "J31"
+      ],
+      "remaining_acceptance": "Actual native message publication and authorized card modal; original independent window and exact hover/geometry parity remain."
+    },
+    {
+      "id": "U08",
+      "priority": "P0",
+      "domain": "mail-card",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J12",
+        "J13"
+      ],
+      "remaining_acceptance": "Multi-target picker and note; original geometry and all cancel states pending."
+    },
+    {
+      "id": "U09",
+      "priority": "P0",
+      "domain": "mail-assistant",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J11",
+        "J23",
+        "J31"
+      ],
+      "remaining_acceptance": "Native bot typed reference and responsive fixture card; original translation pair, hover and notifications remain."
+    },
+    {
+      "id": "U10",
+      "priority": "P0",
+      "domain": "mail-assistant",
+      "status": "fixture_subset_linked",
+      "test_groups": [
+        "J04",
+        "J23"
+      ],
+      "remaining_acceptance": "Fixture inbound/read independence and retry; real provider and native badge transition pending."
+    }
+  ]
+}

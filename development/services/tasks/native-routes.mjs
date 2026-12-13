@@ -6,7 +6,15 @@ export async function nativeTasksRoute(tasks,{actor,method,url,body}){
   await tasks.catalog(actor);return {available:true,native:true}
  }
  if(method==='GET'&&path==='/api/tasks/view')return tasks.view(actor,url.searchParams);
+ if(method==='POST'&&path==='/api/tasks/personal-order')return tasks.savePersonalOrder(actor,await body());
+ // Custom ordering is a read. Keep the preference out of request URLs.
+ if(method==='POST'&&path==='/api/tasks/view'){
+  const data=await body();
+  if(url.searchParams.get('scope')!=='all'||url.searchParams.get('sort')!=='custom'||!Array.isArray(data?.order)||Object.keys(data).length!==1)throw Object.assign(Error('Invalid task order'),{status:400});
+  return tasks.view(actor,url.searchParams,data.order);
+ }
  if(method==='GET'&&path==='/api/tasks/replies'){const d=await tasks.detail(actor,url.searchParams.get('id'));return {rows:d.comments}}
+ if(method==='GET'&&path==='/api/admin/tasks/ai')return tasks.aiUsage(actor);
  if(method==='GET'&&path==='/api/admin/tasks/projects')return tasks.adminProjects(actor);
  if(method==='GET'&&path==='/api/tasks/catalog')return tasks.catalog(actor);
  if(method==='GET'&&path==='/api/tasks/items')return tasks.list(actor);
@@ -20,6 +28,7 @@ export async function nativeTasksRoute(tasks,{actor,method,url,body}){
  }
  if(method==='POST'&&path==='/api/admin/tasks/categories'){const d=await body();return d?.id?tasks.updateCategory(actor,d):tasks.createCategory(actor,d)}
  if(method==='POST'&&path==='/api/admin/tasks/projects'){const d=await body();return d?.id?tasks.updateProject(actor,d):tasks.createProject(actor,d)}
+ if(method==='POST'&&path==='/api/admin/tasks/membership-role')return tasks.setProjectMemberRole(actor,await body());
  if(method==='POST'&&path==='/api/admin/tasks/membership')return tasks.setProjectMembership(actor,await body());
  throw Object.assign(Error('Not found'),{status:404});
 }

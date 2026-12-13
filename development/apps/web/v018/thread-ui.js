@@ -1,12 +1,16 @@
-let threadRoot=null,threadRequest=0,threadSending=false,threadAnchor=null,threadRenderKey=null;
+let threadRoot=null,threadRequest=0,threadSending=false,threadAnchor=null,threadRenderKey=null,threadOpener=null;
 const threadDrafts=new Map(),threadPending=new Map(),localThreadOperations=new Map();
 function clearThread(){
  if(threadRoot&&!threadPending.has(threadRoot))threadDrafts.set(threadRoot,$('thread-text').value);
- threadRoot=null;threadAnchor=null;threadRenderKey=null;threadRequest++;$('thread-panel').classList.add('hidden');
+ threadRoot=null;threadAnchor=null;threadRenderKey=null;threadOpener=null;threadRequest++;$('thread-panel').classList.add('hidden');
 }
-function openThread(id,targetReply=null){
- if(!availableItem(id))return;
- closeSidePanel();threadRoot=id;threadAnchor=targetReply;sidePanel='thread';document.querySelector('.chat').classList.add('panel-open');
+function openThread(id,targetReply=null,opener=document.activeElement){
+ const item=availableItem(id);
+ if(!item)return;
+ closeSidePanel();
+ threadRoot=id;threadAnchor=targetReply;
+ threadOpener=opener&&item.block?.contains(opener)?opener:null;
+ sidePanel='thread';document.querySelector('.chat').classList.add('panel-open');
  $('thread-panel').classList.remove('hidden');$('thread-messages').replaceChildren();$('thread-error').textContent='';
  const pending=threadPending.get(id);$('thread-text').value=pending?.text??threadDrafts.get(id)??'';$('thread-text').readOnly=!!pending;$('thread-send').disabled=!outboxReady||threadSending;
  refreshThread().then(()=>resumeActiveQueue()).catch(e=>{if(threadRoot===id)$('thread-error').textContent=t(e.message)});
@@ -66,8 +70,21 @@ async function refreshThread(){
  const last=data.replies.at(-1)?.seq??0;
  if(last>data.last_read&&document.visibilityState==='visible'&&el.scrollHeight-el.scrollTop-el.clientHeight<25)await api(messagePath(id,'thread-read',r),'POST',{seq:last});
 }
+function dismissThread(){
+ const item=availableItem(threadRoot),opener=threadOpener;
+ closeSidePanel();
+ const target=opener?.isConnected&&opener.getClientRects().length?opener:item?.block;
+ if(target?.isConnected&&target.getClientRects().length)target.focus({preventScroll:true});
+}
 function initThreadUI(){
- $('thread-close').onclick=closeSidePanel;
+ $('thread-close').onclick=dismissThread;
+ $('thread-panel').addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||event.defaultPrevented||event.isComposing||event.keyCode===229||
+     sidePanel!=='thread'||document.querySelector('dialog[open]'))return;
+  event.preventDefault();
+  event.stopPropagation();
+  dismissThread();
+ });
  $('thread-form').onsubmit=async e=>{
   e.preventDefault();if(!outboxReady||!threadRoot||threadSending||!availableItem(threadRoot))return;
   const id=threadRoot,r=room,g=generation;

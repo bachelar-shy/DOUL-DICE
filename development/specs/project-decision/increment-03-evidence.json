@@ -1,0 +1,22 @@
+{
+  "main": "1b4a5ad",
+  "common_contract_hashes": {
+    "specs/projects/COMMON_PROJECT_CONTRACT_V1.md": "381a65b495b2aedde1f565c010ea793d2e599a310817367185fe11c1b9c0f1ba",
+    "services/projects/registry.mjs": "a0132d802590a150fc41806e59355442d79fd8d8b48d27e3377df053f5424e65",
+    "services/projects/overview.mjs": "9aeae41bd8a85acfd4692b80efb3a745708d29a63a089f74ed2f0a7974f6f3b9",
+    "services/projects/relations.mjs": "3cc6d8ed2ff55ef1b69cff2b467bfa7d7847c74dd9365729861ce8b703a2fdc3"
+  },
+  "integration_groups_passed": 16,
+  "fixture_only": true,
+  "completed_subsets": [
+    "reviewed project to work context",
+    "source/version/project/task ACL revalidation",
+    "mixed work and change suggestions",
+    "urgency review only"
+  ],
+  "remaining": [
+    "actual provider assessment and calibrated benchmark",
+    "persistent work advisory and native confirmation UI",
+    "project risk/open issue and schedule impact analysis"
+  ]
+}

@@ -1,0 +1,7 @@
+# Projects K handoff — increment 07
+Extends INTEGRATION_HANDOFF_V2.md. Common integrated baseline remains 13f912637be77c5c8c73ca57a21fe3e771dd679a. Schema remains v1–v6. No changes to common host, production runtime or migrations. Keep Projects disabled pending integration lead approval.
+
+- New authenticated project routes under /api/projects/:uuid/execution: GET dashboard?asOf=YYYY-MM-DD; GET weekly-staffing?startDate=YYYY-MM-DD. Reuse createExecutionRoutes, accessV6 and canonical membership. Dashboard K-only counts; no hidden source or financial details. Weekly active roster and only authorized recorded planned/approved/submitted minutes, unknown availability. Existing native record endpoints unchanged.
+- Workspace adds WBS hierarchy/predecessor fields, exact reference preview/version/variance, dashboard and weekly view. Existing server guard and operation keys used. No automatic scheduling, finance tab, formal release or calendar event creation. Source and authority constraints unchanged.
+- 32 K grouped scenarios, 30 common regression tests, six isolated contract calculation candidate unit tests, KX01–KX05 and R02 191-table exact restore passed. Finance candidate stays under tests; not to be mounted or promoted. C01–C12 full acceptance remains open. See increment 07, UI ledger v3 and evidence manifest 03.
+- Remaining host menu/auth/route composition, native adapters, actual role/locale/pilot, contractual and financial authorization and production migration require separate lead review. Do not infer approval from synthetic fixtures.

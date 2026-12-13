@@ -1,0 +1,46 @@
+/* Phone adapters preserve the existing calendar and mailbox domain controls. */
+html[data-dice-mobile=true] .dc-reference-shell,
+html[data-dice-mobile=true] .dm-native-shell{height:100%;width:100%;min-width:0;overflow:hidden!important;position:relative}
+html[data-dice-mobile=true] .dc-reference-shell .dc-layout{grid-template-columns:minmax(0,1fr)!important;flex:1;min-height:0}
+html[data-dice-mobile=true] .dc-reference-shell .dc-sidebar{display:none!important}
+html[data-dice-mobile=true] .dc-reference-shell[data-mobile-calendar-sidebar=true] .dc-sidebar{display:block!important;position:absolute;inset:58px 0 0 0;width:auto!important;max-width:none!important;z-index:12;background:var(--surface,#fff);overflow:auto;padding:12px}
+html[data-dice-mobile=true] .dc-reference-shell .dc-header{height:auto!important;min-height:54px;flex-wrap:wrap;padding:8px!important;gap:6px!important}
+html[data-dice-mobile=true] .dc-reference-shell .dc-toolbar{display:flex;flex-wrap:wrap;gap:6px;padding:8px}
+html[data-dice-mobile=true] .dc-reference-shell .dc-toolbar .dc-modes{display:flex;flex:1 0 100%;overflow:auto;min-width:0}
+html[data-dice-mobile=true] .dc-reference-shell .dc-modes button{flex:1 0 auto;min-height:36px;padding:4px 9px}
+html[data-dice-mobile=true] .dc-reference-shell .dc-grid[data-mode=three]{grid-template-columns:44px repeat(3,minmax(0,1fr))!important;min-width:0;gap:0}
+html[data-dice-mobile=true] .dc-reference-shell .dc-grid[data-mode=three] .dc-day{min-width:0}
+html[data-dice-mobile=true] .dc-reference-shell .dc-grid[data-mode=month]{grid-template-columns:repeat(7,minmax(0,1fr))!important;min-width:0}
+html[data-dice-mobile=true] .dc-reference-shell .dc-grid[data-mode=month] .dc-day{min-width:0;overflow:hidden;padding:2px}
+html[data-dice-mobile=true] .dc-grid .dc-create-slot{touch-action:pan-y!important}
+html[data-dice-mobile=true] .dc-reference-shell .dc-main{min-width:0;overflow:hidden}
+html[data-dice-mobile=true] :is(.dc-reference-shell,.dm-native-shell) button.mobile-drawer-toggle{min-height:44px;flex:none;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+html[data-dice-mobile=true] :is(.dc-reference-shell,.dm-native-shell) dialog{max-width:calc(100vw - 20px)!important;max-height:calc(100dvh - 28px)!important;overflow:auto}
+html[data-dice-mobile=true] .dm-native-shell .dm-layout{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto minmax(0,1fr)!important;min-height:0;flex:1}
+html[data-dice-mobile=true] .dm-native-shell .dm-native-folders{display:none!important}
+html[data-dice-mobile=true] .dm-native-shell[data-mobile-mail-folders=true] .dm-native-folders{display:flex!important;position:absolute;inset:54px 0 0 0;z-index:15;overflow:auto;background:var(--surface,#fff);width:auto!important;padding:12px}
+html[data-dice-mobile=true] .dm-native-shell .dm-native-header{display:flex;flex-wrap:wrap;padding:6px 8px!important;gap:6px!important;min-height:52px}
+html[data-dice-mobile=true] .dm-native-shell .dm-list-heading{grid-column:1!important;grid-row:1!important;display:flex;flex-wrap:wrap;min-width:0;gap:6px;padding:8px}
+html[data-dice-mobile=true] .dm-native-shell .dm-list-heading input{min-width:0;flex:1}
+html[data-dice-mobile=true] .dm-native-shell .dm-list{grid-column:1!important;grid-row:2!important;min-width:0;overflow:auto}
+html[data-dice-mobile=true] .dm-native-shell .dm-reader{display:none!important;min-width:0;overflow:auto}
+html[data-dice-mobile=true] .dm-native-shell[data-mail-reader=true] .dm-list,
+html[data-dice-mobile=true] .dm-native-shell[data-mail-reader=true] .dm-list-heading{display:none!important}
+html[data-dice-mobile=true] .dm-native-shell[data-mail-reader=true] .dm-reader{display:block!important;grid-column:1!important;grid-row:1 / span 2!important;padding:12px}
+html[data-dice-mobile=true] .dm-native-shell .dm-reader-back{display:inline-flex!important;min-height:44px}
+html[data-dice-mobile=true] .dm-native-shell .dm-reader img{max-width:100%;height:auto}
+html[data-dice-mobile=true] .dm-native-shell .dm-reader{overflow-wrap:anywhere}
+html[data-dice-mobile=true] .dm-native-shell .dm-reader pre{white-space:pre-wrap}
+html[data-dice-mobile=true] .dm-native-shell .dm-reader table{max-width:100%}
+html[data-dice-mobile=true] .dm-native-shell .dm-native-folders button{min-height:44px}
+html[data-dice-mobile=true] .dm-native-shell .dm-row{min-height:64px}
+html[data-dice-mobile=true] .dc-event-editor[open],html[data-dice-mobile=true] .dm-native-compose[open]{position:fixed!important;inset:0!important;width:100%!important;height:100dvh!important;max-width:100%!important;max-height:100dvh!important;border:0!important;border-radius:0!important;margin:0!important;box-sizing:border-box;overflow-y:auto!important}
+html[data-dice-mobile=true] .dc-event-editor[open]{display:block!important}
+html[data-dice-mobile=true] .dc-event-editor .dc-editor-availability{width:100%!important;max-height:48dvh;overflow:auto;border:0!important;border-top:1px solid var(--line)!important}
+html[data-dice-mobile=true] .dc-event-editor form,html[data-dice-mobile=true] .dm-native-compose form{min-width:0!important;max-width:100%!important;box-sizing:border-box;padding:14px!important}
+html[data-dice-mobile=true] :is(.dc-event-editor,.dm-native-compose) :is(input:not([type=checkbox]),select,textarea){max-width:100%;min-width:0;min-height:44px}
+html[data-dice-mobile=true] :is(.dc-event-editor,.dm-native-compose) :is(.dc-dialog-actions,.dm-draft-foot){position:sticky;bottom:0;background:var(--surface,#fff);padding:10px 0 8px;flex-wrap:wrap;z-index:3}
+html[data-dice-mobile=true] :is(.dc-event-editor,.dm-native-compose) :is(.dc-dialog-actions,.dm-draft-foot) button{min-height:44px}
+html[data-dice-mobile=true] .dc-editor-expand,html[data-dice-mobile=true] .dm-compose-expand{display:none!important}
+html[data-dice-mobile=true] .dm-native-compose .dm-compose-actions{flex-wrap:wrap;max-width:100%}
+html[data-dice-mobile=true] .dm-native-compose .dm-compose-actions button{min-height:40px}

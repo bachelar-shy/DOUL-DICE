@@ -1,0 +1,27 @@
+{
+  "baseline_main": "1b4a5ad",
+  "common_contract_hashes": {
+    "specs/projects/COMMON_PROJECT_CONTRACT_V1.md": "381a65b495b2aedde1f565c010ea793d2e599a310817367185fe11c1b9c0f1ba",
+    "services/projects/registry.mjs": "a0132d802590a150fc41806e59355442d79fd8d8b48d27e3377df053f5424e65",
+    "services/projects/overview.mjs": "9aeae41bd8a85acfd4692b80efb3a745708d29a63a089f74ed2f0a7974f6f3b9",
+    "services/projects/relations.mjs": "3cc6d8ed2ff55ef1b69cff2b467bfa7d7847c74dd9365729861ce8b703a2fdc3"
+  },
+  "integration_groups_passed": 26,
+  "native_tasks_regression_checks": 30,
+  "branch_unit_tests_passed": 91,
+  "fixture_only": true,
+  "completed_subsets": [
+    "Personal nested folder tree, safe empty-only deactivation and filing overlay (does not change provider/system folder). Cycles, cross-owner parents and stale updates denied.",
+    "Smart Inbox Priority/Other, persisted user setting, manual classification, explicit always-sender rule and last-action hint. Unknown sender defaults Priority. Other suppresses new bot delivery; existing posted notifications are not silently recalled.",
+    "Native transaction-bound mail card publisher uses existing core room lock, membership and stream update; immutable reference, deferred source-binding constraint, generic core message only, scoped resolver and Chrome viewer/deep-link callback.",
+    "Native card and personal folder/Smart Inbox Chrome checks."
+  ],
+  "remaining": [
+    "Actual host typed-card mount and edit/forward/search/cache policy; separate native detail window; native badge, live Mail Assistant scheduler and external transport.",
+    "Provider folder sync and destructive subtree semantics intentionally not implemented; organization-aware classifier and independent model calibration, real mailbox provider/OAuth, scheduled sending, real scanner and large-file streaming."
+  ],
+  "qa_unique_cases": 155,
+  "qa_fixture_subset_linked": 108,
+  "qa_open_no_matched_fixture": 47,
+  "module_pg_chrome_groups_passed": 32
+}

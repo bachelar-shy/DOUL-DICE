@@ -1,9 +1,11 @@
 import {createHash} from 'node:crypto';
 import {authorizeTaskSource} from '../postgres-messages.mjs';
+import {loadPersonalOrder} from './personal-order.mjs';
 import {loadTaskPreferences} from './task-preferences.mjs';
 import {visibleRules} from './recurrence-rules.mjs';
 import {parseViewQuery,filterViewRows} from './view-query.mjs';
 import {requesterCheckLink} from './requester-checks.mjs';
+import {ownTaskBadgeCounts} from './badge-counts.mjs';
 const iso=v=>v==null?null:new Date(v).toISOString();
 const local=v=>v==null?null:new Date(+new Date(v)+7*3600000).toISOString().slice(0,19)+'+07:00';
 const safePage=v=>Math.min(100000,Math.max(1,Number.isSafeInteger(Number(v))?Number(v):1));
@@ -18,18 +20,31 @@ export function maskTask(row){
 }
 const projection="SELECT i.*,i.planned_on::text AS planned_on,cat.name AS category_name,cat.project_id,proj.archived_at AS project_archived_at,u.name AS owner_name,a.requester_id,rc.check_item_id AS requester_check_id,oc.assignment_id AS tracked_assignment_id,EXISTS(SELECT 1 FROM dice_tasks.message_links ml WHERE ml.item_id=i.id) AS has_source,a.id AS assignment_id,a.assignee_id,a.state AS assignment_state,a.requested_due AS assignment_requested,a.committed_due AS assignment_committed,a.proposed_due AS assignment_proposed,a.proposal_note,a.revision AS assignment_revision,rq.name AS requester_name,asgn.name AS assignee_name FROM dice_tasks.items i JOIN dice_tasks.categories cat ON cat.id=i.category_id LEFT JOIN dice_tasks.projects proj ON proj.id=cat.project_id JOIN public.users u ON u.id=i.owner_id LEFT JOIN dice_tasks.assignments a ON a.item_id=i.id LEFT JOIN public.users rq ON rq.id=a.requester_id LEFT JOIN public.users asgn ON asgn.id=a.assignee_id LEFT JOIN dice_tasks.requester_checks rc ON rc.assignment_id=a.id LEFT JOIN dice_tasks.requester_checks oc ON oc.check_item_id=i.id ";
 const visibility="(cat.project_id IS NULL OR EXISTS(SELECT 1 FROM dice_tasks.project_members m WHERE m.project_id=cat.project_id AND m.user_id=$1)) AND (i.owner_id=$1 OR a.requester_id=$1 OR i.visibility='project')";
+const ownedActive="i.deleted_at IS NULL AND i.status<>'done' AND i.owner_id=$1";
+export async function ownedActiveOrderRows(c,actor){
+ const {rows}=await c.query(projection+' WHERE '+visibility+' AND '+ownedActive+' ORDER BY i.id LIMIT 5001',[actor]);
+ return rows;
+}
 async function page(c,actor,where,pageNum,size,order){
  const count=await c.query('SELECT count(*)::int AS n FROM dice_tasks.items i JOIN dice_tasks.categories cat ON cat.id=i.category_id LEFT JOIN dice_tasks.assignments a ON a.item_id=i.id WHERE '+visibility+' AND '+where,[actor]);
  const total=count.rows[0].n,pages=Math.max(1,Math.ceil(total/size)),p=Math.min(safePage(pageNum),pages);
  const {rows}=await c.query(projection+' WHERE '+visibility+' AND '+where+' ORDER BY '+order+' LIMIT $2 OFFSET $3',[actor,size,(p-1)*size]);
  return {page:p,pages,total,rows}
 }
-export async function nativeView(c,actor,me,now,query,dto){
+export async function nativeView(c,actor,me,now,query,dto,order){
  const {rows:cats}=await c.query('SELECT cat.id,cat.name,cat.project_id FROM dice_tasks.categories cat LEFT JOIN dice_tasks.projects p ON p.id=cat.project_id WHERE cat.enabled AND (cat.project_id IS NULL OR (p.archived_at IS NULL AND EXISTS(SELECT 1 FROM dice_tasks.project_members m WHERE m.project_id=p.id AND m.user_id=$1))) ORDER BY cat.name,cat.id',[actor]);
- const filter=parseViewQuery(query);
+ const presentation=query.get('order_view');
+ const filter=parseViewQuery(query,order);
+ if(presentation!==null&&(filter?.sort!=='custom'||order!==undefined))throw Object.assign(Error('Invalid task order'),{status:400});
+ const personal=presentation===null?null:await loadPersonalOrder(c,actor,presentation);
+ if(personal)filter.order=personal.order;
  async function loadPage(scope,where,pageNum,size,order){
   const selected=filter&&(filter.scope===scope||scope==='active'&&!['completed','deleted','linked'].includes(filter.scope));
   if(!selected)return page(c,actor,where,pageNum,size,order);
+  if(scope==='active'&&filter.scope==='all'&&filter.kind==='all'&&filter.sort==='custom'){
+   const rows=await ownedActiveOrderRows(c,actor);
+   return filterViewRows(rows,{filter,actor,now,authorize:id=>taskSources(c,id,actor),scope,size,pageNum});
+  }
   const params=[actor],conds=[visibility,where];
   if(['all','today','upcoming','calendar','assigned-to'].includes(filter.scope))conds.push('i.owner_id=$1');
   if(filter.scope.startsWith('project:')){params.push(filter.scope.slice(8));conds.push('i.category_id=$'+params.length+'::uuid')}
@@ -82,7 +97,7 @@ export async function nativeView(c,actor,me,now,query,dto){
 
  const prefs=await loadTaskPreferences(c,actor,cats.map(x=>x.id));
  const candidates=me.role==='super_admin'?(await c.query('SELECT u.id,u.name FROM public.users u JOIN public.employee_profiles e ON e.user_id=u.id WHERE e.enabled=1 AND u.id<>$1 ORDER BY u.name,u.id LIMIT 201',[actor])).rows:[];
- const result={native:true,server_filtered:!!filter,source_cards_more:sourceCardsMore,calendar_counts:active.calendar_counts||{},me,now:local(now),categories:cats.map(x=>({...x,kind:x.project_id?'project':'general'})),project_categories:cats.filter(x=>x.project_id),tasks:active.rows,project_tasks:active.rows.filter(x=>x.project_id),active_page:{page:active.page,pages:active.pages,total:active.total},archive,deleted_history:deleted,assignments,source_sets,source_cards,assignment_candidates:candidates,...prefs,recurrence_rules:await visibleRules(c,actor,cats.map(x=>x.id))};
+ const result={native:true,badge_counts:await ownTaskBadgeCounts(c,actor,now),server_filtered:!!filter,source_cards_more:sourceCardsMore,calendar_counts:active.calendar_counts||{},me,now:local(now),categories:cats.map(x=>({...x,kind:x.project_id?'project':'general'})),project_categories:cats.filter(x=>x.project_id),tasks:active.rows,project_tasks:active.rows.filter(x=>x.project_id),active_page:{page:active.page,pages:active.pages,total:active.total,...(presentation!==null?{order_revision:personal?.revision??null}:{}),...('custom_order'in active?{custom_order:active.custom_order}:{})},archive,deleted_history:deleted,assignments,source_sets,source_cards,assignment_candidates:candidates,...prefs,recurrence_rules:await visibleRules(c,actor,cats.map(x=>x.id))};
  const snapshot={...result};delete snapshot.now;
  result.task_revision=createHash('sha256').update(JSON.stringify(snapshot)).digest('hex');return result
 }

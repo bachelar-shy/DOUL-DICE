@@ -14,27 +14,36 @@ function storedDraftReply(value){
 function sameDraftQuote(a,b){
  return a?.start===b?.start&&a?.end===b?.end&&a?.revision===b?.revision;
 }
+// Keep existing partial quote keys readable and independent of ordinary replies.
+function replyDraftKey(id,range){return range?id:'full:'+id}
 function refreshQuoteDraftMarker(item){
  if(!item?.quoteDraftMarker)return;
- const saved=quoteDrafts.get(item.m.id);
- if(saved&&(item.m.hidden||item.m.recalled||saved.range.revision!==(item.m.revision||0)))quoteDrafts.delete(item.m.id);
- item.quoteDraftMarker.classList.toggle('hidden',!quoteDrafts.has(item.m.id));
+ const keys=[item.m.id,replyDraftKey(item.m.id,null)];
+ for(const key of keys){
+  const saved=quoteDrafts.get(key);
+  if(saved&&(item.m.hidden||item.m.recalled||(saved.range?.revision??saved.revision)!==(item.m.revision||0)))quoteDrafts.delete(key);
+ }
+ item.quoteDraftMarker.classList.toggle('hidden',!keys.some(key=>quoteDrafts.has(key)));
 }
 function stashQuoteDraft(){
  const text=$('text').value;
- if(!reply?.quoteRange||reply.pending||!text.trim()||(fileDrafts.get(room)||[]).length)return false;
- quoteDrafts.set(reply.id,{room,range:reply.quoteRange,text,format:formatDrafts.get(room),mentions:mentionDrafts.get(room)});
+ if(!reply||reply.pending||!text.trim()||(fileDrafts.get(room)||[]).length)return false;
+ if(!reply.quoteRange&&text===reply.preexistingText)return false;
+ const key=replyDraftKey(reply.id,reply.quoteRange);
+ // A busy composer may have prevented restoration. Never replace that saved draft.
+ if(!reply.quoteRange&&quoteDrafts.has(key))return false;
+ quoteDrafts.set(key,{room,range:reply.quoteRange??null,revision:reply.revision||0,text,format:formatDrafts.get(room),mentions:mentionDrafts.get(room)});
  refreshQuoteDraftMarker(rendered.get(reply.id));
  $('text').value='';formatDrafts.delete(room);mentionDrafts.delete(room);closeMentionPicker();
  return true;
 }
 function restoreQuoteDraft(id,range){
- const saved=quoteDrafts.get(id);
- if(!saved||saved.room!==room||!range||!sameDraftQuote(saved.range,range)||$('text').value||(fileDrafts.get(room)||[]).length)return;
+ const key=replyDraftKey(id,range),saved=quoteDrafts.get(key);
+ if(!saved||saved.room!==room||!sameDraftQuote(saved.range,range)||$('text').value||(fileDrafts.get(room)||[]).length)return;
  $('text').value=saved.text;
  if(saved.format?.text===saved.text)formatDrafts.set(room,saved.format);
  if(saved.mentions?.text===saved.text)mentionDrafts.set(room,saved.mentions);
- quoteDrafts.delete(id);refreshQuoteDraftMarker(rendered.get(id));
+ quoteDrafts.delete(key);refreshQuoteDraftMarker(rendered.get(id));
 }
 function loadDrafts(){
  try{
@@ -49,7 +58,9 @@ function loadDrafts(){
  try{
   const rows=JSON.parse(sessionStorage.getItem(quoteDraftStorageKey())||'[]');
   for(const [id,d] of rows.slice(-50)){
-   if(typeof id==='string'&&typeof d?.room==='string'&&typeof d.text==='string'&&d.text.trim()&&d.text.length<=4000&&validDraftQuote(d.range))quoteDrafts.set(id,d);
+   if(typeof id!=='string'||typeof d?.room!=='string'||typeof d.text!=='string'||!d.text.trim()||d.text.length>4000)continue;
+   const valid=id.startsWith('full:')?d.range===null&&Number.isSafeInteger(d.revision)&&d.revision>=0:validDraftQuote(d.range);
+   if(valid)quoteDrafts.set(id,d);
   }
  }catch{}
 }

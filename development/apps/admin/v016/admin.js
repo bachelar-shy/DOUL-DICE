@@ -1,5 +1,44 @@
 // Admin UI localization; same preference key as the messenger. User data stays literal.
 const adminTranslations=Object.freeze({
+ "Feedback Center":["Feedback Center","Trung tâm góp ý"], "Feedback management":["제보 관리","Quản lý góp ý"],
+ ...{"Review a contract":["\uacc4\uc57d\uc11c \uac80\ud1a0","Xem x\u00e9t h\u1ee3p \u0111\u1ed3ng"],"Create the project, then review its contract with finance permission.":["\ud504\ub85c\uc81d\ud2b8 \ub4f1\ub85d \ud6c4 \uc7ac\ubb34 \uad8c\ud55c\uc744 \ud1b5\ud574 \uacc4\uc57d\uc11c\ub97c \uac80\ud1a0\ud569\ub2c8\ub2e4.","T\u1ea1o d\u1ef1 \u00e1n, sau \u0111\u00f3 xem x\u00e9t h\u1ee3p \u0111\u1ed3ng khi c\u00f3 quy\u1ec1n t\u00e0i ch\u00ednh."],"Select a template during registration.":["\ub4f1\ub85d \ub2e8\uacc4\uc5d0\uc11c \ud15c\ud50c\ub9bf\uc744 \uc120\ud0dd\ud569\ub2c8\ub2e4.","Ch\u1ecdn m\u1eabu khi \u0111\u0103ng k\u00fd."],"Project color":["\ud504\ub85c\uc81d\ud2b8 \uc0c9\uc0c1","M\u00e0u d\u1ef1 \u00e1n"],"Start date":["\ucc29\uc218\uc77c","Ng\u00e0y b\u1eaft \u0111\u1ea7u"],"Project category":["\ud504\ub85c\uc81d\ud2b8 \ubd84\ub958","Ph\u00e2n lo\u1ea1i d\u1ef1 \u00e1n"],"Billable":["\uccad\uad6c \uac00\ub2a5","C\u00f3 th\u1ec3 t\u00ednh ph\u00ed"],"Client contact":["\ubc1c\uc8fc\ucc98 \ub2f4\ub2f9\uc790","Li\u00ean h\u1ec7 kh\u00e1ch h\u00e0ng"],"Client":["\ubc1c\uc8fc\ucc98","Kh\u00e1ch h\u00e0ng"],"Project template":["\ud504\ub85c\uc81d\ud2b8 \ud15c\ud50c\ub9bf","M\u1eabu d\u1ef1 \u00e1n"],"Unspecified":["\ubbf8\uc9c0\uc815","Ch\u01b0a x\u00e1c \u0111\u1ecbnh"],"Non-billable":["\ube44\uccad\uad6c","Kh\u00f4ng t\u00ednh ph\u00ed"],"Blue":["\ud30c\ub780\uc0c9","Xanh lam"],"Green":["\ub179\uc0c9","Xanh l\u00e1"],"Purple":["\ubcf4\ub77c\uc0c9","T\u00edm"],"Orange":["\uc8fc\ud669\uc0c9","Cam"],"Gray":["\ud68c\uc0c9","X\u00e1m"],"Fees and contract import require a separate project finance grant after registration.":["\uc6a9\uc5ed\ube44 \ubc0f \uacc4\uc57d\uc11c \uac00\uc838\uc624\uae30\ub294 \ub4f1\ub85d \ud6c4 \ubcc4\ub3c4\uc758 \ud504\ub85c\uc81d\ud2b8 \uc7ac\ubb34 \uad8c\ud55c\uc774 \ud544\uc694\ud569\ub2c8\ub2e4.","Ph\u00ed v\u00e0 nh\u1eadp h\u1ee3p \u0111\u1ed3ng c\u1ea7n quy\u1ec1n t\u00e0i ch\u00ednh ri\u00eang sau khi \u0111\u0103ng k\u00fd."],"Project intake unavailable":["\ud504\ub85c\uc81d\ud2b8 \ub4f1\ub85d \uc815\ubcf4\ub97c \uc870\ud68c\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4.","Kh\u00f4ng truy c\u1eadp \u0111\u01b0\u1ee3c d\u1eef li\u1ec7u \u0111\u0103ng k\u00fd d\u1ef1 \u00e1n."]},
+ ...{"Management access":["\uc7ac\ubb34\u00b7\uc778\ub825 \uc870\ud68c \uad8c\ud55c","Quy\u1ec1n t\u00e0i ch\u00ednh v\u00e0 nh\u00e2n l\u1ef1c"],"Finance access":["\ud504\ub85c\uc81d\ud2b8 \uc7ac\ubb34 \uad8c\ud55c","Quy\u1ec1n t\u00e0i ch\u00ednh d\u1ef1 \u00e1n"],"Workforce access":["\uc804\uc0ac \uc778\ub825 \uc870\ud68c \uad8c\ud55c","Quy\u1ec1n xem nh\u00e2n l\u1ef1c"],"Grant finance access":["\uc7ac\ubb34 \uad8c\ud55c \ubd80\uc5ec","C\u1ea5p quy\u1ec1n t\u00e0i ch\u00ednh"],"Grant workforce access":["\uc778\ub825 \uc870\ud68c \uad8c\ud55c \ubd80\uc5ec","C\u1ea5p quy\u1ec1n xem nh\u00e2n l\u1ef1c"],"Revoke access":["\uad8c\ud55c \ud68c\uc218","Thu h\u1ed3i quy\u1ec1n"],"Grantee":["\uad8c\ud55c \ub300\uc0c1\uc790","Ng\u01b0\u1eddi \u0111\u01b0\u1ee3c c\u1ea5p quy\u1ec1n"],"Planner":["\uc778\ub825 \uacc4\ud68d \ub2f4\ub2f9\uc790","Ng\u01b0\u1eddi l\u1eadp k\u1ebf ho\u1ea1ch"],"Person whose aggregate is visible":["\uacf5\uc218 \uc9d1\uacc4 \uc870\ud68c \ub300\uc0c1","Ng\u01b0\u1eddi c\u00f3 gi\u1edd t\u1ed5ng h\u1ee3p \u0111\u01b0\u1ee3c xem"],"Finance reader":["\uc7ac\ubb34 \uc870\ud68c","\u0110\u1ecdc t\u00e0i ch\u00ednh"],"Finance drafter":["\uc7ac\ubb34 \uae30\ub85d \uc791\uc131","Nh\u1eadp t\u00e0i ch\u00ednh"],"Explicit grant only. Administrators cannot grant themselves access. Workforce grants expose aggregates, not other project identities.":["\uba85\uc2dc\uc801\uc73c\ub85c \ubd80\uc5ec\ub41c \uad8c\ud55c\ub9cc \uc801\uc6a9\ud569\ub2c8\ub2e4. \uad00\ub9ac\uc790\ub294 \uc790\uc2e0\uc5d0\uac8c \uad8c\ud55c\uc744 \ubd80\uc5ec\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4. \uc778\ub825 \uad8c\ud55c\uc740 \uc9d1\uacc4\ub9cc \uc870\ud68c\ud558\uba70 \ud0c0 \ud504\ub85c\uc81d\ud2b8 \uc815\ubcf4\ub294 \uacf5\uac1c\ud558\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4.","Ch\u1ec9 c\u1ea5p quy\u1ec1n r\u00f5 r\u00e0ng. Qu\u1ea3n tr\u1ecb vi\u00ean kh\u00f4ng t\u1ef1 c\u1ea5p quy\u1ec1n. Quy\u1ec1n nh\u00e2n l\u1ef1c ch\u1ec9 xem t\u1ed5ng h\u1ee3p, kh\u00f4ng th\u1ea5y d\u1ef1 \u00e1n kh\u00e1c."],"Delegation history":["\uad8c\ud55c \ubcc0\uacbd \uc774\ub825","L\u1ecbch s\u1eed c\u1ea5p quy\u1ec1n"],"Grant or change":["\ubd80\uc5ec \ub610\ub294 \ubcc0\uacbd","C\u1ea5p ho\u1eb7c \u0111\u1ed5i"],"No grants":["\uad8c\ud55c \ubd80\uc5ec \ub0b4\uc5ed \uc5c6\uc74c","Ch\u01b0a c\u1ea5p quy\u1ec1n"],"Existing grants are not changed automatically.":["\uae30\uc874 \uad8c\ud55c\uc740 \uc790\ub3d9 \ubcc0\uacbd\ud558\uc9c0 \uc54a\uc2b5\ub2c8\ub2e4.","Kh\u00f4ng t\u1ef1 thay \u0111\u1ed5i quy\u1ec1n hi\u1ec7n c\u00f3."]},
+
+ ...{"Choose how to create the project":["\ud504\ub85c\uc81d\ud2b8 \uc0dd\uc131 \ubc29\ubc95 \uc120\ud0dd","Ch\u1ecdn c\u00e1ch t\u1ea1o d\u1ef1 \u00e1n"],"Step 1 of 2":["1/2 \ub2e8\uacc4","B\u01b0\u1edbc 1/2"],"Step 2 of 2":["2/2 \ub2e8\uacc4","B\u01b0\u1edbc 2/2"],"Use a template":["\ud15c\ud50c\ub9bf \uc0ac\uc6a9","D\u00f9ng m\u1eabu"],"Select a template after registration.":["\ub4f1\ub85d \ud6c4 \uc218\ud589 \ub2e8\uacc4 \ud15c\ud50c\ub9bf\uc744 \uc120\ud0dd\ud569\ub2c8\ub2e4.","Ch\u1ecdn m\u1eabu giai \u0111o\u1ea1n sau khi \u0111\u0103ng k\u00fd."],"Manually create project":["\uc9c1\uc811 \ud504\ub85c\uc81d\ud2b8 \uc0dd\uc131","T\u1ea1o d\u1ef1 \u00e1n th\u1ee7 c\u00f4ng"],"Create the project and configure phases manually.":["\ud504\ub85c\uc81d\ud2b8\ub97c \ub4f1\ub85d\ud558\uace0 \uc218\ud589 \ub2e8\uacc4\ub97c \uc9c1\uc811 \uc124\uc815\ud569\ub2c8\ub2e4.","\u0110\u0103ng k\u00fd v\u00e0 thi\u1ebft l\u1eadp giai \u0111o\u1ea1n th\u1ee7 c\u00f4ng."],"Contract-based generation is not available yet.":["\uacc4\uc57d\uc11c \uae30\ubc18 \uc790\ub3d9 \uc0dd\uc131\uc740 \uc544\uc9c1 \uc0ac\uc6a9\ud560 \uc218 \uc5c6\uc2b5\ub2c8\ub2e4.","Ch\u01b0a h\u1ed7 tr\u1ee3 t\u1ea1o t\u1ef1 \u0111\u1ed9ng t\u1eeb h\u1ee3p \u0111\u1ed3ng."],"Only supported registration fields are shown. Client, category, start date and fee intake require further development.":["\ud604\uc7ac \ub4f1\ub85d \uac00\ub2a5\ud55c \ud56d\ubaa9\ub9cc \ud45c\uc2dc\ud569\ub2c8\ub2e4. \uace0\uac1d\u00b7\ubd84\ub958\u00b7\ucc29\uc218\uc77c\u00b7\uc6a9\uc5ed\ube44 \uc785\ub825\uc740 \ucd94\uac00 \uac1c\ubc1c\uc774 \ud544\uc694\ud569\ub2c8\ub2e4.","Ch\u1ec9 hi\u1ec3n th\u1ecb tr\u01b0\u1eddng \u0111\u00e3 h\u1ed7 tr\u1ee3. Kh\u00e1ch h\u00e0ng, ph\u00e2n lo\u1ea1i, ng\u00e0y b\u1eaft \u0111\u1ea7u v\u00e0 ph\u00ed c\u1ea7n ph\u00e1t tri\u1ec3n th\u00eam."],"Open created project":["\uc0dd\uc131\ub41c \ud504\ub85c\uc81d\ud2b8 \uc5f4\uae30","M\u1edf d\u1ef1 \u00e1n \u0111\u00e3 t\u1ea1o"],"Project created.":["\ud504\ub85c\uc81d\ud2b8\ub97c \uc0dd\uc131\ud588\uc2b5\ub2c8\ub2e4.","\u0110\u00e3 t\u1ea1o d\u1ef1 \u00e1n."],"Create":["\uc0dd\uc131","T\u1ea1o"],"Next":["\ub2e4\uc74c","Ti\u1ebfp theo"],"Back":["\uc774\uc804","Quay l\u1ea1i"]},
+
+ "Project registration requests":["\ud504\ub85c\uc81d\ud2b8 \ub4f1\ub85d \uc694\uccad \ub0b4\uc5ed", "Y\u00eau c\u1ea7u \u0111\u0103ng k\u00fd d\u1ef1 \u00e1n"],
+ "Requested by":["\uc694\uccad\uc790", "Ng\u01b0\u1eddi y\u00eau c\u1ea7u"],
+ "Request reason":["\uc694\uccad \uc0ac\uc720", "L\u00fd do y\u00eau c\u1ea7u"],
+ "Requested at":["\uc694\uccad\uc77c", "Ng\u00e0y y\u00eau c\u1ea7u"],
+ "Review result":["\uac80\ud1a0 \uacb0\uacfc", "K\u1ebft qu\u1ea3 xem x\u00e9t"],
+ "Review note":["\uac80\ud1a0 \uc758\uacac", "\u00dd ki\u1ebfn xem x\u00e9t"],
+ "Approve project request":["\ud504\ub85c\uc81d\ud2b8 \ub4f1\ub85d \uc2b9\uc778", "Ph\u00ea duy\u1ec7t y\u00eau c\u1ea7u d\u1ef1 \u00e1n"],
+ "Reject project request":["\ud504\ub85c\uc81d\ud2b8 \ub4f1\ub85d \ubc18\ub824", "T\u1eeb ch\u1ed1i y\u00eau c\u1ea7u d\u1ef1 \u00e1n"],
+ "No project registration requests":["\ud504\ub85c\uc81d\ud2b8 \ub4f1\ub85d \uc694\uccad\uc774 \uc5c6\uc2b5\ub2c8\ub2e4.", "Ch\u01b0a c\u00f3 y\u00eau c\u1ea7u \u0111\u0103ng k\u00fd d\u1ef1 \u00e1n."],
+ "Previous requests":["\uc774\uc804 \ub0b4\uc5ed", "Y\u00eau c\u1ea7u tr\u01b0\u1edbc"],
+ "Next requests":["\ub2e4\uc74c \ub0b4\uc5ed", "Y\u00eau c\u1ea7u ti\u1ebfp theo"],
+ "Project registration request unavailable":["\ud504\ub85c\uc81d\ud2b8 \ub4f1\ub85d \uc694\uccad\uc744 \ubd88\ub7ec\uc62c \uc218 \uc5c6\uc2b5\ub2c8\ub2e4.", "Kh\u00f4ng th\u1ec3 t\u1ea3i y\u00eau c\u1ea7u \u0111\u0103ng k\u00fd d\u1ef1 \u00e1n."],
+ "Pending review":["\uac80\ud1a0 \ub300\uae30", "Ch\u1edd xem x\u00e9t"],
+
+ "Search roles":["\uc5ed\ud560 \uac80\uc0c9", "T\u00ecm vai tr\u00f2"],
+ "Role details":["\uc5ed\ud560 \uc0c1\uc138", "Chi ti\u1ebft vai tr\u00f2"],
+ "View role details":["\uc5ed\ud560 \uc0c1\uc138 \ubcf4\uae30", "Xem chi ti\u1ebft vai tr\u00f2"],
+ "No matching roles":["\uc77c\uce58\ud558\ub294 \uc5ed\ud560 \uc5c6\uc74c", "Kh\u00f4ng t\u00ecm th\u1ea5y vai tr\u00f2"],
+
+ "Work management":["\uc5c5\ubb34 \uad00\ub9ac","Qu\u1ea3n l\u00fd c\u00f4ng vi\u1ec7c"],
+ "Collapse navigation":["\ud0d0\uc0c9 \uba54\ub274 \uc811\uae30", "Thu g\u1ecdn \u0111i\u1ec1u h\u01b0\u1edbng"],
+ "Expand navigation":["\ud0d0\uc0c9 \uba54\ub274 \ud3bc\uce58\uae30", "M\u1edf r\u1ed9ng \u0111i\u1ec1u h\u01b0\u1edbng"],
+ "Navigation path":["\ud604\uc7ac \uba54\ub274 \uacbd\ub85c", "\u0110\u01b0\u1eddng d\u1eabn \u0111i\u1ec1u h\u01b0\u1edbng"],
+ "Clear selection":["\uc120\ud0dd \ud574\uc81c", "B\u1ecf ch\u1ecdn"],
+ "Loading settings\u2026":["\uc124\uc815\uc744 \ubd88\ub7ec\uc624\ub294 \uc911\u2026", "\u0110ang t\u1ea3i c\u00e0i \u0111\u1eb7t\u2026"],
+ "Setting unavailable or permission changed.":["\uc124\uc815\uc744 \uc0ac\uc6a9\ud560 \uc218 \uc5c6\uac70\ub098 \uad8c\ud55c\uc774 \ubcc0\uacbd\ub418\uc5c8\uc2b5\ub2c8\ub2e4.", "C\u00e0i \u0111\u1eb7t kh\u00f4ng kh\u1ea3 d\u1ee5ng ho\u1eb7c quy\u1ec1n \u0111\u00e3 thay \u0111\u1ed5i."],
+
+ "Project managers may manage categories only.":["\ud504\ub85c\uc81d\ud2b8 \uad00\ub9ac\uc790\ub294 \ud574\ub2f9 \ud504\ub85c\uc81d\ud2b8\uc758 \uc5c5\ubb34 \ubd84\ub958\ub9cc \uad00\ub9ac\ud560 \uc218 \uc788\uc2b5\ub2c8\ub2e4.", "Qu\u1ea3n l\u00fd d\u1ef1 \u00e1n ch\u1ec9 c\u00f3 th\u1ec3 qu\u1ea3n l\u00fd danh m\u1ee5c c\u1ee7a d\u1ef1 \u00e1n."],
+ "Project manager":["\ud504\ub85c\uc81d\ud2b8 \uad00\ub9ac\uc790", "Qu\u1ea3n l\u00fd d\u1ef1 \u00e1n"],
+ "Project member":["\ud504\ub85c\uc81d\ud2b8 \uad6c\uc131\uc6d0", "Th\u00e0nh vi\u00ean d\u1ef1 \u00e1n"],
+ "Change project role":["\ud504\ub85c\uc81d\ud2b8 \uc5ed\ud560 \ubcc0\uacbd", "\u0110\u1ed5i vai tr\u00f2 d\u1ef1 \u00e1n"],
+ "Project role":["\ud504\ub85c\uc81d\ud2b8 \uc5ed\ud560", "Vai tr\u00f2 d\u1ef1 \u00e1n"],
+
  "Loading\u2026":["\ub85c\ub4dc \uc911\u2026","\u0110ang t\u1ea3i\u2026"],
  "Edit task project":["\uc5c5\ubb34 \ud504\ub85c\uc81d\ud2b8 \uc218\uc815", "S\u1eeda d\u1ef1 \u00e1n c\u00f4ng vi\u1ec7c"],
  "Project lifecycle":["\ud504\ub85c\uc81d\ud2b8 \uc0c1\ud0dc", "Tr\u1ea1ng th\u00e1i d\u1ef1 \u00e1n"],
@@ -16,6 +55,7 @@ const adminTranslations=Object.freeze({
  "Enabled for new tasks":["\uc2e0\uaddc \uc5c5\ubb34 \ub4f1\ub85d \uac00\ub2a5", "Cho ph\u00e9p t\u1ea1o c\u00f4ng vi\u1ec7c m\u1edbi"],
  "Disabled for new tasks":["\uc2e0\uaddc \uc5c5\ubb34 \ub4f1\ub85d \uc81c\ud55c", "Kh\u00f4ng cho ph\u00e9p t\u1ea1o c\u00f4ng vi\u1ec7c m\u1edbi"],
 
+ "Projects":["\uc218\ud589 \ud504\ub85c\uc81d\ud2b8","D\u1ef1 \u00e1n"],
  "Task projects":["\uc5c5\ubb34 \ud504\ub85c\uc81d\ud2b8", "D\u1ef1 \u00e1n c\u00f4ng vi\u1ec7c"],
  "Project code":["\ud504\ub85c\uc81d\ud2b8 \ucf54\ub4dc", "M\u00e3 d\u1ef1 \u00e1n"],
  "Project name":["\ud504\ub85c\uc81d\ud2b8\uba85", "T\u00ean d\u1ef1 \u00e1n"],
@@ -186,6 +226,7 @@ const adminTranslations=Object.freeze({
  "Invalid CSV template or row":["CSV 양식 또는 행이 잘못되었습니다.", "Mẫu CSV hoặc dòng không hợp lệ."],
  "Duplicate or existing account in CSV":["CSV에 중복 또는 기존 계정이 있습니다.", "CSV có tài khoản trùng hoặc đã tồn tại."],
  "Unknown department ID in CSV":["CSV에 존재하지 않는 부서 ID가 있습니다.", "CSV có ID phòng ban không tồn tại."],
+ "{reason} (CSV row {row})":["{reason} (CSV {row}행)", "{reason} (dòng CSV {row})"],
  "Employee record":["직원 관리 정보", "Hồ sơ nhân viên"],
  "Edit employee record":["직원 관리 정보 수정", "Sửa hồ sơ nhân viên"],
  "Primary department":["주 소속 부서", "Phòng ban chính"],
@@ -1218,6 +1259,12 @@ const adminTranslations=Object.freeze({
   "확인 시각: {time}",
   "Thời điểm kiểm tra: {time}"
  ],
+ "Search by name or email":["이름 또는 이메일로 검색","Tìm theo tên hoặc email"],
+ "Search by name":["이름으로 검색","Tìm theo tên"],
+ "Only work emails from profiles opened on this page are searchable.":["이 페이지에서 연 프로필의 업무 이메일만 검색할 수 있습니다.","Chỉ tìm được email công việc từ hồ sơ đã mở trên trang này."],
+ "Clear lookup":["검색 지우기","Xóa tìm kiếm"],
+ "No matching content found":["일치하는 콘텐츠가 없습니다","Không tìm thấy nội dung phù hợp"],
+ "No employees in this department":["이 부서에 직원이 없습니다","Không có nhân viên trong phòng ban này"],
  "Browse departments": [
   "부서 탐색",
   "Duyệt phòng ban"
@@ -1243,6 +1290,7 @@ function applyAdminLabels(){
  for(const e of document.querySelectorAll('[data-error-key]'))e.textContent=e.dataset.errorKey?localizedError(e.dataset.errorKey):'';
  $('admin-language').value=adminLanguage;
  $('feature-search').placeholder=tr('Find a setting');
+ if(auth){renderFeatureSearch();setAdminNavCollapsed(navCollapsed);if(page)renderAdminPath(page)}
  $('mode-note').textContent=tr(mode==='fixture'?'Private fixture preview — synthetic test accounts only.':'Isolated pilot account.');
  if(identity&&auth)$('account').textContent=identity.name+' · '+roleName(auth.role)
 }
@@ -1255,10 +1303,43 @@ function changeLanguage(value,save=false){
 }
 function flushLanguage(){if(pendingLanguage!==null&&!busy&&!document.querySelector('dialog[open]'))changeLanguage(pendingLanguage)}
 const $=id=>document.getElementById(id);
-let token='',identity=null,auth=null,mode='fixture',page='',departments=[],busy=false,pageEpoch=0,employeeFilters={query:'',status:'all',department:'all',activity:'all',role:'all'},notice='';
-const titles={system:'Overview',employees:'Employees & roles',departments:'Departments',sessions:'Sessions',audit:'Audit log',messenger:'Messenger policies',orggroups:'User groups',orgunits:'Units',orgfields:'Field settings',capacity:'Group capacity exceptions',invitations:'Invitations',roles:'Administrator roles',scoped:'Scoped employees',governance:'Security policies',roomrules:'Room message rules',meetings:'Meeting management',resources:'Resources and reports',taskprojects:'Task projects'};
-const required={system:'system',employees:'directory',departments:'org',sessions:'sessions',audit:'audit',messenger:'messenger_policy',orggroups:'org_extension',orgunits:'org_extension',orgfields:'org_extension',capacity:'org_group_policy',invitations:'invitations',roles:'role_admin',scoped:'scoped_directory',governance:'governance',roomrules:'governance',meetings:'meeting_admin',resources:'resource_admin',taskprojects:'tasks_admin'};
+let registrationEnabled=false,projectManagementEnabled=false,projectIntakeEnabled=false;let token='',identity=null,auth=null,mode='fixture',page='',departments=[],busy=false,pageEpoch=0,employeeFilters={query:'',status:'all',department:'all',activity:'all',role:'all'},notice='';
+const titles={system:'Overview',employees:'Employees & roles',departments:'Departments',sessions:'Sessions',audit:'Audit log',messenger:'Messenger policies',orggroups:'User groups',orgunits:'Units',orgfields:'Field settings',capacity:'Group capacity exceptions',invitations:'Invitations',roles:'Administrator roles',scoped:'Scoped employees',governance:'Security policies',roomrules:'Room message rules',meetings:'Meeting management',resources:'Resources and reports',taskprojects:'Projects',feedback:'Feedback Center'};
+const required={system:'system',employees:'directory',departments:'org',sessions:'sessions',audit:'audit',messenger:'messenger_policy',orggroups:'org_extension',orgunits:'org_extension',orgfields:'org_extension',capacity:'org_group_policy',invitations:'invitations',roles:'role_admin',scoped:'scoped_directory',governance:'governance',roomrules:'governance',meetings:'meeting_admin',resources:'resource_admin',taskprojects:'tasks_admin',feedback:'feedback_admin'};
 const has=cap=>auth?.capabilities.includes(cap);
+const productPages=['messenger','roomrules','capacity','meetings','taskprojects','feedback'];
+const organizationPages=['employees','departments','system','sessions','audit','roles','scoped','governance','resources','invitations','orggroups','orgunits','orgfields'];
+const modePages=mode=>mode==='product'?productPages:organizationPages;
+const navButtons=()=>[...$('nav').querySelectorAll('[data-page],[data-product-page],[data-org-page]')];
+const navPage=b=>b.dataset.page||b.dataset.productPage||b.dataset.orgPage;
+const availablePages=mode=>modePages(mode).filter(k=>has(required[k]));
+let navCollapsed=false;
+function refreshAdminNavigation(){
+ $('org-mode').hidden=!availablePages('org').length;
+ $('product-mode').hidden=!availablePages('product').length;
+ for(const b of navButtons())b.hidden=!has(required[navPage(b)]);
+ // Hide empty groups, not individual authorized destinations.
+ for(const h of $('nav').querySelectorAll('.nav-section>h2')){
+  let child=h.nextElementSibling,visible=false;
+  while(child&&child.tagName!=='H2'){if(child.matches('button')&&!child.hidden)visible=true;child=child.nextElementSibling}
+  h.hidden=!visible
+ }
+}
+function setAdminNavCollapsed(value){
+ navCollapsed=!!value;
+ $('console').classList.toggle('admin-nav-collapsed',navCollapsed);
+ const b=$('admin-nav-toggle'),label=navCollapsed?'Expand navigation':'Collapse navigation';
+ b.setAttribute('aria-expanded',String(!navCollapsed));b.setAttribute('aria-label',tr(label));b.title=tr(label);
+ b.textContent=navCollapsed?'›':'‹';
+ // Restore menu access from the control; no focusable offscreen elements.
+ $('nav').hidden=navCollapsed;
+}
+function renderAdminPath(next){
+ const product=productPages.includes(next),b=navButtons().find(x=>navPage(x)===next);
+ const group=b?(()=>{let h=b.previousElementSibling;while(h&&h.tagName!=='H2')h=h.previousElementSibling;return h&&!h.hidden?h.textContent:null})():null;
+ $('admin-breadcrumb').textContent=[tr(product?'Product settings':'Organization management'),group,tr(titles[next])].filter(Boolean).join(' / ');
+}
+
 const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
 const btn=(label,fn,cls)=>{const b=make('button',tr(label),cls);b.type='button';b.onclick=fn;return b};
 // Independent per-tab admin session; no stored password or session extension.
@@ -1284,9 +1365,8 @@ async function activateAdminSession(accessToken,authenticatedUser=null){
  if(!identity?.id)throw Error('Login required');
  saveAdminSession(accessToken);
  $('account').textContent=identity.name+' · '+roleName(auth.role);$('signout').hidden=false;$('login').hidden=true;$('console').hidden=false;finishAdminStartup();
- $('admin-modes').hidden=false;$('product-mode').hidden=!has('messenger_policy');
- for(const b of $('nav').querySelectorAll('[data-page],[data-product-page],[data-org-page]'))b.hidden=!has(required[b.dataset.page||b.dataset.productPage||b.dataset.orgPage]);
- await openPage(Object.keys(required).find(k=>has(required[k])))
+ $('admin-modes').hidden=false;refreshAdminNavigation();
+ const requested=new URLSearchParams(location.search).get('page');await openPage(Object.hasOwn(required,requested||'')&&has(required[requested])?requested:Object.keys(required).find(k=>has(required[k])))
 }
 async function login(user,password){
  if(busy)return;busy=true;showError('login-error','');
@@ -1312,7 +1392,8 @@ function fields(list,submit,title){
   i.name=f.name;if(f.multiple){for(const o of i.options)o.selected=(f.value||[]).includes(o.value)}else i.value=f.value??'';if(f.min!==undefined)i.min=f.min;if(f.maxValue!==undefined)i.max=f.maxValue;if(i.type==='number')i.step='any';i.setAttribute('aria-label',f.literalLabel?f.label:tr(f.label));if(f.pattern)i.pattern=f.pattern;if(f.hint){l.append(i,make('span',tr(f.hint),'field-hint'))}else l.append(i);el.append(l)
  }
  $('edit-form').onsubmit=async e=>{e.preventDefault();const b=$('edit-form').querySelector('button[type=submit]');if(b.disabled)return;b.disabled=true;try{const formData=new FormData($('edit-form')),values=Object.fromEntries(formData);for(const f of list)if(f.multiple)values[f.name]=formData.getAll(f.name);const result=await submit(values);if(result?.registration_status)notice=result.registration_status==='ready'?tr('Employee registration completed.'):tr('Account created. Review password status before sign-in.');else if(result?.password_set)notice=tr('Password reset. Previous sign-ins have been revoked.');else notice=tr('Changes saved.');$('edit').close();await openPage(page)}catch(e){showError('edit-error',e)}finally{b.disabled=false}};
- $('edit').showModal()
+ $('edit').showModal();
+ return el
 }
 async function change(path,data,question){if(question&&!confirm(question))return;try{await api(path,data);notice=typeof data.enabled==='boolean'?(data.enabled?tr('Account enabled.'):tr('Account suspended. Existing sign-ins revoked.')):tr('Changes saved.');await openPage(page)}catch(e){showError('error',e)}}
 function departmentTree(){
@@ -1438,10 +1519,17 @@ function editStaffRecord(r){
  {name:'secondary_department_ids',label:'Secondary departments',options:options.slice(1),multiple:true,value:r.secondary_department_ids}
  ],v=>api('/api/admin/staff-record',{...v,id:r.id,revision:p.revision,expected_primary:r.primary_department_id,expected_secondary:r.secondary_department_ids,primary_department_id:v.primary_department_id||null,manager_id:v.manager_id||null,dotted_manager_id:v.dotted_manager_id||null,start_date:v.start_date||null}),'Edit employee record')
 }
+// Directory rows omit work email. Index only an explicitly opened, authorized
+// profile for the lifetime of its row. Lookup never fetches staff records.
+const openedWorkEmails=new WeakMap();
 async function loadEmployeeRecord(){
- const s=detailState;if(!s||!has('org_extension'))return;
- const id=s.id,request=Symbol();s.recordRequest=request;s.record=null;s.recordError='';s.recordLoading=true;paintEmployeeDetail();
- try{const r=await api('/api/admin/staff-record?user_id='+encodeURIComponent(id));if(detailState!==s||s.id!==id||s.recordRequest!==request||!$('employee-detail').open)return;s.record=r.available?r:null}
+ const s=detailState;if(!s||!has('org_extension')||!has('profiles'))return;
+ const id=s.id,person=s.list.find(p=>p.id===id),request=Symbol();
+ if(!person||(id!==identity.id&&person.role!=='member'&&auth.role!=='super_admin'))return;
+ openedWorkEmails.delete(person);s.recordRequest=request;s.record=null;s.recordError='';s.recordLoading=true;paintEmployeeDetail();
+ try{const r=await api('/api/admin/staff-record?user_id='+encodeURIComponent(id));if(detailState!==s||s.id!==id||s.recordRequest!==request||!$('employee-detail').open)return;s.record=r.available?r:null;
+  if(r.available&&r.id===id&&has('profiles')&&r.record?.work_email)openedWorkEmails.set(person,r.record.work_email)
+ }
  catch(e){if(detailState!==s||s.id!==id||s.recordRequest!==request||!$('employee-detail').open)return;s.recordError=localizedError(e.message)}
  if(detailState===s&&s.id===id&&s.recordRequest===request&&$('employee-detail').open){s.recordLoading=false;paintEmployeeDetail()}
 }
@@ -1491,26 +1579,32 @@ function renderRoomCapacity(content,r){
 // in files. Preview is local, while create-batch revalidates on the server.
 function parseEmployeeCsv(text,people,ds){
  if(typeof text!=='string'||text.length>65536||text.includes('\u0000'))throw Error('Invalid CSV template or row');
- text=text.replace(/^\uFEFF/,'');const lines=[];let row=[],field='',quoted=false,closed=false;
+ text=text.replace(/^\uFEFF/,'');const lines=[];let row=[],field='',quoted=false,closed=false,line=1,rowLine=1;
+ const rowError=(message,number)=>Object.assign(Error(message),{csvRow:number});
  const add=()=>{row.push(field);field='';closed=false};
- const end=()=>{add();if(row.some(x=>x!==''))lines.push(row);row=[]};
+ const end=()=>{add();if(row.some(x=>x!==''))lines.push({cells:row,number:rowLine});row=[]};
  for(let i=0;i<text.length;i++){
   const ch=text[i];
+  if(ch==='\r'||ch==='\n'){
+   const delimiter=ch==='\r'&&text[i+1]==='\n'?ch+text[++i]:ch;
+   if(quoted)field+=delimiter;else end();
+   line++;if(!quoted)rowLine=line;
+   continue
+  }
   if(quoted){if(ch==='"'){if(text[i+1]==='"'){field+='"';i++}else{quoted=false;closed=true}}else field+=ch;continue}
-  if(closed&&!['\r','\n',','].includes(ch))throw Error('Invalid CSV template or row');
-  if(ch==='"'){if(field.length||closed)throw Error('Invalid CSV template or row');quoted=true}
+  if(closed&&ch!==',')throw rowError('Invalid CSV template or row',rowLine);
+  if(ch==='"'){if(field.length||closed)throw rowError('Invalid CSV template or row',rowLine);quoted=true}
   else if(ch===',')add();
-  else if(ch==='\r'||ch==='\n'){if(ch==='\r'&&text[i+1]==='\n')i++;end()}
   else field+=ch
  }
- if(quoted)throw Error('Invalid CSV template or row');if(field||row.length)end();
- const header=lines.shift();if(JSON.stringify(header)!==JSON.stringify(['id','name','department_id','job_title'])||lines.length<1||lines.length>10)throw Error('Invalid CSV template or row');
+ if(quoted)throw rowError('Invalid CSV template or row',rowLine);if(field||row.length)end();
+ const header=lines.shift();if(JSON.stringify(header?.cells)!==JSON.stringify(['id','name','department_id','job_title'])||lines.length<1||lines.length>10)throw Error('Invalid CSV template or row');
  const known=new Set(people.map(x=>x.id)),depIds=new Set(ds.map(x=>x.id)),used=new Set();
- return lines.map(r=>{
-  if(r.length!==4)throw Error('Invalid CSV template or row');const [id,name,dep,title]=r.map(x=>x.trim());
-  if(!/^[a-z][a-z0-9_-]{2,39}$/.test(id)||!name||name.length>80||title.length>100||/[\u0000-\u001f\u007f]/.test(name+title))throw Error('Invalid CSV template or row');
-  if(known.has(id)||used.has(id))throw Error('Duplicate or existing account in CSV');used.add(id);
-  if(dep&&!depIds.has(dep))throw Error('Unknown department ID in CSV');
+ return lines.map(({cells,number})=>{
+  if(cells.length!==4)throw rowError('Invalid CSV template or row',number);const [id,name,dep,title]=cells.map(x=>x.trim());
+  if(!/^[a-z][a-z0-9_-]{2,39}$/.test(id)||!name||name.length>80||title.length>100||/[\u0000-\u001f\u007f]/.test(name+title))throw rowError('Invalid CSV template or row',number);
+  if(known.has(id)||used.has(id))throw rowError('Duplicate or existing account in CSV',number);used.add(id);
+  if(dep&&!depIds.has(dep))throw rowError('Unknown department ID in CSV',number);
   return {id,name,department_id:dep||null,job_title:title}
  })
 }
@@ -1564,8 +1658,12 @@ $('csv-file').onchange=async()=>{
    const pw=make('input');pw.type='password';pw.required=true;pw.minLength=12;pw.maxLength=128;pw.autocomplete='new-password';pw.dataset.importId=r.id;pw.setAttribute('aria-label',tr('Initial password')+' · '+r.id);
    return [r.id,r.name,deptName(r.department_id),r.job_title,pw]
   });
-  $('csv-preview').append(table(['Account ID','Display name','Department','Job title','Initial password'],tableRows));$('csv-submit').disabled=false
- }catch(e){if(epoch===importEpoch)showError('csv-error',e)}
+  const summary=make('p',tr('Selected {n} employees',{n:importRows.length}),'note csv-import-summary');summary.setAttribute('role','status');$('csv-preview').append(summary,table(['Account ID','Display name','Department','Job title','Initial password'],tableRows));$('csv-submit').disabled=false
+ }catch(e){
+  if(epoch!==importEpoch||!$('csv-import').open)return;
+  showError('csv-error',e);
+  if(e.csvRow)$('csv-error').textContent=tr('{reason} (CSV row {row})',{reason:localizedError(e.message),row:e.csvRow})
+ }
 };
 $('csv-import-form').onsubmit=async e=>{
  e.preventDefault();const save=$('csv-submit');if(save.disabled||!importRows.length)return;save.disabled=true;$('csv-file').disabled=true;$('csv-cancel').disabled=true;
@@ -1583,7 +1681,7 @@ function closeDetails(){for(const id of ['employee-detail','department-detail'])
 function setDetailRows(el,values){el.replaceChildren();for(const [key,val] of values){const item=make('div',null,'detail-field');item.append(make('dt',tr(key)),make('dd',String(val??'—')));el.append(item)}}
 function openEmployeeDetails(p,updatedAt,list=[p],trigger=null){
  detailState={list,id:p.id,updatedAt,tab:'basic'};detailTrigger=trigger||document.activeElement;
- paintEmployeeDetail();const dialog=$('employee-detail');if(!dialog.open)dialog.show();$('employee-detail-close').focus();void loadEmployeeRecord()
+ paintEmployeeDetail();const dialog=$('employee-detail');if(!dialog.open)dialog.show();dialog.scrollTop=0;$('employee-detail-close').focus();void loadEmployeeRecord()
 }
 function paintEmployeeDetail(){
  if(!detailState)return;const {list,id,updatedAt,tab}=detailState,index=list.findIndex(x=>x.id===id),p=list[index];if(!p){$('employee-detail').close();return}
@@ -1602,7 +1700,10 @@ function paintEmployeeDetail(){
  const summary=$('employee-detail-summary'),avatar=make('span',Array.from(p.name||p.id)[0]?.toUpperCase(),'employee-avatar'),text=make('div');
  text.append(make('strong',p.name),make('small',p.id),statusBadge(state,statusText[state]));summary.replaceChildren(avatar,text);
  const menu=$('employee-more-actions'),more=$('employee-more'),buttons=employeeActionButtons(p);
- if(detailState.record)buttons.push(btn('Edit employee record',()=>editStaffRecord(detailState.record)));menu.replaceChildren(...buttons);menu.hidden=true;more.hidden=!buttons.length;more.setAttribute('aria-expanded','false');
+ const sameMenuEmployee=menu.dataset.employeeId===p.id,wasOpen=sameMenuEmployee&&!menu.hidden,menuHadFocus=menu.contains(document.activeElement),focusedLabel=menuHadFocus?document.activeElement.textContent:null;
+ if(detailState.record)buttons.push(btn('Edit employee record',()=>editStaffRecord(detailState.record)));
+ menu.replaceChildren(...buttons);menu.dataset.employeeId=p.id;menu.hidden=!wasOpen||!buttons.length;more.hidden=!buttons.length;more.setAttribute('aria-expanded',String(!menu.hidden));
+ if(menuHadFocus&&wasOpen){const replacement=buttons.find(b=>b.textContent===focusedLabel);if(!menu.hidden&&replacement)replacement.focus({preventScroll:true});else if(!more.hidden)more.focus({preventScroll:true});else $('employee-detail-close').focus({preventScroll:true})}
  for(const b of buttons){const invoke=b.onclick;b.onclick=()=>{menu.hidden=true;more.setAttribute('aria-expanded','false');invoke()}}
 
  const tabRows=tab==='job'?values.slice(2,4):tab==='access'?values.slice(4):tab==='custom'?[]:values.slice(0,6);
@@ -1618,10 +1719,19 @@ function paintEmployeeDetail(){
  for(const b of $('employee-detail-tabs').querySelectorAll('button')){b.setAttribute('aria-selected',String(b.dataset.detailTab===tab));b.classList.toggle('active',b.dataset.detailTab===tab);b.tabIndex=b.dataset.detailTab===tab?0:-1}
  $('employee-detail-panel').setAttribute('aria-labelledby','employee-tab-'+tab)
 }
-function stepDetail(n){if(!detailState)return;const i=detailState.list.findIndex(x=>x.id===detailState.id)+n;if(i>=0&&i<detailState.list.length){detailState.id=detailState.list[i].id;detailState.record=null;paintEmployeeDetail();void loadEmployeeRecord()}}
+function stepDetail(n){if(!detailState)return;const i=detailState.list.findIndex(x=>x.id===detailState.id)+n;if(i>=0&&i<detailState.list.length){detailState.id=detailState.list[i].id;detailState.record=null;detailState.recordError='';detailState.recordLoading=false;paintEmployeeDetail();$('employee-detail').scrollTop=0;const control=$(n<0?'employee-prev':'employee-next');if(control.disabled)$(n<0?'employee-next':'employee-prev').focus({preventScroll:true});void loadEmployeeRecord()}}
 $('employee-prev').onclick=()=>stepDetail(-1);$('employee-next').onclick=()=>stepDetail(1);
 for(const b of $('employee-detail-tabs').querySelectorAll('button'))b.onclick=()=>{if(detailState){detailState.tab=b.dataset.detailTab;paintEmployeeDetail()}};
-$('employee-more').onclick=()=>{const menu=$('employee-more-actions');menu.hidden=!menu.hidden;$('employee-more').setAttribute('aria-expanded',String(!menu.hidden));if(!menu.hidden)menu.querySelector('button')?.focus()};
+function closeEmployeeMore({restoreFocus=false}={}){
+ const menu=$('employee-more-actions'),more=$('employee-more');menu.hidden=true;more.setAttribute('aria-expanded','false');if(restoreFocus&&!more.hidden)more.focus({preventScroll:true})
+}
+$('employee-more').onclick=()=>{const menu=$('employee-more-actions');if(!menu.hidden){closeEmployeeMore({restoreFocus:true});return}menu.hidden=false;$('employee-more').setAttribute('aria-expanded','true');menu.querySelector('button')?.focus()};
+$('employee-more-actions').onkeydown=e=>{
+ const buttons=[...$('employee-more-actions').querySelectorAll('button:not(:disabled)')],i=buttons.indexOf(document.activeElement);if(i<0||!buttons.length)return;
+ const next=e.key==='ArrowDown'?(i+1)%buttons.length:e.key==='ArrowUp'?(i+buttons.length-1)%buttons.length:e.key==='Home'?0:e.key==='End'?buttons.length-1:-1;
+ if(next>=0){e.preventDefault();buttons[next].focus()}
+};
+$('employee-detail').addEventListener('pointerdown',e=>{if(!$('employee-more-actions').hidden&&!e.target.closest('.drawer-options'))closeEmployeeMore()});
 $('employee-detail-tabs').onkeydown=e=>{
  const tabs=[...$('employee-detail-tabs').querySelectorAll('button')],index=tabs.indexOf(document.activeElement);if(index<0)return;
  const next=e.key==='ArrowRight'?(index+1)%tabs.length:e.key==='ArrowLeft'?(index+tabs.length-1)%tabs.length:e.key==='Home'?0:e.key==='End'?tabs.length-1:-1;
@@ -1629,14 +1739,16 @@ $('employee-detail-tabs').onkeydown=e=>{
 };
 
 $('employee-detail-close').onclick=()=>$('employee-detail').close();
-$('employee-detail').addEventListener('close',()=>{if($('employee-detail').open)return;detailState=null;$('employee-detail-fields').replaceChildren();$('employee-detail-actions').replaceChildren();$('employee-more-actions').replaceChildren();$('employee-more-actions').hidden=true;if(detailTrigger?.isConnected)detailTrigger.focus();detailTrigger=null});
+$('employee-detail').addEventListener('close',()=>{if($('employee-detail').open)return;const originId=detailTrigger?.dataset.employeeId;detailState=null;$('employee-detail-fields').replaceChildren();$('employee-detail-actions').replaceChildren();$('employee-more-actions').replaceChildren();delete $('employee-more-actions').dataset.employeeId;closeEmployeeMore();const replacement=originId?[...document.querySelectorAll('.employee-detail-link')].find(b=>b.dataset.employeeId===originId):null;const target=detailTrigger?.isConnected?detailTrigger:replacement;if(target)target.focus({preventScroll:true});detailTrigger=null});
 $('department-detail-close').onclick=()=>$('department-detail').close();
-for(const id of ['employee-detail','department-detail'])$(id).addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();$(id).close()}});
+for(const id of ['employee-detail','department-detail'])$(id).addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();if(id==='employee-detail'&&!$('employee-more-actions').hidden){closeEmployeeMore({restoreFocus:true});return}$(id).close()}});
 function openDepartmentDetail(d,people,ds){
  const children=new Set([d.id]);for(let i=0;i<ds.length;i++){let grew=false;for(const x of ds)if(children.has(x.parent_id)&&!children.has(x.id)){children.add(x.id);grew=true}if(!grew)break}
  setDetailRows($('department-detail-fields'),[['Department name',d.name],['Department ID',d.id],['Parent department',ds.find(p=>p.id===d.parent_id)?.name||tr('Root')],['Direct members',people.filter(p=>memberships(p).includes(d.id)).length],['Members in subtree',people.filter(p=>memberships(p).some(id=>children.has(id))).length],['Subdepartments',ds.filter(x=>x.parent_id===d.id).length]]);
- const close=()=>$('department-detail').close();
- $('department-detail-actions').replaceChildren(btn('Rename',()=>{close();fields([{name:'name',label:'Name',value:d.name,max:80}],v=>api('/api/admin/departments',{action:'rename',id:d.id,name:v.name}),'Rename department')}),btn('Move',()=>{close();fields([{name:'parent_id',label:'New parent',options:[['',tr('Root')],...depOptions().slice(1).filter(([id])=>!children.has(id))],value:d.parent_id||''}],v=>api('/api/admin/departments',{action:'move',id:d.id,parent_id:v.parent_id||null}),'Move department')}));
+ $('department-detail-actions').replaceChildren(
+  btn('Rename',()=>fields([{name:'name',label:'Name',value:d.name,max:80}],v=>api('/api/admin/departments',{action:'rename',id:d.id,name:v.name}),'Rename department')),
+  btn('Move',()=>fields([{name:'parent_id',label:'New parent',options:[['',tr('Root')],...depOptions().slice(1).filter(([id])=>!children.has(id))],value:d.parent_id||''}],v=>api('/api/admin/departments',{action:'move',id:d.id,parent_id:v.parent_id||null}),'Move department'))
+ );
  const dialog=$('department-detail');dialog.dataset.department=d.id;if(!dialog.open)dialog.show();$('department-detail-close').focus();
  if(has('org_extension'))void (async()=>{try{const r=await api('/api/admin/department-record?department_id='+encodeURIComponent(d.id));if(dialog.open&&dialog.dataset.department===d.id&&r.available){const section=make('div',null,'department-custom');appendCustomFields(section,r,'department');$('department-detail-actions').append(section)}}catch(e){if(dialog.open&&dialog.dataset.department===d.id)$('department-detail-actions').append(make('p',localizedError(e.message),'note'))}})()
 }
@@ -1663,43 +1775,75 @@ function employeeManager(content,e){
  const clear=btn('Clear filters',()=>{employeeFilters={query:'',status:'all',department:'all',activity:'all',role:'all'};search.value='';for(const el of [filterStatus,filterDepartment,filterActivity,filterRole])el.value='all';render()});tool.append(clear);
  const top=make('div',null,'employee-header'),heading=make('div');heading.append(make('h2',tr('Members and departments')),make('p',tr('Manage employee accounts, access, department and current sign-in status.'),'note'));top.append(heading);
  if(has('accounts')&&mode==='pilot'){const controls=make('div',null,'employee-commands');controls.append(btn('Import employees',()=>openCsvImport(e)),btn('Add employees',openBatch),btn('+ Add employee',()=>addEmployee(),'primary'));top.append(controls)}
- const result=make('div',null,'employee-results'),counter=make('p',null,'note employee-count');
+ const result=make('div',null,'employee-results'),counter=make('p',null,'note employee-count'),resultCount=make('span');
+ resultCount.setAttribute('role','status');
+ counter.append(resultCount,make('span',tr(' · Updated {time} · Refresh for current sign-in and activity.',{time:updatedAt.toLocaleTimeString(adminLocale())}),'employee-updated'));
  const selection=make('div',null,'batch-selection'),selectionCount=make('span'),batchMove=btn('Change department',()=>{
   const chosen=rows.filter(p=>selected.has(p.id)).map(p=>({id:p.id,expected_department_id:p.department_id??null}));
   if(!chosen.length)return;
   fields([{name:'department_id',label:'Department',options:[['',tr('Select destination department')],['__unassigned__',tr('Unassigned')],...depOptions().slice(1)],value:'',required:true}],v=>api('/api/admin/employees',{action:'batch-department',members:chosen,department_id:v.department_id==='__unassigned__'?null:v.department_id}),tr('Change department for {n} employees',{n:chosen.length}))
- });selection.append(selectionCount,batchMove);selection.hidden=!canBatch;
+ });const clearSelection=btn('Clear selection',()=>{selected.clear();syncSelection()});selectionCount.setAttribute('role','status');selection.append(selectionCount,batchMove,clearSelection);selection.hidden=!canBatch;
  const eligible=p=>canBatch&&(p.id===identity.id||p.role==='member'||auth.role==='super_admin');
  let rowChecks=[],headerCheck=null,visibleEligible=[];
  function syncSelection(){
-  selectionCount.textContent=tr('Selected {n} employees',{n:selected.size});batchMove.disabled=selected.size===0;
+  selectionCount.textContent=tr('Selected {n} employees',{n:selected.size});batchMove.disabled=clearSelection.disabled=selected.size===0;
   for(const [p,c] of rowChecks){c.checked=selected.has(p.id);c.disabled=!c.checked&&selected.size>=100}
-  if(headerCheck){const n=visibleEligible.filter(p=>selected.has(p.id)).length;headerCheck.checked=n>0&&n===visibleEligible.length;headerCheck.indeterminate=n>0&&n<visibleEligible.length;headerCheck.disabled=!visibleEligible.length||visibleEligible.length>100}
+  if(headerCheck){const n=visibleEligible.filter(p=>selected.has(p.id)).length;headerCheck.checked=n>0&&n===visibleEligible.length;headerCheck.indeterminate=n>0&&n<visibleEligible.length;headerCheck.disabled=!visibleEligible.length||(!headerCheck.checked&&selected.size+visibleEligible.filter(p=>!selected.has(p.id)).length>100)}
  }
  const workspace=make('div',null,'employee-workspace'),tree=make('section',null,'employee-departments'),treeHeading=make('h3',tr('Browse departments')),treeBody=make('div',null,'employee-department-list');
- tree.append(treeHeading,treeBody);workspace.append(tree,result);
- const treeButtons=[];
+ const lookup=make('input'),lookupBar=make('div',null,'employee-lookup'),matches=make('div',null,'employee-lookup-results');
+ const emailAccess=has('profiles')&&has('org_extension');
+ lookup.type='search';lookup.autocomplete='off';lookup.placeholder=tr(emailAccess?'Search by name or email':'Search by name');
+ lookup.setAttribute('aria-label',lookup.placeholder);
+ matches.id='employee-lookup-results';matches.hidden=true;lookup.setAttribute('aria-controls',matches.id);
+ const lookupStatus=make('div',null,'note');lookupStatus.setAttribute('role','status');
+ const resetLookup=()=>{lookup.value='';showMatches();lookup.focus()};
+ const clearLookup=btn('',resetLookup);clearLookup.textContent='×';clearLookup.setAttribute('aria-label',tr('Clear lookup'));clearLookup.hidden=true;
+ function showMatches(){
+  const q=lookup.value.trim().normalize().toLowerCase();
+  clearLookup.hidden=!lookup.value;treeHeading.hidden=treeBody.hidden=!!q;matches.hidden=!q;
+  matches.replaceChildren();lookupStatus.textContent='';
+  if(!q)return;
+  const found=rows.filter(p=>p.name.normalize().toLowerCase().includes(q)||(emailAccess&&openedWorkEmails.get(p)?.toLowerCase().includes(q)));
+  lookupStatus.textContent=found.length?tr('{n} of {total} employees',{n:found.length,total:rows.length}):tr('No matching content found');
+  for(const p of found){
+   const hit=btn('',()=>openEmployeeDetails(p,updatedAt,found,hit),'employee-lookup-hit');
+   hit.dataset.employeeId=p.id;hit.append(make('strong',p.name),make('small',p.id));matches.append(hit)
+  }
+ }
+ lookup.oninput=showMatches;
+ lookup.onkeydown=e=>{if(e.key==='Escape'&&!e.isComposing&&lookup.value){e.preventDefault();resetLookup()}};
+ lookupBar.append(lookup,clearLookup);tree.append(lookupBar);
+ if(emailAccess){
+  const hint=make('p',tr('Only work emails from profiles opened on this page are searchable.'),'note');
+  hint.id='employee-lookup-hint';lookup.setAttribute('aria-describedby',hint.id);tree.append(hint)
+ }
+ const memberPane=make('div',null,'employee-member-pane');tree.append(lookupStatus,matches,treeHeading,treeBody);memberPane.append(tool,result);workspace.append(tree,memberPane);
+ const treeButtons=[],treeRows=[],collapsedDepartments=new Set();
  const childSet=id=>{
   const ids=new Set([id]);for(let i=0;i<departments.length;i++){let grew=false;for(const d of departments)if(ids.has(d.parent_id)&&!ids.has(d.id)){ids.add(d.id);grew=true}if(!grew)break}return ids
  };
- const addTreeButton=(id,label,depth,n)=>{
-  const b=btn('',()=>{employeeFilters.department=id;filterDepartment.value=id;render()},'employee-department-button');
-  b.dataset.department=id;b.style.paddingInlineStart=(10+Math.min(depth,8)*12)+'px';
-  b.append(make('span',label),make('small',String(n)));treeBody.append(b);treeButtons.push(b)
+ const addTreeButton=(id,label,depth,n,ancestors=[])=>{
+  const row=make('div',null,'employee-department-row'),b=btn('',()=>{employeeFilters.department=id;filterDepartment.value=id;render()},'employee-department-button');
+  b.dataset.department=id;row.style.paddingInlineStart=(Math.min(depth,8)*12)+'px';
+  const children=departments.some(d=>d.parent_id===id),toggle=children?btn('',()=>{collapsedDepartments.has(id)?collapsedDepartments.delete(id):collapsedDepartments.add(id);syncTree()},'employee-tree-toggle'):make('span',null,'employee-tree-spacer');
+  if(children){toggle.dataset.departmentToggle=id;toggle.setAttribute('aria-label',tr('Department')+' / '+label)}
+  b.append(make('span',label),make('small',String(n)));row.append(toggle,b);treeBody.append(row);treeButtons.push(b);treeRows.push({id,ancestors,row,toggle:children?toggle:null});
  };
+ function syncTree(){for(const r of treeRows){r.row.hidden=r.ancestors.some(id=>collapsedDepartments.has(id));if(r.toggle){const open=!collapsedDepartments.has(r.id);r.toggle.textContent=open?'⌄':'›';r.toggle.setAttribute('aria-expanded',String(open))}}}
  addTreeButton('all',tr('All departments'),0,rows.length);
  const treeSeen=new Set();
- function addDepartmentBranch(parent,depth){
+ function addDepartmentBranch(parent,depth,ancestors=[]){
   if(depth>32)return;
   for(const d of departments.filter(d=>d.parent_id===parent)){
    if(treeSeen.has(d.id))continue;treeSeen.add(d.id);const ids=childSet(d.id);
-   addTreeButton(d.id,d.name,depth,rows.filter(p=>memberships(p).some(id=>ids.has(id))).length);addDepartmentBranch(d.id,depth+1)
+   addTreeButton(d.id,d.name,depth,rows.filter(p=>memberships(p).some(id=>ids.has(id))).length,ancestors);addDepartmentBranch(d.id,depth+1,[...ancestors,d.id])
   }
  }
  addDepartmentBranch(null,1);
  addTreeButton('unassigned',tr('Unassigned'),0,rows.filter(p=>!memberships(p).length).length);
- tree.setAttribute('aria-label',tr('Department filter'));
- content.append(top,overview,tool,counter,selection);
+ treeBody.setAttribute('role','group');treeBody.setAttribute('aria-label',tr('Department filter'));syncTree();
+ const meta=make('div',null,'employee-meta');meta.append(overview,counter,selection);content.append(top,meta);
  if(mode==='fixture')content.append(make('p',tr('Synthetic accounts only. Account registration is available in authenticated password mode.'),'note'));
  if(e.pending_registrations?.length){
   const pending=make('section',null,'pending-registration');pending.append(make('h3',tr('Incomplete registrations')),make('p',tr('These registrations were interrupted before the domain account was committed. Retry the listed account ID; staged passwords cannot be used.'),'note'));
@@ -1709,43 +1853,81 @@ function employeeManager(content,e){
  content.append(workspace);
  function render(){
   const q=employeeFilters.query.trim().toLowerCase(),dep=employeeFilters.department;
-  const descendants=new Set(dep==='all'||dep==='unassigned'?[]:[dep]);
-  for(let i=0;i<departments.length;i++){let grew=false;for(const d of departments)if(descendants.has(d.parent_id)&&!descendants.has(d.id)){descendants.add(d.id);grew=true}if(!grew)break}
-  const visible=rows.filter(p=>(!q||[p.name,p.id,p.job_title].some(x=>String(x||'').toLowerCase().includes(q)))&&(employeeFilters.status==='all'||employeeState(p)===employeeFilters.status)&&(dep==='all'||dep==='unassigned'&&!memberships(p).length||memberships(p).some(id=>descendants.has(id)))&&(employeeFilters.role==='all'||p.role===employeeFilters.role)&&(employeeFilters.activity==='all'||employeeFilters.activity==='recent'&&p.recently_active||employeeFilters.activity==='signed_in'&&p.active_sessions>0||employeeFilters.activity==='no_session'&&!(p.active_sessions>0)));
-  counter.replaceChildren(make('span',tr('{n} of {total} employees',{n:visible.length,total:rows.length})));counter.append(make('span',tr(' · Updated {time} · Refresh for current sign-in and activity.',{time:updatedAt.toLocaleTimeString(adminLocale())}),'employee-updated'));
+  const descendants=dep==='all'||dep==='unassigned'?null:childSet(dep);
+  const departmentRows=dep==='all'?rows:rows.filter(p=>dep==='unassigned'?!memberships(p).length:memberships(p).some(id=>descendants.has(id)));
+  const visible=departmentRows.filter(p=>(!q||[p.name,p.id,p.job_title].some(x=>String(x||'').toLowerCase().includes(q)))&&(employeeFilters.status==='all'||employeeState(p)===employeeFilters.status)&&(employeeFilters.role==='all'||p.role===employeeFilters.role)&&(employeeFilters.activity==='all'||employeeFilters.activity==='recent'&&p.recently_active||employeeFilters.activity==='signed_in'&&p.active_sessions>0||employeeFilters.activity==='no_session'&&!(p.active_sessions>0)));
+  const countText=tr('{n} of {total} employees',{n:visible.length,total:rows.length});
+  if(resultCount.textContent!==countText)resultCount.textContent=countText;
   for(const c of overview.children){const selected=c.dataset.status===employeeFilters.status;c.classList.toggle('selected',selected);c.setAttribute('aria-pressed',String(selected))}
   for(const b of treeButtons){const selected=b.dataset.department===employeeFilters.department;b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',String(selected))}
   const visibleIds=new Set(visible.map(p=>p.id));for(const id of selected)if(!visibleIds.has(id))selected.delete(id);
-  if(detailState&&$('employee-detail').open){if(!visibleIds.has(detailState.id))$('employee-detail').close();else{detailState.list=visible;paintEmployeeDetail()}}
+  if(detailState&&$('employee-detail').open&&!matches.contains(detailTrigger)){if(!visibleIds.has(detailState.id))$('employee-detail').close();else{detailState.list=visible;paintEmployeeDetail()}}
   visibleEligible=visible.filter(eligible);rowChecks=[];headerCheck=null;
-  if(!visible.length){syncSelection();const empty=make('div',null,'employee-empty');empty.append(make('h3',tr('No matching employees')),make('p',tr('Try a different search or clear the filters.'),'note'));result.replaceChildren(empty);return}
+  if(!visible.length){
+   syncSelection();const empty=make('div',null,'employee-empty');
+   if(descendants&&!departmentRows.length)empty.append(make('h3',tr('No employees in this department')));
+   else empty.append(make('h3',tr('No matching employees')),make('p',tr('Try a different search or clear the filters.'),'note'));
+   result.replaceChildren(empty);return
+  }
   const employeeTable=table(['Employee','Department','Job title','Role','Account status','Sign-in status','Actions'],visible.map(p=>{
 
-   const user=make('div',null,'employee-identity'),avatar=make('span',Array.from(p.name||p.id)[0]?.toUpperCase(),'employee-avatar'),name=make('div');const detailBtn=btn('Details',()=>openEmployeeDetails(p,updatedAt,visible,detailBtn),'employee-detail-link');name.append(make('strong',p.name),make('small',p.id),detailBtn);
+   const user=make('div',null,'employee-identity'),avatar=make('span',Array.from(p.name||p.id)[0]?.toUpperCase(),'employee-avatar'),name=make('div');const detailBtn=btn('Details',()=>openEmployeeDetails(p,updatedAt,visible,detailBtn),'employee-detail-link');detailBtn.dataset.employeeId=p.id;name.append(make('strong',p.name),make('small',p.id),detailBtn);
    if(canBatch){const c=make('input');c.type='checkbox';c.className='member-check';c.setAttribute('aria-label',tr('Select {name}',{name:p.name}));c.disabled=!eligible(p);c.onchange=()=>{if(c.checked&&selected.size<100)selected.add(p.id);else selected.delete(p.id);syncSelection()};if(eligible(p))rowChecks.push([p,c]);user.append(c)}
    user.append(avatar,name);
    const state=employeeState(p),activity=Object.hasOwn(p,'active_sessions')?make('div',null,'employee-activity'):make('span','—');
    if(Object.hasOwn(p,'active_sessions')){activity.append(statusBadge(p.recently_active?'recent':p.active_sessions?'signed':'idle',p.recently_active?'Recently active':p.active_sessions?'Signed in':'No active session'));if(p.active_sessions>0)activity.append(make('small',tr(p.active_sessions===1?'{n} session':'{n} sessions',{n:p.active_sessions})))}
    return [user,memberships(p).map(deptName).join(', ')||tr('Unassigned'),p.job_title||'—',roleName(p.role),statusBadge(state,tr(statusText[state])),activity,actions(...employeeActionButtons(p))]
   }));employeeTable.classList.add('employee-table');result.replaceChildren(employeeTable);
-  if(canBatch){headerCheck=make('input');headerCheck.type='checkbox';headerCheck.className='member-check';headerCheck.setAttribute('aria-label',tr('Select visible employees'));headerCheck.onchange=()=>{if(headerCheck.checked){for(const p of visibleEligible)selected.add(p.id)}else selected.clear();syncSelection()};const h=employeeTable.querySelector('th');h.prepend(headerCheck)}
+  if(canBatch){headerCheck=make('input');headerCheck.type='checkbox';headerCheck.className='member-check';headerCheck.setAttribute('aria-label',tr('Select visible employees'));headerCheck.onchange=()=>{if(headerCheck.checked){if(selected.size+visibleEligible.filter(p=>!selected.has(p.id)).length<=100)for(const p of visibleEligible)selected.add(p.id)}else for(const p of visibleEligible)selected.delete(p.id);syncSelection()};const h=employeeTable.querySelector('th');h.prepend(headerCheck)}
   syncSelection()
  }
  render()
 }
 function activateMode(next){
- const product=['messenger','capacity','roomrules','meetings','taskprojects'].includes(next);$('org-nav').hidden=product;$('product-nav').hidden=!product;
+ const product=productPages.includes(next);$('org-nav').hidden=product;$('product-nav').hidden=!product;
  $('org-mode').setAttribute('aria-pressed',String(!product));$('product-mode').setAttribute('aria-pressed',String(product));
+ renderAdminPath(next);setAdminNavCollapsed(navCollapsed);
 }
+const featureAliases={
+ employees:['Member','Members and departments','Account','구성원','직원','Thành viên','Nhân viên'],
+ departments:['Department','Organization structure','부서','조직도','Phòng ban','Cơ cấu tổ chức'],
+ system:['Organization Overview','조직 개요','Tổng quan tổ chức'],
+ roles:['Administrator Permissions','관리자 권한','Quyền quản trị viên'],
+ orgfields:['Field Settings','Custom fields','사용자 정의 필드','Trường tùy chỉnh'],
+ governance:['Account Security','Member Permissions','Data Security','계정 보안','개인정보 보호','Bảo mật tài khoản','Quyền thành viên'],
+ audit:['Audit','감사','Kiểm toán'],
+ messenger:['Group Permissions','Message Permissions','메시지 권한','Quyền tin nhắn'],
+ meetings:['Video Meetings','회의','Cuộc họp video'],
+ resources:['Storage Overview','Data Overview','저장 공간','Dung lượng lưu trữ']
+};
+const foldFeatureSearch=v=>v.normalize('NFKD').replace(/\p{M}/gu,'').toLocaleLowerCase();
 function renderFeatureSearch(){
- const q=$('feature-search').value.trim().toLowerCase(),box=$('feature-results');box.replaceChildren();box.hidden=!q;$('feature-search').setAttribute('aria-expanded',String(!!q));if(!q)return;
- for(const [id,label] of Object.entries(titles))if(has(required[id])&&(label.toLowerCase().includes(q)||tr(label).toLowerCase().includes(q))){const b=btn(label,()=>{$('feature-search').value='';renderFeatureSearch();openPage(id)});box.append(b)}
+ const q=foldFeatureSearch($('feature-search').value.trim()),box=$('feature-results');
+ box.replaceChildren();box.hidden=!q||!auth;if(box.hidden)return;
+ for(const [id,label] of Object.entries(titles))if(has(required[id])&&[label,tr(label),...(featureAliases[id]??[])].some(v=>foldFeatureSearch(v).includes(q))){
+  const b=btn(label,()=>{closeFeatureSearch();void openPage(id);$('page-title').focus({preventScroll:true})});b.dataset.resultPage=id;
+  const group=make('small',tr(productPages.includes(id)?'Product settings':'Organization management'),'feature-result-group');
+  b.append(group);box.append(b)
+ }
  if(!box.children.length)box.append(make('p',tr('No matching settings'),'note'))
 }
-$('feature-search').oninput=renderFeatureSearch;$('feature-search').onkeydown=e=>{if(e.key==='Escape'){$('feature-search').value='';renderFeatureSearch()}else if(e.key==='Enter'){$('feature-results').querySelector('button')?.click()}};
-document.addEventListener('pointerdown',e=>{if(!$('feature-search-wrap').contains(e.target)){$('feature-search').value='';renderFeatureSearch()}});
-$('org-mode').onclick=()=>openPage(['employees','departments','system','sessions','audit','roles','scoped','governance','resources'].find(k=>has(required[k])));
-$('product-mode').onclick=()=>openPage('messenger');
+function closeFeatureSearch({focus=false}={}){
+ $('feature-search').value='';renderFeatureSearch();if(focus)$('feature-search').focus()
+}
+$('feature-search').oninput=renderFeatureSearch;
+$('feature-search-wrap').addEventListener('keydown',e=>{
+ const results=[...$('feature-results').querySelectorAll('button')],i=results.indexOf(document.activeElement);
+ if(e.key==='Escape'&&!$('feature-results').hidden){e.preventDefault();closeFeatureSearch({focus:true});return}
+ if(e.key==='Enter'&&e.target===$('feature-search')&&results.length){e.preventDefault();results[0].click();return}
+ if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)&&results.length&&!$('feature-results').hidden){
+  e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?results.length-1:e.key==='ArrowDown'?Math.min(results.length-1,i+1):i<0?results.length-1:i-1;
+  (n<0?$('feature-search'):results[n]).focus()
+ }
+});
+document.addEventListener('pointerdown',e=>{if(!$('feature-search-wrap').contains(e.target))closeFeatureSearch()});
+$('admin-nav-toggle').onclick=()=>setAdminNavCollapsed(!navCollapsed);
+$('org-mode').onclick=()=>openPage(availablePages('org')[0]);
+$('product-mode').onclick=()=>openPage(availablePages('product')[0]);
 function renderMessengerPolicy(content,result){
  const p=result.policy;const form=make('form',null,'policy-form'),box=make('section',null,'policy-section');
  box.append(make('h2',tr('Organization-wide defaults')),make('p',tr(has('org_group_policy')?'Sender-only edit and recall rules remain in force. Group size exceptions are managed separately.':'Sender-only rules remain in force. Group-specific exceptions are not available yet.'),'note'));
@@ -1764,20 +1946,64 @@ function renderMessengerPolicy(content,result){
 function roleEditor(c,r=null){
  const v=r||{id:null,revision:0,name:'',parent_id:null,permissions:['directory.read'],scope_roots:[],member_ids:[]};
  const parents=c.roles.filter(p=>c.parents.includes(p.id)&&p.valid&&p.permissions.includes('delegate')).map(p=>[p.id,p.name]);
- fields([{name:'name',label:'Role name',value:v.name,max:80},
+ const editor=fields([{name:'name',label:'Role name',value:v.name,max:80},
  ...(!r?[{name:'parent_id',label:'Parent role',options:[...(c.super_admin?[['',tr('Root role')]]:[]),...parents],value:v.parent_id||parents[0]?.[0]||''}]:[]),
  {name:'permissions',label:'Permission actions',options:c.permissions.map(p=>[p,tr(p)]),multiple:true,value:v.permissions,required:true},
  {name:'scope_roots',label:'Department scope',options:c.departments.map(d=>[d.id,d.name]),multiple:true,value:v.scope_roots,required:true},
  {name:'member_ids',label:'Role members',options:c.people.map(p=>[p.id,p.name+' · '+p.id]),multiple:true,value:v.member_ids}],
- async f=>{if(!confirm(tr('Review and save this policy?')))throw Error(tr('Cancel'));return api('/api/admin/custom-roles',{action:r?'update':'create',id:v.id,revision:v.revision,name:f.name,parent_id:r?v.parent_id:f.parent_id||null,permissions:f.permissions,scope_roots:f.scope_roots,member_ids:f.member_ids})},r?'Edit role':'New role')
+ async f=>{if(!confirm(tr('Review and save this policy?')))throw Error(tr('Cancel'));return api('/api/admin/custom-roles',{action:r?'update':'create',id:v.id,revision:v.revision,name:f.name,parent_id:r?v.parent_id:f.parent_id||null,permissions:f.permissions,scope_roots:f.scope_roots,member_ids:f.member_ids})},r?'Edit role':'New role');
+ const parentSelect=editor.querySelector('[name=parent_id]'),permissionSelect=editor.querySelector('[name=permissions]'),
+  scopeSelect=editor.querySelector('[name=scope_roots]'),memberSelect=editor.querySelector('[name=member_ids]');
+ const people=new Map(c.people.map(p=>[p.id,p]));
+ const expand=roots=>{
+  const ids=new Set(roots);
+  for(let i=0;i<c.departments.length;i++){
+   const size=ids.size;
+   for(const d of c.departments)if(ids.has(d.parent_id))ids.add(d.id);
+   if(ids.size===size)break
+  }
+  return ids
+ };
+ const limit=(select,allow)=>{
+  for(const option of select.options){
+   option.disabled=!allow(option.value);
+   if(option.disabled&&option.selected)option.selected=false
+  }
+ };
+ const limitMembers=()=>{
+  const scope=expand([...scopeSelect.options].filter(o=>o.selected&&!o.disabled).map(o=>o.value));
+  limit(memberSelect,id=>scope.has(people.get(id)?.department_id))
+ };
+ const limitParent=()=>{
+  const parentId=r?v.parent_id:parentSelect.value;
+  const parent=c.roles.find(p=>p.id===parentId&&p.valid&&p.permissions.includes('delegate'));
+  const unrestricted=!parentId&&c.super_admin;
+  const scope=expand(parent?.scope_roots??[]);
+  limit(permissionSelect,p=>unrestricted||parent?.permissions.includes(p));
+  limit(scopeSelect,id=>unrestricted||scope.has(id));
+  limitMembers()
+ };
+ if(parentSelect)parentSelect.onchange=limitParent;
+ scopeSelect.onchange=limitMembers;
+ limitParent()
 }
 function renderRoles(content,c){
  content.append(make('p',tr('Custom roles grant only explicitly scoped administrative actions. Built-in roles are protected.'),'note'),btn('New role',()=>roleEditor(c),'primary'));
- const search=make('input');search.type='search';search.placeholder=tr('Search name or account ID');const result=make('div');content.append(search,result);
+ const search=make('input');search.type='search';search.placeholder=tr('Search name or account ID');search.setAttribute('aria-label',tr('Search roles'));const result=make('div'),details=make('section',null,'admin-section role-details');details.hidden=true;content.append(search,details,result);
  const dep=id=>c.departments.find(x=>x.id===id)?.name||id;
  const person=id=>c.people.find(x=>x.id===id)?.name||id;
- const render=()=>{result.replaceChildren(table(['Role name','Parent role','Permission actions','Department scope','Role members','Account status','Actions'],c.roles.filter(r=>r.name.toLowerCase().includes(search.value.trim().toLowerCase())).map(r=>[
- r.name,c.roles.find(p=>p.id===r.parent_id)?.name||tr('Root role'),r.permissions.map(tr).join(' / '),r.scope_roots.map(dep).join(', '),r.member_ids.map(person).join(', ')||'—',tr(r.valid?'Role valid':'Role invalid'),actions(r.manageable?btn('Edit role',()=>roleEditor(c,r)):null,r.manageable&&!r.member_ids.length&&!c.roles.some(x=>x.parent_id===r.id)?btn('Delete empty role',()=>change('/api/admin/custom-roles',{action:'delete',id:r.id,revision:r.revision},tr('Delete {name}?',{name:r.name}))):null)
+ const detail=r=>{
+  details.replaceChildren(make('h2',r.name+' · '+tr('Role details')),btn('Close',()=>{details.hidden=true;details.replaceChildren();search.focus()}),
+   table(['Field','Value'],[['Role name',r.name],['Account ID',r.id],['Parent role',c.roles.find(p=>p.id===r.parent_id)?.name||tr('Root role')],['Account status',tr(r.valid?'Role valid':'Role invalid')]]),
+   make('h3',tr('Permission actions')),table(['Permission actions'],r.permissions.map(x=>[tr(x)])),
+   make('h3',tr('Department scope')),table(['Department'],r.scope_roots.map(x=>[dep(x)])),
+   make('h3',tr('Role members')),table(['Employee','Account ID'],r.member_ids.map(x=>[person(x),x])));
+  details.hidden=false;details.scrollIntoView({block:'nearest'});details.tabIndex=-1;details.focus({preventScroll:true})
+ };
+ const render=()=>{const q=foldFeatureSearch(search.value.trim()),rows=c.roles.filter(r=>[r.id,r.name,...r.member_ids,...r.member_ids.map(person)].some(x=>foldFeatureSearch(String(x)).includes(q)));
+  details.hidden=true;details.replaceChildren();result.replaceChildren();if(!rows.length){result.append(make('p',tr('No matching roles'),'note'));return}
+  result.append(table(['Role name','Parent role','Permission actions','Department scope','Role members','Account status','Actions'],rows.map(r=>[
+ r.name,c.roles.find(p=>p.id===r.parent_id)?.name||tr('Root role'),r.permissions.map(tr).join(' / '),r.scope_roots.map(dep).join(', '),r.member_ids.map(person).join(', ')||'—',tr(r.valid?'Role valid':'Role invalid'),actions(btn('View role details',()=>detail(r)),r.manageable?btn('Edit role',()=>roleEditor(c,r)):null,r.manageable&&!r.member_ids.length&&!c.roles.some(x=>x.parent_id===r.id)?btn('Delete empty role',()=>change('/api/admin/custom-roles',{action:'delete',id:r.id,revision:r.revision},tr('Delete {name}?',{name:r.name}))):null)
  ])))};search.oninput=render;render()
 }
 function renderScopedDirectory(content,c){
@@ -1834,22 +2060,96 @@ function renderResources(content,r,retention){
  content.append(make('h2',tr('Daily activity (30 days)')),table(['Day','Messages','Active senders'],r.daily.map(x=>[x.day,x.messages,x.active_senders])))
 }
 
+function projectAdminPath(suffix=''){return has('projects_admin')?'/api/admin/projects'+suffix:'/api/admin/tasks/'+(suffix?suffix.slice(1):'projects')}
+function renderRegistrationRequests(content){
+ const box=make('section',null,'admin-section'),body=make('div'),foot=make('div',null,'row-actions');box.append(make('h2',tr('Project registration requests')),body,foot);content.append(box);const epoch=pageEpoch;let request=0;
+ async function load(offset=0){
+  const seq=++request;body.textContent=tr('Loading settings…');foot.replaceChildren();
+  try{const data=await api('/api/admin/projects/registration-requests?offset='+offset);if(page!=='taskprojects'||epoch!==pageEpoch||seq!==request)return;
+   body.replaceChildren();if(!data.requests.length)body.append(make('p',tr('No project registration requests'),'note'));
+   else body.append(table(['Requested at','Requested by','Project code','Project name','Request reason','Review result','Review note','Actions'],data.requests.map(r=>[
+    new Date(r.created_at).toLocaleString(adminLocale()),r.requester_name,r.code,r.name,r.reason,tr(r.status==='pending'?'Pending review':r.status==='approved'?'Approved':'Rejected'),r.review_note??'—',r.status==='pending'?actions(...[['approved','Approve project request'],['rejected','Reject project request']].map(([decision,label])=>btn(label,()=>fields([{name:'note',label:'Review note',max:500}],v=>api('/api/admin/projects/registration-requests',{id:r.id,decision,note:v.note}),label)))):'—'
+   ])));
+   if(offset>0)foot.append(btn('Previous requests',()=>void load(Math.max(0,offset-50))));if(data.next_offset!==null)foot.append(btn('Next requests',()=>void load(data.next_offset)));
+  }catch{if(page==='taskprojects'&&epoch===pageEpoch&&seq===request)body.textContent=tr('Project registration request unavailable')}
+ }
+ void load();
+}
+async function createProjectWizard(people){
+ const epoch=pageEpoch;let options=null;if(projectIntakeEnabled){try{options=await api("/api/admin/projects/intake?locale="+encodeURIComponent(uiLanguage()));if(page!=="taskprojects"||epoch!==pageEpoch||$("edit").open)return}catch{notice=tr("Project intake unavailable");$("feedback").textContent=notice;$("feedback").hidden=false;return}}
+ const d=$('edit'),form=$('edit-form'),body=$('edit-fields'),submit=form.querySelector('button[type=submit]'),cancel=$('edit-cancel');
+ let step=1,method='manual',busy=false,draft={code:'',name:'',members:[],project_type:'',color:'',start_date:'',billable:'',client_id:'',contact_id:'',preferred_template:''},requestKey=crypto.randomUUID(),lastPayload=null;
+ const labelSubmit=key=>{submit.dataset.i18n=key;submit.textContent=tr(key)};
+ const choice=(value,title,description)=>{const l=make('label',null,'mono-intake-option'),i=make('input');i.type='radio';i.name='creation_method';i.value=value;i.checked=method===value;i.onchange=()=>{if(i.checked)method=value};const text=make('span');text.append(make('strong',tr(title)),make('small',tr(description)));l.append(i,text);return l};
+ function capture(){const fd=new FormData(form);draft={...draft,code:String(fd.get('code')??''),name:String(fd.get('name')??''),members:fd.getAll('members')};if(options)for(const k of ['project_type','color','start_date','billable','client_id','contact_id','preferred_template'])draft[k]=String(fd.get(k)??'')}
+ function draw(){
+  body.replaceChildren();$('edit-title').textContent=tr('Create project');showError('edit-error','');body.append(make('p',tr(step===1?'Step 1 of 2':'Step 2 of 2'),'mono-intake-step'));
+  if(step===1){body.append(make('p',tr('Choose how to create the project')),choice('template','Use a template',options?'Select a template during registration.':'Select a template after registration.'),choice('manual','Manually create project','Create the project and configure phases manually.'),...(options?[choice('contract_review','Review a contract','Create the project, then review its contract with finance permission.')]:[make('p',tr(projectManagementEnabled?'Contract import is available after registration and an explicit finance grant.':'Contract-based generation is not available yet.'),'note')]));labelSubmit('Next');return}
+  for(const [name,title,max] of [['name','Project name',150],['code','Project code',80]]){const l=make('label',tr(title)),i=make('input');i.name=name;i.maxLength=max;i.required=true;i.value=draft[name];i.setAttribute('aria-label',tr(title));l.append(i);body.append(l)}
+  if(options){
+   function field(name,title,control){const l=make('label',tr(title));control.name=name;control.setAttribute('aria-label',tr(title));l.append(control);body.append(l);return control}
+   function choose(name,title,rows,required=false){const x=make('select');for(const [v,label] of rows)x.append(new Option(label,v));x.value=draft[name]??'';if(x.selectedIndex<0)x.selectedIndex=0;x.required=required;return field(name,title,x)}
+   const unset=['',tr('Unspecified')];
+   choose('color','Project color',[unset,['#2563EB',tr('Blue')],['#16A34A',tr('Green')],['#7C3AED',tr('Purple')],['#EA580C',tr('Orange')],['#64748B',tr('Gray')]]);
+   const type=make('input');type.maxLength=100;type.value=draft.project_type;field('project_type','Project category',type);
+   const date=make('input');date.type='date';date.min='1900-01-01';date.max='9999-12-31';date.value=draft.start_date;field('start_date','Start date',date);
+   choose('billable','Billable',[unset,['true',tr('Billable')],['false',tr('Non-billable')]]);
+   const client=choose('client_id','Client',[unset,...options.clients.map(x=>[x.id,x.code+' / '+x.name])]),contact=choose('contact_id','Client contact',[unset]);
+   function drawContacts(){const previous=contact.value||draft.contact_id;contact.replaceChildren(new Option(tr('Unspecified'),''),...options.contacts.filter(x=>x.party_id===client.value).map(x=>new Option(x.name,x.id)));if([...contact.options].some(x=>x.value===previous))contact.value=previous;else contact.value='';contact.disabled=!client.value}
+   client.onchange=drawContacts;drawContacts();
+   if(method==='template')choose('preferred_template','Project template',[unset,...options.templates.map(t=>[t.key,t.name])],true);
+  }
+  const l=make('label',tr('Project members')),members=make('select');members.name='members';members.multiple=true;members.size=Math.min(7,Math.max(3,people.length));members.setAttribute('aria-label',tr('Project members'));for(const x of people.filter(x=>x.enabled)){const o=new Option(x.name,x.id);o.selected=draft.members.includes(x.id);members.append(o)}l.append(members);body.append(l,make('p',tr(options?'Fees and contract import require a separate project finance grant after registration.':'Only supported registration fields are shown. Client, category, start date and fee intake require further development.'),'note'),btn('Back',()=>{capture();step=1;draw()}));labelSubmit('Create')
+ }
+ function cancelGuard(e){if(busy)e.preventDefault()}
+ d.addEventListener('cancel',cancelGuard);d.addEventListener('close',()=>{d.removeEventListener('cancel',cancelGuard);submit.disabled=cancel.disabled=false;labelSubmit('Save')},{once:true});
+ form.onsubmit=async e=>{e.preventDefault();if(busy)return;if(step===1){step=2;draw();return}capture();busy=true;submit.disabled=cancel.disabled=true;
+  try{let payload={code:draft.code,name:draft.name,members:draft.members};if(options){payload={...payload,creation_method:method,preferred_template:method==='template'?draft.preferred_template:null,project_type:draft.project_type.trim()||null,color:draft.color||null,start_date:draft.start_date||null,billable:draft.billable===''?null:draft.billable==='true',client_id:draft.client_id||null,contact_id:draft.contact_id||null};const encoded=JSON.stringify(payload);if(lastPayload!==encoded){requestKey=crypto.randomUUID();lastPayload=encoded}payload.operation_id=requestKey}const r=await api(options?'/api/admin/projects/intake':projectAdminPath(),payload);if(!/^[a-f0-9-]{36}$/i.test(r.project_id??''))throw Error('Request failed');const next=r.project_id,kind=method;d.close();notice=tr('Project created.');await openPage('taskprojects');if(page==='taskprojects'){const link=make('a',tr('Open created project'));link.href='/?dice_project='+encodeURIComponent(next)+'&project_start='+encodeURIComponent(kind);$('feedback').append(document.createTextNode(' '),link);$('feedback').hidden=false}}
+  catch(e){showError('edit-error',e)}finally{busy=false;submit.disabled=cancel.disabled=false}
+ };
+ draw();d.showModal()
+}
+function renderManagementAccess(content,data){
+ const section=make('section',null,'admin-section'),body=make('div'),epoch=pageEpoch,url='/api/admin/projects/management-access';
+ section.append(make('h2',tr('Management access')),make('p',tr('Explicit grant only. Administrators cannot grant themselves access. Workforce grants expose aggregates, not other project identities.'),'note'),body);content.append(section);
+ const accounts=data.accounts.filter(x=>x.enabled),others=accounts.filter(x=>x.id!==identity.id);
+ const request=(kind,project,grantee,subject,expected,capability,reason)=>api(url,{kind,project_id:project,grantee_id:grantee,subject_id:subject,expected,capability,reason,operation_id:crypto.randomUUID()});
+ const capOptions=[['reader',tr('Finance reader')],['drafter',tr('Finance drafter')]];
+ async function load(){
+  try{const grants=await api(url);if(page!=='taskprojects'||epoch!==pageEpoch)return;body.replaceChildren();
+   body.append(make('h3',tr('Finance access')));
+   const projectOptions=data.projects.filter(p=>!p.archived_at&&p.members.some(m=>others.some(a=>a.id===m.user_id)));
+   for(const p of projectOptions){const eligible=p.members.filter(m=>others.some(a=>a.id===m.user_id)),existing=grants.finance.filter(r=>r.project_id===p.id);
+    const row=make('div',null,'row-actions');row.append(make('strong',p.code+' / '+p.name),btn('Grant finance access',()=>fields([{name:'user',label:'Grantee',options:eligible.map(m=>[m.user_id,m.name]),value:eligible[0].user_id},{name:'cap',label:'Finance access',options:capOptions,value:'reader'},{name:'reason',label:'Reason',max:500}],v=>{const prior=existing.find(x=>x.user_id===v.user)?.capability??'none';return request('finance',p.id,v.user,null,prior,v.cap,v.reason)},'Grant finance access')));body.append(row)}
+   if(grants.finance.length)body.append(table(['Project code','Grantee','Finance access','Actions'],grants.finance.map(g=>[g.code,g.name,tr(g.capability==='reader'?'Finance reader':'Finance drafter'),g.user_id!==identity.id?btn('Revoke access',()=>fields([{name:'reason',label:'Reason',max:500}],v=>request('finance',g.project_id,g.user_id,null,g.capability,'none',v.reason),'Revoke access')):'-'])));else body.append(make('p',tr('No grants'),'note'));
+   body.append(make('h3',tr('Workforce access')));
+   if(others.length&&accounts.length>1)body.append(btn('Grant workforce access',()=>fields([{name:'planner',label:'Planner',options:others.map(a=>[a.id,a.name]),value:others[0].id},{name:'subject',label:'Person whose aggregate is visible',options:accounts.map(a=>[a.id,a.name]),value:accounts.find(x=>x.id!==others[0].id)?.id},{name:'reason',label:'Reason',max:500}],v=>request('workforce',null,v.planner,v.subject,'none','granted',v.reason),'Grant workforce access'),'primary'));
+   if(grants.workforce.length)body.append(table(['Planner','Person whose aggregate is visible','Actions'],grants.workforce.map(g=>[g.planner_name,g.person_name,g.planner_id!==identity.id?btn('Revoke access',()=>fields([{name:'reason',label:'Reason',max:500}],v=>request('workforce',null,g.planner_id,g.person_id,'granted','none',v.reason),'Revoke access')):'-'])));else body.append(make('p',tr('No grants'),'note'));
+   body.append(make('h3',tr('Delegation history')),table(['Date','Type','Grantee','Reason','Actions'],grants.events.map(e=>[new Date(e.recorded_at).toLocaleString(adminLocale()),e.kind,e.grantee_id,e.reason,e.previous_capability+' -> '+e.next_capability])));
+  }catch(e){if(page==='taskprojects'&&epoch===pageEpoch)body.textContent=tr('Request failed')}
+ }
+ void load()
+}
 function renderTaskProjectsAdmin(content,data){
- const people=data.accounts;
+ const people=data.accounts,global=data.scope!=='project';
  content.append(make('p',tr('Private task content is not available to administrators.'),'note'));
- content.append(btn('Create project',()=>fields([{name:'code',label:'Project code',max:80},{name:'name',label:'Project name',max:200},{name:'members',label:'Project members',options:people.filter(x=>x.enabled).map(x=>[x.id,x.name+' / '+x.id]),multiple:true,value:[]}],v=>api('/api/admin/tasks/projects',v),'Create project'),'primary'));
+ if(!global)content.append(make('p',tr('Project managers may manage categories only.'),'note'));
+ if(global)content.append(btn('Create project',()=>registrationEnabled?createProjectWizard(people):fields([{name:'code',label:'Project code',max:80},{name:'name',label:'Project name',max:150},{name:'members',label:'Project members',options:people.filter(x=>x.enabled).map(x=>[x.id,x.name+' / '+x.id]),multiple:true,value:[]}],v=>api(projectAdminPath(),v),'Create project'),'primary'));
  content.append(table(['Project code','Project name','Project lifecycle','Project members','Actions'],data.projects.map(p=>{
   const list=make('div');for(const m of p.members){
-   const row=make('div',null,'row-actions');row.append(make('span',m.name+' / '+m.user_id));
-   if(m.user_id!==identity.id&&!p.archived_at)row.append(btn('Remove project member',async()=>{if(!confirm(tr('Remove {name} from this project?',{name:m.name})))return;try{await api('/api/admin/tasks/membership',{project_id:p.id,user_id:m.user_id,enabled:false,expected_revision:p.revision});notice=tr('Changes saved.');await openPage('taskprojects')}catch(e){showError('error',e)}}));list.append(row)
+   const row=make('div',null,'row-actions');row.append(make('span',m.name+' / '+m.user_id+' / '+tr(m.role==='manager'?'Project manager':'Project member')));
+   if(global&&!p.archived_at&&people.some(x=>x.id===m.user_id&&x.enabled))row.append(btn('Change project role',()=>fields([{name:'role',label:'Project role',options:[['member',tr('Project member')],['manager',tr('Project manager')]],value:m.role},{name:'reason',label:'Reason',max:500}],v=>api(projectAdminPath('/membership-role'),{project_id:p.id,user_id:m.user_id,role:v.role,reason:v.reason,expected_revision:p.revision}),'Change project role')));
+   if(global&&m.user_id!==identity.id&&!p.archived_at)row.append(btn('Remove project member',async()=>{if(!confirm(tr('Remove {name} from this project?',{name:m.name})))return;try{await api(projectAdminPath('/membership'),{project_id:p.id,user_id:m.user_id,enabled:false,expected_revision:p.revision});notice=tr('Changes saved.');await openPage('taskprojects')}catch(e){showError('error',e)}}));list.append(row)
   }
   const eligible=people.filter(x=>x.enabled&&!p.members.some(m=>m.user_id===x.id));
-  return [p.code,p.name,tr(p.archived_at?'Archived project':'Active project'),list,actions(btn('Edit task project',()=>fields([{name:'name',label:'Project name',value:p.name,max:200},{name:'state',label:'Project lifecycle',value:p.archived_at?'archived':'active',options:[['active',tr('Active project')],['archived',tr('Archived project')]]},{name:'reason',label:'Project state change reason',max:500,required:false}],v=>api('/api/admin/tasks/projects',{id:p.id,name:v.name,archived:v.state==='archived',expected_revision:p.revision,reason:v.reason}),'Edit task project')),!p.archived_at&&eligible.length?btn('Add project member',()=>fields([{name:'user_id',label:'Employee',options:eligible.map(x=>[x.id,x.name+' / '+x.id]),value:eligible[0].id}],v=>api('/api/admin/tasks/membership',{project_id:p.id,user_id:v.user_id,enabled:true,expected_revision:p.revision}),'Add project member')):null)]
+  return [p.code,p.name,tr(p.archived_at?'Archived project':'Active project'),list,actions(global?btn('Edit task project',()=>fields([{name:'name',label:'Project name',value:p.name,max:200},{name:'state',label:'Project lifecycle',value:p.archived_at?'archived':'active',options:[['active',tr('Active project')],['archived',tr('Archived project')]]},{name:'reason',label:'Project state change reason',max:500,required:false}],v=>api(projectAdminPath(),{id:p.id,name:v.name,archived:v.state==='archived',expected_revision:p.revision,reason:v.reason}),'Edit task project')):null,global&&!p.archived_at&&eligible.length?btn('Add project member',()=>fields([{name:'user_id',label:'Employee',options:eligible.map(x=>[x.id,x.name+' / '+x.id]),value:eligible[0].id}],v=>api(projectAdminPath('/membership'),{project_id:p.id,user_id:v.user_id,enabled:true,expected_revision:p.revision}),'Add project member')):null)]
  })));
+ if(global&&registrationEnabled&&has('projects_admin'))renderRegistrationRequests(content);
+ if(global&&projectManagementEnabled&&auth?.role==='super_admin')renderManagementAccess(content,data);
  if(Array.isArray(data.categories)){
-  const projects=data.projects.filter(p=>!p.archived_at),opts=[['',tr('General category')],...projects.map(p=>[p.id,p.code+' / '+p.name])];
+  const projects=data.projects.filter(p=>!p.archived_at),opts=[...(global?[['',tr('General category')]]:[]),...projects.map(p=>[p.id,p.code+' / '+p.name])];
   content.append(make('h2',tr('Task categories')));
-  content.append(btn('Create category',()=>fields([{name:'name',label:'Category name',max:150},{name:'project_id',label:'Project name',options:opts,value:''}],v=>api('/api/admin/tasks/categories',{name:v.name,project_id:v.project_id||null}),'Create category'),'primary'));
+  if(opts.length)content.append(btn('Create category',()=>fields([{name:'name',label:'Category name',max:150},{name:'project_id',label:'Project name',options:opts,value:opts[0][0]}],v=>api('/api/admin/tasks/categories',{name:v.name,project_id:v.project_id||null}),'Create category'),'primary'));
   content.append(table(['Category name','Project name','Category state','Actions'],data.categories.map(c=>{
    const project=data.projects.find(p=>p.id===c.project_id),choices=[['yes',tr('Enabled for new tasks')],['no',tr('Disabled for new tasks')]];
    return [c.name,project?project.name:tr('General category'),tr(c.enabled?'Enabled for new tasks':'Disabled for new tasks'),actions(btn('Edit category',()=>fields([{name:'name',label:'Category name',max:150,value:c.name},{name:'enabled',label:'Category state',options:c.id==='00000000-0000-4000-8000-000000000001'?[choices[0]]:choices,value:c.enabled?'yes':'no'}],v=>api('/api/admin/tasks/categories',{id:c.id,name:v.name,enabled:v.enabled==='yes',expected_revision:c.revision}),'Edit category')))]
@@ -1857,16 +2157,26 @@ function renderTaskProjectsAdmin(content,data){
  }
 }
 async function openPage(next){
- if(!next||!has(required[next]))return;if(next!=='invitations')oneTimeInvitation=null;closeDetails();activateMode(next);page=next;const epoch=++pageEpoch;$('page-title').textContent=tr(titles[page]);showError('error','');$('feedback').textContent=notice;$('feedback').hidden=!notice;notice='';const content=$('content');content.replaceChildren();
- for(const b of $('nav').querySelectorAll('[data-page],[data-product-page],[data-org-page]'))b.classList.toggle('active',(b.dataset.page||b.dataset.productPage||b.dataset.orgPage)===page);
+ if(!next||!has(required[next]))return;window.disposeDiceFeedbackAdmin?.();if(next!=='invitations')oneTimeInvitation=null;closeDetails();activateMode(next);page=next;const epoch=++pageEpoch;$('page-title').textContent=tr(titles[page]);showError('error','');$('feedback').textContent=notice;$('feedback').hidden=!notice;notice='';const content=$('content');content.replaceChildren();content.setAttribute('aria-busy','true');
+ const loading=make('p',tr('Loading settings…'),'admin-loading');loading.setAttribute('role','status');content.append(loading);
+ for(const b of navButtons()){const current=navPage(b)===page;b.classList.toggle('active',current);if(current)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
+ // Existing renderers append into content; clear the placeholder on the first
+ // render. Navigation epoch still protects late data and stale errors.
+ const ready=()=>{if(epoch===pageEpoch){loading.remove();content.removeAttribute('aria-busy')}};
  try{
+  if(next==='feedback'){
+   const cap=await window.diceFeedbackBoot?.({getToken:()=>token,getActor:()=>identity?.id,info:{enabled:true},getLanguage:uiLanguage,widget:false,getModule:()=> 'admin'});
+   if(epoch!==pageEpoch||page!==next)return;
+   if(!cap?.is_triage)throw Error('Setting unavailable or permission changed.');
+   ready();window.mountDiceFeedbackAdmin(content,{cap,alive:()=>epoch===pageEpoch&&page===next&&!!token});return
+  }
   if(next==='system'){const stats=await api('/api/admin/system');if(page!==next||epoch!==pageEpoch)return;const grid=make('div',null,'metrics');for(const [k,l] of [['accounts','Accounts'],['active_sessions','Active sessions'],['rooms','Chats'],['messages','Messages'],['schema','Schema']]){const m=make('div',null,'metric');m.append(make('span',tr(l)),make('strong',stats[k]??'—'));grid.append(m)}content.append(grid,make('p',tr('Organization administration · {mode} environment.',{mode:tr(mode)}),'note'));const trLabel=stats.translation||{};const box=make('section',null,'admin-section');box.append(make('h2',tr('Translation service')),make('p',trLabel.enabled?tr('Local model — no external API'):tr('Disabled'), 'note'));const metrics=make('div',null,'metrics');for(const [key,label] of [['requests','Requests'],['cache_hits','Cache hits'],['failures','Failures'],['source_characters','Source characters']]){const m=make('div',null,'metric');m.append(make('span',tr(label)),make('strong',trLabel[key]||0));metrics.append(m)}box.append(metrics);content.append(box);return}
   if(['roles','scoped','governance','roomrules','meetings','resources'].includes(next)){
    if(next==='resources'){const [r,p]=await Promise.all([api('/api/admin/resources'),api('/api/admin/retention-preview')]);if(page===next&&epoch===pageEpoch)renderResources(content,r,p);return}
    const endpoints={roles:'custom-roles',scoped:'scoped-directory',governance:'governance',roomrules:'room-message-rules',meetings:'meeting-inventory'},renderers={roles:renderRoles,scoped:renderScopedDirectory,governance:renderGovernance,roomrules:renderRoomRules,meetings:renderMeetingAdmin};
    const r=await api('/api/admin/'+endpoints[next]);if(page===next&&epoch===pageEpoch)renderers[next](content,r);return
   }
-  if(next==='taskprojects'){const r=await api('/api/admin/tasks/projects');if(page===next&&epoch===pageEpoch)renderTaskProjectsAdmin(content,r);return}
+  if(next==='taskprojects'){const r=await api(projectAdminPath());if(page===next&&epoch===pageEpoch)renderTaskProjectsAdmin(content,r);return}
   if(next==='messenger'){const r=await api('/api/admin/messenger-policy');if(page!==next||epoch!==pageEpoch)return;renderMessengerPolicy(content,r);return}
   if(next==='invitations'){const [r,d]=await Promise.all([api('/api/admin/invitations'),api('/api/admin/departments')]);if(page!==next||epoch!==pageEpoch)return;departments=d.departments;renderInvitations(content,r);return}
   if(['orggroups','orgunits','orgfields'].includes(next)){
@@ -1883,7 +2193,8 @@ async function openPage(next){
   }
   if(next==='sessions'){const d=await api('/api/admin/sessions');if(page!==next||epoch!==pageEpoch)return;content.append(table(['Employee','Account','Active sessions','Latest expiry','Actions'],d.sessions.map(s=>[s.name,s.id,s.active_sessions,s.latest_expiry?new Date(s.latest_expiry).toLocaleString(adminLocale()):'—',sessionActions(s)])));return}
   if(next==='audit'){const d=await api('/api/admin/audit');if(page!==next||epoch!==pageEpoch)return;content.append(table(['Time','Actor','Action','Target','Details'],d.logs.map(l=>[new Date(l.created_at).toLocaleString(adminLocale()),l.actor_id,auditAction(l.action),l.target_id,make('span',JSON.stringify(l.details))])));return}
- }catch(e){if(page===next)showError('error',e)}
+ }catch(e){if(page===next&&epoch===pageEpoch)showError('error',e.status===403?'Setting unavailable or permission changed.':e)}
+ finally{ready()}
 }
 $('minh').onclick=()=>login('minh');$('jiwon').onclick=()=>login('jiwon');$('pilot').onsubmit=e=>{e.preventDefault();login($('username').value,$('password').value)};
 $('signout').onclick=async()=>{clearSavedAdminSession();try{await api('/api/auth/logout',{})}catch{}finally{token='';identity=null;auth=null;location.reload()}};$('refresh').onclick=()=>openPage(page);$('edit-cancel').onclick=()=>$('edit').close();
@@ -1902,4 +2213,4 @@ window.addEventListener('storage',e=>{if(e.key===languageKey||e.key===null)chang
 window.addEventListener('languagechange',()=>{if(adminLanguage==='system')changeLanguage('system')});
 for(const d of document.querySelectorAll('dialog'))d.addEventListener('close',flushLanguage);
 applyAdminLabels();
-api('/api/info').then(info=>{mode=info.mode;$('fixture').hidden=mode!=='fixture';$('pilot').hidden=mode!=='pilot';applyAdminLabels();return restoreAdminSession()}).catch(e=>showError('login-error',e)).finally(finishAdminStartup)
+api('/api/info').then(info=>{mode=info.mode;registrationEnabled=info.project_execution===true;projectManagementEnabled=info.project_execution_capabilities?.management===true;projectIntakeEnabled=info.project_execution_capabilities?.intake===true;$('fixture').hidden=mode!=='fixture';$('pilot').hidden=mode!=='pilot';applyAdminLabels();return restoreAdminSession()}).catch(e=>showError('login-error',e)).finally(finishAdminStartup)

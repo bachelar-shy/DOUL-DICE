@@ -5,12 +5,17 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const day=v=>new Date(+new Date(v)+7*3600000).toISOString().slice(0,10);
 const norm=v=>String(v??'').normalize('NFKC').toLocaleLowerCase('en');
 const safePage=v=>Math.min(100000,Math.max(1,Number.isSafeInteger(Number(v))?Number(v):1));
-export function parseViewQuery(q){
+// Read-only preference supplied by the browser. 800 UUIDs fit the existing
+// 32 KiB native task request limit. Rank never expands row visibility.
+const orderLimit=800;
+export function parseViewQuery(q,order=[]){
  if(!q.has('scope'))return null;
  const scope=q.get('scope'),kind=q.get('kind')||'all',sort=q.get('sort')||'due',search=(q.get('q')||'').trim(),month=q.get('month')||'',date=q.get('date')||'';
  if(!['all','assigned-to','assigned-by','today','upcoming','calendar','completed','deleted','linked'].includes(scope)&&!(scope.startsWith('project:')&&uuid.test(scope.slice(8))))throw fail(400,'Invalid task filter');
- if(!['all','action','followup'].includes(kind)||!['due','urgency','priority','title'].includes(sort)||search.length>100||search.includes('\0')||month&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||date&&!/^\d{4}-\d\d-\d\d$/.test(date))throw fail(400,'Invalid task filter');
- return {scope,kind,sort,search:norm(search),month,date};
+ if(!Array.isArray(order)||order.length>orderLimit||order.some(id=>typeof id!=='string'||!uuid.test(id)||id!==id.toLowerCase())||new Set(order).size!==order.length)throw fail(400,'Invalid task order');
+ if(sort==='custom'?scope!=='all':order.length>0)throw fail(400,'Invalid task order');
+ if(!['all','action','followup'].includes(kind)||!['due','urgency','priority','title','custom'].includes(sort)||search.length>100||search.includes('\0')||month&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||date&&!/^\d{4}-\d\d-\d\d$/.test(date))throw fail(400,'Invalid task filter');
+ return {scope,kind,sort,search:norm(search),month,date,...(sort==='custom'?{order}:{})};
 }
 export async function filterViewRows(rows,{filter,actor,now,authorize,scope,size,pageNum}){
  if(rows.length>5000)throw fail(413,'Too many tasks; narrow the filter');
@@ -41,7 +46,19 @@ export async function filterViewRows(rows,{filter,actor,now,authorize,scope,size
  }
  const rank=r=>r.status==='active'&&+new Date(r.due_at)<+now?0:r.status==='active'?1:r.status==='hold'?2:3;
  const priority=r=>({high:0,normal:1,low:2})[r.priority]??1;
- matched.sort((a,b)=>(f.sort==='title'?a.title.localeCompare(b.title):f.sort==='priority'?priority(a.r)-priority(b.r):f.sort==='urgency'?rank(a.r)-rank(b.r):0)||(+new Date(a.r.due_at)-+new Date(b.r.due_at))||a.r.id.localeCompare(b.r.id));
+ const positions=f.sort==='custom'?new Map(f.order.map((id,i)=>[id,i])):null;
+ const position=r=>positions.get(r.id)??orderLimit;
+ function compare(a,b){
+  if(positions)return position(a.r)-position(b.r);
+  if(f.sort==='title')return a.title.localeCompare(b.title);
+  if(f.sort==='priority')return priority(a.r)-priority(b.r);
+  if(f.sort==='urgency')return rank(a.r)-rank(b.r);
+  return 0
+ }
+ matched.sort((a,b)=>compare(a,b)||(+new Date(a.r.due_at)-+new Date(b.r.due_at))||a.r.id.localeCompare(b.r.id));
  const total=matched.length,pages=Math.max(1,Math.ceil(total/size)),page=Math.min(safePage(pageNum),pages);
- return {page,pages,total,rows:matched.slice((page-1)*size,page*size).map(x=>x.r),calendar_counts}
+ // Supply only owned IDs from this same authorized result. Never persist a
+ // partial search or a single page as the order of the entire collection.
+ const custom=positions&&f.kind==='all'&&!f.search;
+ return {page,pages,total,...(custom?{custom_order:total<=orderLimit?matched.map(x=>x.r.id):null}:{}),rows:matched.slice((page-1)*size,page*size).map(x=>x.r),calendar_counts}
 }

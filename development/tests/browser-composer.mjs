@@ -18,14 +18,14 @@ try{
  await b.locator('#roomname').getByText('General',{exact:true}).waitFor();
  const input=a.locator('#text');
  await input.fill('Draft kept in General');
- await a.getByRole('button',{name:'Minh test room',exact:true}).click();
+ await a.locator('#rooms .room').filter({has: a.locator('.room-name').getByText('Minh test room',{exact:true})}).click();
  assert.equal(await input.inputValue(),'');
  await input.fill('Other room draft');
- await a.getByRole('button',{name:'General',exact:true}).click();
+ await a.locator('#rooms [data-room="general"]').click();
  assert.equal(await input.inputValue(),'Draft kept in General');
- await a.getByRole('button',{name:'Minh test room',exact:true}).click();
+ await a.locator('#rooms .room').filter({has: a.locator('.room-name').getByText('Minh test room',{exact:true})}).click();
  assert.equal(await input.inputValue(),'Other room draft');
- await a.getByRole('button',{name:'General',exact:true}).click();
+ await a.locator('#rooms [data-room="general"]').click();
  await input.fill('Xin chào');
  await input.press('End');await input.press('Shift+Enter');await input.pressSequentially('Dice QA');
  assert.equal(await input.inputValue(),'Xin chào\nDice QA');

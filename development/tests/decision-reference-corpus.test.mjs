@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';
+import {expandReferenceCorpus} from '../services/decision-engine/reference-corpus.mjs';
+import {rankDomainConcepts} from '../services/decision-engine/domain-concepts.mjs';
+const corpus=JSON.parse(await readFile(new URL('../specs/project-decision/fixtures/work-reference-corpus-v1.json',import.meta.url),'utf8'));
+test('72 multilingual references, group separation, no fabricated inference scores',()=>{const s=expandReferenceCorpus(corpus);assert.equal(s.development.length,36);assert.equal(s.holdout.length,36);const dev=new Set(s.development.map(x=>x.group_id));assert.ok(s.holdout.every(x=>!dev.has(x.group_id)));assert.ok([...s.development,...s.holdout].every(x=>!Object.hasOwn(x,'scores')))});
+test('cross-language engineering concepts, at least two independent concepts',()=>{const tasks=[{task_id:'a',revision:1,title:'철골 계산서'},{task_id:'b',revision:1,title:'방수 도면'}];assert.deepEqual(rankDomainConcepts('Review structural steel calculations',tasks).map(x=>x.task_id),['a']);assert.deepEqual(rankDomainConcepts('Kiểm tra bản vẽ chống thấm',tasks).map(x=>x.task_id),['b']);assert.deepEqual(rankDomainConcepts('steel structure',tasks),[])});

@@ -1,0 +1,12 @@
+# Projects UI verification ledger — extension v3
+Supplements v1 and v2. Source/DOUL requirement identifiers refer to prior research and development registers, not authenticated source-product parity. Implemented/tested against actual K service and isolated fixture, no operational host.
+
+| Workflow | Requirement / evidence | Implementation | Actual verification | Decision / residual |
+|---|---|---|---|---|
+| WBS relationships | K2 same-project graph, M02/M07, F01, DLM bounded design | workspace.js plan/addNode/editNode/relationFields; existing plan.mjs and baseline preview | K09/K12/K32; en-wbs-relations-1280x800.png | Simple tree and relationship fields, no Gantt or automatic scheduling. Browser rejects reverse dependency and preserves graph. Native multi-select usability needs pilot. |
+| Operational reference comparison | K2 versioned snapshot; M02/M07; internal reference not contract | workspace.js reference/confirmReference; existing baselines.mjs | K13/K14/K32, en-baseline-variance-1280x800.png | Exact preview hash and version, calendar-day difference, no critical path or contractual delay determination. |
+| Project dashboard | K5 cross-module visibility, small-firm single-entry policy | overview.mjs summary, workspace.js dashboard | K30/K32, KX05; en-project-dashboard-1280x800.png, ko-dashboard-390x844.png | Only K-owned current records. Unavailable finance/release explicitly labeled; native modules excluded, not zero. Counts not earned progress. |
+| Weekly staffing | M03/M04, W03/W04, O01/O02; no duplicate entry | overview.mjs weekly, workspace.js weekly/workAction | K31/K32, KX05; en-weekly-staffing-1280x800.png, ko-weekly-staffing-390x844.png | Actual planned/approved/submitted minutes, one active roster, own/manager ACL, null unknown. No fixed daily capacity or leave assumption. Edit existing records, not parallel allocation master. |
+| Contract calculation | C01–C12; exact contract evidence and direction | Tests-only candidate, no runtime UI | Six isolated unit tests; CONTRACT_CALCULATION_CANDIDATE_01.md | Finance tab remains unavailable until authority, real document terms, schema and reconciliation gates validated. |
+
+New browser detailed flows English; Korean member dashboard and seven-day staffing view at 390 px verified, Vietnamese no-project regression, existing theme regression. No source visual parity or real employee usability timing asserted.

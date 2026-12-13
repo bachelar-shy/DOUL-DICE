@@ -14,7 +14,7 @@ try{
  await Promise.all([a.goto(base),b.goto(base)]);await a.getByRole('button',{name:'Continue as Minh'}).click();await b.getByRole('button',{name:'Continue as Jiwon'}).click();
  await a.locator('#roomname').getByText('General',{exact:true}).waitFor();await b.locator('#roomname').getByText('General',{exact:true}).waitFor();
  await a.locator('#text').fill('Synthetic QA root ');await a.locator('#text').press('End');
- await a.locator('#mention-toggle').click();await a.locator('#mention-picker').getByRole('button',{name:'Jiwon',exact:true}).click();
+ await a.locator('#mention-toggle').click();await a.locator('#mention-picker').getByRole('option',{name:'Jiwon',exact:true}).click();
  const first=await a.locator('#text').inputValue();assert.ok(first.includes('@Jiwon'));await a.locator('#send').click();
  const am=a.locator('.message').filter({has:a.locator('.bubble').getByText(first.trim(),{exact:true})});
  const bm=b.locator('.message').filter({hasText:'Synthetic QA root'});

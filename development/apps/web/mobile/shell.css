@@ -1,0 +1,69 @@
+/* Dedicated phone workspace: desktop route and all domain CSS remain unchanged. */
+html[data-dice-mobile=true]{--mobile-top:54px;--mobile-bottom:62px}
+html[data-dice-mobile=true],html[data-dice-mobile=true] body{height:100%;height:100dvh;width:100%;overflow:hidden;margin:0}
+html[data-dice-mobile=true] #app:not(.hidden){display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:var(--mobile-top) minmax(0,1fr) var(--mobile-bottom)!important;width:100%;height:100%;padding:0!important;gap:0!important;overflow:hidden}
+html[data-dice-mobile=true] #app[data-mobile-subpage=true]{grid-template-rows:0 minmax(0,1fr) 0!important}
+html[data-dice-mobile=true] #app[data-mobile-subpage=true] :is(#mobile-topbar,#mobile-global-nav){display:none!important}
+html[data-dice-mobile=true] #app>.rail,html[data-dice-mobile=true] #app>.pane-divider,html[data-dice-mobile=true] #app>#feed-column,html[data-dice-mobile=true] #app>#feed-divider{display:none!important}
+html[data-dice-mobile=true] #app>:is(.sidebar,main.chat,#tasks-main,#phase2-main){grid-column:1!important;grid-row:2!important;margin:0!important;border-radius:0!important;min-width:0!important;min-height:0!important;padding-bottom:0}
+html[data-dice-mobile=true] #app[data-nav=messages].rooms-open>.sidebar,html[data-dice-mobile=true] #app[data-nav=contacts]>.sidebar{display:flex!important}
+html[data-dice-mobile=true] #app[data-nav=contacts]>main.chat,html[data-dice-mobile=true] #app[data-nav=messages].rooms-open>main.chat,html[data-dice-mobile=true] #app[data-nav=messages]:not(.rooms-open)>.sidebar{display:none!important}
+html[data-dice-mobile=true] #app[data-nav=messages]:not(.rooms-open)>main.chat{display:grid!important}
+html[data-dice-mobile=true] #app[data-nav=tasks]>#tasks-main,html[data-dice-mobile=true] #app:is([data-nav=calendar],[data-nav=mail],[data-nav=projects])>#phase2-main{display:flex!important;flex-direction:column}
+html[data-dice-mobile=true] #app[data-nav=tasks]>.sidebar{display:none!important}
+html[data-dice-mobile=true] .mobile{display:inline-flex!important}
+html[data-dice-mobile=true] .mobile-exit{display:none!important}
+html[data-dice-mobile=true] #mobile-topbar{grid-column:1;grid-row:1;display:flex;align-items:center;gap:7px;border-bottom:1px solid var(--line);padding:2px 10px;background:var(--surface);min-width:0;z-index:12}
+html[data-dice-mobile=true] #mobile-topbar strong{flex:1;min-width:0;font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-dice-mobile=true] .mob-icon{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;min-width:48px;border:0;background:transparent;color:var(--ink);border-radius:12px;position:relative;padding:0}
+html[data-dice-mobile=true] .mob-icon .icon{width:23px;height:23px}
+html[data-dice-mobile=true] #mobile-global-nav{grid-column:1;grid-row:3;display:flex;align-items:stretch;background:var(--surface);border-top:1px solid var(--line);z-index:14;min-width:0}
+html[data-dice-mobile=true] .mob-tab{flex:1 1 0;min-width:0;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px 1px;border:0;border-radius:0;background:transparent;color:var(--muted);font-size:11px;line-height:1.15;position:relative}
+html[data-dice-mobile=true] .mob-tab[aria-current=page]{color:var(--accent-ink,var(--accent));font-weight:700;background:var(--selected)}
+html[data-dice-mobile=true] .mob-tab .icon{width:23px;height:23px}
+html[data-dice-mobile=true] .mob-tab span:not(.count){max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-dice-mobile=true] .mob-tab .count{position:absolute;top:3px;left:57%;min-width:16px;font-size:10px}
+html[data-dice-mobile=true] .mob-sheet[open]{position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:100%;max-height:min(86dvh,760px);height:auto;box-sizing:border-box;border:1px solid var(--line);border-radius:20px 20px 0 0;padding:0;background:var(--surface);color:var(--ink);overflow:auto;z-index:120}
+html[data-dice-mobile=true] .mob-sheet::backdrop{background:rgba(0,0,0,.34)}
+html[data-dice-mobile=true] .mob-sheet-head{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;background:var(--surface);border-bottom:1px solid var(--line);padding:6px 14px;gap:10px;z-index:2}
+html[data-dice-mobile=true] .mob-sheet-head h2{margin:0;font-size:18px}
+html[data-dice-mobile=true] .mob-sheet-body{padding:12px 14px 22px}
+html[data-dice-mobile=true] .mob-module-item{display:flex;align-items:center;gap:12px;min-height:52px;width:100%;text-align:start;background:var(--surface);border:0;border-bottom:1px solid var(--line);padding:8px 10px;box-sizing:border-box}
+html[data-dice-mobile=true] .mob-module-item span{flex:1;min-width:0}
+html[data-dice-mobile=true] .mob-order-row{display:flex;gap:4px;align-items:center;min-height:52px;border-bottom:1px solid var(--line)}
+html[data-dice-mobile=true] .mob-order-row>span{flex:1;min-width:0}
+html[data-dice-mobile=true] .mob-order-row button{min-width:48px;min-height:48px}
+html[data-dice-mobile=true] .mob-coachmark{position:fixed;z-index:140;max-width:min(310px,calc(100vw - 24px));padding:12px 14px;background:#2459d3;color:#fff;border-radius:12px;box-shadow:0 8px 24px #0004;font-size:14px;box-sizing:border-box}
+html[data-dice-mobile=true] .mob-coachmark button{color:#fff;border:1px solid #ffffff90;background:transparent;min-height:40px;border-radius:8px;margin-top:9px}
+html[data-dice-mobile=true] .mob-offline{grid-column:1/-1;display:block;color:var(--danger,#a11);background:var(--surface);font-size:12px;position:fixed;top:0;left:0;right:0;text-align:center;z-index:180;pointer-events:none}
+html[data-dice-mobile=true] .mob-offline[hidden]{display:none}
+html[data-dice-mobile=true] dialog:not(.mob-sheet)[open]{max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);box-sizing:border-box;overflow:auto}
+html[data-dice-mobile=true] #settings-dialog[data-central-settings=true][open]{inset:0!important;width:100%!important;height:100dvh!important;max-width:none!important;max-height:none!important;border-radius:0}
+html[data-dice-mobile=true] #settings-dialog .ds-shell{display:flex;flex-direction:column;min-height:0}
+html[data-dice-mobile=true] #settings-dialog .ds-nav{display:flex;flex-direction:row;flex:none;overflow-x:auto;overflow-y:hidden;max-width:100%;border-right:0;border-bottom:1px solid var(--line);padding:5px}
+html[data-dice-mobile=true] #settings-dialog .ds-nav .ds-button{white-space:nowrap;min-height:44px}
+html[data-dice-mobile=true] #settings-dialog .ds-content{flex:1;padding:14px}
+html[data-dice-mobile=true] :is(input,select,textarea){max-width:100%;font-size:16px}
+html[data-dice-mobile=true] #profile-menu,html[data-dice-mobile=true] #create-menu{max-width:calc(100vw - 16px);min-width:210px}
+html[data-dice-mobile=true] .mob-sheet button:not(.mob-icon){min-height:44px}
+html[data-dice-mobile=true] .mob-coachmark::after{position:absolute;content:'';left:var(--hint-arrow,22px);width:12px;height:12px;background:#2459d3;transform:translateX(-50%) rotate(45deg)}
+html[data-dice-mobile=true] .mob-coachmark[data-arrow=down]::after{bottom:-6px}
+html[data-dice-mobile=true] .mob-coachmark[data-arrow=up]::after{top:-6px}
+html[data-dice-mobile=true] .mob-coachmark{inset:auto;margin:0;border:0;overflow:visible;max-height:calc(100dvh - 16px);width:max-content}
+html[data-dice-mobile=true] .mob-coachmark-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+html[data-dice-mobile=true] .mob-coachmark-actions button{padding:6px 12px;min-height:44px}
+html[data-dice-mobile=true] .mob-coachmark[popover]::backdrop{background:transparent;pointer-events:none}
+html[data-dice-mobile=true] #global-dialog[open]{inset:0;width:100%;height:100dvh;max-width:100%;max-height:100dvh;margin:0;border-radius:0;padding:12px;overflow:auto}
+html[data-dice-mobile=true] #global-dialog .global-input{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+html[data-dice-mobile=true] #global-query{flex:1;min-width:110px;min-height:44px}
+html[data-dice-mobile=true] #global-dialog :is(button,.global-result){min-height:44px}
+/* Guidance never consumes taps intended for the underlying workflow. */
+html[data-dice-mobile=true] .mob-coachmark{pointer-events:none}
+html[data-dice-mobile=true] .mob-coachmark button{pointer-events:auto}
+/* A module guide reserves space instead of covering live list rows or action controls. */
+html[data-dice-mobile=true] #app[data-mobile-guide=true]:not([data-mobile-subpage=true]){grid-template-rows:var(--mobile-top) auto minmax(0,1fr) var(--mobile-bottom)!important}
+html[data-dice-mobile=true] #app[data-mobile-guide=true]:not([data-mobile-subpage=true])>:is(.sidebar,main.chat,#tasks-main,#phase2-main){grid-row:3!important}
+html[data-dice-mobile=true] #app[data-mobile-guide=true] #mobile-global-nav{grid-row:4!important}
+html[data-dice-mobile=true] #app[data-mobile-guide=true]>.mob-coachmark[data-guide-layout=inline]{grid-row:2;grid-column:1}
+html[data-dice-mobile=true] .mob-coachmark[data-guide-layout=inline]{position:relative!important;inset:auto!important;margin:8px 12px;max-width:none;width:auto;max-height:none;flex:none;pointer-events:auto;z-index:15}
+html[data-dice-mobile=true] #app[data-mobile-subpage=true]>.mob-coachmark[data-guide-layout=inline]{display:none!important}

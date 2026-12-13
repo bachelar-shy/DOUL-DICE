@@ -1,0 +1,10 @@
+# Generate additive, atomic DICE Phase 2 SQL; does not connect or execute.
+from pathlib import Path
+import re
+base=Path(__file__).resolve().parent / 'postgres'
+files=['projects-links-schema-v1','ai-schema-v1','calendar-schema-v1','calendar-runtime-grants','calendar-project-links-v1','mail-schema-v1','mail-runtime-grants','mail-project-links-v1','calendar-recurrence-v1','mail-share-notes-v1','mail-draft-sources-v1','mail-attachments-v1','mail-attachment-encryption-v1','calendar-resources-reminders-v1','calendar-recurrence-rule-updates-v1','calendar-resource-admin-v1','calendar-preferences-transfer-v1','calendar-approval-occurrence-v1','calendar-event-checkin-v1','mail-personal-organization-v1','mail-notification-retry-v1','mail-attachment-scan-v1','mail-auto-share-v1','mail-folders-smart-v1','mail-native-card-v1','phase2-core-card-read-grants-v1','project-decision-schema-v1','project-decision-runtime-grants','project-work-advisories-v1','project-reviewed-task-handoff-v1','calendar-project-links-grants','mail-project-links-grants','mail-calendar-handoffs-v1','mail-task-handoffs-v1','calendar-related-records-v1']
+s=['BEGIN;','SET LOCAL lock_timeout = \'3s\';','SET LOCAL statement_timeout = \'30s\';',"DO $$ BEGIN IF current_database() NOT IN ('dice','dice_live_schema_preflight') OR to_regclass('dice_tasks.projects') IS NULL OR to_regclass('dice_calendar.calendars') IS NOT NULL OR to_regclass('dice_mail.mailboxes') IS NOT NULL THEN RAISE EXCEPTION 'Unexpected baseline'; END IF; END $$;", "DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='dice_calendar_runtime') THEN CREATE ROLE dice_calendar_runtime NOLOGIN; END IF; IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='dice_mail_runtime') THEN CREATE ROLE dice_mail_runtime NOLOGIN; END IF; END $$;",'GRANT dice_calendar_runtime,dice_mail_runtime TO dice_runtime;','CREATE EXTENSION IF NOT EXISTS btree_gist;']
+for f in files:
+ t=(base/(f+'.sql')).read_text(); t=re.sub(r'(?m)^\s*(?:BEGIN|COMMIT);\s*$', '',t);s+=['\\echo APPLY '+f,t]
+s+=['COMMIT;','\\echo MIGRATION_ATOMIC_OK']
+print('\n'.join(s))

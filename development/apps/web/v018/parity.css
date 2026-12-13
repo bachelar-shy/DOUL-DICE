@@ -5,8 +5,8 @@
 .message-surface>.file-messages:empty{display:none}
 .message-surface.has-translation{background:var(--bubble);border-radius:7px}
 .own .message-surface.has-translation{background:var(--bubble-own)}
-.message-surface.has-translation>.bubble{background:transparent;width:100%;max-width:100%;border-radius:0}
-.message-surface .translation-box{position:relative;min-width:150px;max-width:100%;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;margin:0 10px;padding:7px 0 8px;font-size:14px;line-height:1.5}
+.message-surface.has-translation>.bubble{background:transparent;width:100%;max-width:100%;border-radius:0;padding-bottom:3px}
+.message-surface .translation-box{position:relative;min-width:150px;max-width:100%;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;margin:0 10px;padding:3px 0 6px;font-size:14px;line-height:1.5}
 .message-surface .bubble.translation-original-hidden+.translation-box{border-top:0}
 .translation-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:3px}
 .translation-foot small{font-size:11px;line-height:16px;color:var(--muted)}

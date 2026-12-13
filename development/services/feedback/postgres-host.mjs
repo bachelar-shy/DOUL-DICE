@@ -1,0 +1,37 @@
+import {createPostgresFeedbackRepository,createPostgresFeedbackAttachmentStore} from './repository-postgres.mjs';
+import {createFeedbackService} from './service.mjs';
+import {createFeedbackRoute} from './routes.mjs';
+import {fail} from './constants.mjs';
+export function createPostgresFeedbackHost(pool,{verifyImage,encryption}={}){
+ if(typeof verifyImage!=='function')throw TypeError('Full image decode verifier required');
+ if(encryption?.keyId!=='feedback-v1'||!Buffer.isBuffer(encryption.key)||encryption.key.length!==32)throw TypeError('Feedback attachment encryption required');
+ return Object.freeze({
+  async ready(){
+   try{return await createPostgresFeedbackRepository(pool).ready()}catch{return false}
+  },
+  async handle(ctx){
+   // Parse the bounded body BEFORE taking database locks. Re-check the session
+   // after reading it through the existing authenticated host body helper.
+   const payload=ctx.method==='GET'?undefined:await ctx.body();
+   const client=await pool.connect();
+   try{
+    await client.query('BEGIN');
+    await client.query("SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='15s'");
+    // Feedback-only serialization prevents idempotency/duplicate-graph races.
+    // GET takes a shared lock, so a role revocation cannot interleave with read.
+    await client.query(ctx.method==='GET'?'SELECT pg_advisory_xact_lock_shared(174239,102)':'SELECT pg_advisory_xact_lock(174239,102)');
+    const repo=createPostgresFeedbackRepository(client);
+    const attachmentStore=createPostgresFeedbackAttachmentStore(client,{encryption});
+    const route=createFeedbackRoute(createFeedbackService({repo,attachmentStore,verifyImage}));
+    const result=await route({...ctx,body:payload});
+    await ctx.verify?.();
+    await client.query('COMMIT');
+    return result
+   }catch(e){
+    await client.query('ROLLBACK').catch(()=>{});
+    if(e.code==='55P03'||e.code==='57014')throw fail(503,'BUSY','Feedback Center busy; retry');
+    throw e
+   }finally{client.release()}
+  }
+ })
+}

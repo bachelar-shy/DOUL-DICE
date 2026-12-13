@@ -38,7 +38,7 @@ try{
   await a.getByText('Offline retry test',{exact:true}).waitFor({timeout:5000});
   assert.equal(await a.getByText('Offline retry test',{exact:true}).count(),1);
   await b.locator('#back').click();
-  await b.getByRole('button',{name:'General',exact:true}).click();
+  await b.locator('#rooms [data-room="general"]').click();
   await b.getByText(first,{exact:true}).waitFor();
   assert.deepEqual(errors,[]);
   console.log('PASS desktop and mobile browser contexts, two-way delivery, text escaping, manual offline retry, room navigation');

@@ -12,7 +12,7 @@ function reconcileMentions(){
  const spans=d.spans.flatMap(s=>s.end<=a?[s]:s.start>=end?[{...s,start:s.start+delta,end:s.end+delta}]:[]).filter(s=>next.slice(s.start,s.end)===s.label);
  mentionDrafts.set(room,{text:next,spans});
 }
-function closeMentionPicker(){mentionSession=null;$('mention-picker').classList.add('hidden');$('text').setAttribute('aria-expanded','false');$('text').removeAttribute('aria-activedescendant')}
+function closeMentionPicker(){mentionSession=null;$('mention-picker').classList.add('hidden');$('mention-toggle').setAttribute('aria-expanded','false');$('text').removeAttribute('aria-activedescendant')}
 function currentMentionQuery(){
  const el=$('text');if(!room||sending||queued[room]||mentionComposing||el.selectionStart!==el.selectionEnd)return null;
  const end=el.selectionStart,before=el.value.slice(0,end);
@@ -28,19 +28,23 @@ function updateMentionPicker(){
  mentionSession=s;renderMentionPicker()
 }
 function renderMentionPicker(){
- const el=$('mention-picker'),s=mentionSession;if(!s||s.g!==generation||s.room!==room){closeMentionPicker();return}
+ const s=mentionSession;if(!s||s.g!==generation||s.room!==room){closeMentionPicker();return}
+ const list=$('mention-options'),empty=$('mention-empty');
  const q=foldMention(s.query).trim(),candidates=readers.filter(p=>p.user_id!==person.id&&(!q||foldMention(p.name).includes(q)||foldMention(p.user_id).includes(q))).slice(0,60);
  s.candidates=candidates;mentionIndex=Math.min(mentionIndex,Math.max(0,candidates.length-1));
- el.replaceChildren();
- if(!candidates.length)el.append(textNode('p','note',t('No matching members')));
+ list.replaceChildren();
+ list.hidden=!candidates.length;
+ empty.hidden=!!candidates.length;
+ empty.textContent=candidates.length?'':t('No matching members');
  for(const [i,p] of candidates.entries()){
   const b=document.createElement('button');b.type='button';b.id='mention-option-'+i;b.className='mention-option'+(i===mentionIndex?' active':'');
+  b.tabIndex=-1;b.setAttribute('role','option');
   b.setAttribute('aria-label',p.name);b.setAttribute('aria-selected',String(i===mentionIndex));
   const label=document.createElement('span');label.append(textNode('strong','',p.name),textNode('small','note',p.user_id));
-  b.append(makeAvatar(p.user_id,p.name),label);b.onmousedown=e=>e.preventDefault();b.onclick=()=>insertMention(p);el.append(b)
+  b.append(makeAvatar(p.user_id,p.name),label);b.onmousedown=e=>e.preventDefault();b.onclick=()=>insertMention(p);list.append(b)
  }
- el.classList.remove('hidden');$('text').setAttribute('aria-expanded','true');$('text').setAttribute('aria-controls','mention-picker');
- if(candidates.length){$('text').setAttribute('aria-activedescendant','mention-option-'+mentionIndex);el.children[mentionIndex]?.scrollIntoView({block:'nearest'})}else $('text').removeAttribute('aria-activedescendant')
+ $('mention-picker').classList.remove('hidden');$('mention-toggle').setAttribute('aria-expanded','true');
+ if(candidates.length){$('text').setAttribute('aria-activedescendant','mention-option-'+mentionIndex);list.children[mentionIndex]?.scrollIntoView({block:'nearest'})}else $('text').removeAttribute('aria-activedescendant')
 }
 function insertMention(p){
  const s=mentionSession,el=$('text');if(!s||s.room!==room||s.g!==generation||sending||queued[room]||!readers.some(r=>r.user_id===p.user_id))return;
@@ -54,7 +58,7 @@ function openMentionPicker(){
  if(!room||sending||queued[room])return;
  if(mentionSession){closeMentionPicker();return}
  reconcileMentions();const el=$('text');
- mentionSession={room,g:generation,start:el.selectionStart,end:el.selectionEnd,query:'',typed:false};mentionIndex=0;renderMentionPicker()
+ mentionSession={room,g:generation,start:el.selectionStart,end:el.selectionEnd,query:'',typed:false};mentionIndex=0;el.focus();renderMentionPicker()
 }
 function mentionSpans(text,r){
  if(r===room)reconcileMentions();
@@ -63,7 +67,6 @@ function mentionSpans(text,r){
 function mentionIds(text,r){return [...new Set(mentionSpans(text,r).map(s=>s.user_id))].sort()}
 function initMentionUI(){
  const el=$('text');
- el.setAttribute('aria-autocomplete','list');el.setAttribute('aria-expanded','false');
  el.addEventListener('compositionstart',()=>{mentionComposing=true;closeMentionPicker()});
  el.addEventListener('compositionend',()=>{mentionComposing=false;updateMentionPicker()});
  el.addEventListener('input',()=>{if(!mentionComposing)updateMentionPicker()});

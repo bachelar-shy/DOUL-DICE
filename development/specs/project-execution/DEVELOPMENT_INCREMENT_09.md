@@ -1,0 +1,18 @@
+# K independent candidate v8 - finance, workforce and native source composition
+Date: 2026-12-06 ICT. Base and inspected remote heads:
+- HEAD: `c09b8f9d3a2a30bea67e6b05766c72ba8cd83f70`
+- origin/integration/web-beta: `13f912637be77c5c8c73ca57a21fe3e771dd679a`
+- origin/feature/calendar: `3554546cf9150003f44e00079507a8cff4f91e1c`
+- origin/feature/mail: `e4bdfd8e04d59f776882c3b6e474bf4ea587a73e`
+- origin/feature/project-decision: `ca14fb35633939fb204047315c126492e909aba8`
+- origin/feature/worker1-ui-reconcile: `58eb8f265d2935e92b7dc37ea0b0f0c264b1cdec`
+Common project contract SHA256: 381a65b495b2aedde1f565c010ea793d2e599a310817367185fe11c1b9c0f1ba across inspected branches. No K path collision. Newer branches not merged. No shared source changes or operational migration.
+
+## Delivered
+1. Additive K schema v8: finance_reports, workforce_grants, workforce_day_versions. Reported finance ledger has exact draft version and declared source digest/location, scoped finance role, typed record references, append-only rows, operation idempotency, non-overlapping reporting periods, exact integer minor units and same currency/scale/tax basis. Twelve kinds: claim, certification, invoice, credit, cash, allocation, allocation_reversal, advance, advance_recovery, retention_hold, retention_release, deduction. Balance and chronology checks, amendment guard and exact remaining amounts. Reports remain unverified declarations; no certification authority, invoice issue, payment execution, accounting posting, confirmed tax/FX or actual profit determination. Ledger bounded to 2000 records; UI related-record chooser bounded to 200 and explicitly unavailable beyond that boundary.
+2. Own workforce day versions distinguish null unknown from explicit zero, and record declared capacity and leave. Aggregate active project allocations and identify excess. Other persons' aggregates require an explicit owner-provisioned planner/person grant; project identities/details of another person's allocations are excluded. No inferred manager/admin access. No HR approval, actual attendance, leave entitlement or payroll. Runtime cannot mutate grants.
+3. Separate meeting-owned candidate migration for two native meeting/project relation tables, exact current version and host/participant membership epochs, host-only link/refresh/unlink, current ACL and group restriction checks. No meeting copies, recording/transcript/attendee disclosure or implicit sharing. Native host adoption required. Typed internal Decision context reads only scoped current K metadata, exact project/object/revision and internal_review purpose; no external model calls, financial/staff data or mutations. Optional native navigation host callback requires independent native reauthorization.
+4. Localized workspace report ledger, cross-project workforce, native meeting source actions. Existing workflows retained. New functions feature-gated, default disabled. Browser tests use isolated fixture actors, not operational login.
+
+## Verification
+K01-K43: 41 standalone grouped PostgreSQL/Chrome scenarios, K37-K38 via combined fixture. KX01-KX07 restore checks, R02 exact 203-table row SHA256 restore. Common regression 30/30 and pure calculation candidates 11/11. 26 PNG captures including three new v8 views. Final fixture reruns passed; intermediate UI label collision (allocation vs settlement allocation) and stale meeting host epoch in fixture corrected without relaxing ACL. New detailed browser flows exercised in English/Korean; Vietnamese strings added, not full new-flow verification. See UI ledger v5, manifest 05, acceptance gate 02. C01-C12 full operational acceptance not claimed.

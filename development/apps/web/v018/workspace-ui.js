@@ -11,12 +11,12 @@ function applyLabels(list){
 }
 async function refreshLabels(){const d=await api('/api/labels');applyLabels(d.labels)}
 function hideRoomMenu(restoreFocus=false){
- const id=roomMenuId,anchor=roomMenuAnchor;$('room-context-menu').classList.add('hidden');roomMenuId=null;roomMenuAnchor=null;
+ const id=roomMenuId,anchor=roomMenuAnchor;$('room-context-menu').classList.add('hidden');delete $('room-context-menu').dataset.mobileSwipe;roomMenuId=null;roomMenuAnchor=null;
  if(restoreFocus){const fallback=Array.from(document.querySelectorAll('[data-room],[data-favorite]')).find(b=>(b.dataset.room===id||b.dataset.favorite===id)&&b.getClientRects().length);const target=anchor?.isConnected&&anchor.getClientRects().length?anchor:fallback;target?.focus({preventScroll:true})}
 }
 function showRoomMenu(r,x,y,anchor=null){
  hideRoomMenu();roomMenuId=r.id;roomMenuAnchor=anchor;const menu=$('room-context-menu');menu.replaceChildren();
- const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');iconButton(b,'messages',r.marked_unread?'Clear unread mark':'Mark as unread',true);
+ const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');iconButton(b,'messages',r.marked_unread?'Clear unread mark':'Mark as unread',true);b.dataset.roomAction='unread';
  b.onclick=async()=>{hideRoomMenu();try{await api('/api/rooms/'+r.id+'/marked-unread','POST',{active:!r.marked_unread});await refreshRooms()}catch(e){notify(e.message)}};menu.append(b);
  if(extendedProfiles&&!dedicatedChatId){
   const openWindow=document.createElement('button');
@@ -27,11 +27,11 @@ function showRoomMenu(r,x,y,anchor=null){
  }
  const current=()=>rooms.find(x=>x.id===r.id);
  for(const [field,on,off,symbol] of [['pinned','Pin to top','Unpin from top','pin'],['muted','Mute notifications','Unmute notifications','mute']]){
-  const button=document.createElement('button');button.type='button';button.setAttribute('role','menuitem');iconButton(button,symbol,r[field]?off:on,true);
+  const button=document.createElement('button');button.type='button';button.setAttribute('role','menuitem');iconButton(button,symbol,r[field]?off:on,true);button.dataset.roomAction=field;
   button.onclick=async()=>{hideRoomMenu();const c=current();if(!c)return;try{await api('/api/rooms/'+r.id+'/preferences','POST',{pinned:field==='pinned'?!c.pinned:!!c.pinned,muted:field==='muted'?!c.muted:!!c.muted});await refreshRooms();requestSync()}catch(e){notify(e.message)}};
   menu.append(button)
  }
- const flag=document.createElement('button');flag.type='button';flag.setAttribute('role','menuitem');iconButton(flag,'flag',r.flagged_at?'Unflag chat':'Flag chat',true);flag.onclick=async()=>{hideRoomMenu();await setChatFlag(r.id,!r.flagged_at)};menu.append(flag);
+ const flag=document.createElement('button');flag.type='button';flag.setAttribute('role','menuitem');iconButton(flag,'flag',r.flagged_at?'Unflag chat':'Flag chat',true);flag.dataset.roomAction='flag';flag.onclick=async()=>{hideRoomMenu();await setChatFlag(r.id,!r.flagged_at)};menu.append(flag);
  const labels=document.createElement('button');labels.type='button';labels.setAttribute('role','menuitem');iconButton(labels,'flag','Manage labels',true);labels.onclick=()=>{hideRoomMenu();openLabelEditor(r.id)};menu.append(labels);const archive=document.createElement('button');archive.type='button';archive.setAttribute('role','menuitem');iconButton(archive,'messages',r.archived?'Unarchive chat':'Archive chat',true);archive.onclick=()=>{hideRoomMenu();setArchive(r,!r.archived)};menu.append(archive);
  menu.classList.remove('hidden');const bnd=menu.getBoundingClientRect();menu.style.left=Math.max(4,Math.min(x,innerWidth-bnd.width-4))+'px';menu.style.top=Math.max(4,Math.min(y,innerHeight-bnd.height-4))+'px';b.focus()
 }
