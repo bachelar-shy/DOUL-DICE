@@ -52,7 +52,7 @@ test('isolated PostgreSQL and real DICE HTTP + SDK stdio lifecycle', {timeout:11
         await pool.query('INSERT INTO public.users(id,name) VALUES($1,$1)',[id]);
         await pool.query('INSERT INTO public.employee_profiles(user_id,role,enabled) VALUES($1,$2,$3)',[id,role,enabled]);
       }
-      const open=automation=>createDice({database:db,mode:'pilot',uiVersion:'v024',releaseVersion:'0.9.3',
+      const open=(automation,releaseVersion='0.9.3')=>createDice({database:db,mode:'pilot',uiVersion:'v024',releaseVersion,
         postgresCore:createPostgresMessages(runtime),postgresPasswordIdentity:true,postgresWebFixture:true,postgresDomainAdmin:true,
         feedbackHost:createPostgresFeedbackHost(runtime,{verifyImage:async()=>{},encryption:deriveFeedbackEncryption(randomBytes(32)),automation})});
       let server=open(undefined), stdio=[];
@@ -92,7 +92,7 @@ test('isolated PostgreSQL and real DICE HTTP + SDK stdio lifecycle', {timeout:11
         const packageId=randomUUID(), unrelatedId=randomUUID();
         async function makePackage(id,seq,version,state,linked=true,tests=true){
           await pool.query("INSERT INTO dice_feedback.dev_packages(id,package_code,title,created_by,priority,accountable_lane,scope_summary,observed_behavior,linked_commits,test_evidence,release_version,approval_state) VALUES($1,$2,'Fixture release','fb-admin','p1','B_user_ui','Synthetic scope only','Test only',$3,$4,$5,$6)",
-            [id,'FBPKG-20261213-000'+seq,JSON.stringify([{sha:commit,repo:'fixture'}]),JSON.stringify(tests?[{name:'PC web fixture',status:'pass',ref:'fixture:test'}]:[]),version,state]);
+            [id,'FBPKG-20261213-900'+seq,JSON.stringify([{sha:commit,repo:'fixture'}]),JSON.stringify(tests?[{name:'PC web fixture',status:'pass',ref:'fixture:test'}]:[]),version,state]);
           if(linked)await pool.query("INSERT INTO dice_feedback.dev_package_reports(package_id,report_id,added_by) VALUES($1,$2,'fb-admin')",[id,report.id]);
         }
         await makePackage(packageId,1,'0.9.3','verified');
@@ -134,6 +134,51 @@ test('isolated PostgreSQL and real DICE HTTP + SDK stdio lifecycle', {timeout:11
         await call(prefix+'/reports/'+report.id,other,403);
         const audits=(await pool.query("SELECT action,actor_id FROM dice_feedback.audit_log WHERE entity_id=$1 AND action LIKE 'report.automation_%' ORDER BY id",[report.id])).rows;
         assert.deepEqual(audits.map(x=>[x.action,x.actor_id]),[['report.automation_progress','fb-boram'],['report.automation_progress','fb-boram'],['report.automation_complete','fb-boram']]);
+
+        // A later build reconfirms an earlier fix. Only the gate supplies evidence.
+        const fresh=(await call(prefix+'/reports',staff,201,{data:{category:'bug',context:{module:'messenger'},
+          description:'Second synthetic fixture for deployment checks.',attachment_ids:[]}})).report;
+        const link=token(),route=prefix+'/automation/packages/link-release',linkKey=randomUUID();
+        const data={evidence_id:'fixture-approved',ticket_numbers:[fresh.fb_number],commit:'a'.repeat(40),live_version:'0.9.5'};
+        const release_gate={running_commit:data.commit,records:[{approved:true,evidence_id:data.evidence_id,
+          ticket_numbers:data.ticket_numbers,commit:data.commit,version:data.live_version,first_fixed_version:'0.9.4',
+          tests:[{status:'pass',ref:'test:fixture'}],deployment_ref:'deploy:fixture',readback_ref:'readback:fixture'}]};
+        await server.close();
+        server=open({enabled:true,credentials:[...credentials,cred(link,'link_release')],release_gate},data.live_version);
+        base=await server.start();
+        await call(prefix+'/admin/packages',link,401);
+        await call(root,link,403);
+        for(const secret of [read,progress,complete])await call(route,secret,403,{data});
+        await call(route,link,400,{data:{...data,approved:true}});
+        await call(route,link,403,{data:{...data,ticket_numbers:[report.fb_number]}});
+        await call(route,link,409,{data:{...data,commit}});
+        const [linked,again]=await Promise.all([call(route,link,200,{data,key:linkKey}),call(route,link,200,{data})]);
+        assert.deepEqual(linked,again);
+        const config=join(dir,'link.json');
+        await writeFile(config,JSON.stringify({api_origin:base,tokens:{link_release:link}}),{mode:0o600});
+        const linkClient=await connect(config);
+        const replay=await linkClient.callTool({name:'link_feedback_release',arguments:{...data,operation_id:linkKey}});
+        assert.deepEqual(JSON.parse(replay.content[0].text),linked);
+        const current=root+'/'+fresh.fb_number;
+        const view=await call(current,read,200);
+        assert.equal(view.ticket.revision,fresh.revision);
+        assert.equal(view.packages.length,1);
+        assert.equal(view.packages[0].id,linked.package.id);
+        const log=(await pool.query("SELECT actor_id,metadata_json FROM dice_feedback.audit_log WHERE action='dev_package.automation_link_release'")).rows;
+        assert.equal(log.length,1);
+        assert.equal(log[0].actor_id,'fb-boram');
+        assert.equal(log[0].metadata_json.first_fixed_version,'0.9.4');
+        assert.deepEqual(log[0].metadata_json.ticket_numbers,data.ticket_numbers);
+        const before=(await pool.query('SELECT status,completion_notice_pending FROM dice_feedback.reports WHERE id=$1',[fresh.id])).rows;
+        assert.deepEqual(before,[{status:fresh.status,completion_notice_pending:false}]);
+        const finish={...evidence,commit:data.commit,live_version:data.live_version,package_id:linked.package.id,expected_revision:fresh.revision};
+        await call(current+'/complete',link,403,{data:finish});
+        await call(current+'/complete',complete,409,{data:finish});
+        const work=await call(current+'/progress',progress,200,{data:{...step,expected_revision:fresh.revision}});
+        const ready=await call(current+'/progress',progress,200,{data:{...step,status:'verification',expected_revision:work.ticket.revision}});
+        finish.expected_revision=ready.ticket.revision;
+        await call(current+'/complete',complete,400,{data:{...finish,readback_note:''}});
+        assert.equal((await call(current+'/complete',complete,200,{data:finish})).ticket.status,'resolved');
       }finally{await Promise.allSettled(stdio.map(c=>c.close()));await server.close()}
     });
   }finally{await rm(dir,{recursive:true,force:true})}

@@ -76,6 +76,20 @@ export function createPostgresFeedbackRepository(client){
   },
   getReport:id=>get('reports',id),
   getReportByNumber:number=>one('SELECT * FROM dice_feedback.reports WHERE fb_number=$1',[number]),
+  releaseReportIds:async numbers=>(await many(
+    'SELECT id FROM dice_feedback.reports WHERE fb_number=ANY($1::text[]) ORDER BY fb_number',[numbers]
+  )).map(r=>r.id),
+  // Include manual packages and archived or edited links. Never replace a conflicting approval.
+  findReleaseLinks:(evidenceId,version,ids)=>many(`
+    SELECT p.id,a.metadata_json->>'hash' AS hash
+    FROM dice_feedback.dev_packages p
+    LEFT JOIN dice_feedback.audit_log a ON a.entity_type='dev_package' AND a.entity_id=p.id::text
+      AND a.action='dev_package.automation_link_release'
+    WHERE a.metadata_json->>'evidence_id'=$1 OR
+      (($2 IN (p.release_version,a.metadata_json->>'version') OR p.release_version='v'||$2)
+       AND EXISTS (SELECT 1 FROM dice_feedback.dev_package_reports r
+                   WHERE r.package_id=p.id AND r.report_id=ANY($3::uuid[])))
+    LIMIT 2`,[evidenceId,version,ids]),
   async listDevPackagesForReport(reportId){
    return many('SELECT p.id,p.package_code,p.approval_state,p.release_version,p.linked_commits,p.test_evidence FROM dice_feedback.dev_packages p JOIN dice_feedback.dev_package_reports r ON r.package_id=p.id WHERE r.report_id=$1 ORDER BY p.created_at DESC,p.id DESC LIMIT 25',[reportId]);
   },

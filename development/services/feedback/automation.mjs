@@ -1,9 +1,10 @@
+import {linkRelease,releaseGate} from './release-link.mjs';
 import {createHash,timingSafeEqual} from 'node:crypto';
 import {API_PREFIX,ADMIN_STATUS_TRANSITIONS,STATUSES,fail,formatVietnamTime} from './constants.mjs';
 import {assertIdempotencyKey,assertRevision,assertText,assertUuid,hashRequestPayload} from './validation.mjs';
 
 export const AUTOMATION_PREFIX=API_PREFIX+'/automation';
-const SCOPES=['read','progress','complete'];
+const SCOPES=['read','progress','complete','link_release'];
 const FB=/^FB-[0-9]{8}-[0-9]{4,12}$/;
 const COMMIT=/^[a-f0-9]{40}$/i;
 const VERSION=/^v?[0-9][0-9A-Za-z._+-]{0,38}$/;
@@ -15,12 +16,14 @@ export function createFeedbackAutomationAuth(config) {
   if(config===undefined || config?.enabled===false)return null;
   if(config?.enabled!==true||!Array.isArray(config.credentials)||config.credentials.length<1||config.credentials.length>8)
     throw Error('Invalid Feedback automation configuration');
+  const gate=releaseGate(config.release_gate);
   const digests=new Set(), labels=new Set();
   const entries=config.credentials.map(x=>{
     if(!x||typeof x.actor_id!=='string'||!x.actor_id.trim()||x.actor_id.length>120||
       typeof x.label!=='string'||!/^[a-zA-Z0-9_-]{1,40}$/.test(x.label)||labels.has(x.label)||
       typeof x.sha256!=='string'||!/^[0-9a-f]{64}$/.test(x.sha256)||digests.has(x.sha256)||
       !Array.isArray(x.scopes)||!x.scopes.length||x.scopes.some(s=>!SCOPES.includes(s))||
+      (x.scopes.includes('link_release')&&x.scopes.length!==1)||
       typeof x.expires_at!=='string'||!Number.isFinite(Date.parse(x.expires_at)))throw Error('Invalid Feedback automation credential');
     digests.add(x.sha256);labels.add(x.label);
     return {id:x.actor_id,label:x.label,scopes:new Set(x.scopes),digest:Buffer.from(x.sha256,'hex'),expires:Date.parse(x.expires_at)};
@@ -32,7 +35,7 @@ export function createFeedbackAutomationAuth(config) {
     const candidate=createHash('sha256').update(m[1]).digest();
     const matched=entries.find(x=>timingSafeEqual(x.digest,candidate));
     if(!matched||matched.expires<=Date.now())throw fail(401,'AUTOMATION_AUTH_REQUIRED','Valid automation credential required');
-    return {id:matched.id,label:matched.label,scopes:matched.scopes};
+    return {id:matched.id,label:matched.label,scopes:matched.scopes,releaseGate:matched.scopes.has('link_release')?gate:null};
   };
 }
 
@@ -59,7 +62,8 @@ function checkVersion(v){
 export async function runFeedbackAutomation({repo,principal,method,url,body,idempotencyKey,liveVersion,now=new Date()}) {
   const sub=url.pathname.slice(AUTOMATION_PREFIX.length);
   const target=/^\/tickets\/(FB-[0-9]{8}-[0-9]{4,12})(?:\/(progress|complete))?$/.exec(sub);
-  const operation=method==='GET'&&sub==='/tickets'?'list':
+  const operation=method==='POST'&&sub==='/packages/link-release'?'link_release':
+    method==='GET'&&sub==='/tickets'?'list':
     target&&method==='GET'&&!target[2]?'get':
     target&&method==='POST'&&target[2]?target[2]:null;
   if(!operation)throw fail(404,'NOT_FOUND','Automation route not found');
@@ -79,6 +83,10 @@ export async function runFeedbackAutomation({repo,principal,method,url,body,idem
     return {items:rows.items.map(r=>ticket(r)),next_cursor:rows.next_cursor};
   }
   asFields(q,[]);
+  if(operation==='link_release'){
+    asFields(body,['evidence_id','ticket_numbers','commit','live_version']);
+    return linkRelease({repo,principal,body,idempotencyKey,liveVersion,now});
+  }
   const number=target[1];
   if(!FB.test(number))throw fail(400,'INVALID_INPUT','Invalid ticket number');
   const r=await repo.getReportByNumber(number);

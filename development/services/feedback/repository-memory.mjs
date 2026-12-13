@@ -191,6 +191,20 @@ export function createMemoryFeedbackRepository({ users = [], roleAssignments = [
       const r=[...reports.values()].find(r=>r.fb_number===number);
       return r?clone(r):null;
     },
+    async releaseReportIds(numbers) {
+      return [...reports.values()].filter(r=>numbers.includes(r.fb_number))
+        .sort((a,b)=>a.fb_number.localeCompare(b.fb_number)).map(r=>r.id);
+    },
+    async findReleaseLinks(evidenceId,version,ids) {
+      const found=[];
+      for(const p of packages.values()){
+        const meta=auditLog.find(a=>a.entity_id===p.id&&a.action==='dev_package.automation_link_release')?.metadata_json;
+        if(meta?.evidence_id===evidenceId||
+          (([version,'v'+version].includes(p.release_version)||meta?.version===version)&&
+           ids.some(id=>packageReports.get(p.id).has(id))))found.push({id:p.id,hash:meta?.hash});
+      }
+      return found;
+    },
     async listDevPackagesForReport(reportId) {
       return (await this.listDevPackages()).filter(p=>p.report_ids.includes(reportId)).slice(0,25);
     },
