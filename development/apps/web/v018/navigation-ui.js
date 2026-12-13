@@ -234,3 +234,233 @@ function initNavigationUI(){
  new ResizeObserver(updateFavoritesOverflow).observe($('favorites'));
  $('flagged-sort').onchange=queueFlaggedView;
 }
+
+// PC launcher only. A shortcut points to a permanent button, never a URL or content record.
+let disposeAppShortcuts=null;
+function destroyAppShortcuts(){
+ disposeAppShortcuts?.();disposeAppShortcuts=null;
+}
+function initAppShortcuts(viewer){
+ destroyAppShortcuts();
+ const app=$('app'), rail=app.querySelector(':scope > .rail'), modules=rail.querySelector('.rail-menu');
+ const desktop=matchMedia('(min-width:681px)');
+ const listeners=new AbortController(),{signal}=listeners;
+ const targets=['nav-messages','nav-contacts','nav-tasks','nav-calendar','nav-mail','nav-projects','mtg-open'];
+ function available(id){
+  if(!targets.includes(id))return false;
+  const b=$(id);
+  return b?.parentElement===modules&&!b.disabled&&!b.hidden&&!b.classList.contains('hidden')&&
+   b.getClientRects().length>0&&getComputedStyle(b).visibility!=='hidden';
+ }
+ const active=()=>!signal.aborted&&desktop.matches&&person?.id===viewer&&getComputedStyle(rail).flexDirection==='column';
+ const key='dice.app-shortcuts.v1.'+viewer;
+ const valid=name=>typeof name==='string'&&name.trim()&&name.length<=40&&!/[:/\\\x00-\x1f]|www\.|[\w-]+\.[a-z]{2,}\b/i.test(name);
+ let pins=[],closed=null,volatile=false;
+ try{
+  const data=JSON.parse(localStorage.getItem(key)||'{}');
+  const seen=new Set();
+  for(const row of [...(Array.isArray(data?.pins)?data.pins:[]),data?.closed]){
+   if(!targets.includes(row?.id)||seen.has(row.id))continue;
+   seen.add(row.id);
+   const item={id:row.id,name:valid(row.name)?row.name:'',group:valid(row.group)?row.group:''};
+   if(row===data.closed)closed=item;else pins.push(item);
+  }
+ }catch{}
+ const box=textNode('div','app-shortcuts'), rows=document.createElement('div'), toggle=document.createElement('button');
+ rail.append(box);
+ const compact=()=>app.dataset.railCompact==='true';
+ let renderedCompact,renderedLanguage;
+ function updateToggle(){
+  const collapsed=compact(),language=uiLanguage();
+  if(collapsed===renderedCompact&&language===renderedLanguage)return;
+  renderedCompact=collapsed;renderedLanguage=language;
+  iconButton(toggle,collapsed?'filter-expand':'filter-collapse',collapsed?'Expand':'Collapse',true);
+  toggle.setAttribute('aria-expanded',String(!collapsed));
+ }
+ function toggleRail(){
+  if(!compact())panelPrefs.expanded=panelPrefs.nav;
+  changePanel('nav',compact()?panelPrefs.expanded||180:48,true);
+  updateToggle();toggle.focus();
+ }
+ toggle.type='button';toggle.onclick=toggleRail;
+ const compactObserver=new MutationObserver(updateToggle);
+ compactObserver.observe(app,{attributes:true,attributeFilter:['data-rail-compact']});
+ function button(label,run){
+  const b=textNode('button','',label);b.type='button';b.onclick=run;return b;
+ }
+ function label(id){return $(id).title||$(id).getAttribute('aria-label')||$(id).textContent.trim()}
+ function launch(id){if(active()&&available(id))$(id).click()}
+ const shortcut=id=>box.querySelector('[data-shortcut="'+id+'"]');
+ function focusShortcut(id){
+  if(active()&&available(id))(shortcut(id)||$(id)).focus({preventScroll:true});
+ }
+ const add=button('',()=>open(add));
+ iconButton(add,'plus','Pin shortcut',true);add.setAttribute('aria-haspopup','menu');
+ const storageNotice=textNode('small','',t('Shortcuts saved for this session only'));
+ storageNotice.dataset.i18n='Shortcuts saved for this session only';
+ box.append(rows,add,toggle,storageNotice);
+ let availableIds;
+ function render(){
+  const focusedId=document.activeElement?.dataset.shortcut;
+  rows.replaceChildren();
+  availableIds=targets.filter(available);
+  const visible=pins.filter(p=>availableIds.includes(p.id));
+  for(const group of new Set(['',...visible.map(p=>p.group)])){
+   if(group)rows.append(textNode('div','shortcut-group',group));
+   for(const p of visible.filter(p=>p.group===group)){
+    const name=p.name||label(p.id), b=button('',()=>launch(p.id));
+    b.dataset.shortcut=p.id;b.title=group?group+' · '+name:name;
+    b.setAttribute('aria-label',name);b.setAttribute('aria-haspopup','menu');
+    b.append($(p.id).querySelector('svg')?.cloneNode(true)||icon('pin'),textNode('span','',name));
+    rows.append(b);
+   }
+  }
+  updateToggle();storageNotice.hidden=!volatile;
+  if(focusedId)focusShortcut(focusedId);
+ }
+ function save(id){
+  try{localStorage.setItem(key,JSON.stringify({pins,closed}))}catch{volatile=true}
+  render();
+  focusShortcut(id);
+ }
+
+ let menu,fly,anchor,dialog;
+ function close(restore=true){
+  menu?.remove();fly?.remove();menu=fly=null;
+  if(restore)anchor?.focus({preventScroll:true});
+  anchor=null;
+ }
+ function closeEditor(restore=false){
+  const editor=dialog;
+  if(!editor)return;
+  dialog=null;
+  if(editor.open)editor.close();
+  editor.remove();
+  if(restore)focusShortcut(editor.dataset.shortcutId);
+ }
+ function edit(id,title,value,commit){
+  if(dialog)return;
+  close();
+  const editor=document.createElement('dialog');dialog=editor;
+  editor.className='shortcut-editor';editor.dataset.shortcutId=id;
+  const form=document.createElement('form'),input=document.createElement('input');
+  const heading=textNode('label','',title);
+  heading.id='shortcut-title';editor.setAttribute('aria-labelledby',heading.id);
+  input.value=value;input.maxLength=40;input.required=true;input.autocomplete='off';input.autofocus=true;
+  input.oninput=()=>input.setCustomValidity('');
+  heading.append(input);
+  const submit=textNode('button','primary',t('Save'));submit.type='submit';
+  form.append(heading,button(t('Cancel'),()=>closeEditor(true)),submit);
+  form.onsubmit=e=>{
+   e.preventDefault();
+   if(dialog!==editor||!editor.open)return;
+   const name=input.value.trim();
+   if(!valid(name)){input.setCustomValidity(t('Use a short name without links'));input.reportValidity();return}
+   closeEditor();
+   if(active()&&available(id))commit(name);
+  };
+  editor.oncancel=e=>{e.preventDefault();closeEditor(true)};
+  editor.onclose=()=>{if(dialog===editor)closeEditor(true)};
+  editor.append(form);document.body.append(editor);
+  editor.showModal();input.select();
+ }
+ function popup(name){
+  const el=textNode('div','shortcut-menu');el.setAttribute('role','menu');el.setAttribute('aria-label',name);
+  el.onkeydown=e=>{
+   if(e.key==='Tab'){close();return}
+   handleMenuKeyboard(e,el,()=>close());
+  };
+  return el;
+ }
+ function item(parent,name,run,disabled=false){
+  const b=button(name,run?()=>{close();run()}:null);
+  b.setAttribute('role','menuitem');b.tabIndex=-1;b.disabled=disabled;parent.append(b);return b;
+ }
+ function position(el,x,y){
+  document.body.append(el);
+  el.style.left=Math.max(6,Math.min(x,innerWidth-el.offsetWidth-6))+'px';
+  el.style.top=Math.max(6,Math.min(y,innerHeight-el.offsetHeight-6))+'px';
+  el.querySelector('button:enabled')?.focus();
+ }
+ function groupMenu(p){
+  const move=item(menu,t('Move to Group'));
+  move.setAttribute('aria-haspopup','menu');move.setAttribute('aria-expanded','false');
+  const hide=()=>{fly?.remove();fly=null;move.setAttribute('aria-expanded','false')};
+  const show=()=>{
+   hide();fly=popup(t('Move to Group'));move.setAttribute('aria-expanded','true');
+   const assign=group=>{p.group=group;save(p.id)};
+   for(const group of new Set(['',...pins.map(row=>row.group)])){
+    item(fly,group||t('Ungrouped'),()=>assign(group),group===p.group);
+   }
+   const create=item(fly,t('New shortcut group'));
+   create.onclick=()=>edit(p.id,create.textContent,'',assign);
+   fly.addEventListener('keydown',e=>{
+    if(['ArrowLeft','Escape'].includes(e.key)){e.preventDefault();e.stopPropagation();hide();move.focus()}
+   },true);
+   const r=move.getBoundingClientRect();
+   position(fly,r.right+244<innerWidth?r.right:r.left-236,r.top);
+  };
+  move.onclick=show;
+  move.onkeydown=e=>{if(e.key==='ArrowRight'){e.preventDefault();show()}};
+  menu.onfocusin=e=>{if(e.target!==move)hide()};
+ }
+ function open(b,event){
+  if(!active()||dialog)return;
+  const p=pins.find(row=>row.id===b.dataset.shortcut);
+  if(event&&!available(p?.id||b.id))return;
+  event?.preventDefault();close(false);closeNavigationPopovers();
+  anchor=b;menu=popup(b.title||t('Pin shortcut'));
+  const pin=id=>{
+   if(!available(id))return;
+   pins.push({id,name:'',group:''});
+   if(closed?.id===id)closed=null;
+   save(id);
+  };
+  if(p){
+   item(menu,t('Unpin'),()=>{pins=pins.filter(row=>row!==p);closed=p;save(p.id)});
+   const rename=item(menu,t('Rename'));
+   rename.onclick=()=>edit(p.id,t('Rename'),p.name||label(p.id),name=>{p.name=name;save(p.id)});
+   groupMenu(p);
+  }else{
+   for(const id of targets.filter(available)){
+    if((!event||id===b.id)&&!pins.some(row=>row.id===id))item(menu,event?t('Pin shortcut'):label(id),()=>pin(id));
+   }
+  }
+  if(menu.childElementCount)menu.append(document.createElement('hr'));
+  item(menu,t('Reopen Closed Tab'),()=>{
+   if(!closed||!available(closed.id))return;
+   const id=closed.id;pins.push(closed);closed=null;save(id);launch(id);
+  },!closed||!available(closed.id));
+  item(menu,t(compact()?'Expand':'Collapse'),toggleRail);
+  const r=b.getBoundingClientRect();
+  position(menu,event?.clientX||r.right,event?.clientY||r.top);
+ }
+ function context(e){
+  const b=e.target.closest('.rail-menu > button,button[data-shortcut]');
+  if(b)open(b,e);
+ }
+ rail.addEventListener('contextmenu',context,{signal});
+ rail.addEventListener('keydown',e=>{if(e.key==='ContextMenu'||e.shiftKey&&e.key==='F10')context(e)},{signal});
+ for(const type of ['pointerdown','focusin'])document.addEventListener(type,e=>{
+  if(menu&&!menu.contains(e.target)&&!fly?.contains(e.target))close(false);
+ },{signal});
+ window.addEventListener('resize',()=>{close(false);if(!active())closeEditor()},{signal});
+ desktop.addEventListener('change',render,{signal});
+ document.addEventListener('dice-language-change',()=>{close();render()},{signal});
+ document.addEventListener('dice-navigation-change',()=>{close(false);if(!active())closeEditor()},{signal});
+ const moduleObserver=new MutationObserver(records=>{
+  if(records.some(r=>r.target===modules&&r.type==='childList'||
+    targets.includes(r.target.id)&&r.type==='attributes')){
+   const next=targets.filter(available);
+   if(next.length===availableIds.length&&next.every((id,i)=>id===availableIds[i]))return;
+   close();render();
+   if(dialog&&!available(dialog.dataset.shortcutId))closeEditor();
+  }
+ });
+ moduleObserver.observe(modules,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled','hidden','class']});
+ disposeAppShortcuts=()=>{
+  listeners.abort();compactObserver.disconnect();moduleObserver.disconnect();
+  close(false);closeEditor();box.remove();
+ };
+ render();
+}

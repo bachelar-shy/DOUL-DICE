@@ -4,6 +4,7 @@ let panelPrefs={nav:null,list:null};
 const panelStorage='dice.dev.panel-widths';
 try{
   const stored=JSON.parse(localStorage.getItem(panelStorage)||'{}');
+  if(stored.expanded>80&&stored.expanded<=360&&Number.isFinite(stored.expanded))panelPrefs.expanded=stored.expanded;
   if(Number.isFinite(stored.nav))panelPrefs.nav=Math.max(48,Math.min(360,stored.nav));
   if(Number.isFinite(stored.list))panelPrefs.list=Math.max(210,Math.min(680,stored.list));
 }catch{}
@@ -15,7 +16,9 @@ function applyPanels(){
  if(innerWidth>=681){
   const nav=document.querySelector('.rail').getBoundingClientRect().width;
   shell.style.setProperty('--dice-actual-nav',nav+'px');
-  const compact=nav<=80;shell.dataset.railCompact=String(compact);const search=$('rail-search');if(compact)search.setAttribute('aria-label',t('Search'));else search.removeAttribute('aria-label');
+  const compact=nav<=80;
+  if(shell.dataset.railCompact!==String(compact))shell.dataset.railCompact=String(compact);
+  const search=$('rail-search');if(compact)search.setAttribute('aria-label',t('Search'));else search.removeAttribute('aria-label');
   for(const [id,sel,min,max] of [['nav-divider','.rail',48,360],['list-divider','.sidebar',210,680]]){
    const e=$(id);e.setAttribute('aria-valuemin',String(min));e.setAttribute('aria-valuemax',String(max));e.setAttribute('aria-valuenow',String(Math.round(document.querySelector(sel).getBoundingClientRect().width)));
   }
@@ -64,6 +67,7 @@ function saveWebSession(value){if(loginMode==='pilot'&&validAccessToken(value))t
 function clearSavedWebSession(){try{sessionStorage.removeItem(webSessionKey)}catch{}}
 function invalidateWebSession(requestToken,{reload=true}={}){
  if(!requestToken||requestToken!==token)return;
+ destroyAppShortcuts();
  clearSavedWebSession();token='';
  if(reload&&person&&!$('app').classList.contains('hidden'))location.reload()
 }
@@ -569,6 +573,7 @@ function choose(r){
 async function activateSession(accessToken,authenticatedUser=null){
   const info=await appInfo;
   if(!info||!validAccessToken(accessToken))throw Error('Login required');
+  destroyAppShortcuts();
   token=accessToken;
   const me=await api('/api/me');
   const profile=authenticatedUser??(await api('/api/me/profile')).profile;
@@ -587,6 +592,7 @@ async function activateSession(accessToken,authenticatedUser=null){
   try{await loadQueue(dedicatedChatId);outboxReady=true;await updateOutboxReview()}
   catch{outboxReady=false}
   $('login').classList.add('hidden');$('app').classList.remove('hidden');finishWebStartup();applyPanels();
+  if(accessToken===token&&!dedicatedChatId&&!dedicatedMailWindow&&!dedicatedCalendarWindow&&document.documentElement.dataset.diceMobile!=='true')initAppShortcuts(person.id);
   void window.diceFeedbackBoot?.({getToken:()=>token,getActor:()=>person?.id,info:window.diceFeedbackInfo,getModule:()=>{if($('settings-dialog')?.open)return 'settings';if($('mtg-center')&&!$('mtg-center').hidden)return 'meetings';return ({messages:'messenger',contacts:'contacts',tasks:'tasks',calendar:'calendar',mail:'mail',projects:'projects'})[$('app').dataset.nav]||'messenger'}});
   if(target&&document.documentElement.dataset.diceMobile!=='true')choose(target);else{if(document.documentElement.dataset.diceMobile==='true')showNavigation('messages');$('roomname').textContent=t('Create a chat to start');setStatus('Connected');$('app').classList.add('rooms-open');$('send').disabled=true;}
   startUpdates();startActivity();if(!dedicatedChatId){
@@ -629,7 +635,7 @@ async function restoreWebSession(){
  finally{loginBusy=false;finishWebStartup(!person)}
 }
 document.addEventListener('DOMContentLoaded',()=>void restoreWebSession(),{once:true});
-$('logout').onclick=$('mobile-exit').onclick=async()=>{clearSavedWebSession();try{await api('/api/auth/logout','POST',{})}catch{}finally{token='';person=null;location.reload()}};
+$('logout').onclick=$('mobile-exit').onclick=async()=>{destroyAppShortcuts();clearSavedWebSession();try{await api('/api/auth/logout','POST',{})}catch{}finally{destroyAppShortcuts();token='';person=null;location.reload()}};
 $('back').onclick=()=>{saveRoomAnchor();clearSelection();closeSidePanel();hideMessageMenu();$('app').classList.add('rooms-open')};
 $('room-filter').oninput=renderRooms;$('room-mode').onchange=renderRooms;
 function renderPeople(){

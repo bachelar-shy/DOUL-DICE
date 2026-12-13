@@ -1,6 +1,17 @@
 // All visible interface labels (not user messages) use this local dictionary.
 // Language/theme preferences belong to this browser; no third-party translation.
 const translations={
+ 'Pin shortcut':['바로가기 고정','Ghim lối tắt'],
+ 'Unpin':['고정 해제','Bỏ ghim'],
+ 'Rename':['이름 변경','Đổi tên'],
+ 'Move to Group':['그룹으로 이동','Chuyển vào nhóm'],
+ 'New shortcut group':['새 바로가기 그룹','Nhóm lối tắt mới'],
+ 'Ungrouped':['그룹 없음','Không nhóm'],
+ 'Reopen Closed Tab':['닫은 탭 다시 열기','Mở lại thẻ đã đóng'],
+ 'Collapse':['접기','Thu gọn'],
+ 'Expand':['펼치기','Mở rộng'],
+ 'Use a short name without links':['링크 없이 짧은 이름을 입력하세요','Nhập tên ngắn không chứa liên kết'],
+ 'Shortcuts saved for this session only':['이 세션에만 바로가기가 저장됩니다','Lối tắt chỉ được lưu cho phiên này'],
  "Show message details":["\uba54\uc2dc\uc9c0 \uc0c1\uc138 \ud45c\uc2dc", "Hi\u1ec7n chi ti\u1ebft tin nh\u1eafn"],
  "Unread notification display":["\uc77d\uc9c0 \uc54a\uc740 \uc54c\ub9bc \ud45c\uc2dc", "Hi\u1ec3n th\u1ecb th\u00f4ng b\u00e1o ch\u01b0a \u0111\u1ecdc"],
  "Gray number":["\ud68c\uc0c9 \uc22b\uc790", "S\u1ed1 m\u00e0u x\u00e1m"],
