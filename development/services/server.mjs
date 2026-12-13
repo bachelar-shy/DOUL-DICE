@@ -251,6 +251,19 @@ export function createDice({database, port=0, mode='fixture',translationProvider
         if(coreRoutes){let ready=false;try{ready=await postgresCore.health()}catch{}json(res,ready?200:503,{service:'dice',mode:postgresPasswordIdentity?'loopback-postgres-password-pilot':'loopback-postgres-core-fixture',version:release,database:ready});return;}
         json(res,200,{service:'dice',mode:'loopback-'+mode,version:release,database:db.prepare('SELECT 1 AS ok').get().ok===1});return;
       }
+      if(url.pathname==='/api/phase2/v1/feedback/automation'||url.pathname.startsWith('/api/phase2/v1/feedback/automation/')){
+        if(!feedbackHost?.automationEnabled)throw fail(404,'Not found');
+        if(!['GET','POST'].includes(method))throw fail(405,'Method not allowed');
+        try{
+          const result=await feedbackHost.handle({automation:true,method,url,body:()=>body(req,8192),liveVersion:release,
+            authorization:req.headers.authorization,origin:req.headers.origin,idempotencyKey:req.headers['idempotency-key']});
+          json(res,200,result);
+        }catch(e){
+          if(!e.status)throw e;
+          json(res,e.status,{error:e.message,code:e.code??'INVALID_REQUEST'});
+        }
+        return;
+      }
       if(method==='GET'&&url.pathname==='/api/info'){json(res,200,{mode,version:release,chat_list_sync:syncChatList,profile_directory:extendedProfiles,password_login:mode==='pilot'||fixturePasswords&&!!hasPasswordUsers.get(),...(phase2?{phase2:{...phase2.capabilities,feedback:!!feedbackHost}}:{}),...(feedbackHost?{feedback:true}:{}),...(projectExecution?{project_execution:true,project_execution_capabilities:projectExecution.capabilities}:{}),...(meetingService?{meetings:true}:{}),...(taskPreview?{tasks_preview:true}:{}),...(nativeTasks?{tasks_native_api:true,tasks_native_drafts:nativeTasks.draftEnabled===true,...(nativeTasks.projects?{projects_contract:1}:{})}:{}),...(oidcPreview?{oidc_preview:true}:{}),...(nativeOidc?{doul_sso:true}:{}),...(desktopRelease?{desktop_release:true}:{}),...(documentService?{documents_v1:true}:{}),backend:coreRoutes?(postgresPasswordIdentity?'postgres-password-pilot':'postgres-core-fixture'):postgresWorkspace?'hybrid-workspace-fixture':'sqlite'});return;}
       if(method==='POST'&&url.pathname==='/api/dev/login'){
         json(res,200,identity.fixtureLogin(await body(req)));return;

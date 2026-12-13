@@ -2,16 +2,21 @@ import {createPostgresFeedbackRepository,createPostgresFeedbackAttachmentStore} 
 import {createFeedbackService} from './service.mjs';
 import {createFeedbackRoute} from './routes.mjs';
 import {fail} from './constants.mjs';
-export function createPostgresFeedbackHost(pool,{verifyImage,encryption}={}){
+import {createFeedbackAutomationAuth,runFeedbackAutomation} from './automation.mjs';
+export function createPostgresFeedbackHost(pool,{verifyImage,encryption,automation}={}){
  if(typeof verifyImage!=='function')throw TypeError('Full image decode verifier required');
  if(encryption?.keyId!=='feedback-v1'||!Buffer.isBuffer(encryption.key)||encryption.key.length!==32)throw TypeError('Feedback attachment encryption required');
+ const authenticate=createFeedbackAutomationAuth(automation);
  return Object.freeze({
+  automationEnabled:!!authenticate,
   async ready(){
    try{return await createPostgresFeedbackRepository(pool).ready()}catch{return false}
   },
   async handle(ctx){
    // Parse the bounded body BEFORE taking database locks. Re-check the session
    // after reading it through the existing authenticated host body helper.
+   const principal=ctx.automation&&authenticate?authenticate(ctx):null;
+   if(ctx.automation&&!principal)throw fail(404,'NOT_FOUND','Feedback automation unavailable');
    const payload=ctx.method==='GET'?undefined:await ctx.body();
    const client=await pool.connect();
    try{
@@ -21,11 +26,16 @@ export function createPostgresFeedbackHost(pool,{verifyImage,encryption}={}){
     // GET takes a shared lock, so a role revocation cannot interleave with read.
     await client.query(ctx.method==='GET'?'SELECT pg_advisory_xact_lock_shared(174239,102)':'SELECT pg_advisory_xact_lock(174239,102)');
     const repo=createPostgresFeedbackRepository(client);
-    const attachmentStore=createPostgresFeedbackAttachmentStore(client,{encryption});
-    const route=createFeedbackRoute(createFeedbackService({repo,attachmentStore,verifyImage}));
-    const result=await route({...ctx,body:payload});
+    let result;
+    if(principal)result=await runFeedbackAutomation({...ctx,body:payload,principal,repo});
+    else{
+      const attachmentStore=createPostgresFeedbackAttachmentStore(client,{encryption});
+      const route=createFeedbackRoute(createFeedbackService({repo,attachmentStore,verifyImage}));
+      result=await route({...ctx,body:payload});
+    }
     await ctx.verify?.();
     await client.query('COMMIT');
+    if(principal&&ctx.method==='GET')console.info(JSON.stringify({event:'feedback.automation.read',credential:principal.label,view:result.ticket?'ticket':'list'}));
     return result
    }catch(e){
     await client.query('ROLLBACK').catch(()=>{});

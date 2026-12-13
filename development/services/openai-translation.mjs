@@ -46,7 +46,7 @@ function instructions(target,text){
  }
  return prompt
 }
-export function makeOpenAITranslationProvider({client,timeoutMs=15000}={}){
+export function makeOpenAITranslationProvider({client,timeoutMs=15000,usageMeter=null}={}){
  if(typeof client?.responses?.create!=='function'||!Number.isInteger(timeoutMs)||timeoutMs<1000||timeoutMs>30000)throw TypeError('Invalid approved translation client');
  const translate=async(text,target)=>{
   if(!supported(target)||typeof text!=='string'||!text.trim()||text.length>2000)throw validation();
@@ -55,7 +55,8 @@ export function makeOpenAITranslationProvider({client,timeoutMs=15000}={}){
   if(units.every(u=>neutral(u.text)))return {text,source:'unknown'};
   let response;
   try{
-   response=await client.responses.create({model,reasoning:{effort:'low'},store:false,instructions:instructions(target,text),input:JSON.stringify({target,units:units.map((u,index)=>({index,text:u.text}))}),max_output_tokens:Math.min(8192,Math.max(1024,text.length*3+512)),text:{format:{type:'json_schema',name:'doul_message_translation_v1',strict:true,schema}}},{timeout:timeoutMs,maxRetries:0,signal:AbortSignal.timeout(timeoutMs)});
+   const call=()=>client.responses.create({model,reasoning:{effort:'low'},store:false,instructions:instructions(target,text),input:JSON.stringify({target,units:units.map((u,index)=>({index,text:u.text}))}),max_output_tokens:Math.min(8192,Math.max(1024,text.length*3+512)),text:{format:{type:'json_schema',name:'doul_message_translation_v1',strict:true,schema}}},{timeout:timeoutMs,maxRetries:0,signal:AbortSignal.timeout(timeoutMs)});
+   response=await (usageMeter?usageMeter.track(call):call());
   }catch{throw unavailable()}
   if(response?.status!=='completed'||typeof response.output_text!=='string'||response.output_text.length>48000)throw unavailable();
   let data;try{data=JSON.parse(response.output_text)}catch{throw validation()}
@@ -96,12 +97,12 @@ async function approvedCredential(config,env){
  if(!['DICE_TRANSLATION_API_KEY','OPENAI_API_KEY'].includes(name))throw unavailable();
  const key=env[name];if(typeof key!=='string'||!key.trim())throw unavailable();return key.trim()
 }
-export async function createConfiguredTranslationProvider({config,env=process.env,sdkFactory}={}){
+export async function createConfiguredTranslationProvider({config,env=process.env,sdkFactory,usageMeter=null}={}){
  if(config==null||config.enabled===false)return null;
  if(config.enabled!==true||config.provider!=='openai'||config.dataTransferApproved!==true||config.model!==model||config.reasoningEffort!=='low')throw unavailable();
  let key;
  try{key=await approvedCredential(config,env)}catch{throw unavailable()}
  const factory=sdkFactory??(async apiKey=>{const {default:OpenAI}=await import('openai');return new OpenAI({apiKey,baseURL:'https://api.openai.com/v1',maxRetries:0,timeout:15000})});
  let client;try{client=await factory(key)}catch{throw unavailable()}
- return makeOpenAITranslationProvider({client})
+ return makeOpenAITranslationProvider({client,usageMeter})
 }

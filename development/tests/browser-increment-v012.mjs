@@ -19,12 +19,13 @@ try{
  console.log('PASS session draft reload, confirmed draft translation, incoming translation and original toggle (stub provider)');
  const mid=await a.evaluate(()=>[...rendered.values()].find(x=>x.m.text==='도면 검토')?.m.id);
  await c.goto(base+'/?room=general&message='+mid);await c.getByRole('button',{name:'Continue as Jiwon'}).click();await c.locator('.message.highlight').getByText('도면 검토',{exact:true}).waitFor();console.log('PASS authenticated deep link');
- const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2S8AAAAASUVORK5CYII=','base64');
+ const png=Buffer.from(await a.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=160;canvas.height=90;return canvas.toDataURL().split(',')[1]}),'base64');
  await a.locator('#file-input').setInputFiles([{name:'one.png',mimeType:'image/png',buffer:png},{name:'two.png',mimeType:'image/png',buffer:png}]);await a.locator('#attachment-name').getByText('one.png',{exact:true}).waitFor();
  await a.locator('#text').fill('QA image pair');await a.locator('#send').click();
- await b.locator('.image-thumb').first().waitFor();await b.locator('.image-thumb').first().click();await b.locator('#image-dialog').waitFor();await b.waitForFunction(()=>document.getElementById('viewer-image').naturalWidth>0);
- assert.equal(await b.locator('#viewer-counter').textContent(),'1 / 2');await b.locator('#viewer-next').click();await b.waitForFunction(()=>document.getElementById('viewer-image').naturalWidth>0&&document.getElementById('viewer-name').textContent==='two.png');
- await b.locator('#viewer-in').click();assert.equal(await b.evaluate(()=>mediaZoom),1.5);
+ await b.locator('.image-thumb').first().waitFor();await b.locator('.image-thumb').first().click();await b.locator('#image-dialog').waitFor();await b.locator('#viewer-image').waitFor();
+ assert.equal(await b.locator('#viewer-counter').textContent(),'1 / 2');await b.locator('#viewer-next').click();await b.locator('#viewer-image').waitFor();assert.equal(await b.locator('#viewer-name').textContent(),'two.png');
+ const fitWidth=await b.locator('#viewer-image').evaluate(img=>img.getBoundingClientRect().width);assert.equal(fitWidth,160);
+ await b.locator('#viewer-in').click();assert.equal(await b.locator('#viewer-zoom').textContent(),'125%');assert.equal(await b.locator('#viewer-image').evaluate(img=>img.getBoundingClientRect().width),200);
  if(process.env.DICE_UI_EVIDENCE){await mkdir(process.env.DICE_UI_EVIDENCE,{recursive:true});await b.screenshot({path:join(process.env.DICE_UI_EVIDENCE,'v012-mobile-image.png')});}
  await b.locator('#viewer-close').click();console.log('PASS authenticated mobile image gallery, next and zoom');
  await a.locator('#details-toggle').click();await a.getByRole('button',{name:'Save announcement',exact:true}).waitFor();await a.getByRole('textbox',{name:'Announcement',exact:true}).fill('QA announcement');await a.getByRole('button',{name:'Save announcement',exact:true}).click();

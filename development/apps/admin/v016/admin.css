@@ -147,3 +147,14 @@ dialog.detail-drawer[open]{display:block}#employee-detail.detail-drawer{width:mi
 
 /* PC accessibility: existing employee lookup explanatory text, no geometry change. */
 #employee-lookup-hint,.employee-departments [role=status]{color:#46566b}
+
+/* Translation-only metering; existing admin tokens and responsive grid. */
+.translation-cost{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
+.translation-cost-title{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.translation-cost-title h2{margin:0}
+.translation-cost h3{font-size:13px;margin:17px 0 8px}
+.translation-cost-metrics{margin:9px 0}
+.translation-cost-metrics .metric strong{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;font-size:19px}
+.translation-cost-table{overflow-x:auto;max-width:100%}
+.translation-cost-table table{min-width:780px}
+.translation-cost-table :is(th,td):not(:first-child){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}

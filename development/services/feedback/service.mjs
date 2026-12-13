@@ -666,7 +666,9 @@ export function createFeedbackService({ repo, attachmentStore, verifyImage = nul
         if (!allowed.includes(to_status)) {
           throw fail(400, 'INVALID_TRANSITION', `Transition '${current.status}' -> '${to_status}' is not permitted`);
         }
+        if(to_status==='verification'&&!reason?.trim())throw fail(400,'FIX_NOTE_REQUIRED','Record the change and commit before verification');
         if(to_status==='resolved'&&!current.verified_at)throw fail(409,'VERIFICATION_REQUIRED','Record verification before resolving');
+        if(to_status==='resolved'&&(!current.deployed_at||!current.deployed_version))throw fail(409,'DEPLOYMENT_REQUIRED','Record deployment before resolving');
         const currentTime = now();
         if (current.status === 'duplicate') {
           await repo.removeDuplicateLink(id);
@@ -702,6 +704,7 @@ export function createFeedbackService({ repo, attachmentStore, verifyImage = nul
           metadata_json: reason ? { reason } : {},
           created_at: currentTime.toISOString(),
         });
+        if(to_status==='verification')await repo.addComment({report_id:id,author_id:actor.id,visibility:'public',kind:'public_response',body:reason,now:currentTime});
         return { report: formatReportSummary(after, { includeAdminFields: true }) };
       });
     },
@@ -712,7 +715,11 @@ export function createFeedbackService({ repo, attachmentStore, verifyImage = nul
       const id = assertUuid(reportId, 'report_id');
       const expected_revision = assertRevision(payload?.expected_revision);
       const note = assertText(payload?.note, { min: 3, max: 2000, fieldName: 'note' });
-      return withIdempotency(actor.id, 'record_verification', idempotencyKey, { id, expected_revision, note }, 200, async () => {
+      const public_summary=assertText(payload?.public_summary,{min:3,max:2000,fieldName:'public_summary'});
+      return withIdempotency(actor.id, 'record_verification', idempotencyKey, { id, expected_revision, note, public_summary }, 200, async () => {
+        const current=await repo.getReport(id);
+        if(!current)throw fail(404,'NOT_FOUND','Feedback report not found');
+        if(current.status!=='verification')throw fail(409,'FIX_REQUIRED','Record the change before verification');
         const currentTime = now();
         const { before, after } = await repo.updateReport(
           id,
@@ -721,6 +728,7 @@ export function createFeedbackService({ repo, attachmentStore, verifyImage = nul
             r.verified_at = currentTime.toISOString();
             r.verified_by = actor.id;
             r.verification_note = note;
+            r.deployed_at=r.deployed_version=r.deployed_by=null;
           },
           currentTime
         );
@@ -735,6 +743,7 @@ export function createFeedbackService({ repo, attachmentStore, verifyImage = nul
           metadata_json: { note },
           created_at: currentTime.toISOString(),
         });
+        await repo.addComment({report_id:id,author_id:actor.id,visibility:'public',kind:'public_response',body:public_summary,now:currentTime});
         return { report: formatReportSummary(after, { includeAdminFields: true }) };
       });
     },
@@ -748,7 +757,11 @@ export function createFeedbackService({ repo, attachmentStore, verifyImage = nul
       if (!/^[0-9A-Za-z._+-]{1,40}$/.test(deployed_version)) {
         throw fail(400, 'INVALID_INPUT', 'Invalid deployed_version');
       }
-      return withIdempotency(actor.id, 'record_deployment', idempotencyKey, { id, expected_revision, deployed_version }, 200, async () => {
+      const note=assertText(payload?.note,{min:3,max:2000,fieldName:'note'});
+      return withIdempotency(actor.id, 'record_deployment', idempotencyKey, { id, expected_revision, deployed_version,note }, 200, async () => {
+        const current=await repo.getReport(id);
+        if(!current)throw fail(404,'NOT_FOUND','Feedback report not found');
+        if(current.status!=='verification'||!current.verified_at)throw fail(409,'VERIFICATION_REQUIRED','Record verification before resolving');
         const currentTime = now();
         const { before, after } = await repo.updateReport(
           id,
@@ -768,9 +781,10 @@ export function createFeedbackService({ repo, attachmentStore, verifyImage = nul
           actor_role: actor.primaryRole,
           before_json: { deployed_at: before.deployed_at, deployed_version: before.deployed_version },
           after_json: { deployed_at: after.deployed_at, deployed_version: after.deployed_version },
-          metadata_json: {},
+          metadata_json: {note},
           created_at: currentTime.toISOString(),
         });
+        await repo.addComment({report_id:id,author_id:actor.id,visibility:'public',kind:'public_response',body:note,now:currentTime});
         return { report: formatReportSummary(after, { includeAdminFields: true }) };
       });
     },

@@ -867,6 +867,32 @@ const adminTranslations=Object.freeze({
   "번역 서비스",
   "Dịch vụ dịch thuật"
  ],
+ "OpenAI API": ["OpenAI API", "API OpenAI"],
+ "Translation API usage and cost": ["번역 API 사용량 및 비용", "Mức sử dụng và chi phí API dịch thuật"],
+ "Today — estimated cost": ["오늘 추정 비용", "Chi phí ước tính hôm nay"],
+ "This month — estimated cost": ["이번 달 추정 비용", "Chi phí ước tính tháng này"],
+ "Provider calls": ["외부 API 호출", "Lượt gọi API"],
+ "Unpriced calls": ["비용 미확인 호출", "Lượt gọi chưa tính phí"],
+ "Input tokens": ["입력 토큰", "Token đầu vào"],
+ "Cached input tokens": ["캐시 입력 토큰", "Token đầu vào đã lưu đệm"],
+ "Output tokens": ["출력 토큰", "Token đầu ra"],
+ "Daily API usage — last 31 days": ["일별 API 사용량 — 최근 31일", "Mức sử dụng API theo ngày — 31 ngày gần nhất"],
+ "Date (Vietnam time)": ["날짜 (베트남 시간)", "Ngày (giờ Việt Nam)"],
+ "Estimated cost (USD)": ["추정 비용 (USD)", "Chi phí ước tính (USD)"],
+ "API errors": ["API 오류", "Lỗi API"],
+ "Cost tracking started: {time}": ["비용 기록 시작: {time}", "Bắt đầu ghi chi phí: {time}"],
+ "Cost tracking is inactive. Historical records are shown if available.": ["현재 비용 기록이 중지되어 있습니다. 기존 기록이 있으면 표시합니다.", "Hiện không ghi chi phí. Hiển thị dữ liệu lịch sử nếu có."],
+ "Cost tracking is not available. No past costs can be inferred from the translation cache.": ["비용 기록을 사용할 수 없습니다. 번역 캐시로 과거 비용을 추정하지 않습니다.", "Không có dữ liệu chi phí. Không suy ra chi phí quá khứ từ bộ nhớ đệm."],
+ "No recorded usage yet.": ["기록된 사용량이 아직 없습니다.", "Chưa có dữ liệu sử dụng."],
+ "Recorded usage only. Standard short-context estimates, not the OpenAI invoice. Earlier usage, missing receipts, extra premiums, discounts and taxes are not included.": ["기록된 사용량만 반영한 표준 단문 컨텍스트 추정액이며 OpenAI 청구액은 아닙니다. 수집 이전 비용, 미확인 응답, 추가 요금, 할인 및 세금은 포함하지 않습니다.", "Chỉ tính dữ liệu đã ghi theo giá Standard ngữ cảnh ngắn, không phải hóa đơn OpenAI. Không gồm chi phí trước khi ghi, phản hồi thiếu dữ liệu, phụ phí, chiết khấu và thuế."],
+ "Each period may be incomplete: {count} calls have no price or confirmed usage.": ["비용 또는 토큰이 확인되지 않은 호출 {count}건이 있어 기간별 비용이 불완전할 수 있습니다.", "Có {count} lượt gọi chưa xác nhận giá hoặc token; tổng kỳ có thể chưa đầy đủ."],
+ "Usage recording errors: {errors}; unrecorded attempts: {attempts}.": ["사용량 기록 오류: {errors}건 · 미기록 호출 시도: {attempts}건.", "Lỗi ghi sử dụng: {errors}; lượt thử chưa ghi: {attempts}."],
+ "Standard rates per 1M tokens (USD): input {input}, cached input {cached}, output {output}.": ["표준 요금 (USD / 100만 토큰): 입력 {input}, 캐시 입력 {cached}, 출력 {output}.", "Đơn giá Standard (USD / 1 triệu token): đầu vào {input}, đầu vào đệm {cached}, đầu ra {output}."],
+ "Current server session only": ["현재 서버 실행 이후 통계", "Chỉ phiên máy chủ hiện tại"],
+ "Refresh usage": ["사용량 새로고침", "Làm mới mức sử dụng"],
+ "No priced usage": ["비용 확인 전", "Chưa xác nhận chi phí"],
+ "Recorded calls today / this month": ["기록된 호출 (오늘 / 이번 달)", "Lượt gọi đã ghi (hôm nay / tháng này)"],
+ "No cost record for earlier dates.": ["기록 시작 이전 날짜의 비용은 확인할 수 없습니다.", "Không có dữ liệu chi phí trước ngày bắt đầu ghi."],
  "Local model — no external API": [
   "로컬 모델 — 외부 API 미사용",
   "Mô hình cục bộ — không dùng API ngoài"
@@ -2156,6 +2182,50 @@ function renderTaskProjectsAdmin(content,data){
   })));
  }
 }
+// Numeric-only translation cost details stay inside the existing system permission.
+function translationCount(value){
+ try{return BigInt(value??0).toLocaleString(adminLocale())}catch{return '—'}
+}
+function translationDollars(value){
+ try{
+  const nano=BigInt(value??0),whole=nano/1000000000n,part=(nano%1000000000n).toString().padStart(9,'0').replace(/0+$/,'').padEnd(2,'0');
+  return '$'+whole.toLocaleString('en-US')+'.'+part
+ }catch{return '—'}
+}
+function renderTranslationOverview(content,translation){
+ const box=make('section',null,'admin-section');box.id='translation-overview';
+ const usage=translation.cost_usage,provider=translation.enabled?(translation.provider==='openai'?tr('OpenAI API'):tr('Local model — no external API')):tr('Disabled');
+ box.append(make('h2',tr('Translation service')),make('p',provider+(translation.provider==='openai'&&usage?.rates?.model?' · '+usage.rates.model:''),'note'));
+ const metric=(label,value,id)=>{const m=make('div',null,'metric');if(id)m.id=id;m.append(make('span',tr(label)),make('strong',String(value)));return m};
+ const session=make('div',null,'metrics');
+ for(const [key,label] of [['requests','Requests'],['cache_hits','Cache hits'],['failures','Failures'],['source_characters','Source characters']])session.append(metric(label,translationCount(translation[key])));
+ box.append(make('p',tr('Current server session only'),'note'),session);
+ const section=make('section',null,'translation-cost');section.id='translation-cost-usage';section.setAttribute('aria-labelledby','translation-cost-heading');
+ const title=make('div',null,'translation-cost-title'),h=make('h2',tr('Translation API usage and cost'));h.id='translation-cost-heading';title.append(h,btn('Refresh usage',()=>void openPage('system')));section.append(title);
+ if(!usage?.available||!usage.tracked_since){section.append(make('p',tr('Cost tracking is not available. No past costs can be inferred from the translation cache.'),'note'));box.append(section);content.append(box);return}
+ const started=new Date(usage.tracked_since).toLocaleString(adminLocale(),{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+ section.append(make('p',tr('Cost tracking started: {time}',{time:started+' (UTC+7)'}),'note'));
+ if(!usage.tracking_active)section.append(make('p',tr('Cost tracking is inactive. Historical records are shown if available.'),'note'));
+ const value=r=>BigInt(r?.started??0)>0n&&BigInt(r?.priced??0)===0n?tr('No priced usage'):translationDollars(r?.estimated_nano_usd);
+ const daily=usage.daily??{},monthly=usage.monthly??{},metrics=make('div',null,'metrics translation-cost-metrics');
+ metrics.append(metric('Today — estimated cost',value(daily),'translation-cost-today'),metric('This month — estimated cost',value(monthly),'translation-cost-month'),metric('Recorded calls today / this month',translationCount(daily.started)+' / '+translationCount(monthly.started),'translation-cost-calls'),metric('Unpriced calls',translationCount(monthly.unpriced_calls),'translation-cost-unpriced'));
+ section.append(metrics);
+ const tokenMetrics=make('div',null,'metrics translation-cost-metrics');
+ tokenMetrics.append(metric('Input tokens',translationCount(monthly.input_tokens),'translation-cost-input'),metric('Cached input tokens',translationCount(monthly.cached_input_tokens),'translation-cost-cached'),metric('Output tokens',translationCount(monthly.output_tokens),'translation-cost-output'),metric('API errors',translationCount(monthly.api_failures),'translation-cost-failed'));
+ section.append(tokenMetrics);
+ if(BigInt(monthly.unpriced_calls??0)>0n)section.append(make('p',tr('Each period may be incomplete: {count} calls have no price or confirmed usage.',{count:translationCount(monthly.unpriced_calls)}),'note'));
+ if(usage.tracking_errors||usage.unrecorded_attempts)section.append(make('p',tr('Usage recording errors: {errors}; unrecorded attempts: {attempts}.',{errors:translationCount(usage.tracking_errors),attempts:translationCount(usage.unrecorded_attempts)}),'note'));
+ const rates=usage.rates;
+ if(rates)section.append(make('p',tr('Standard rates per 1M tokens (USD): input {input}, cached input {cached}, output {output}.',{input:rates.input_per_million_usd,cached:rates.cached_input_per_million_usd,output:rates.output_per_million_usd}),'note'));
+ section.append(make('p',tr('Recorded usage only. Standard short-context estimates, not the OpenAI invoice. Earlier usage, missing receipts, extra premiums, discounts and taxes are not included.'),'note'));
+ section.append(make('h3',tr('Daily API usage — last 31 days')));
+ if(!usage.days?.length)section.append(make('p',tr('No recorded usage yet.'),'note'));
+ else{
+  const dailyTable=table(['Date (Vietnam time)','Provider calls','Unpriced calls','Input tokens','Cached input tokens','Output tokens','API errors','Estimated cost (USD)'],usage.days.map(r=>[r.day,translationCount(r.started),translationCount(r.unpriced_calls),translationCount(r.input_tokens),translationCount(r.cached_input_tokens),translationCount(r.output_tokens),translationCount(r.api_failures),value(r)]));
+  dailyTable.id='translation-cost-daily';const wrap=make('div',null,'translation-cost-table');wrap.append(dailyTable);section.append(wrap)
+ }
+ box.append(section);content.append(box)
+}
 async function openPage(next){
  if(!next||!has(required[next]))return;window.disposeDiceFeedbackAdmin?.();if(next!=='invitations')oneTimeInvitation=null;closeDetails();activateMode(next);page=next;const epoch=++pageEpoch;$('page-title').textContent=tr(titles[page]);showError('error','');$('feedback').textContent=notice;$('feedback').hidden=!notice;notice='';const content=$('content');content.replaceChildren();content.setAttribute('aria-busy','true');
  const loading=make('p',tr('Loading settings…'),'admin-loading');loading.setAttribute('role','status');content.append(loading);
@@ -2170,7 +2240,7 @@ async function openPage(next){
    if(!cap?.is_triage)throw Error('Setting unavailable or permission changed.');
    ready();window.mountDiceFeedbackAdmin(content,{cap,alive:()=>epoch===pageEpoch&&page===next&&!!token});return
   }
-  if(next==='system'){const stats=await api('/api/admin/system');if(page!==next||epoch!==pageEpoch)return;const grid=make('div',null,'metrics');for(const [k,l] of [['accounts','Accounts'],['active_sessions','Active sessions'],['rooms','Chats'],['messages','Messages'],['schema','Schema']]){const m=make('div',null,'metric');m.append(make('span',tr(l)),make('strong',stats[k]??'—'));grid.append(m)}content.append(grid,make('p',tr('Organization administration · {mode} environment.',{mode:tr(mode)}),'note'));const trLabel=stats.translation||{};const box=make('section',null,'admin-section');box.append(make('h2',tr('Translation service')),make('p',trLabel.enabled?tr('Local model — no external API'):tr('Disabled'), 'note'));const metrics=make('div',null,'metrics');for(const [key,label] of [['requests','Requests'],['cache_hits','Cache hits'],['failures','Failures'],['source_characters','Source characters']]){const m=make('div',null,'metric');m.append(make('span',tr(label)),make('strong',trLabel[key]||0));metrics.append(m)}box.append(metrics);content.append(box);return}
+  if(next==='system'){const stats=await api('/api/admin/system');if(page!==next||epoch!==pageEpoch)return;const grid=make('div',null,'metrics');for(const [k,l] of [['accounts','Accounts'],['active_sessions','Active sessions'],['rooms','Chats'],['messages','Messages'],['schema','Schema']]){const m=make('div',null,'metric');m.append(make('span',tr(l)),make('strong',stats[k]??'—'));grid.append(m)}content.append(grid,make('p',tr('Organization administration · {mode} environment.',{mode:tr(mode)}),'note'));renderTranslationOverview(content,stats.translation||{});return}
   if(['roles','scoped','governance','roomrules','meetings','resources'].includes(next)){
    if(next==='resources'){const [r,p]=await Promise.all([api('/api/admin/resources'),api('/api/admin/retention-preview')]);if(page===next&&epoch===pageEpoch)renderResources(content,r,p);return}
    const endpoints={roles:'custom-roles',scoped:'scoped-directory',governance:'governance',roomrules:'room-message-rules',meetings:'meeting-inventory'},renderers={roles:renderRoles,scoped:renderScopedDirectory,governance:renderGovernance,roomrules:renderRoomRules,meetings:renderMeetingAdmin};

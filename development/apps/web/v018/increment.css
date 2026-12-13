@@ -6,8 +6,12 @@
 .image-thumb img{max-width:100%;max-height:170px;object-fit:contain;display:block}.image-thumb img[hidden]{display:none}
 #image-dialog{width:min(940px,calc(100vw - 24px));max-width:none;height:min(85dvh,740px);max-height:none;padding:0;overflow:hidden}
 #image-dialog[open]{display:flex;flex-direction:column}.viewer-head,.viewer-tools{display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--surface);border-bottom:1px solid var(--line);flex:none}.viewer-head b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.viewer-head span{font-size:12px;color:var(--muted)}
-#viewer-stage{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;background:var(--list);padding:10px}#viewer-stage img{margin:auto;max-width:100%;max-height:100%;object-fit:contain;flex:none}#viewer-status{font-size:12px;color:var(--muted)}
-.viewer-tools{justify-content:center;border-bottom:0;border-top:1px solid var(--line)}.viewer-tools button{padding:7px 12px;font-size:12px}
+#viewer-stage{flex:1;min-height:0;overflow:auto;overflow-anchor:none;overscroll-behavior:contain;background:var(--list)}
+.viewer-canvas{display:grid;place-items:center;width:max-content;height:max-content;min-width:100%;min-height:100%;padding:10px}
+#viewer-image{height:auto;max-width:none;max-height:none}#viewer-image[hidden],#viewer-status:empty{display:none}
+#viewer-status{font-size:12px;color:var(--muted)}
+.viewer-tools{justify-content:center;flex-wrap:wrap;border-bottom:0;border-top:1px solid var(--line)}.viewer-tools button{padding:7px 12px;font-size:12px}
+#viewer-zoom{min-width:5ch;text-align:center;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums}
 .header.has-announcement{display:grid;grid-template-columns:minmax(0,1fr) auto;height:auto;min-height:56px;gap:6px 8px;padding-bottom:6px}
 #announcement-bar{grid-column:1/-1;display:flex;align-items:center;gap:9px;width:100%;min-width:0;padding:6px 9px;background:var(--selected);border-radius:4px;text-align:left;font-size:12px;color:var(--accent-ink)}
 #announcement-bar span:first-child{font-weight:650;flex:none}#announcement-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}

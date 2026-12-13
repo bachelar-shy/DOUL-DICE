@@ -74,3 +74,16 @@
 .fb-admin .fb-package-panel .fb-actions{border-top:1px solid var(--fb-line);justify-content:flex-end}
 @media(max-width:900px){.fb-admin .fb-filters{grid-template-columns:repeat(2,minmax(115px,1fr))}}
 @media(max-width:550px){.fb-admin .fb-filters,.fb-admin .fb-ref-row{grid-template-columns:1fr}.fb-compose>.fb-grid2{grid-template-columns:1fr}}
+
+.fb-receipt{display:grid;gap:12px;min-height:160px;padding:14px 2px;outline:none}
+.fb-receipt h3{margin:0;font-size:19px;color:var(--fb-ink)}
+.fb-receipt-number{font-size:23px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.fb-receipt .fb-actions{justify-content:flex-start}
+.fb-milestones{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0;grid-column:1/-1}
+.fb-milestone{padding:3px 6px;border:1px solid var(--fb-line);border-radius:4px;font-size:11px;color:var(--fb-muted);white-space:normal}
+.fb-milestone[data-done=true]{color:var(--fb-ink);font-weight:600;background:var(--fb-soft)}
+
+.fb-image-dialog[open]{display:flex;flex-direction:column;height:min(86dvh,800px);overflow:hidden;gap:8px}
+.fb-image-stage{flex:1;min-height:0;overflow:auto;padding:8px;box-sizing:border-box;background:var(--fb-soft)}
+.fb-image-stage img{display:block;max-width:none;max-height:none;object-fit:fill;margin:auto;height:auto}
+.fb-image-dialog output{min-width:48px;text-align:center;font-variant-numeric:tabular-nums}

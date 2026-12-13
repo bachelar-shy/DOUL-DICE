@@ -142,3 +142,16 @@
  .shell[data-nav=messages][data-feed=hidden]>#nav-divider{width:6px;justify-self:start;transform:translateX(-100%);z-index:3}
  .shell[data-nav=messages][data-feed=hidden]>.sidebar{margin-bottom:6px}
 }
+
+/* Compact navigation is an intentional PC mode; the ordinary widths and
+   hidden-filter REA geometry remain unchanged. Keep every control reachable. */
+@media(min-width:681px){
+ #app[data-rail-compact=true]>.rail{padding:8px 4px;gap:5px;overflow-x:hidden}
+ #app[data-rail-compact=true]>.rail>.rail-top{height:auto;flex-direction:column;justify-content:flex-start;gap:6px;padding:0}
+ #app[data-rail-compact=true]>.rail>.rail-top .dice-rail-brand{display:none}
+ #app[data-rail-compact=true]>.rail>.rail-search{justify-content:center;padding:4px;gap:0}
+ #app[data-rail-compact=true]>.rail>.rail-search :is(span,kbd){display:none}
+ #app[data-rail-compact=true]>.rail>.rail-menu button:not(.hidden){position:relative;justify-content:center!important;padding:4px;gap:0;font-size:0}
+ #app[data-rail-compact=true]>.rail>.rail-menu button span:not(:has(svg)){display:none}
+ #app[data-rail-compact=true]>.rail>.rail-menu button :is(.nav-count,[id$="-badge"]):not(.hidden){display:inline-flex!important;position:absolute;top:0;right:1px;max-width:22px;min-width:12px;font-size:9px;line-height:12px;padding:0 2px;border-radius:6px;background:var(--danger);color:white}
+}

@@ -530,7 +530,7 @@ function updateStaticLabels(){
  document.querySelectorAll('[data-i18n]').forEach(e=>{e.textContent=t(e.dataset.i18n)});
  document.querySelectorAll('[data-i18n-placeholder]').forEach(e=>{e.placeholder=t(e.dataset.i18nPlaceholder)});
  document.querySelectorAll('[data-i18n-aria]').forEach(e=>{e.setAttribute('aria-label',t(e.dataset.i18nAria))});
- document.querySelectorAll('[data-label]').forEach(e=>{e.title=t(e.dataset.label);if(e.id==='rail-search')e.removeAttribute('aria-label');else e.setAttribute('aria-label',t(e.dataset.label))});
+ document.querySelectorAll('[data-label]').forEach(e=>{e.title=t(e.dataset.label);if(e.id==='rail-search'&&document.getElementById('app')?.dataset.railCompact!=='true')e.removeAttribute('aria-label');else e.setAttribute('aria-label',t(e.dataset.label))});
  document.querySelectorAll('[data-test-login]').forEach(e=>{e.textContent=t('Continue as {name}',{name:e.dataset.testLogin})});
 }
 function applyTheme(){const current=themeChoice==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):themeChoice;document.documentElement.dataset.theme=current}

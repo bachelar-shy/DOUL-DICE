@@ -179,24 +179,25 @@ test('status transitions, verified vs deployed distinction, completion notice, r
     (e) => e.status === 409 && e.code === 'REVISION_CONFLICT'
   );
   cur = (await service.transitionStatus('u-jiwon', randomUUID(), rA.id, { expected_revision: cur.revision, to_status: 'in_progress' })).body.report;
-  cur = (await service.transitionStatus('u-jiwon', randomUUID(), rA.id, { expected_revision: cur.revision, to_status: 'verification' })).body.report;
+  cur = (await service.transitionStatus('u-jiwon', randomUUID(), rA.id, { expected_revision: cur.revision, to_status: 'verification', reason:'Fixed fixture; commit abcdef1.' })).body.report;
 
   // Record verification distinctly from deployment
   advanceMs(60_000);
-  cur = (await service.recordVerification('u-jiwon', randomUUID(), rA.id, { expected_revision: cur.revision, note: 'Verified in Chromium 153.' })).body.report;
+  cur = (await service.recordVerification('u-jiwon', randomUUID(), rA.id, { expected_revision: cur.revision, note: 'Private verification in Chromium 153.', public_summary:'Verified in the browser.' })).body.report;
   assert.ok(cur.verified_at);
   assert.equal(cur.deployed_at, null);
   assert.equal(cur.deployed_version, null);
 
-  cur = (await service.transitionStatus('u-jiwon', randomUUID(), rA.id, { expected_revision: cur.revision, to_status: 'resolved' })).body.report;
-  assert.equal(cur.completion_notice_pending, true);
-  assert.equal((await service.listOwnReports('u-minh')).pending_notices, 1);
-
+  await assert.rejects(()=>service.transitionStatus('u-jiwon',randomUUID(),rA.id,{expected_revision:cur.revision,to_status:'resolved'}),e=>e.status===409&&e.code==='DEPLOYMENT_REQUIRED');
   // Record deployment separately
   advanceMs(120_000);
-  cur = (await service.recordDeployment('u-jiwon', randomUUID(), rA.id, { expected_revision: cur.revision, deployed_version: '0.2.6-beta.5' })).body.report;
+  cur = (await service.recordDeployment('u-jiwon', randomUUID(), rA.id, { expected_revision: cur.revision, deployed_version: '0.2.6-beta.5',note:'Reconfirmed on the fixture release.' })).body.report;
   assert.equal(cur.deployed_version, '0.2.6-beta.5');
   assert.notEqual(cur.verified_at, cur.deployed_at);
+  cur=(await service.transitionStatus('u-jiwon',randomUUID(),rA.id,{expected_revision:cur.revision,to_status:'resolved'})).body.report;
+  assert.equal(cur.completion_notice_pending,true);assert.equal((await service.listOwnReports('u-minh')).pending_notices,1);
+  const publicDetail=(await service.getReportDetail('u-minh',rA.id)).report;
+  assert.equal(publicDetail.comments.length,3);assert.ok(!JSON.stringify(publicDetail).includes('Private verification'));
 
   // Reporter acknowledges notice and can reopen from resolved
   await service.ackCompletionNotice('u-minh', randomUUID(), rA.id);

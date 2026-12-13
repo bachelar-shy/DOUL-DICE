@@ -187,6 +187,13 @@ export function createMemoryFeedbackRepository({ users = [], roleAssignments = [
       });
       return clone(row);
     },
+    async getReportByNumber(number) {
+      const r=[...reports.values()].find(r=>r.fb_number===number);
+      return r?clone(r):null;
+    },
+    async listDevPackagesForReport(reportId) {
+      return (await this.listDevPackages()).filter(p=>p.report_ids.includes(reportId)).slice(0,25);
+    },
     async getReport(id) {
       const r = reports.get(id);
       return r ? clone(r) : null;

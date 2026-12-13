@@ -11,7 +11,7 @@ import {organizationAvailable,withSecondaryDepartments,changePrimaryDepartment,d
 const fail=(status,message)=>Object.assign(Error(message),{status});
 const caps={member:[],org_admin:['directory','org','profiles'],it_admin:['directory','system'],auditor:['audit'],super_admin:['directory','org','profiles','system','audit','roles']};
 const bounded=(value,n)=>typeof value==='string'&&value.trim().length>0&&value.trim().length<=n&&!/[\u0000-\u001f\u007f]/.test(value);
-export function createPostgresAdmin(pool,{bumpUser=async()=>{},translationStatus=()=>({enabled:false})}={}){
+export function createPostgresAdmin(pool,{bumpUser=async()=>{},translationStatus=()=>({enabled:false}),translationCostStatus=null}={}){
  const tx=fn=>withPgTransaction(pool,fn);
  async function profile(c,id){return (await c.query('SELECT * FROM employee_profiles WHERE user_id=$1',[id])).rows[0]}
  async function requireCap(c,id,cap){const p=await profile(c,id);if(!p||Number(p.enabled)!==1||!caps[p.role]?.includes(cap))throw fail(403,'Administrator permission required');return p}
@@ -201,7 +201,7 @@ export function createPostgresAdmin(pool,{bumpUser=async()=>{},translationStatus
      case 'employees':await requireCap(c,actor,'directory');return {employees:await employees(c)};
      case 'departments':await requireCap(c,actor,'directory');return {departments:await departments(c)};
      case 'audit':{await requireCap(c,actor,'audit');return {logs:(await c.query('SELECT seq,actor_id,action,target_id,details,created_at FROM admin_audit ORDER BY seq DESC LIMIT 200')).rows.map(r=>({...r,seq:Number(r.seq),details:JSON.parse(r.details)}))}}
-     case 'system':{await requireCap(c,actor,'system');const {rows:[r]}=await c.query('SELECT (SELECT count(*) FROM users) AS accounts,(SELECT count(*) FROM rooms) AS rooms,(SELECT count(*) FROM messages) AS messages');return {accounts:Number(r.accounts),rooms:Number(r.rooms),messages:Number(r.messages),active_sessions:null,schema:18,mode:'postgres-pilot',translation:translationStatus()}}
+     case 'system':{await requireCap(c,actor,'system');const {rows:[r]}=await c.query('SELECT (SELECT count(*) FROM users) AS accounts,(SELECT count(*) FROM rooms) AS rooms,(SELECT count(*) FROM messages) AS messages');return {accounts:Number(r.accounts),rooms:Number(r.rooms),messages:Number(r.messages),active_sessions:null,schema:18,mode:'postgres-pilot',translation:{...translationStatus(),cost_usage:translationCostStatus?await translationCostStatus(c):null}}}
      default:throw fail(501,'Identity administration is not yet migrated')
     }
    })

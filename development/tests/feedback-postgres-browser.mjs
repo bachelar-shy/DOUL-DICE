@@ -103,15 +103,16 @@ try{
   await mutate('',{priority:'p1',severity:'high',assignee_id:'fb-manager'},T,'PATCH');
   await f('/admin/reports/'+r.id,T,409,{expected_revision:1,priority:'p3'},'PATCH');
   const results=await f('/admin/reports?priority=p1&module=calendar&q=overlap&assignee_id=fb-manager',T,200);assert.equal(results.items.length,1);
-  await mutate('/transition',{to_status:'triage'});await mutate('/transition',{to_status:'in_progress'});await mutate('/transition',{to_status:'verification'});
+  await mutate('/transition',{to_status:'triage'});await mutate('/transition',{to_status:'in_progress'});await mutate('/transition',{to_status:'verification',reason:'Fixed fixture overlap; commit abcdef1.'});
   await f('/admin/reports/'+r.id+'/transition',T,409,{expected_revision:r.revision,to_status:'resolved'});
-  await mutate('/verification',{note:'QA verified visual reproduction and fix.'});assert.ok(r.verified_at);assert.equal(r.deployed_at,null);
+  await mutate('/verification',{note:'Private QA verified visual reproduction and fix.',public_summary:'Browser verification passed.'});assert.ok(r.verified_at);assert.equal(r.deployed_at,null);
+  await f('/admin/reports/'+r.id+'/transition',T,409,{expected_revision:r.revision,to_status:'resolved'});
+  await mutate('/deployment',{deployed_version:'0.2.6-beta.5',note:'Operational fixture retest passed.'});
   await mutate('/transition',{to_status:'resolved'});assert.ok(r.completion_notice_pending);
-  await mutate('/deployment',{deployed_version:'0.2.6-beta.5'});
   await f('/admin/reports/'+r.id+'/comments',T,201,{visibility:'private',body:'Private triage note.'});
   await f('/admin/reports/'+r.id+'/comments',T,201,{visibility:'public',body:'Public completion response.'});
   let own=(await f('/reports/'+r.id,U,200)).report;
-  assert.equal(own.comments.length,1);assert.equal(own.comments[0].body,'Public completion response.');assert.ok(!Object.hasOwn(own,'audit'));assert.ok(!Object.hasOwn(own,'assignee_id'));
+  assert.equal(own.comments.length,4);assert.ok(own.comments.some(c=>c.body==='Public completion response.'));assert.ok(own.comments.every(c=>c.visibility==='public'));assert.ok(!JSON.stringify(own).includes('Private QA'));assert.ok(!Object.hasOwn(own,'audit'));assert.ok(!Object.hasOwn(own,'assignee_id'));
   assert.equal((await f('/my/reports',U,200)).pending_notices,1);
   await f('/reports/'+r.id+'/notices/ack',U,200,{});
   own=(await f('/reports/'+r.id,U,200)).report;
@@ -211,15 +212,57 @@ try{
   for(let i=0;i<4;i++)await dialog.locator('.fb-preview button').last().click();
   await page.evaluate(()=>{document.documentElement.dataset.theme='light'});await page.setViewportSize({width:1440,height:900});
   pass('PC floating button clear of composer, sticky submit with five images, dark theme and selected WCAG automated checks');
-  await dialog.locator('#fb-submit').click();
-  await dialog.getByText(/제보 등록 완료/).waitFor();
+  const initialCount=Number((await pool.query('SELECT count(*) n FROM dice_feedback.reports')).rows[0].n);
+  const keys=[];let fault=0;
+  await page.route('**/api/phase2/v1/feedback/reports',async route=>{
+   if(route.request().method()!=='POST')return route.continue();
+   keys.push(route.request().headers()['idempotency-key']);
+   if(fault++===0)return route.fulfill({status:503,json:{error:'synthetic temporary failure'}});
+   if(fault===2){const response=await route.fetch();assert.equal(response.status(),201);return route.fulfill({status:201,json:{unexpected:true}})}
+   return route.continue()
+  });
+  const inputText=await dialog.locator('#fb-description').inputValue();
+  for(let i=0;i<2;i++){
+   await dialog.locator('#fb-submit').click();await dialog.locator('#fb-compose-status').filter({hasText:'응답을 확인하지 못했습니다'}).waitFor();
+   assert.equal(await dialog.locator('#fb-description').inputValue(),inputText);assert.equal(await dialog.locator('.fb-preview').count(),1);assert.equal(await dialog.locator('#fb-receipt').count(),0);
+  }
+  assert.equal(Number((await pool.query('SELECT count(*) n FROM dice_feedback.reports')).rows[0].n),initialCount+1);
+  await dialog.locator('#fb-submit').click();await dialog.locator('#fb-receipt').getByText('접수 완료',{exact:true}).waitFor();
+  assert.equal(new Set(keys).size,1);assert.equal(keys.length,3);
+  assert.equal(Number((await pool.query('SELECT count(*) n FROM dice_feedback.reports')).rows[0].n),initialCount+1);
+  await page.unroute('**/api/phase2/v1/feedback/reports');
   const browserReport=(await f('/my/reports',U,200)).items.find(x=>x.description.startsWith('QA user feedback browser flow'));
   assert.ok(browserReport);assert.deepEqual(Object.keys(browserReport.context),['module']);
-  await dialog.getByRole('button',{name:'내 제보',exact:true}).click();await dialog.getByRole('button').filter({hasText:browserReport.fb_number}).click();
+  assert.equal(await dialog.locator('.fb-receipt-number').textContent(),browserReport.fb_number);await dialog.locator('#fb-view-submitted').click();
   await dialog.locator('.fb-image-tile img[src^="blob:"]').waitFor();
+  await dialog.getByRole('button',{name:'미리보기',exact:true}).click();
+  const zoom=page.locator('.fb-image-dialog');await zoom.locator('img').waitFor();
+  await zoom.getByRole('button',{name:'원래 크기',exact:true}).click();assert.equal(await zoom.locator('output').textContent(),'100%');
+  for(const percent of ['125%','150%','200%']){await zoom.getByRole('button',{name:'확대',exact:true}).click();assert.equal(await zoom.locator('output').textContent(),percent)}
+  await zoom.getByRole('button',{name:'축소',exact:true}).click();assert.equal(await zoom.locator('output').textContent(),'150%');
+  await zoom.getByRole('button',{name:'원래 크기',exact:true}).click();assert.equal(await zoom.locator('output').textContent(),'100%');
+  await zoom.getByRole('button',{name:'닫기',exact:true}).click();
   await page.screenshot({path:join(out,'03-user-report-ko.png')});
+  pass('FB-0004 real API 503 and committed malformed receipt; unchanged draft and image; same key and single report; direct own detail; FB-0002 feedback image zoom');
   await dialog.getByRole('button',{name:'닫기',exact:true}).click();await fab.waitFor({state:'visible'});
   pass('actual staff browser login, floating button, draft upload, context opt-out, submit and authenticated image preview');
+  const staffReport=(await f('/reports/'+browserReport.id,T,200)).report;
+  let staffRevision=staffReport.revision;
+  const staffChange=async(path,data)=>{const x=await f('/admin/reports/'+browserReport.id+path,T,200,{expected_revision:staffRevision,...data});staffRevision=x.report.revision;return x.report};
+  await staffChange('/transition',{to_status:'triage'});
+  await staffChange('/transition',{to_status:'verification',reason:'Fixture fix / commit abcdef2.'});
+  await staffChange('/verification',{note:'Internal verification detail',public_summary:'Public browser verification passed.'});
+  await staffChange('/deployment',{deployed_version:'0.9.3',note:'Public operational fixture retest passed.'});
+  await staffChange('/transition',{to_status:'resolved'});
+  await f('/admin/reports/'+browserReport.id+'/comments',T,201,{visibility:'private',body:'DO NOT EXPOSE PRIVATE FIXTURE NOTE'});
+  await fab.click();await dialog.getByRole('button',{name:'내 제보',exact:true}).click();const row=dialog.locator('.fb-report-row').filter({hasText:browserReport.fb_number});
+  await row.waitFor();assert.equal(await row.locator('[data-done=true]').count(),3);
+  await row.click();await dialog.getByText('Public operational fixture retest passed.',{exact:true}).waitFor();
+  assert.equal(await dialog.getByText('DO NOT EXPOSE PRIVATE FIXTURE NOTE',{exact:true}).count(),0);
+  assert.equal(await dialog.getByText('Internal verification detail',{exact:true}).count(),0);
+  assert.equal(await dialog.getByText(r2.fb_number,{exact:true}).count(),0);
+  await dialog.getByRole('button',{name:'닫기',exact:true}).click();
+  pass('regular employee own list and detail expose fix, verification, deployed version and public result only');
   const admin=await newPage('en-US',{width:1536,height:864});await signIn(admin,'fb-admin',true);
   const panel=admin.locator('#feedback-admin');await panel.waitFor();
   await panel.getByRole('button',{name:browserReport.fb_number,exact:true}).click();

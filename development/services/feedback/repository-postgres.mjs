@@ -75,6 +75,10 @@ export function createPostgresFeedbackRepository(client){
    return r
   },
   getReport:id=>get('reports',id),
+  getReportByNumber:number=>one('SELECT * FROM dice_feedback.reports WHERE fb_number=$1',[number]),
+  async listDevPackagesForReport(reportId){
+   return many('SELECT p.id,p.package_code,p.approval_state,p.release_version,p.linked_commits,p.test_evidence FROM dice_feedback.dev_packages p JOIN dice_feedback.dev_package_reports r ON r.package_id=p.id WHERE r.report_id=$1 ORDER BY p.created_at DESC,p.id DESC LIMIT 25',[reportId]);
+  },
   updateReport:(id,rev,fn,now)=>update('reports',id,rev,fn,reportMutable,now),
   async listReports({reporterId=null,status=null,category=null,severity=null,priority=null,assigneeId=null,module=null,q=null,limit=25,cursor=null}){
    const params=[],where=[];

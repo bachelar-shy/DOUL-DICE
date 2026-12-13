@@ -4,7 +4,7 @@ let panelPrefs={nav:null,list:null};
 const panelStorage='dice.dev.panel-widths';
 try{
   const stored=JSON.parse(localStorage.getItem(panelStorage)||'{}');
-  if(Number.isFinite(stored.nav))panelPrefs.nav=Math.max(116,Math.min(360,stored.nav));
+  if(Number.isFinite(stored.nav))panelPrefs.nav=Math.max(48,Math.min(360,stored.nav));
   if(Number.isFinite(stored.list))panelPrefs.list=Math.max(210,Math.min(680,stored.list));
 }catch{}
 function applyPanels(){
@@ -15,14 +15,15 @@ function applyPanels(){
  if(innerWidth>=681){
   const nav=document.querySelector('.rail').getBoundingClientRect().width;
   shell.style.setProperty('--dice-actual-nav',nav+'px');
-  for(const [id,sel,min,max] of [['nav-divider','.rail',116,360],['list-divider','.sidebar',210,680]]){
+  const compact=nav<=80;shell.dataset.railCompact=String(compact);const search=$('rail-search');if(compact)search.setAttribute('aria-label',t('Search'));else search.removeAttribute('aria-label');
+  for(const [id,sel,min,max] of [['nav-divider','.rail',48,360],['list-divider','.sidebar',210,680]]){
    const e=$(id);e.setAttribute('aria-valuemin',String(min));e.setAttribute('aria-valuemax',String(max));e.setAttribute('aria-valuenow',String(Math.round(document.querySelector(sel).getBoundingClientRect().width)));
   }
  }
 }
 function changePanel(pane,width,save){
- const [lo,hi]=pane==='nav'?[116,360]:[210,680];
- panelPrefs[pane]=Math.round(Math.max(lo,Math.min(hi,width)));applyPanels();
+ const [lo,hi]=pane==='nav'?[48,360]:[210,680];
+ panelPrefs[pane]=Math.round(Math.max(lo,Math.min(hi,width)));if(pane==='nav'&&save&&panelPrefs.nav<=72)panelPrefs.nav=48;applyPanels();
  if(save){try{localStorage.setItem(panelStorage,JSON.stringify(panelPrefs))}catch{}}
 }
 for(const e of document.querySelectorAll('.pane-divider')){
@@ -37,9 +38,9 @@ for(const e of document.querySelectorAll('.pane-divider')){
  const finish=event=>{if(!drag||drag.id!==event.pointerId)return;changePanel(pane,panelPrefs[pane]??drag.width,true);drag=null;e.classList.remove('dragging')};
  e.addEventListener('pointerup',finish);e.addEventListener('pointercancel',finish);
  e.addEventListener('keydown',event=>{
-  if(!['ArrowLeft','ArrowRight','Home'].includes(event.key))return;event.preventDefault();
+  if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();
   if(event.key==='Home'){panelPrefs[pane]=null;applyPanels();try{localStorage.setItem(panelStorage,JSON.stringify(panelPrefs))}catch{}}
-  else changePanel(pane,document.querySelector(selector).getBoundingClientRect().width+(event.key==='ArrowRight'?12:-12),true)
+  else if(event.key==='End')changePanel(pane,pane==='nav'?48:210,true);else {const width=document.querySelector(selector).getBoundingClientRect().width;changePanel(pane,pane==='nav'&&width<=72&&event.key==='ArrowRight'?84:width+(event.key==='ArrowRight'?12:-12),true)}
  });
 }
 window.addEventListener('resize',applyPanels);

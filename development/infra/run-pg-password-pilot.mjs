@@ -6,6 +6,7 @@ import {createRequire} from 'node:module';
 import {createDice} from '../services/server.mjs';
 import {createPostgresMessages} from '../services/postgres-messages.mjs';
 import {createConfiguredTranslationProvider} from '../services/openai-translation.mjs';
+import {createTranslationUsageMeter} from '../services/translation-usage.mjs';
 import {createPostgresMeetings} from '../services/postgres-meetings.mjs';
 import {createLiveKitMedia} from '../services/meeting-media.mjs';
 import {createRecordingReader} from '../services/recording-reader.mjs';
@@ -36,13 +37,16 @@ async function stop(){
 }
 try{
  if((await pool.query("SELECT value FROM dice_meta WHERE key='legacy_migration'")).rows[0]?.value!=='verified-schema15')throw Error('Verified migration target required');
- let translationProvider=null;
- if(cfg.translationAPI?.enabled===true)try{translationProvider=await createConfiguredTranslationProvider({config:cfg.translationAPI})}catch{console.warn('Approved OpenAI translation configuration unavailable; translation disabled')}
+ let translationProvider=null;const translationUsage=createTranslationUsageMeter(pool);
+ if(cfg.translationAPI?.enabled===true)try{
+  translationProvider=await createConfiguredTranslationProvider({config:cfg.translationAPI,usageMeter:translationUsage});
+  if(!await translationUsage.start())console.warn('Translation cost metering is not ready; existing translation remains enabled');
+ }catch{console.warn('Approved OpenAI translation configuration unavailable; translation disabled')}
  // Production translation is API-only. A legacy localTranslation flag is never a fallback.
  console.log(JSON.stringify({status:'translation-provider',enabled:!!translationProvider,provider:translationProvider?.providerName??'disabled'}));
  const translationCache=!!translationProvider&&cfg.translationAPI?.persistentCache===true;
  if(translationCache&&!(await pool.query("SELECT to_regclass('public.dice_message_translation_cache') IS NOT NULL AS ready")).rows[0]?.ready)throw Error('Translation cache migration not ready');
- const core=createPostgresMessages(pool,{translationProvider,translationCache});
+ const core=createPostgresMessages(pool,{translationProvider,translationCache,translationUsage});
  let meetings=null;const mc=join(dirname(cfg.identity),'meetings-private.json');
  try{const ms=await stat(mc);if(!ms.isFile()||(ms.mode&0o077))throw Error('Private meetings configuration required');const opts=JSON.parse(await readFile(mc,'utf8'));if(opts.egress!==false||opts.maxParticipants!==12)throw Error('Meeting pilot must disable recording and cap media participants');let recordingReader=null;
  if(typeof cfg.recordingArchive==='string'&&typeof cfg.recordingMount==='string')try{recordingReader=await createRecordingReader({nasRoot:cfg.recordingArchive,mountRoot:cfg.recordingMount})}catch{console.warn('Recording archive reader unavailable; messaging remains active')}
@@ -79,7 +83,7 @@ try{
  if(cfg.feedback?.enabled===true){
   if(!phase2||cfg.domainAdmin!==true)throw Error('Feedback requires authenticated native host');
   if(cfg.feedback.retentionApproved!==true)throw Error('Feedback retention policy approval required');
-  feedbackHost=createPostgresFeedbackHost(pool,{verifyImage:await createImageDecodeVerifier(cfg.feedback.decoderPath),encryption:feedbackEncryption});
+  feedbackHost=createPostgresFeedbackHost(pool,{verifyImage:await createImageDecodeVerifier(cfg.feedback.decoderPath),encryption:feedbackEncryption,automation:cfg.feedback.automation});
   if(!await feedbackHost.ready())throw Error('Feedback schema not ready')
  }
 
@@ -95,7 +99,7 @@ try{
 
  if(nativeTasks&&!await nativeTasks.ready())throw Error('Native Tasks migration not ready');
  const ready=(await pool.query("SELECT to_regclass('dice_governance') IS NOT NULL AS ready")).rows[0].ready;
- svc=createDice({releaseVersion:phase2?'0.9.2':ready?(nativeTasks?'0.0.29':'0.0.26'):null,phase2,projectExecution,nativeTasks,feedbackHost,documentService,nativeOidc,desktopRelease,meetingService:meetings,database:cfg.identity,mode:'pilot',port:cfg.port,uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:cfg.domainAdmin===true});
+ svc=createDice({releaseVersion:phase2?'0.9.4':ready?(nativeTasks?'0.0.29':'0.0.26'):null,phase2,projectExecution,nativeTasks,feedbackHost,documentService,nativeOidc,desktopRelease,meetingService:meetings,database:cfg.identity,mode:'pilot',port:cfg.port,uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:cfg.domainAdmin===true});
  const base=await svc.start();
  console.log(JSON.stringify({status:'ready',base,mode:'existing-password-pilot',backend:'postgres',identity:'local-password-verifier'}));
  for(const s of ['SIGINT','SIGTERM'])process.once(s,async()=>{await stop();process.exit(0)});

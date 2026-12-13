@@ -33,5 +33,20 @@ try{
  assert.ok(Math.abs(await width('.sidebar')-b-68)<=1);
  await page.locator('#list-divider').focus();await page.keyboard.press('Home');
  assert.ok(Math.abs(await width('.sidebar')-b)<=1);
- console.log('PASS independent dividers, responsive bounds, retained draft, restored panel preferences and keyboard resizing');
+ const expanded=await width('.rail');
+ await drag('#nav-divider',-400);
+ assert.equal(await width('.rail'),48);
+ assert.equal(await page.locator('#app').getAttribute('data-rail-compact'),'true');
+ assert.equal(await page.locator('#nav-messages span').first().isVisible(),false);
+ assert.ok(await page.locator('#nav-messages svg').isVisible());
+ assert.ok(await page.locator('#rail-profile').isVisible()&&await page.locator('#nav-create').isVisible());
+ assert.equal(await page.locator('#rail-search').getAttribute('aria-label'),'Search');
+ assert.ok(await page.locator('#nav-contacts').isVisible());
+ await page.locator('#nav-contacts').click();await page.locator('#nav-messages').click();
+ await login();assert.equal(await width('.rail'),48);
+ await drag('#nav-divider',expanded-48);
+ assert.ok(Math.abs(await width('.rail')-expanded)<=1);
+ assert.equal(await page.locator('#app').getAttribute('data-rail-compact'),'false');
+ assert.ok(await page.locator('#nav-messages span').first().isVisible());
+ console.log('PASS independent dividers, responsive bounds, retained draft, restored preferences, keyboard resizing and FB-0003 compact rail');
 }finally{if(browser)await browser.close();await svc.close();await rm(dir,{recursive:true,force:true});}

@@ -218,7 +218,7 @@ export async function publishTypedMailCard(c,{actor,roomId,membershipEpoch,kind,
  await bump(c,roomId);
  return {messageId:id}
 }
-export function createPostgresMessages(pool,{translationProvider=null,translationCache=false}={}){
+export function createPostgresMessages(pool,{translationProvider=null,translationCache=false,translationUsage=null}={}){
  const workspace=createPostgresWorkspace(pool,{onPreferenceChange:bumpUser}),tx=fn=>withPgTransaction(pool,fn);
  const roomRepo=createPostgresRooms({tx,access,bump,bumpUser,integer});
  const readTranslationMessage=async(c,room,actor,id)=>{
@@ -230,7 +230,7 @@ export function createPostgresMessages(pool,{translationProvider=null,translatio
  };
  const persistentCache=translationCache&&translationProvider?.providerName==='openai'?createPostgresTranslationCache({tx,readCurrent:readTranslationMessage}):null;
  const translation=createTranslation({provider:translationProvider,persistentCache,readMessage:(room,actor,id)=>tx(c=>readTranslationMessage(c,room,actor,id))});
- const domainAdmin=createPostgresAdmin(pool,{bumpUser,translationStatus:translation.ready});
+ const domainAdmin=createPostgresAdmin(pool,{bumpUser,translationStatus:translation.ready,translationCostStatus:translationUsage?c=>translationUsage.status(c):null});
 
  const jobs=createPostgresScheduleActivity({tx,access,bump,bumpUser,integer,uuid,text,get,listRooms:roomRepo.listRooms,pool}),notifier=createPostgresNotifier(pool);
  return {
