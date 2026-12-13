@@ -58,6 +58,7 @@
  const approval={draft:'Draft',approved_for_handoff:'Approved for handoff',in_delivery:'In delivery',verified:'Verified',released:'Released',archived:'Archived'};
  const lanes={A_backend:'Backend',B_user_ui:'User UI',C_attachments:'Attachments',D_admin_ui:'Admin UI',E_dev_package:'Development workflow',F_i18n_a11y:'Localization / accessibility',G_integration:'Integration',other:'Other'};
  let host=null,cap=null,actor=null,dialog=null,button=null,activeTab='compose',draft=null,ownGeneration=0,ownUrls=new Set(),sessionIdentity=null;
+ let badgeGeneration=0;
  const lang=()=>{try{const l=host?.getLanguage?.()??(typeof uiLanguage==='function'?uiLanguage():document.documentElement.lang);return ['ko','vi'].includes(l)?l:'en'}catch{return 'en'}};
  const tr=k=>String(lang()==='ko'?strings[k]?.[0]??k:lang()==='vi'?strings[k]?.[1]??k:k);
  const el=(tag,text=null,cls=null)=>{const n=document.createElement(tag);if(text!==null)n.textContent=String(text);if(cls)n.className=cls;return n};
@@ -133,7 +134,7 @@
   }
   if(cap?.is_triage){const b=btn('Management',()=>{if(draft.busy)return;dialog.close();if(host?.openAdmin)host.openAdmin();else window.open('/admin?page=feedback','_blank','noopener')});tabs.append(b)}
   dialog.append(head,tabs);const content=el('div',null,'fb-dialog-body');content.id='fb-dialog-body';dialog.append(content);
-  if(activeTab==='compose')renderComposer();else if(detailId)void ownDetail(detailId,content,ownGeneration);else void renderOwnReports(content,ownGeneration)
+  if(activeTab==='compose')renderComposer();else if(detailId)void ownDetail(detailId,content);else void renderOwnReports(content,ownGeneration)
  }
  function contextDisplay(parent,c){
   const labels={module:'Module',feature:'Feature',app_version:'Version',browser_family:'Browser',os_family:'OS',viewport:'Viewport',locale:'Language',theme:'Theme'};
@@ -263,25 +264,56 @@
    const r=await request('/my/reports?limit=25'+(cursor?'&cursor='+encodeURIComponent(cursor):''));if(!alive())return;load.remove();
    if(!cursor){parent.append(el('h3',tr('My reports')));if(r.pending_notices)parent.append(el('p',tr('Completion notice')+' · '+r.pending_notices,'fb-status'))}
    if(!r.items.length&&!cursor)parent.append(el('p',tr('No reports yet.'),'fb-muted'));
-   for(const row of r.items){const b=btn('',()=>void ownDetail(row.id,parent,g),'fb-report-row');b.append(el('strong',row.fb_number),el('span',row.description.slice(0,100)),el('span',tr(statuses[row.status]??row.status),'fb-status'),milestones(row));parent.append(b)}
+   for(const row of r.items){const b=btn('',()=>void ownDetail(row.id,parent),'fb-report-row');b.append(el('strong',row.fb_number),el('span',row.description.slice(0,100)),el('span',tr(statuses[row.status]??row.status),'fb-status'),milestones(row));parent.append(b)}
    if(r.next_cursor){const more=btn('Load more',()=>{more.remove();void renderOwnReports(parent,g,r.next_cursor)});parent.append(more)}
   }catch(e){if(alive()){load.textContent=errorText(e);parent.append(btn('Retry',()=>renderDialog()))}}
  }
- async function ownDetail(id,parent,g){
-  g=++ownGeneration;const alive=()=>dialog?.open&&activeTab==='mine'&&g===ownGeneration;
-  try{const {report:r}=await request('/reports/'+id);if(!alive())return;if(r.reporter_id!==actor)throw Object.assign(Error('Permission unavailable'),{status:403});parent.replaceChildren(btn('Back',()=>renderDialog()));cleanUrls(ownUrls);reportContent(r,parent,ownUrls,alive);
+ async function ownDetail(id,parent){
+  const g=++ownGeneration;const alive=()=>dialog?.open&&parent.isConnected&&activeTab==='mine'&&g===ownGeneration;
+  try{const {report:r}=await request('/reports/'+id);if(!alive())return;if(r?.id!==id||r.reporter_id!==actor)throw Object.assign(Error('Permission unavailable'),{status:403});parent.replaceChildren(btn('Back',()=>renderDialog()));cleanUrls(ownUrls);reportContent(r,parent,ownUrls,alive);
    const err=el('p',null,'fb-error');err.setAttribute('role','alert');
    const reply=area('',4000,3);reply.required=true;
-   const add=btn('Add clarification',async()=>{if(!reply.value.trim())return;add.disabled=true;try{await request('/reports/'+id+'/clarifications',{method:'POST',body:{body:reply.value}});if(alive())await ownDetail(id,parent,g)}catch(e){err.textContent=errorText(e);add.disabled=false}});
+   const add=btn('Add clarification',async()=>{if(!reply.value.trim())return;add.disabled=true;try{await request('/reports/'+id+'/clarifications',{method:'POST',body:{body:reply.value}});if(alive())await ownDetail(id,parent)}catch(e){err.textContent=errorText(e);add.disabled=false}});
    parent.append(field('Add clarification',reply),add);
-   if(r.completion_notice_pending){parent.append(btn('Acknowledge',async()=>{try{await request('/reports/'+id+'/notices/ack',{method:'POST'});await ownDetail(id,parent,g);void refreshBadge()}catch(e){err.textContent=errorText(e)}}))}
-   if(r.status==='resolved'){const reason=area('',2000,2);const reopen=btn('Reopen',async()=>{if(reason.value.trim().length<5)return;reopen.disabled=true;try{await request('/reports/'+id+'/reopen',{method:'POST',body:{expected_revision:r.revision,reason:reason.value}});await ownDetail(id,parent,g)}catch(e){err.textContent=errorText(e);reopen.disabled=false}});parent.append(field('Reason',reason),reopen)}
-   parent.append(err)
-  }catch(e){if(alive()){parent.replaceChildren(btn('Back',()=>renderDialog()),el('p',errorText(e),'fb-error'),btn('Retry',()=>void ownDetail(id,parent,g)))}}
+   let reopen;
+   if(r.status==='resolved'){const reason=area('',2000,2);reopen=btn('Reopen',async()=>{if(reason.value.trim().length<5)return;reopen.disabled=true;try{await request('/reports/'+id+'/reopen',{method:'POST',body:{expected_revision:r.revision,reason:reason.value}});if(alive())await ownDetail(id,parent)}catch(e){err.textContent=errorText(e);reopen.disabled=false}});parent.append(field('Reason',reason),reopen)}
+   parent.append(err);
+   if(r.completion_notice_pending===true){
+    const key=crypto.randomUUID();
+    async function ackNotice(){
+     if(!alive()||acknowledge.disabled||reopen?.disabled)return;
+     acknowledge.disabled=true;
+     if(reopen)reopen.disabled=true;
+     err.textContent='';
+     try{
+      const result=await request('/reports/'+id+'/notices/ack',{method:'POST',key});
+      if(result?.acknowledged!==true||result.report?.id!==id||result.report.completion_notice_pending!==false)throw Error('Unconfirmed acknowledgement');
+      if(alive()){
+       // Acknowledging advances the revision used by Reopen.
+       if(result.report.revision===r.revision+1)r.revision=result.report.revision;
+       acknowledge.remove();
+      }
+      void refreshBadge()
+     }catch(e){if(alive()){err.textContent=errorText(e);acknowledge.disabled=false}}
+     finally{if(alive()&&reopen)reopen.disabled=false}
+    }
+    const acknowledge=btn('Acknowledge',ackNotice);
+    parent.insertBefore(acknowledge,err);
+    void ackNotice()
+   }
+  }catch(e){if(alive()){parent.replaceChildren(btn('Back',()=>renderDialog()),el('p',errorText(e),'fb-error'),btn('Retry',()=>void ownDetail(id,parent)))}}
+ }
+ function setBadge(n){
+  const badge=button.querySelector('.fb-badge');badge.hidden=n===0;badge.textContent=n?String(Math.min(n,99)):'';
+  button.setAttribute('aria-label',tr('Feedback Center')+(n?' · '+tr('Completion notice')+' '+n:''))
  }
  async function refreshBadge(){
   if(!authenticated()||!button)return;
-  try{const r=await request('/my/reports?limit=1');if(!button)return;const n=Number(r.pending_notices)||0;button.querySelector('.fb-badge').hidden=!n;button.querySelector('.fb-badge').textContent=String(Math.min(n,99));button.setAttribute('aria-label',tr('Feedback Center')+(n?' · '+tr('Completion notice')+' '+n:''))}catch{}
+  const g=++badgeGeneration;
+  try{
+   const r=await request('/my/reports?limit=1'),n=r.pending_notices;
+   if(g===badgeGeneration&&Number.isSafeInteger(n)&&n>=0)setBadge(n)
+  }catch{}
  }
  function updateButton(){
   if(!button)return;const hasSession=!!authenticated();const hidden=!hasSession||document.querySelector('dialog[open]')!==null||document.documentElement.dataset.diceMobile==='true';if(button.hidden!==hidden)button.hidden=hidden;
@@ -296,7 +328,7 @@
  async function boot(options){
   if(!options?.info?.enabled||document.documentElement.dataset.diceMobile==='true')return null;
   const next=options.getActor?.();if(!next||!options.getToken?.())return null;
-  if(actor!==next||sessionIdentity!==options.getToken?.()){releaseDraft();cleanUrls(ownUrls);dialog?.remove();dialog=null;cap=null;ownGeneration++}
+  if(actor!==next||sessionIdentity!==options.getToken?.()){releaseDraft();cleanUrls(ownUrls);dialog?.remove();dialog=null;cap=null;ownGeneration++;badgeGeneration++;if(button)setBadge(0)}
   host=options;actor=next;sessionIdentity=options.getToken?.();
   try{cap=await request('/capabilities')}catch{return null}
   if(!cap?.enabled||!authenticated())return null;

@@ -46,3 +46,7 @@ User reported hover actions, emoji reactions, translation presentation and uploa
 
 ## 2026-12-02 v0.0.16 increment status
 Implemented and candidate-verified bounded portions of R01, C01 draft synchronization, translation preferences, reactions, M01 text preview, W01 archive/global flags, N01 inbox/activity/scheduling, A01 department movement and S01 local backup, with Q01 regression. See specs/parallel-increment-v016.md. Remaining full parity, permissions, production data, media, transport, installers and OS lifecycle gates stay open. No all-track completion claim.
+
+## FB-20261214-0006 Feedback Center badge
+
+Implemented in the web widget. Rendering an active own-report detail acknowledges its pending completion notice through the existing owner write route. The badge uses the confirmed unread count and keeps manual retry available if the write fails. The in-process widget check and 11 feedback service tests passed. The synthetic Chromium regression was blocked by local sandbox restrictions on loopback and browser launch.
