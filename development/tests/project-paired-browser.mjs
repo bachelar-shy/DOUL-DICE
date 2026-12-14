@@ -153,11 +153,13 @@ async function snapshotTimeline() {
     const cells = [...wrap.querySelectorAll('.mono-date-band')];
     const visible = cell => rect(cell).left >= rect(label).right - 1 && rect(cell).right <= viewportRight + 1;
     const marker = cells.find(cell => cell.classList.contains('mono-current'));
+    const markerLine = wrap.querySelector('.mono-today-line');
     return {
       top: wrap.scrollTop, left: wrap.scrollLeft, maxLeft: wrap.scrollWidth - wrap.clientWidth,
       firstDay: cells[0].title.slice(0, 10),
       firstFullDay: cells.find(visible)?.title.slice(0, 10) ?? null,
       markerDay: marker?.title.slice(0, 10) ?? null, markerVisible: Boolean(marker && visible(marker)),
+      markerX: markerLine ? rect(markerLine).x : null,
       headerY: rect(head).y, listX: rect(label).x,
       axisX: rect(head.querySelector('.mono-gantt-axis')).x,
       firstRowY: rect(wrap.querySelector('.mono-project-label')).y,
@@ -217,7 +219,9 @@ async function scrollReplay() {
   const vertical = await snapshotTimeline();
   record('verticalWheel', {headerDeltaY: vertical.headerY - before.headerY, listDeltaX: vertical.listX - before.listX,
     rowsMoved: vertical.firstRowY < before.firstRowY, scrollTopDelta: vertical.top - before.top,
-    firstRowDeltaY: vertical.firstRowY - before.firstRowY});
+    firstRowDeltaY: vertical.firstRowY - before.firstRowY,
+    markerDeltaX: Number.isFinite(before.markerX) && Number.isFinite(vertical.markerX)
+      ? vertical.markerX - before.markerX : null});
   await page.mouse.wheel(240, 0);
   if (vertical.maxLeft > vertical.left) {
     await page.waitForFunction(left => document.querySelector('.mono-gantt-wrap').scrollLeft > left, vertical.left);
@@ -225,7 +229,9 @@ async function scrollReplay() {
   const horizontal = await snapshotTimeline();
   record('horizontalWheel', {axisLeftMovement: vertical.axisX - horizontal.axisX,
     listDeltaX: horizontal.listX - vertical.listX, maxScrollLeft: horizontal.maxLeft,
-    scrollLeftDelta: horizontal.left - vertical.left});
+    scrollLeftDelta: horizontal.left - vertical.left,
+    markerLeftMovement: Number.isFinite(vertical.markerX) && Number.isFinite(horizontal.markerX)
+      ? vertical.markerX - horizontal.markerX : null});
 }
 
 async function reportReplay() {
