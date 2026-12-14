@@ -182,7 +182,17 @@ test('people.copyWeek atomically copies multiple weeks, keeps sources & actuals 
  const actualVersions=fx.state.versions.filter(v=>v.record_id===actual.id);
  assert.equal(actualVersions.length,1);assert.equal(actualVersions[0].state,'draft');
  // No financial fields leaked in DTO.
- assert.doesNotMatch(JSON.stringify(res),/rate|fee|budget|cost|currency|minor/i);
+ const assertNoFinancialKeys=value=>{
+  if(Array.isArray(value)){for(const item of value)assertNoFinancialKeys(item);return;}
+  if(value===null||typeof value!=='object')return;
+  for(const [key,item] of Object.entries(value)){
+   assert.doesNotMatch(key,/rate|fee|budget|cost|currency|minor/i);
+   assertNoFinancialKeys(item);
+  }
+ };
+ assertNoFinancialKeys(res);
+ assertNoFinancialKeys({id:'fee8bb1d-cf25-4291-9e56-2fdcf47f27b8'});
+ assert.throws(()=>assertNoFinancialKeys({targets:[{cost_minor:123}]}));
  // Idempotent replay returns exact same result and creates zero new rows.
  const countBefore=fx.state.versions.length;
  const replay=await people.copyWeek(managerId,projectId,body,op);

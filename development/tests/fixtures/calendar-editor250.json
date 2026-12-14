@@ -1,0 +1,1782 @@
+{
+  "schema": "calendar-editor-capture-250/v1",
+  "evidenceClass": "candidate synthetic mounted observation",
+  "criterionIds": [
+    "CAL-G05/blank#5",
+    "CAL-G05/edit#0",
+    "CAL-G05/cancel#2",
+    "CAL-G06/persist#0",
+    "CAL-G07/repeat#0",
+    "CAL-G07/cancel#0",
+    "CAL-G07/persist#0"
+  ],
+  "conditions": {
+    "locale": "en",
+    "viewerZone": "Asia/Seoul",
+    "calendarZone": "Asia/Seoul",
+    "syntheticActor": "calendar-editor-evidence-250-fixture",
+    "fixtureDates": [
+      "2026-12-07",
+      "2026-12-14"
+    ]
+  },
+  "blankCreateCancel": {
+    "controls": {
+      "title": "Create event",
+      "controls": [
+        {
+          "tag": "BUTTON",
+          "type": "button",
+          "label": "Expand editor",
+          "value": "",
+          "checked": null,
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "type": "button",
+          "label": "Availability",
+          "value": "",
+          "checked": null,
+          "disabled": false
+        },
+        {
+          "tag": "INPUT",
+          "type": "text",
+          "label": "Title",
+          "value": "",
+          "checked": false,
+          "disabled": false
+        },
+        {
+          "tag": "INPUT",
+          "type": "checkbox",
+          "label": "All day",
+          "value": "on",
+          "checked": true,
+          "disabled": false
+        },
+        {
+          "tag": "INPUT",
+          "type": "date",
+          "label": "Start",
+          "value": "2026-12-07",
+          "checked": false,
+          "disabled": false
+        },
+        {
+          "tag": "INPUT",
+          "type": "date",
+          "label": "End date",
+          "value": "2026-12-07",
+          "checked": false,
+          "disabled": false
+        },
+        {
+          "tag": "SELECT",
+          "type": "select-one",
+          "label": "Repeat\nDoes not repeat\nDaily\nWeekly / Monday\nMonthly / 1 Monday\nMonthly / 7\nYearly / Dec 7\nEvery weekday (Mon-Fri)\nCustom",
+          "value": "none",
+          "checked": null,
+          "disabled": false
+        },
+        {
+          "tag": "INPUT",
+          "type": "text",
+          "label": "Location",
+          "value": "",
+          "checked": false,
+          "disabled": false
+        },
+        {
+          "tag": "TEXTAREA",
+          "type": "textarea",
+          "label": "Description",
+          "value": "",
+          "checked": null,
+          "disabled": false
+        },
+        {
+          "tag": "SELECT",
+          "type": "select-one",
+          "label": "Calendar\nSynthetic calendar",
+          "value": "calendar-editor-evidence-250-personal",
+          "checked": null,
+          "disabled": false
+        },
+        {
+          "tag": "INPUT",
+          "type": "checkbox",
+          "label": "Private",
+          "value": "on",
+          "checked": false,
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "type": "button",
+          "label": "Cancel",
+          "value": "",
+          "checked": null,
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "type": "submit",
+          "label": "Save",
+          "value": "",
+          "checked": null,
+          "disabled": false
+        }
+      ],
+      "focused": {
+        "tag": "DIALOG",
+        "type": null,
+        "label": "Create eventExpand editorAvailabilityTitleAttendeesNo attendeesAll dayStartEnd dateStart timeEnd timeRepeatDoes not repeatDailyWeekly / MondayMonthly / 1 MondayMonthly / 7Yearly / Dec 7Every weekday (Mon-Fri)CustomRepeat frequencyDailyWeeklyMonthlyYearlyMonthly by weekdayIntervalEnd conditionRepeat countUntil dateNever endsRepeat countUntil dateSelect count, end date or no end. Missing dates or ordinal weekdays are skipped. Personal reminders on new recurring events are not supported.LocationDescriptionCalendarSynthetic calendarPrivatePersonal reminderNone0 min5 min10 min15 min30 min60 min120 min1440 minCancelSaveAvailabilitySelected calendars only; not all attendee schedules.08:0010:3013:0015:3018:00Synthetic calendar",
+        "value": null
+      }
+    },
+    "writesBefore": 0,
+    "writesAfter": 0,
+    "canonicalBefore": [
+      {
+        "id": "editor-timed",
+        "revision": 1,
+        "time": {
+          "zone": "Asia/Seoul",
+          "allDay": false,
+          "startsAt": "2026-12-07T01:00:27.123Z",
+          "endsAt": "2026-12-07T01:45:42.456Z"
+        }
+      },
+      {
+        "id": "editor-repeat",
+        "revision": 1,
+        "time": {
+          "zone": "Asia/Seoul",
+          "allDay": false,
+          "startsAt": "2026-12-14T01:00:31.789Z",
+          "endsAt": "2026-12-14T02:00:48.321Z"
+        }
+      }
+    ],
+    "canonicalAfter": [
+      {
+        "id": "editor-timed",
+        "revision": 1,
+        "time": {
+          "zone": "Asia/Seoul",
+          "allDay": false,
+          "startsAt": "2026-12-07T01:00:27.123Z",
+          "endsAt": "2026-12-07T01:45:42.456Z"
+        }
+      },
+      {
+        "id": "editor-repeat",
+        "revision": 1,
+        "time": {
+          "zone": "Asia/Seoul",
+          "allDay": false,
+          "startsAt": "2026-12-14T01:00:31.789Z",
+          "endsAt": "2026-12-14T02:00:48.321Z"
+        }
+      }
+    ]
+  },
+  "timed": {
+    "original": {
+      "label": "opened exact canonical event",
+      "visibleControls": {
+        "title": "Edit",
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Expand editor",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Availability",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "text",
+            "label": "Title",
+            "value": "Canonical timed fixture",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "label": "All day",
+            "value": "on",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "date",
+            "label": "Start",
+            "value": "2026-12-07",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "date",
+            "label": "End date",
+            "value": "2026-12-07",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "time",
+            "label": "Start time",
+            "value": "10:00",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "time",
+            "label": "End time",
+            "value": "10:45",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "text",
+            "label": "Location",
+            "value": "Room A",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "TEXTAREA",
+            "type": "textarea",
+            "label": "Description",
+            "value": "Synthetic fixture",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "SELECT",
+            "type": "select-one",
+            "label": "Calendar\nSynthetic calendar",
+            "value": "calendar-editor-evidence-250-personal",
+            "checked": null,
+            "disabled": true
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "label": "Private",
+            "value": "on",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Cancel event",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Reminder",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Change duration",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Duplicate event",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Transfer organizer",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Cancel",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "submit",
+            "label": "Save",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          }
+        ],
+        "focused": {
+          "tag": "DIALOG",
+          "type": null,
+          "label": "EditExpand editorAvailabilityTitleAttendeesNo attendeesAll dayStartEnd dateStart timeEnd timeLocationDescriptionCalendarSynthetic calendarPrivateCancel eventReminderChange durationDuplicate eventTransfer organizerCancelSaveAvailabilitySelected calendars only; not all attendee schedules.08:0010:3013:0015:3018:00Synthetic calendar",
+          "value": null
+        }
+      },
+      "canonical": {
+        "id": "editor-timed",
+        "title": "Canonical timed fixture",
+        "calendarId": "calendar-editor-evidence-250-personal",
+        "organizerId": "calendar-editor-evidence-250-fixture",
+        "kind": "event",
+        "canEdit": true,
+        "state": "confirmed",
+        "revision": 1,
+        "visibility": "default",
+        "location": "Room A",
+        "description": "Synthetic fixture",
+        "attendees": [],
+        "time": {
+          "zone": "Asia/Seoul",
+          "allDay": false,
+          "startsAt": "2026-12-07T01:00:27.123Z",
+          "endsAt": "2026-12-07T01:45:42.456Z"
+        }
+      },
+      "series": {
+        "id": "editor-series",
+        "revision": 3,
+        "rule": {
+          "frequency": "weekly",
+          "interval": 1,
+          "count": 4
+        }
+      }
+    },
+    "rejectedEditCancel": {
+      "editor": {
+        "label": "edited then cancelled",
+        "visibleControls": {
+          "title": "Edit",
+          "controls": [
+            {
+              "tag": "BUTTON",
+              "type": "button",
+              "label": "Expand editor",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "BUTTON",
+              "type": "button",
+              "label": "Availability",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "INPUT",
+              "type": "text",
+              "label": "Title",
+              "value": "Cancelled edit",
+              "checked": false,
+              "disabled": false
+            },
+            {
+              "tag": "INPUT",
+              "type": "checkbox",
+              "label": "All day",
+              "value": "on",
+              "checked": false,
+              "disabled": false
+            },
+            {
+              "tag": "INPUT",
+              "type": "date",
+              "label": "Start",
+              "value": "2026-12-08",
+              "checked": false,
+              "disabled": false
+            },
+            {
+              "tag": "INPUT",
+              "type": "date",
+              "label": "End date",
+              "value": "2026-12-07",
+              "checked": false,
+              "disabled": false
+            },
+            {
+              "tag": "INPUT",
+              "type": "time",
+              "label": "Start time",
+              "value": "11:15",
+              "checked": false,
+              "disabled": false
+            },
+            {
+              "tag": "INPUT",
+              "type": "time",
+              "label": "End time",
+              "value": "10:45",
+              "checked": false,
+              "disabled": false
+            },
+            {
+              "tag": "INPUT",
+              "type": "text",
+              "label": "Location",
+              "value": "Room A",
+              "checked": false,
+              "disabled": false
+            },
+            {
+              "tag": "TEXTAREA",
+              "type": "textarea",
+              "label": "Description",
+              "value": "Synthetic fixture",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "SELECT",
+              "type": "select-one",
+              "label": "Calendar\nSynthetic calendar",
+              "value": "calendar-editor-evidence-250-personal",
+              "checked": null,
+              "disabled": true
+            },
+            {
+              "tag": "INPUT",
+              "type": "checkbox",
+              "label": "Private",
+              "value": "on",
+              "checked": false,
+              "disabled": false
+            },
+            {
+              "tag": "BUTTON",
+              "type": "button",
+              "label": "Cancel event",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "BUTTON",
+              "type": "button",
+              "label": "Reminder",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "BUTTON",
+              "type": "button",
+              "label": "Change duration",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "BUTTON",
+              "type": "button",
+              "label": "Duplicate event",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "BUTTON",
+              "type": "button",
+              "label": "Transfer organizer",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "BUTTON",
+              "type": "button",
+              "label": "Cancel",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "BUTTON",
+              "type": "submit",
+              "label": "Save",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            }
+          ],
+          "focused": {
+            "tag": "INPUT",
+            "type": "text",
+            "label": "Title",
+            "value": "Cancelled edit"
+          }
+        },
+        "canonical": {
+          "id": "editor-timed",
+          "title": "Canonical timed fixture",
+          "calendarId": "calendar-editor-evidence-250-personal",
+          "organizerId": "calendar-editor-evidence-250-fixture",
+          "kind": "event",
+          "canEdit": true,
+          "state": "confirmed",
+          "revision": 1,
+          "visibility": "default",
+          "location": "Room A",
+          "description": "Synthetic fixture",
+          "attendees": [],
+          "time": {
+            "zone": "Asia/Seoul",
+            "allDay": false,
+            "startsAt": "2026-12-07T01:00:27.123Z",
+            "endsAt": "2026-12-07T01:45:42.456Z"
+          }
+        },
+        "series": {
+          "id": "editor-series",
+          "revision": 3,
+          "rule": {
+            "frequency": "weekly",
+            "interval": 1,
+            "count": 4
+          }
+        }
+      },
+      "canonicalAfter": {
+        "id": "editor-timed",
+        "title": "Canonical timed fixture",
+        "calendarId": "calendar-editor-evidence-250-personal",
+        "organizerId": "calendar-editor-evidence-250-fixture",
+        "kind": "event",
+        "canEdit": true,
+        "state": "confirmed",
+        "revision": 1,
+        "visibility": "default",
+        "location": "Room A",
+        "description": "Synthetic fixture",
+        "attendees": [],
+        "time": {
+          "zone": "Asia/Seoul",
+          "allDay": false,
+          "startsAt": "2026-12-07T01:00:27.123Z",
+          "endsAt": "2026-12-07T01:45:42.456Z"
+        }
+      },
+      "writesAfter": 0
+    },
+    "reopenedAfterCancel": {
+      "label": "reopened after cancel",
+      "visibleControls": {
+        "title": "Edit",
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Expand editor",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Availability",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "text",
+            "label": "Title",
+            "value": "Canonical timed fixture",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "label": "All day",
+            "value": "on",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "date",
+            "label": "Start",
+            "value": "2026-12-07",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "date",
+            "label": "End date",
+            "value": "2026-12-07",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "time",
+            "label": "Start time",
+            "value": "10:00",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "time",
+            "label": "End time",
+            "value": "10:45",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "text",
+            "label": "Location",
+            "value": "Room A",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "TEXTAREA",
+            "type": "textarea",
+            "label": "Description",
+            "value": "Synthetic fixture",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "SELECT",
+            "type": "select-one",
+            "label": "Calendar\nSynthetic calendar",
+            "value": "calendar-editor-evidence-250-personal",
+            "checked": null,
+            "disabled": true
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "label": "Private",
+            "value": "on",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Cancel event",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Reminder",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Change duration",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Duplicate event",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Transfer organizer",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Cancel",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "submit",
+            "label": "Save",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          }
+        ],
+        "focused": {
+          "tag": "DIALOG",
+          "type": null,
+          "label": "EditExpand editorAvailabilityTitleAttendeesNo attendeesAll dayStartEnd dateStart timeEnd timeLocationDescriptionCalendarSynthetic calendarPrivateCancel eventReminderChange durationDuplicate eventTransfer organizerCancelSaveAvailabilitySelected calendars only; not all attendee schedules.08:0010:3013:0015:3018:00Synthetic calendar",
+          "value": null
+        }
+      },
+      "canonical": {
+        "id": "editor-timed",
+        "title": "Canonical timed fixture",
+        "calendarId": "calendar-editor-evidence-250-personal",
+        "organizerId": "calendar-editor-evidence-250-fixture",
+        "kind": "event",
+        "canEdit": true,
+        "state": "confirmed",
+        "revision": 1,
+        "visibility": "default",
+        "location": "Room A",
+        "description": "Synthetic fixture",
+        "attendees": [],
+        "time": {
+          "zone": "Asia/Seoul",
+          "allDay": false,
+          "startsAt": "2026-12-07T01:00:27.123Z",
+          "endsAt": "2026-12-07T01:45:42.456Z"
+        }
+      },
+      "series": {
+        "id": "editor-series",
+        "revision": 3,
+        "rule": {
+          "frequency": "weekly",
+          "interval": 1,
+          "count": 4
+        }
+      }
+    },
+    "metadataOnly": {
+      "before": {
+        "id": "editor-timed",
+        "title": "Canonical timed fixture",
+        "calendarId": "calendar-editor-evidence-250-personal",
+        "organizerId": "calendar-editor-evidence-250-fixture",
+        "kind": "event",
+        "canEdit": true,
+        "state": "confirmed",
+        "revision": 1,
+        "visibility": "default",
+        "location": "Room A",
+        "description": "Synthetic fixture",
+        "attendees": [],
+        "time": {
+          "zone": "Asia/Seoul",
+          "allDay": false,
+          "startsAt": "2026-12-07T01:00:27.123Z",
+          "endsAt": "2026-12-07T01:45:42.456Z"
+        }
+      },
+      "visibleControls": {
+        "title": "Edit",
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Expand editor",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Availability",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "text",
+            "label": "Title",
+            "value": "Metadata saved fixture",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "label": "All day",
+            "value": "on",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "date",
+            "label": "Start",
+            "value": "2026-12-07",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "date",
+            "label": "End date",
+            "value": "2026-12-07",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "time",
+            "label": "Start time",
+            "value": "10:00",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "time",
+            "label": "End time",
+            "value": "10:45",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "text",
+            "label": "Location",
+            "value": "Room A",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "TEXTAREA",
+            "type": "textarea",
+            "label": "Description",
+            "value": "Synthetic fixture",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "SELECT",
+            "type": "select-one",
+            "label": "Calendar\nSynthetic calendar",
+            "value": "calendar-editor-evidence-250-personal",
+            "checked": null,
+            "disabled": true
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "label": "Private",
+            "value": "on",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Cancel event",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Reminder",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Change duration",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Duplicate event",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Transfer organizer",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Cancel",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "submit",
+            "label": "Save",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          }
+        ],
+        "focused": {
+          "tag": "INPUT",
+          "type": "text",
+          "label": "Title",
+          "value": "Metadata saved fixture"
+        }
+      },
+      "after": {
+        "id": "editor-timed",
+        "title": "Metadata saved fixture",
+        "calendarId": "calendar-editor-evidence-250-personal",
+        "organizerId": "calendar-editor-evidence-250-fixture",
+        "kind": "event",
+        "canEdit": true,
+        "state": "confirmed",
+        "revision": 2,
+        "visibility": "default",
+        "location": "Room A",
+        "description": "Synthetic fixture",
+        "attendees": [],
+        "time": {
+          "allDay": false,
+          "zone": "Asia/Seoul",
+          "startsAt": "2026-12-07T01:00:27.123Z",
+          "endsAt": "2026-12-07T01:45:42.456Z"
+        }
+      },
+      "reopened": {
+        "label": "reopened after metadata save",
+        "visibleControls": {
+          "title": "Edit",
+          "controls": [
+            {
+              "tag": "BUTTON",
+              "type": "button",
+              "label": "Expand editor",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "BUTTON",
+              "type": "button",
+              "label": "Availability",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "INPUT",
+              "type": "text",
+              "label": "Title",
+              "value": "Metadata saved fixture",
+              "checked": false,
+              "disabled": false
+            },
+            {
+              "tag": "INPUT",
+              "type": "checkbox",
+              "label": "All day",
+              "value": "on",
+              "checked": false,
+              "disabled": false
+            },
+            {
+              "tag": "INPUT",
+              "type": "date",
+              "label": "Start",
+              "value": "2026-12-07",
+              "checked": false,
+              "disabled": false
+            },
+            {
+              "tag": "INPUT",
+              "type": "date",
+              "label": "End date",
+              "value": "2026-12-07",
+              "checked": false,
+              "disabled": false
+            },
+            {
+              "tag": "INPUT",
+              "type": "time",
+              "label": "Start time",
+              "value": "10:00",
+              "checked": false,
+              "disabled": false
+            },
+            {
+              "tag": "INPUT",
+              "type": "time",
+              "label": "End time",
+              "value": "10:45",
+              "checked": false,
+              "disabled": false
+            },
+            {
+              "tag": "INPUT",
+              "type": "text",
+              "label": "Location",
+              "value": "Room A",
+              "checked": false,
+              "disabled": false
+            },
+            {
+              "tag": "TEXTAREA",
+              "type": "textarea",
+              "label": "Description",
+              "value": "Synthetic fixture",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "SELECT",
+              "type": "select-one",
+              "label": "Calendar\nSynthetic calendar",
+              "value": "calendar-editor-evidence-250-personal",
+              "checked": null,
+              "disabled": true
+            },
+            {
+              "tag": "INPUT",
+              "type": "checkbox",
+              "label": "Private",
+              "value": "on",
+              "checked": false,
+              "disabled": false
+            },
+            {
+              "tag": "BUTTON",
+              "type": "button",
+              "label": "Cancel event",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "BUTTON",
+              "type": "button",
+              "label": "Reminder",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "BUTTON",
+              "type": "button",
+              "label": "Change duration",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "BUTTON",
+              "type": "button",
+              "label": "Duplicate event",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "BUTTON",
+              "type": "button",
+              "label": "Transfer organizer",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "BUTTON",
+              "type": "button",
+              "label": "Cancel",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "BUTTON",
+              "type": "submit",
+              "label": "Save",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            }
+          ],
+          "focused": {
+            "tag": "DIALOG",
+            "type": null,
+            "label": "EditExpand editorAvailabilityTitleAttendeesNo attendeesAll dayStartEnd dateStart timeEnd timeLocationDescriptionCalendarSynthetic calendarPrivateCancel eventReminderChange durationDuplicate eventTransfer organizerCancelSaveAvailabilitySelected calendars only; not all attendee schedules.08:0010:3013:0015:3018:00Synthetic calendar",
+            "value": null
+          }
+        },
+        "canonical": {
+          "id": "editor-timed",
+          "title": "Metadata saved fixture",
+          "calendarId": "calendar-editor-evidence-250-personal",
+          "organizerId": "calendar-editor-evidence-250-fixture",
+          "kind": "event",
+          "canEdit": true,
+          "state": "confirmed",
+          "revision": 2,
+          "visibility": "default",
+          "location": "Room A",
+          "description": "Synthetic fixture",
+          "attendees": [],
+          "time": {
+            "allDay": false,
+            "zone": "Asia/Seoul",
+            "startsAt": "2026-12-07T01:00:27.123Z",
+            "endsAt": "2026-12-07T01:45:42.456Z"
+          }
+        },
+        "series": {
+          "id": "editor-series",
+          "revision": 3,
+          "rule": {
+            "frequency": "weekly",
+            "interval": 1,
+            "count": 4
+          }
+        }
+      }
+    },
+    "changedDateAndMinutes": {
+      "visibleControls": {
+        "title": "Edit",
+        "controls": [
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Expand editor",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Availability",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "text",
+            "label": "Title",
+            "value": "Metadata saved fixture",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "label": "All day",
+            "value": "on",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "date",
+            "label": "Start",
+            "value": "2026-12-08",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "date",
+            "label": "End date",
+            "value": "2026-12-08",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "time",
+            "label": "Start time",
+            "value": "11:15",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "time",
+            "label": "End time",
+            "value": "12:00",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "INPUT",
+            "type": "text",
+            "label": "Location",
+            "value": "Room A",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "TEXTAREA",
+            "type": "textarea",
+            "label": "Description",
+            "value": "Synthetic fixture",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "SELECT",
+            "type": "select-one",
+            "label": "Calendar\nSynthetic calendar",
+            "value": "calendar-editor-evidence-250-personal",
+            "checked": null,
+            "disabled": true
+          },
+          {
+            "tag": "INPUT",
+            "type": "checkbox",
+            "label": "Private",
+            "value": "on",
+            "checked": false,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Cancel event",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Reminder",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Change duration",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Duplicate event",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Transfer organizer",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "button",
+            "label": "Cancel",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          },
+          {
+            "tag": "BUTTON",
+            "type": "submit",
+            "label": "Save",
+            "value": "",
+            "checked": null,
+            "disabled": false
+          }
+        ],
+        "focused": {
+          "tag": "INPUT",
+          "type": "time",
+          "label": "Start time",
+          "value": "11:15"
+        }
+      },
+      "after": {
+        "id": "editor-timed",
+        "title": "Metadata saved fixture",
+        "calendarId": "calendar-editor-evidence-250-personal",
+        "organizerId": "calendar-editor-evidence-250-fixture",
+        "kind": "event",
+        "canEdit": true,
+        "state": "confirmed",
+        "revision": 3,
+        "visibility": "default",
+        "location": "Room A",
+        "description": "Synthetic fixture",
+        "attendees": [],
+        "time": {
+          "allDay": false,
+          "zone": "Asia/Seoul",
+          "startsAt": "2026-12-08T02:15:00.000Z",
+          "endsAt": "2026-12-08T03:00:00.000Z"
+        }
+      },
+      "reopened": {
+        "label": "reopened after date and minute edit",
+        "visibleControls": {
+          "title": "Edit",
+          "controls": [
+            {
+              "tag": "BUTTON",
+              "type": "button",
+              "label": "Expand editor",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "BUTTON",
+              "type": "button",
+              "label": "Availability",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "INPUT",
+              "type": "text",
+              "label": "Title",
+              "value": "Metadata saved fixture",
+              "checked": false,
+              "disabled": false
+            },
+            {
+              "tag": "INPUT",
+              "type": "checkbox",
+              "label": "All day",
+              "value": "on",
+              "checked": false,
+              "disabled": false
+            },
+            {
+              "tag": "INPUT",
+              "type": "date",
+              "label": "Start",
+              "value": "2026-12-08",
+              "checked": false,
+              "disabled": false
+            },
+            {
+              "tag": "INPUT",
+              "type": "date",
+              "label": "End date",
+              "value": "2026-12-08",
+              "checked": false,
+              "disabled": false
+            },
+            {
+              "tag": "INPUT",
+              "type": "time",
+              "label": "Start time",
+              "value": "11:15",
+              "checked": false,
+              "disabled": false
+            },
+            {
+              "tag": "INPUT",
+              "type": "time",
+              "label": "End time",
+              "value": "12:00",
+              "checked": false,
+              "disabled": false
+            },
+            {
+              "tag": "INPUT",
+              "type": "text",
+              "label": "Location",
+              "value": "Room A",
+              "checked": false,
+              "disabled": false
+            },
+            {
+              "tag": "TEXTAREA",
+              "type": "textarea",
+              "label": "Description",
+              "value": "Synthetic fixture",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "SELECT",
+              "type": "select-one",
+              "label": "Calendar\nSynthetic calendar",
+              "value": "calendar-editor-evidence-250-personal",
+              "checked": null,
+              "disabled": true
+            },
+            {
+              "tag": "INPUT",
+              "type": "checkbox",
+              "label": "Private",
+              "value": "on",
+              "checked": false,
+              "disabled": false
+            },
+            {
+              "tag": "BUTTON",
+              "type": "button",
+              "label": "Cancel event",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "BUTTON",
+              "type": "button",
+              "label": "Reminder",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "BUTTON",
+              "type": "button",
+              "label": "Change duration",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "BUTTON",
+              "type": "button",
+              "label": "Duplicate event",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "BUTTON",
+              "type": "button",
+              "label": "Transfer organizer",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "BUTTON",
+              "type": "button",
+              "label": "Cancel",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            },
+            {
+              "tag": "BUTTON",
+              "type": "submit",
+              "label": "Save",
+              "value": "",
+              "checked": null,
+              "disabled": false
+            }
+          ],
+          "focused": {
+            "tag": "DIALOG",
+            "type": null,
+            "label": "EditExpand editorAvailabilityTitleAttendeesNo attendeesAll dayStartEnd dateStart timeEnd timeLocationDescriptionCalendarSynthetic calendarPrivateCancel eventReminderChange durationDuplicate eventTransfer organizerCancelSaveAvailabilitySelected calendars only; not all attendee schedules.08:0010:3013:0015:3018:00Synthetic calendar",
+            "value": null
+          }
+        },
+        "canonical": {
+          "id": "editor-timed",
+          "title": "Metadata saved fixture",
+          "calendarId": "calendar-editor-evidence-250-personal",
+          "organizerId": "calendar-editor-evidence-250-fixture",
+          "kind": "event",
+          "canEdit": true,
+          "state": "confirmed",
+          "revision": 3,
+          "visibility": "default",
+          "location": "Room A",
+          "description": "Synthetic fixture",
+          "attendees": [],
+          "time": {
+            "allDay": false,
+            "zone": "Asia/Seoul",
+            "startsAt": "2026-12-08T02:15:00.000Z",
+            "endsAt": "2026-12-08T03:00:00.000Z"
+          }
+        },
+        "series": {
+          "id": "editor-series",
+          "revision": 3,
+          "rule": {
+            "frequency": "weekly",
+            "interval": 1,
+            "count": 4
+          }
+        }
+      }
+    },
+    "writeLog": [
+      {
+        "method": "PATCH",
+        "path": "/calendar/events/editor-timed",
+        "before": {
+          "zone": "Asia/Seoul",
+          "allDay": false,
+          "startsAt": "2026-12-07T01:00:27.123Z",
+          "endsAt": "2026-12-07T01:45:42.456Z"
+        },
+        "after": {
+          "allDay": false,
+          "zone": "Asia/Seoul",
+          "startsAt": "2026-12-07T01:00:27.123Z",
+          "endsAt": "2026-12-07T01:45:42.456Z"
+        },
+        "patch": {
+          "title": "Metadata saved fixture",
+          "location": "Room A",
+          "description": "Synthetic fixture",
+          "time": {
+            "allDay": false,
+            "zone": "Asia/Seoul",
+            "startsAt": "2026-12-07T01:00:27.123Z",
+            "endsAt": "2026-12-07T01:45:42.456Z"
+          },
+          "visibility": "default"
+        }
+      },
+      {
+        "method": "PATCH",
+        "path": "/calendar/events/editor-timed",
+        "before": {
+          "allDay": false,
+          "zone": "Asia/Seoul",
+          "startsAt": "2026-12-07T01:00:27.123Z",
+          "endsAt": "2026-12-07T01:45:42.456Z"
+        },
+        "after": {
+          "allDay": false,
+          "zone": "Asia/Seoul",
+          "startsAt": "2026-12-08T02:15:00.000Z",
+          "endsAt": "2026-12-08T03:00:00.000Z"
+        },
+        "patch": {
+          "title": "Metadata saved fixture",
+          "location": "Room A",
+          "description": "Synthetic fixture",
+          "time": {
+            "allDay": false,
+            "zone": "Asia/Seoul",
+            "startsAt": "2026-12-08T02:15:00.000Z",
+            "endsAt": "2026-12-08T03:00:00.000Z"
+          },
+          "visibility": "default"
+        }
+      }
+    ]
+  },
+  "recurrenceOccurrence": {
+    "visibleControls": {
+      "text": "Recurring event\nCanonical repeat fixture\n\n2026-12-14 10:00\n\nSynthetic fixture\n\nClose\nOccurrence attendance and reminder\nSplit this and following events\nEdit entire series\nResource booking\nChange duration\nEdit repeat rule\nMove this occurrence\nExceptions\nCancel this occurrence\nCancel entire series",
+      "buttons": [
+        {
+          "label": "Close",
+          "disabled": false
+        },
+        {
+          "label": "Occurrence attendance and reminder",
+          "disabled": false
+        },
+        {
+          "label": "Split this and following events",
+          "disabled": false
+        },
+        {
+          "label": "Edit entire series",
+          "disabled": false
+        },
+        {
+          "label": "Resource booking",
+          "disabled": false
+        },
+        {
+          "label": "Change duration",
+          "disabled": false
+        },
+        {
+          "label": "Edit repeat rule",
+          "disabled": false
+        },
+        {
+          "label": "Move this occurrence",
+          "disabled": false
+        },
+        {
+          "label": "Exceptions",
+          "disabled": false
+        },
+        {
+          "label": "Cancel this occurrence",
+          "disabled": false
+        },
+        {
+          "label": "Cancel entire series",
+          "disabled": false
+        }
+      ],
+      "focused": {
+        "tag": "DIALOG",
+        "label": "Recurring eventCanonical repeat fixture2026-12-14 10:00Synthetic fixtureCloseOccurrence attendance and reminderSplit this and following eventsEdit entire seriesResource bookingChange durationEdit repeat ruleMove this occurrenceExceptionsCancel this occurrenceCancel entire series"
+      }
+    },
+    "before": {
+      "event": {
+        "id": "editor-repeat",
+        "title": "Canonical repeat fixture",
+        "calendarId": "calendar-editor-evidence-250-personal",
+        "organizerId": "calendar-editor-evidence-250-fixture",
+        "kind": "event",
+        "canEdit": true,
+        "state": "confirmed",
+        "revision": 1,
+        "visibility": "default",
+        "location": "Room A",
+        "description": "Synthetic fixture",
+        "attendees": [],
+        "time": {
+          "zone": "Asia/Seoul",
+          "allDay": false,
+          "startsAt": "2026-12-14T01:00:31.789Z",
+          "endsAt": "2026-12-14T02:00:48.321Z"
+        },
+        "seriesId": "editor-series",
+        "occurrenceKey": "2026-12-14",
+        "seriesRevision": 3,
+        "exceptionRevision": 0,
+        "canEditOccurrence": true,
+        "canManageRecurrence": true
+      },
+      "series": {
+        "id": "editor-series",
+        "revision": 3,
+        "rule": {
+          "frequency": "weekly",
+          "interval": 1,
+          "count": 4
+        }
+      },
+      "state": "active"
+    },
+    "after": {
+      "event": {
+        "id": "editor-repeat",
+        "title": "Canonical repeat fixture",
+        "calendarId": "calendar-editor-evidence-250-personal",
+        "organizerId": "calendar-editor-evidence-250-fixture",
+        "kind": "event",
+        "canEdit": true,
+        "state": "confirmed",
+        "revision": 1,
+        "visibility": "default",
+        "location": "Room A",
+        "description": "Synthetic fixture",
+        "attendees": [],
+        "time": {
+          "zone": "Asia/Seoul",
+          "allDay": false,
+          "startsAt": "2026-12-14T01:00:31.789Z",
+          "endsAt": "2026-12-14T02:00:48.321Z"
+        },
+        "seriesId": "editor-series",
+        "occurrenceKey": "2026-12-14",
+        "seriesRevision": 3,
+        "exceptionRevision": 0,
+        "canEditOccurrence": true,
+        "canManageRecurrence": true
+      },
+      "series": {
+        "id": "editor-series",
+        "revision": 3,
+        "rule": {
+          "frequency": "weekly",
+          "interval": 1,
+          "count": 4
+        }
+      },
+      "state": "cancelled"
+    },
+    "command": {
+      "method": "POST",
+      "path": "/calendar/events/editor-repeat/occurrences/2026-12-14",
+      "command": {
+        "state": "cancelled",
+        "expectedEventRevision": 1,
+        "expectedSeriesRevision": 3,
+        "expectedRevision": 0
+      }
+    }
+  },
+  "assertions": {
+    "cancelNoMutation": true,
+    "metadataSavePreservesExactUtcMilliseconds": true,
+    "changedDateAndMinutesPersistAtMinutePrecision": true,
+    "occurrenceCancellationLeavesSeriesAndCanonicalInstantsUnchanged": true
+  },
+  "sourceStatus": "candidate observation only; original replay remains required for criterion equivalence"
+}
