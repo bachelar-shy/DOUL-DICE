@@ -1,12 +1,8 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {mkdtemp, rm} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
-import {chromium} from 'playwright';
-import {createDice} from '../services/server.mjs';
+import {assertFixtureClean, launchFeedbackBrowser, origin as base, routeFeedbackFixture, signIn} from './feedback-browser-fixture.mjs';
 import {
-  API_PREFIX, createFeedbackRoute, createFeedbackService,
+  API_PREFIX, createFeedbackService,
   createMemoryAttachmentStore, createMemoryFeedbackRepository,
 } from '../services/feedback/index.mjs';
 
@@ -17,7 +13,6 @@ const repo = createMemoryFeedbackRepository({
   roleAssignments: [{user_id: reviewer, role: 'feedback_triage'}],
 });
 const service = createFeedbackService({repo, attachmentStore: createMemoryAttachmentStore()});
-const feedbackRoute = createFeedbackRoute(service);
 
 async function completedReport(reporter, description) {
   let {body: {report}} = await service.submitReport(reporter, randomUUID(), {
@@ -39,59 +34,17 @@ async function completedReport(reporter, description) {
 const first = await completedReport(owner, 'Synthetic completion notice one');
 const second = await completedReport(owner, 'Synthetic completion notice two');
 const foreign = await completedReport(reviewer, 'Synthetic report from another owner');
-const dir = await mkdtemp(join(tmpdir(), 'dice-feedback-badge-'));
-const server = createDice({database: join(dir, 'fixture.sqlite'), mode: 'pilot', uiVersion: 'v024'});
-let browser;
+const browser = await launchFeedbackBrowser();
 try {
-  const password = randomUUID();
-  await server.provision({id: owner, name: 'Synthetic Feedback Owner', password});
-  const base = await server.start();
-  browser = await chromium.launch({headless: true, executablePath: process.env.DICE_CHROME_PATH});
-  const page = await browser.newPage({locale: 'en-US', viewport: {width: 1440, height: 900}});
+  const context = await browser.newContext({locale: 'en-US', viewport: {width: 1440, height: 900}, serviceWorkers: 'block'});
+  const fixture = await routeFeedbackFixture(context, {service, accounts: [{id: owner}, {id: reviewer, admin: true}]});
+  const {overrides, writes} = fixture;
+  const page = await context.newPage();
   page.setDefaultTimeout(6000);
-  const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
-  const sessions = new Map(), overrides = new Map(), writes = [];
   const firstPath = '/reports/' + first.id;
   const secondPath = '/reports/' + second.id;
   const firstAck = firstPath + '/notices/ack';
   const secondAck = secondPath + '/notices/ack';
-
-  // Use the stock app and password login, with the real feedback dispatcher and an in-memory repository.
-  await page.route('**/*', async route => {
-    const request = route.request(), url = new URL(request.url());
-    if (url.origin !== base) return route.abort();
-    if (url.pathname === '/api/auth/login') {
-      const response = await route.fetch();
-      const {token, user} = await response.json();
-      sessions.set('Bearer ' + token, user.id);
-      return route.fulfill({response});
-    }
-    if (url.pathname === '/api/info') {
-      const response = await route.fetch();
-      return route.fulfill({response, json: {...await response.json(), feedback: true}});
-    }
-    if (!url.pathname.startsWith(API_PREFIX + '/')) return route.continue();
-
-    const method = request.method();
-    const path = url.pathname.slice(API_PREFIX.length);
-    const actor = sessions.get(request.headers().authorization);
-    const idempotencyKey = request.headers()['idempotency-key'];
-    if (method === 'POST') writes.push({path, key: idempotencyKey});
-    const key = method + ' ' + path + url.search;
-    const override = overrides.get(key);
-    overrides.delete(key);
-    const dispatch = async () => {
-      try {
-        const result = await feedbackRoute({actor, method, url, idempotencyKey, body: () => request.postDataJSON()});
-        return {status: result.status ?? 200, json: result.body ?? result};
-      } catch (error) {
-        if (!error.status) throw error;
-        return {status: error.status, json: {error: error.message, code: error.code}};
-      }
-    };
-    await route.fulfill(await (override ? override(dispatch) : dispatch()));
-  });
 
   function hold(key) {
     const ready = Promise.withResolvers(), release = Promise.withResolvers();
@@ -123,14 +76,11 @@ try {
   const assertPending = async expected => assert.equal((await service.listOwnReports(owner)).pending_notices, expected);
   const openList = async () => {
     await button.click();
-    await tab('My reports');
+    await tab('Completed');
     await row(first).waitFor();
   };
 
-  await page.goto(base);
-  await page.locator('#login-user').fill(owner);
-  await page.locator('#login-password').fill(password);
-  await page.locator('#pilot-login button[type=submit]').click();
+  await signIn(page, owner);
   await assertBadge(2);
   await openList();
   await dialog.getByText('Completion notice · 2', {exact: true}).waitFor();
@@ -145,7 +95,7 @@ try {
   staleDetail.release();
   await detailFinished;
   await dialog.locator('#fb-description').waitFor();
-  await tab('My reports');
+  await tab('Completed');
 
   overrides.set('GET ' + firstPath, async () => ({status: 503, json: {error: 'Synthetic detail failure'}}));
   await row(first).click();
@@ -214,10 +164,8 @@ try {
   await detail(first).waitFor();
   assert.equal(await ack.count(), 0);
   assert.equal(writes.length, 3);
-  assert.deepEqual(errors, []);
+  assertFixtureClean(fixture);
   console.log('PASS FB-20261214-0006: scoped auto-ack, stale views/counts, manual retry, and visible badge through 2 → 1 → 0 and reload');
 } finally {
-  await browser?.close();
-  await server.close();
-  await rm(dir, {recursive: true, force: true});
+  await browser.close();
 }

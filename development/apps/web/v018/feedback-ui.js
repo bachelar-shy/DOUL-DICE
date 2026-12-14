@@ -26,6 +26,11 @@
   'Enabled':['활성','Đã bật'],'Disabled':['비활성','Đã tắt'],
   'Send feedback':['제보하기','Gửi góp ý'],
   'My reports':['내 제보','Góp ý của tôi'],
+  'Completed':['완료된 제보','Góp ý đã hoàn thành'],
+  'Completed on':['완료일','Ngày hoàn thành'],
+  'Completed from (UTC+7)':['완료 시작일 (UTC+7)','Hoàn thành từ ngày (UTC+7)'],
+  'Completed through (UTC+7)':['완료 종료일 (UTC+7)','Hoàn thành đến ngày (UTC+7)'],
+  'Completion start date must be on or before the end date.':['완료 시작일은 종료일보다 늦을 수 없습니다.','Ngày bắt đầu phải trước hoặc trùng ngày kết thúc.'],
   'Management':['제보 관리','Quản lý góp ý'],
   'Report an issue or suggest an improvement.':['오류 또는 개선사항을 알려주세요.','Báo lỗi hoặc đề xuất cải tiến.'],
   'Type':['유형','Loại'],'Description':['상세 내용','Nội dung'],
@@ -43,6 +48,7 @@
   'Retry':['다시 시도','Thử lại'],'Refresh':['새로고침','Làm mới'],
   'Report submitted':['접수 완료','Đã tiếp nhận góp ý'],'View submitted report':['내 제보에서 확인','Xem góp ý vừa gửi'],'New report':['새 제보 작성','Tạo góp ý mới'],'Your report was received by the server.':['서버에 정상 접수되었습니다.','Máy chủ đã tiếp nhận góp ý.'],'Fixed':['수정됨','Đã sửa'],'Not yet':['미완료','Chưa hoàn thành'],'Change / commit (public when moving to verification)':['수정 내용·커밋 (검증 단계 전환 시 공개)','Nội dung sửa / commit (công khai khi chuyển xác minh)'],'Public verification result':['공개 검증 결과','Kết quả xác minh công khai'],'Production verification result':['운영 재확인 결과 (공개)','Kết quả kiểm tra vận hành (công khai)'],'Record deployment before resolving.':['처리 완료 전에 운영 반영 및 재확인 결과를 기록하세요.','Ghi nhận triển khai và kiểm tra vận hành trước khi hoàn thành.'],'Fit image':['화면에 맞춤','Vừa màn hình'],'Actual size':['원래 크기','Kích thước thực'],'Zoom in':['확대','Phóng to'],'Zoom out':['축소','Thu nhỏ'],'No reports yet.':['아직 등록한 제보가 없습니다.','Chưa có góp ý.'],
   'No matching reports.':['조건에 맞는 제보가 없습니다.','Không có góp ý phù hợp.'],
+  'No matches in the pages checked. Load more to continue.':['확인한 페이지에 조건에 맞는 제보가 없습니다. 계속하려면 더 보기를 누르세요.','Không có góp ý phù hợp trong các trang đã kiểm tra. Chọn Xem thêm để tiếp tục.'],
   'Request failed. Try again.':['요청에 실패했습니다. 다시 시도하세요.','Yêu cầu thất bại. Vui lòng thử lại.'],
   'Permission unavailable.':['접근 권한이 없습니다.','Không có quyền truy cập.'],
   'Record changed. Refresh and retry.':['다른 사용자가 수정했습니다. 새로고침 후 다시 시도하세요.','Bản ghi đã thay đổi. Làm mới rồi thử lại.'],
@@ -78,10 +84,16 @@
  const approval={draft:'Draft',approved_for_handoff:'Approved for handoff',in_delivery:'In delivery',verified:'Verified',released:'Released',archived:'Archived'};
  const lanes={A_backend:'Backend',B_user_ui:'User UI',C_attachments:'Attachments',D_admin_ui:'Admin UI',E_dev_package:'Development workflow',F_i18n_a11y:'Localization / accessibility',G_integration:'Integration',other:'Other'};
  let host=null,cap=null,actor=null,dialog=null,button=null,activeTab='compose',draft=null,ownGeneration=0,ownUrls=new Set(),sessionIdentity=null;
- let badgeGeneration=0;
+ let badgeGeneration=0,pendingNotices=0;
  const lang=()=>{try{const l=host?.getLanguage?.()??(typeof uiLanguage==='function'?uiLanguage():document.documentElement.lang);return ['ko','vi'].includes(l)?l:'en'}catch{return 'en'}};
  const tr=k=>String(lang()==='ko'?strings[k]?.[0]??k:lang()==='vi'?strings[k]?.[1]??k:k);
  const el=(tag,text=null,cls=null)=>{const n=document.createElement(tag);if(text!==null)n.textContent=String(text);if(cls)n.className=cls;return n};
+ function statusBadge(status){
+  const known=Object.hasOwn(statuses,status);
+  const badge=el('span',tr(known?statuses[status]:'Unknown'),'fb-status fb-report-status');
+  if(known)badge.dataset.status=status;
+  return badge
+ }
  function btn(label,action,cls='fb-button'){const b=el('button',tr(label),cls);b.type='button';b.addEventListener('click',action);return b}
  function select(values,selected,label,includeAll=false){const s=el('select');s.setAttribute('aria-label',tr(label));if(includeAll)s.append(new Option(tr('All'),''));for(const [k,v] of Object.entries(values))s.append(new Option(tr(v),k));s.value=selected??'';return s}
  function field(label,input){const l=el('label',null,'fb-field');l.append(el('span',tr(label)),input);return l}
@@ -99,6 +111,24 @@
   if(actor!==generationActor||authenticated()!==t)throw Object.assign(Error('Session changed'),{status:401});
   if(!r.ok){const data=await r.json().catch(()=>({}));throw Object.assign(Error(data.error??'Request failed'),{status:r.status,code:data.code})}
   if(raw)return r;const data=await r.json();if(actor!==generationActor||authenticated()!==t)throw Object.assign(Error('Session changed'),{status:401});return data
+ }
+ const reportPageLimit=4;
+ // Keep the server's sort order and opaque cursors when a filter is only available in the UI.
+ async function matchingReportPage(fetchPage,continuation,matches,alive){
+  let {cursor=null,checkpoint=null,span=1,distance=0}=continuation??{};
+  const seen=new Set();
+  for(let checked=1;checked<=reportPageLimit&&alive();checked++){
+   seen.add(cursor);
+   const page=await fetchPage(cursor);if(!alive())return;
+   const items=page.items.filter(matches);
+   const next=page.next_cursor;
+   if(!next)return {...page,items,continuation:null};
+   if(seen.has(next)||next===checkpoint)throw Error('Report cursor did not advance');
+   // An exponentially spaced checkpoint detects cycles across loads without retaining earlier cursors.
+   if(++distance===span){checkpoint=next;span*=2;distance=0}
+   cursor=next;
+   if(items.length||checked===reportPageLimit)return {...page,items,continuation:{cursor,checkpoint,span,distance}}
+  }
  }
  function drawIcon(){const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.8');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');p.setAttribute('d','M20 11.5a8 8 0 0 1-8 8H5l1.8-3A8 8 0 1 1 20 11.5ZM12 8v4m0 3h.01');svg.append(p);return svg}
  function context(){
@@ -149,12 +179,12 @@
   const head=el('header',null,'fb-header');const title=el('h2',tr('Feedback Center'));title.id='fb-dialog-title';
   const close=btn('Close',()=>{if(!draft.busy)dialog.close()},'fb-icon-close');close.textContent='×';close.setAttribute('aria-label',tr('Close'));close.disabled=draft.busy;
   head.append(title,close);const tabs=el('div',null,'fb-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label',tr('Feedback Center'));
-  for(const [id,label] of [['compose','Send feedback'],['mine','My reports']]){
+  for(const [id,label] of [['compose','Send feedback'],['mine','My reports'],['completed','Completed']]){
    const b=btn(label,()=>{if(draft.busy)return;activeTab=id;renderDialog()});b.setAttribute('aria-pressed',String(activeTab===id));b.disabled=draft.busy;tabs.append(b)
   }
   if(cap?.is_triage){const b=btn('Management',()=>{if(draft.busy)return;dialog.close();if(host?.openAdmin)host.openAdmin();else window.open('/admin?page=feedback','_blank','noopener')});tabs.append(b)}
   dialog.append(head,tabs);const content=el('div',null,'fb-dialog-body');content.id='fb-dialog-body';dialog.append(content);
-  if(activeTab==='compose')renderComposer();else if(detailId)void ownDetail(detailId,content);else void renderOwnReports(content,ownGeneration)
+  if(activeTab==='compose')renderComposer();else renderOwnView(content,detailId)
  }
  function contextDisplay(parent,c){
   const labels={module:'Module',feature:'Feature',app_version:'Version',browser_family:'Browser',os_family:'OS',viewport:'Viewport',locale:'Language',theme:'Theme'};
@@ -269,34 +299,101 @@
   }return row
  }
  function reportContent(r,parent,urls,alive){
-  const top=el('div',null,'fb-report-top');top.append(el('strong',r.fb_number),el('span',tr(statuses[r.status]??r.status),'fb-status'));
+  const top=el('div',null,'fb-report-top');top.append(el('strong',r.fb_number),statusBadge(r.status));
   parent.append(top,milestones(r),el('p',r.description,'fb-description-text'));
-  const summary=el('dl',null,'fb-context-list');for(const [label,value] of [['Type',tr(categories[r.category]??r.category)],['Created',r.created_at_vn],['Verified',r.verified_at_vn],['Deployed',r.deployed_at_vn],['Release version',r.deployed_version]])if(value)summary.append(el('dt',tr(label)),el('dd',value));
+  const summary=el('dl',null,'fb-context-list');for(const [label,value] of [['Type',tr(categories[r.category]??r.category)],['Created',r.created_at_vn],['Verified',r.verified_at_vn],['Deployed',r.deployed_at_vn],['Completed on',r.resolved_at_vn],['Release version',r.deployed_version]])if(value)summary.append(el('dt',tr(label)),el('dd',value));
   parent.append(summary);contextDisplay(parent,r.context);
   if(r.attachments?.length){parent.append(el('h3',tr('Images')));const gallery=el('div',null,'fb-previews');parent.append(gallery);for(const a of r.attachments)void authenticatedImage(a,gallery,urls,alive)}
   parent.append(el('h3',tr('Comments')));
   for(const c of r.comments??[]){const note=el('div',null,'fb-comment');note.append(el('small',c.author_id+' · '+(c.created_at_vn??c.created_at??'')+(c.visibility==='private'?' · '+tr('Private note'):''),'fb-muted'),el('p',c.body,'fb-description-text'));parent.append(note)}
  }
- async function renderOwnReports(parent,g,cursor=null){
-  const alive=()=>dialog?.open&&activeTab==='mine'&&g===ownGeneration;
-  const load=el('p',tr('Loading…'),'fb-muted');parent.append(load);
-  try{
-   const r=await request('/my/reports?limit=25'+(cursor?'&cursor='+encodeURIComponent(cursor):''));if(!alive())return;load.remove();
-   if(!cursor){parent.append(el('h3',tr('My reports')));if(r.pending_notices)parent.append(el('p',tr('Completion notice')+' · '+r.pending_notices,'fb-status'))}
-   if(!r.items.length&&!cursor)parent.append(el('p',tr('No reports yet.'),'fb-muted'));
-   for(const row of r.items){const b=btn('',()=>void ownDetail(row.id,parent),'fb-report-row');b.append(el('strong',row.fb_number),el('span',row.description.slice(0,100)),el('span',tr(statuses[row.status]??row.status),'fb-status'),milestones(row));parent.append(b)}
-   if(r.next_cursor){const more=btn('Load more',()=>{more.remove();void renderOwnReports(parent,g,r.next_cursor)});parent.append(more)}
-  }catch(e){if(alive()){load.textContent=errorText(e);parent.append(btn('Retry',()=>renderDialog()))}}
+ function updateOwnNotice(){
+  const notice=dialog?.querySelector('.fb-own-notice');if(!notice)return;
+  notice.hidden=!pendingNotices;notice.textContent=pendingNotices?tr('Completion notice')+' · '+pendingNotices:''
  }
- async function ownDetail(id,parent){
-  const g=++ownGeneration;const alive=()=>dialog?.open&&parent.isConnected&&activeTab==='mine'&&g===ownGeneration;
-  try{const {report:r}=await request('/reports/'+id);if(!alive())return;if(r?.id!==id||r.reporter_id!==actor)throw Object.assign(Error('Permission unavailable'),{status:403});parent.replaceChildren(btn('Back',()=>renderDialog()));cleanUrls(ownUrls);reportContent(r,parent,ownUrls,alive);
+ function renderOwnView(scroller,detailId){
+  const completed=activeTab==='completed';
+  const list=el('div'),detail=el('div'),toolbar=el('div',null,'fb-own-toolbar');
+  const notice=el('p',null,'fb-own-notice fb-status');notice.setAttribute('role','status');
+  const heading=el('h3',tr(completed?'Completed':'My reports'));heading.tabIndex=-1;
+  const rows=el('div'),shown=new Set(),empty=el('p',tr('No matching reports.'),'fb-muted');
+  const feedback=el('p',null,'fb-message');feedback.setAttribute('role','status');
+  let continuation=null,fetching=false,useUnfilteredCursor=false,origin=null,scrollTop=0;
+  const alive=()=>dialog?.open&&scroller.isConnected;
+  const inView=row=>(row.status==='resolved')===completed;
+  const back=btn('Back',()=>{
+   ++ownGeneration;cleanUrls(ownUrls);
+   toolbar.hidden=detail.hidden=true;detail.replaceChildren();list.hidden=false;
+   (origin?.isConnected?origin:heading).focus({preventScroll:true});
+   scroller.scrollTop=scrollTop;
+   if(!origin)void load()
+  });
+  const more=btn('Load more',()=>void load());
+  const retry=btn('Retry',()=>void load());
+  empty.hidden=more.hidden=retry.hidden=toolbar.hidden=detail.hidden=true;
+  toolbar.append(back);list.append(heading,rows,empty,feedback,retry,more);
+  scroller.before(notice,toolbar);scroller.append(list,detail);updateOwnNotice();
+  function renderRow(button,row){
+   button.replaceChildren(el('strong',row.fb_number),el('span',row.description.slice(0,100)),statusBadge(row.status),milestones(row))
+  }
+  function drawDetail(id,trigger=null){
+   origin=trigger;scrollTop=scroller.scrollTop;
+   list.hidden=true;detail.hidden=toolbar.hidden=false;
+   scroller.scrollTop=0;back.focus({preventScroll:true});
+   void ownDetail(id,detail,report=>{
+    if(!trigger?.isConnected)return;
+    if(inView(report)){renderRow(trigger,report);return}
+    useUnfilteredCursor=completed;
+    trigger.remove();empty.hidden=!!rows.childElementCount||!more.hidden
+   })
+  }
+  async function load(){
+   if(fetching)return;fetching=true;more.disabled=true;retry.hidden=true;
+   const noticeGeneration=++badgeGeneration;
+   feedback.classList.remove('fb-error');feedback.textContent=tr('Loading…');
+   const fetchPage=next=>{
+    const query=new URLSearchParams({limit:'25'});
+    // After an owner reopens a report, the original cursor may no longer be resolved.
+    if(completed&&!useUnfilteredCursor)query.set('status','resolved');
+    if(next)query.set('cursor',next);
+    return request('/my/reports?'+query.toString())
+   };
+   try{
+    const page=await matchingReportPage(fetchPage,continuation,row=>inView(row)&&!shown.has(row.id),alive);if(!page)return;
+    for(const row of page.items){
+     const b=btn('',()=>drawDetail(row.id,b),'fb-report-row');
+     renderRow(b,row);rows.append(b);shown.add(row.id)
+    }
+    confirmBadge(noticeGeneration,page.pending_notices);
+    continuation=page.continuation;more.hidden=!continuation;empty.hidden=!!rows.childElementCount||!!continuation;
+    feedback.textContent=continuation&&!page.items.length?tr('No matches in the pages checked. Load more to continue.'):''
+   }catch(e){if(alive()){feedback.classList.add('fb-error');feedback.textContent=errorText(e);retry.hidden=false}}
+   finally{fetching=false;more.disabled=false}
+  }
+  if(detailId)drawDetail(detailId);else queueMicrotask(()=>{if(alive())void load()})
+ }
+ async function ownDetail(id,parent,onReport){
+  const g=++ownGeneration;const alive=()=>dialog?.open&&parent.isConnected&&g===ownGeneration;
+  cleanUrls(ownUrls);parent.replaceChildren(el('p',tr('Loading…'),'fb-muted'));
+  try{const {report:r}=await request('/reports/'+id);if(!alive())return;if(r?.id!==id||r.reporter_id!==actor)throw Object.assign(Error('Permission unavailable'),{status:403});onReport(r);parent.replaceChildren();reportContent(r,parent,ownUrls,alive);
    const err=el('p',null,'fb-error');err.setAttribute('role','alert');
    const reply=area('',4000,3);reply.required=true;
-   const add=btn('Add clarification',async()=>{if(!reply.value.trim())return;add.disabled=true;try{await request('/reports/'+id+'/clarifications',{method:'POST',body:{body:reply.value}});if(alive())await ownDetail(id,parent)}catch(e){err.textContent=errorText(e);add.disabled=false}});
+   const add=btn('Add clarification',async()=>{if(!reply.value.trim())return;add.disabled=true;try{await request('/reports/'+id+'/clarifications',{method:'POST',body:{body:reply.value}});if(alive())await ownDetail(id,parent,onReport)}catch(e){err.textContent=errorText(e);add.disabled=false}});
    parent.append(field('Add clarification',reply),add);
    let reopen;
-   if(r.status==='resolved'){const reason=area('',2000,2);reopen=btn('Reopen',async()=>{if(reason.value.trim().length<5)return;reopen.disabled=true;try{await request('/reports/'+id+'/reopen',{method:'POST',body:{expected_revision:r.revision,reason:reason.value}});if(alive())await ownDetail(id,parent)}catch(e){err.textContent=errorText(e);reopen.disabled=false}});parent.append(field('Reason',reason),reopen)}
+   if(r.status==='resolved'){
+    const reason=area('',2000,2);
+    reopen=btn('Reopen',async()=>{
+     if(reason.value.trim().length<5)return;
+     reopen.disabled=true;
+     try{
+      const {report}=await request('/reports/'+id+'/reopen',{method:'POST',body:{expected_revision:r.revision,reason:reason.value}});
+      if(report?.id===id&&report.reporter_id===actor&&report.status==='reopened')onReport(report);
+      void refreshBadge();if(alive())await ownDetail(id,parent,onReport)
+     }catch(e){err.textContent=errorText(e);reopen.disabled=false}
+    });
+    parent.append(field('Reason',reason),reopen)
+   }
    parent.append(err);
    if(r.completion_notice_pending===true){
     const key=crypto.randomUUID();
@@ -321,18 +418,19 @@
     parent.insertBefore(acknowledge,err);
     void ackNotice()
    }
-  }catch(e){if(alive()){parent.replaceChildren(btn('Back',()=>renderDialog()),el('p',errorText(e),'fb-error'),btn('Retry',()=>void ownDetail(id,parent)))}}
+  }catch(e){if(alive()){const error=el('p',errorText(e),'fb-error');error.setAttribute('role','alert');parent.replaceChildren(error,btn('Retry',()=>void ownDetail(id,parent,onReport)))}}
  }
  function setBadge(n){
+  pendingNotices=n;updateOwnNotice();
   const badge=button.querySelector('.fb-badge');badge.hidden=n===0;badge.textContent=n?String(Math.min(n,99)):'';
   button.setAttribute('aria-label',tr('Feedback Center')+(n?' · '+tr('Completion notice')+' '+n:''))
  }
+ function confirmBadge(g,n){if(g===badgeGeneration&&Number.isSafeInteger(n)&&n>=0)setBadge(n)}
  async function refreshBadge(){
   if(!authenticated()||!button)return;
   const g=++badgeGeneration;
   try{
-   const r=await request('/my/reports?limit=1'),n=r.pending_notices;
-   if(g===badgeGeneration&&Number.isSafeInteger(n)&&n>=0)setBadge(n)
+   const r=await request('/my/reports?limit=1');confirmBadge(g,r.pending_notices)
   }catch{}
  }
  function updateButton(){
@@ -364,5 +462,5 @@
   draft??=emptyDraft();updateButton();void refreshBadge();return cap
  }
  window.diceFeedbackBoot=boot;
- window.diceFeedback=Object.freeze({request,tr,el,btn,field,select,input,area,errorText,contextDisplay,reportContent,cleanUrls,downloadFile,categories,statuses,modules,severities,transitions,approval,lanes,getCapabilities:()=>cap,refreshBadge,showDialog});
+ window.diceFeedback=Object.freeze({request,tr,el,btn,field,select,input,area,errorText,contextDisplay,reportContent,statusBadge,matchingReportPage,cleanUrls,downloadFile,categories,statuses,modules,severities,transitions,approval,lanes,getCapabilities:()=>cap,refreshBadge,showDialog});
 })();
