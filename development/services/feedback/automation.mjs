@@ -99,6 +99,7 @@ async function authorizeClaim(repo,principal,number,now){
   const {ttl,label,expires}=principal.claim;
   const deadline=Math.min(start+ttl,end,expires);
   if(event?.actor_role!=='feedback_automation'||event.actor_id!==principal.id||
+    (event.metadata_json?.image_epoch??0)!==(principal.claim.epoch??0)||
     event.metadata_json?.credential!==label||!claimFrom.includes(event.before_json?.status)||
     event.before_json.revision!==r.revision-1||event.after_json?.revision!==r.revision||
     event.after_json.status!==r.status||event.created_at!==r.updated_at||
@@ -213,10 +214,17 @@ export async function runFeedbackAutomation({repo,attachmentStore,verifyImage,pr
   },now);
   if(operation==='complete')await repo.addComment({report_id:r.id,author_id:actor.id,visibility:'public',
     kind:'public_response',body:input.public_summary,now});
+  const metadata=release
+    ?{package_id:release.id,commit:input.commit,live_version:input.live_version,readback_note:input.readback_note}
+    :{note:input.note};
+  if(imageUntil){
+    metadata.image_until=imageUntil;
+    if(principal.claim.epoch)metadata.image_epoch=principal.claim.epoch;
+  }
   await repo.appendAudit({entity_type:'report',entity_id:r.id,actor_id:actor.id,actor_role:'feedback_automation',
     action:'report.'+op,before_json:{status:r.status,revision:r.revision},
     after_json:{status:after.status,revision:after.revision,deployed_version:after.deployed_version},
-    metadata_json:{credential:principal.label,...(release?{package_id:release.id,commit:input.commit,live_version:input.live_version,readback_note:input.readback_note}:{note:input.note,...(imageUntil?{image_until:imageUntil}:{})})},created_at:at});
+    metadata_json:{credential:principal.label,...metadata},created_at:at});
   const reply={ticket:ticket(after)};
   await repo.saveIdempotencyReceipt(actor.id,op,key,hash,200,reply);
   return reply;

@@ -31,13 +31,22 @@ try{
   assert.deepEqual((await pool.query("SELECT table_schema,table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY 1,2")).rows,originalSchema);
   const runtime=openPool('dice_runtime',pw),role=(await runtime.query('SELECT current_user AS role,rolsuper FROM pg_roles WHERE rolname=current_user')).rows[0];assert.equal(role.role,'dice_runtime');assert.equal(role.rolsuper,false);
   const people=[['fb-staff','Feedback Reporter','member'],['fb-other','Other Reporter','member'],['fb-it','IT Administrator','it_admin'],['fb-triage','Feedback Triage','member'],['fb-manager','Feedback Manager','member'],['fb-admin','Feedback Administrator','super_admin']];
+  people.push(['fb-service','Synthetic feedback automation','member'],['fb-admin-two','Second fixture administrator','super_admin']);
+  const scopes=['read','progress','read_evidence_images','link_release','complete'];
+  const tokens=Object.fromEntries(scopes.map(scope=>[scope,randomBytes(32).toString('base64url')]));
+  const expiry=new Date(Date.now()+86400000).toISOString();
+  const automation={enabled:true,credentials:scopes.map(scope=>({
+   label:'qa-'+scope,actor_id:'fb-service',scopes:[scope],expires_at:expiry,
+   sha256:createHash('sha256').update(tokens[scope]).digest('hex'),
+   ...(scope==='read_evidence_images'?{claim_minutes:15}:{})
+  }))};
   const password=randomBytes(24).toString('hex');
   seed=createDice({database:db,mode:'pilot'});await seed.provisionBatch(people.map(([id,name])=>({id,name,password})));await seed.start();await seed.close();seed=null;
   const sqlite=new DatabaseSync(db);try{sqlite.prepare("INSERT INTO dice_meta VALUES('identity_only','1')").run()}finally{sqlite.close()}
   for(const [id,name,r] of people){await pool.query('INSERT INTO public.users(id,name) VALUES($1,$2)',[id,name]);await pool.query('INSERT INTO public.employee_profiles(user_id,role) VALUES($1,$2)',[id,r])}
   const host=createPostgresFeedbackHost(runtime,{verifyImage,encryption});
   assert.equal(await host.ready(),true);
-  const open=()=>createDice({database:db,mode:'pilot',uiVersion:'v024',postgresCore:createPostgresMessages(runtime),postgresPasswordIdentity:true,postgresWebFixture:true,postgresDomainAdmin:true,feedbackHost:createPostgresFeedbackHost(runtime,{verifyImage,encryption})});
+  const open=()=>createDice({database:db,mode:'pilot',uiVersion:'v024',postgresCore:createPostgresMessages(runtime),postgresPasswordIdentity:true,postgresWebFixture:true,postgresDomainAdmin:true,feedbackHost:createPostgresFeedbackHost(runtime,{verifyImage,encryption,automation})});
   server=open();let base=await server.start();
   const call=async(path,actor,status=200,data,method=data===undefined?'GET':'POST',key=randomUUID(),raw=false)=>{
    const r=await fetch(base+path,{method,headers:{...(actor?{Authorization:'Bearer '+actor}:{}),...(method!=='GET'?{'Content-Type':'application/json','Idempotency-Key':key}:{})},body:method==='GET'?undefined:JSON.stringify(data??{}),signal:AbortSignal.timeout(30000)});
@@ -58,6 +67,36 @@ try{
   await f('/admin/roles',T,403);await f('/admin/packages',T,403);
   assert.equal((await f('/admin/assignees',T,200)).items.length,people.length);
   pass('authentication, explicit role isolation and minimal directory access');
+  const access='/admin/automation-access',list='/automation/tickets';
+  const assertSafe=value=>{
+   const text=JSON.stringify(value);
+   for(const secret of [...Object.values(tokens),...automation.credentials.map(x=>x.sha256),'fb-other','claim_minutes','ticket_numbers','release_gate','sha256'])
+    assert.ok(!text.includes(secret),'Sensitive or unrelated field in automation access');
+  };
+  for(const [actor,status] of [[null,401],[tokens.read,401],[U,403],[I,403],[T,403],[M,403]]){
+   assertSafe(await f(access,actor,status));
+   assertSafe(await f(access,actor,status,{revision:0,enabled:false},'PATCH'));
+  }
+  const initial=await f(access,A,200);
+  assertSafe(initial);assert.equal(initial.enabled,true);
+  assert.deepEqual(initial.items.map(x=>x.scope).sort(),[...scopes].sort());
+  for(const item of initial.items){
+   assert.equal(item.account,'fb-service');assert.equal(item.label,'qa-'+item.scope);
+   assert.equal(item.enabled,true);assert.equal(item.expires_at,expiry);assert.equal(item.last_used_at,null);
+  }
+  const toggle=(summary,enabled,scope,status=200)=>f(access,A,status,{
+   revision:summary.revision,enabled,...(scope?{scope,label:'qa-'+scope}:{})
+  },'PATCH');
+  await f(list,tokens.read,200);
+  assert.equal((await f(access,A,200)).items.find(x=>x.scope==='read').last_used_at,null);
+  await f(access,A,400,{revision:initial.revision,enabled:true,expires_at:expiry},'PATCH');
+  await f(access,A,400,{revision:initial.revision,enabled:true,label:'qa-read',scope:'complete'},'PATCH');
+  const blocked=await toggle(initial,false,'read');
+  await toggle(initial,false,null,409);
+  await f(list,tokens.read,403);
+  const paused=await toggle(blocked,false);
+  assert.ok(paused.items.every(x=>!x.effective));
+  pass('dedicated automation summary, role and service-token denial, stale and out-of-scope edits');
   const data=(bytes=image,name='synthetic.png',mime='image/png')=>({filename:name,content_type:mime,data_base64:bytes.toString('base64')});
   const key=randomUUID();
   const [att1,att2]=await Promise.all([f('/attachments',U,201,data(),'POST',key),f('/attachments',U,201,data(),'POST',key)]);
@@ -163,12 +202,103 @@ try{
   assert.equal((await f('/reports/'+r.id,U,200)).report.id,r.id);
   assert.equal((await f('/admin/packages/'+pkg.id+'/export?format=json',M,200,undefined,'GET',undefined,true)).status,200);
   pass('service restart retains reports, images, package and role assignments');
+  const restored=await f(access,A,200);
+  assert.equal(restored.revision,paused.revision);assert.equal(restored.enabled,false);
+  await f(list,tokens.read,403);
+  const resumed=await toggle(restored,true);
+  assert.equal(resumed.items.find(x=>x.scope==='read').enabled,false);
+  await f(list,tokens.read,403);
+  await toggle(resumed,true,'read');
+  await f(list,tokens.read,200);
+  const accessEvents=async()=>(await pool.query("SELECT actor_id,details FROM admin_audit WHERE action='feedback.automation.access' ORDER BY seq")).rows;
+  const events=await accessEvents();
+  assert.equal(events.length,4);assert.ok(events.every(x=>x.actor_id==='fb-admin'));assertSafe(events);
+  pass('restart retains master and scope overrides, re-enable preserves manual restrictions and writes existing admin audit');
+  // Hold the same advisory key as the host until two distinct database
+  // backends are waiting. Promise.all alone would also pass serial execution.
+  const editors=[
+   {actor:'fb-admin',token:A,scope:'read'},
+   {actor:'fb-admin-two',token:await login('fb-admin-two'),scope:'progress'}
+  ];
+  assert.ok(editors[0].token!==editors[1].token);
+  const [baseline,peer]=await Promise.all(editors.map(x=>f(access,x.token,200)));
+  assert.deepEqual(peer,baseline);
+  assert.ok(baseline.items.every(x=>x.enabled));
+  const barrier=await pool.connect();
+  let pending;
+  try{
+   await barrier.query('BEGIN');
+   await barrier.query('SELECT pg_advisory_xact_lock_shared(174239,102)');
+   pending=Promise.allSettled(editors.map(({token,scope})=>fetch(base+prefix+access,{
+    method:'PATCH',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','Idempotency-Key':randomUUID()},
+    body:JSON.stringify({revision:baseline.revision,enabled:false,scope,label:'qa-'+scope}),
+    signal:AbortSignal.timeout(15000)
+   })));
+   const deadline=Date.now()+4000;
+   for(;;){
+    const {rows}=await barrier.query(`SELECT DISTINCT pid FROM pg_locks
+      WHERE locktype='advisory' AND classid=174239 AND objid=102 AND objsubid=2
+        AND mode='ExclusiveLock' AND NOT granted`);
+    if(rows.length===2)break;
+    assert.ok(Date.now()<deadline,'Both administrator requests must overlap on the Feedback lock');
+    await new Promise(resolve=>setTimeout(resolve,20));
+   }
+  }finally{
+   try{await barrier.query('ROLLBACK')}finally{barrier.release()}
+  }
+  const responses=(await pending).map(result=>{
+   if(result.status==='rejected')throw result.reason;
+   return result.value;
+  });
+  assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
+  const winner=responses.findIndex(r=>r.status===200);
+  const {scope:changedScope,actor:changedBy}=editors[winner];
+  const replies=await Promise.all(responses.map(r=>r.json()));
+  assertSafe(replies);
+  const currentPolicy=await f(access,editors[1-winner].token,200);
+  assert.deepEqual(currentPolicy,replies[winner]);
+  assert.deepEqual(currentPolicy,{...baseline,revision:baseline.revision+1,items:baseline.items.map(x=>({
+   ...x,enabled:x.scope!==changedScope,effective:x.effective&&x.scope!==changedScope&&x.scope!=='read_evidence_images'
+  }))});
+  const afterRace=await accessEvents();
+  assert.equal(afterRace.length,events.length+1);
+  assertSafe(afterRace);
+  assert.equal(afterRace.at(-1).actor_id,changedBy);
+  assert.deepEqual(JSON.parse(afterRace.at(-1).details),{revision:currentPolicy.revision,
+   scope:changedScope,label:'qa-'+changedScope,before:true,after:false,enabled:false});
+  const recovered=await toggle(currentPolicy,true,changedScope);
+  assert.deepEqual(recovered,{...baseline,revision:baseline.revision+2});
+  pass('two concurrent super-admin sessions, one committed change, one 409 and exactly one attributed audit event');
+  const proof=(await f('/attachments',U,201,data())).attachment;
+  const leased=(await f('/reports',U,201,{...report,description:'Isolated evidence lease test.',attachment_ids:[proof.id]})).report;
+  const ticket=list+'/'+leased.fb_number,images=ticket+'/evidence-images',imageScope='read_evidence_images';
+  await f(images,tokens[imageScope],403);
+  const claim={status:'in_progress',expected_revision:leased.revision,note:'Synthetic image review.'};
+  const claimKey=randomUUID();
+  await f(ticket+'/progress',tokens.progress,200,claim,'POST',claimKey);
+  assert.deepEqual((await f(images,tokens[imageScope],200)).images.map(x=>x.id),[proof.id]);
+  const claimAudit=async()=> (await pool.query("SELECT created_at, metadata_json->>'image_until' AS deadline FROM dice_feedback.audit_log WHERE action='report.automation_progress' AND entity_id=$1",[leased.id])).rows;
+  const originalClaim=await claimAudit();
+  assert.equal(originalClaim.length,1);
+  assert.equal(Date.parse(originalClaim[0].deadline)-originalClaim[0].created_at.getTime(),15*60*1000);
+  const restricted=await toggle(await f(access,A,200),false,imageScope);
+  await f(images,tokens[imageScope],403);
+  await f(images+'/'+proof.id+'/content',tokens[imageScope],403);
+  await toggle(restricted,true,imageScope);
+  await f(ticket+'/progress',tokens.progress,200,claim,'POST',claimKey);
+  assert.deepEqual(await claimAudit(),originalClaim);
+  await f(images,tokens[imageScope],403);
+  const progressItem=(await f(access,A,200)).items.find(x=>x.scope==='progress');
+  assert.equal(progressItem.last_used_at,null);
+  assert.equal(progressItem.last_recorded_at,originalClaim[0].created_at.toISOString());
+  await f(list+'/'+r.fb_number+'/evidence-images',tokens[imageScope],403);
+  pass('15-minute image claim, blocked list/content, no renewal on re-enable or replay and no widening to another report');
   browser=await chromium.launch({headless:true,executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});
   const errors=[];
   async function newPage(locale='en-US',viewport={width:1440,height:900}){
    const p=await browser.newPage({locale,viewport,acceptDownloads:true});
    p.setDefaultTimeout(16000);p.on('pageerror',err=>errors.push(err.message));
-   await p.addInitScript({path:'/Volumes/DOUL-SSD/work/DICE/herdr-command/evidence/pc-web-release-20261213-103148/uiqa-20261213-113213/tools/node_modules/axe-core/axe.min.js'});
+   await p.addInitScript({path:join(fixture,'axe.min.js')});
    await p.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
    return p
   }
@@ -192,7 +322,6 @@ try{
   async function submitVisible(p){const g=await p.evaluate(()=>{const d=document.querySelector('#dice-feedback-dialog').getBoundingClientRect(),b=document.querySelector('#fb-submit').getBoundingClientRect();return {ok:b.bottom<=d.bottom&&b.top>=d.top&&b.bottom<=innerHeight,bottom:b.bottom,dialogBottom:d.bottom}});assert.ok(g.ok,JSON.stringify(g))}
   await submitVisible(page);
   await page.screenshot({path:join(out,'02-user-compose-ko.png')});
-  const axePath='/Volumes/DOUL-SSD/work/DICE/herdr-command/evidence/pc-web-release-20261213-103148/uiqa-20261213-113213/tools/node_modules/axe-core/axe.min.js';
   async function axe(p,selector,label){
    assert.ok(await p.evaluate(()=>!!window.axe),'Accessibility harness missing');
    const result=await p.evaluate(async selector=>{const r=await axe.run(selector,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}});return {violations:r.violations.map(x=>({id:x.id,nodes:x.nodes.map(n=>n.target)})),incomplete:r.incomplete.map(x=>({id:x.id,count:x.nodes.length}))}},selector);
@@ -289,15 +418,82 @@ try{
   const taskRefs=pack.locator('details').filter({has:admin.locator('summary').filter({hasText:'Task references'})});
   await taskRefs.locator('summary').click();await taskRefs.getByRole('button',{name:'Add reference',exact:true}).click();
   await taskRefs.getByLabel('Reference ID',{exact:true}).fill('QA-UI-1');await taskRefs.getByLabel('Label',{exact:true}).fill('Review feedback UI');
-  await pack.getByRole('button',{name:'Save changes',exact:true}).click();
+  // Adding a local row already changes the summary. Require the PATCH and
+  // the newly loaded package detail before checking persisted references.
+  const oldDetail=await pack.elementHandle();
+  const [saved]=await Promise.all([
+   admin.waitForResponse(r=>r.request().method()==='PATCH'&&r.url().startsWith(base+prefix+'/admin/packages/')&&r.url().endsWith('/links')),
+   pack.getByRole('button',{name:'Save changes',exact:true}).click()
+  ]);
+  assert.equal(saved.status(),200);
+  assert.equal((await saved.json()).package.linked_tasks[0].id,'QA-UI-1');
+  await oldDetail.waitForElementState('hidden');
+  await oldDetail.dispose();
   await admin.waitForFunction(()=>Array.from(document.querySelectorAll('#fb-package-detail summary')).some(x=>x.textContent.includes('Task references · 1')));
 
-  pass('actual admin navigation, classify, assign, batch development package creation and authenticated export');
+  assert.equal(await taskRefs.getByLabel('Reference ID',{exact:true}).inputValue(),'QA-UI-1');
+  pass('actual admin navigation, classify, assign, batch development package creation, authenticated export and saved reference readback');
+  for(const [locale,tabName,unknown] of [['en-US','Automation access','Unknown'],['ko-KR','자동화 권한','알 수 없음'],['vi-VN','Quyền tự động hóa','Không rõ']]){
+   const current=locale==='en-US'?admin:await newPage(locale,{width:1366,height:768});
+   if(current!==admin)await signIn(current,'fb-admin',true);
+   const tab=current.locator('#feedback-admin').getByRole('button',{name:tabName,exact:true});
+   const view=current.locator('#fb-automation-access');
+   const transport=[];
+   const record=r=>{
+    if(r.url()===base+prefix+access)transport.push({method:r.request().method(),status:r.status()});
+   };
+   current.on('response',record);
+   try{
+    const [loaded]=await Promise.all([
+     current.waitForResponse(r=>r.url()===base+prefix+access&&r.request().method()==='GET'),
+     tab.press('Enter')
+    ]);
+    assert.equal(loaded.status(),200);
+    const summary=await loaded.json();
+    assertSafe(summary);
+    assert.equal(summary.items.length,scopes.length);
+    await view.getByText(unknown,{exact:false}).first().waitFor();
+   }catch(err){
+    // Only selection, status and rendered structure. Never log headers or payloads.
+    const state=await current.locator('#feedback-admin').evaluate(root=>({
+     selected:root.querySelector('.fb-admin-top [aria-pressed=true]')?.textContent,
+     alert:root.querySelector('[role=alert]')?.textContent,
+     panel:!!root.querySelector('#fb-automation-access'),
+     rows:root.querySelectorAll('#fb-automation-access tbody tr').length,
+     packageOpen:!!root.querySelector('#fb-package-detail')
+    }));
+    console.error('Automation tab failed',JSON.stringify({locale,transport,state,errors}));
+    throw err
+   }finally{current.off('response',record)}
+   assert.equal(await tab.getAttribute('aria-pressed'),'true');
+   assertSafe(await view.innerHTML());
+   assert.equal(await view.getByRole('switch').count(),scopes.length+1);
+   await axe(current,'#feedback-admin','automation-'+locale);
+   await current.screenshot({path:join(out,'automation-'+locale+'.png')});
+   for(const scope of ['read','master']){
+    const control=view.locator('button[role=switch][data-scope="'+scope+'"]');
+    for(const enabled of [false,true]){
+     assert.equal(await control.getAttribute('aria-checked'),String(!enabled));
+     const [response]=await Promise.all([
+      current.waitForResponse(r=>r.url()===base+prefix+access&&r.request().method()==='PATCH'),
+      control.press('Space')
+     ]);
+     assert.equal(response.status(),200);
+     await view.locator('button[data-scope="'+scope+'"][aria-checked="'+enabled+'"]').waitFor();
+     await view.locator('tr[data-effective="'+enabled+'"] button[data-scope=read]').waitFor();
+     assert.ok(await control.evaluate(el=>document.activeElement===el));
+     await f(list,tokens.read,enabled?200:403);
+    }
+   }
+   if(current!==admin)await current.close();
+  }
+  pass('admin entry automation switches, keyboard, localized unknown usage, effective enforcement and WCAG checks in EN, KO and VI');
   // Verify direct feedback role, without organization/admin permissions.
   const triage=await newPage('vi-VN');await signIn(triage,'fb-triage',true);
   const tpanel=triage.locator('#feedback-admin');await tpanel.waitFor();
   assert.equal(await tpanel.getByRole('button',{name:'Các gói phát triển',exact:true}).count(),0);
   assert.equal(await triage.locator('[data-page=employees]:visible').count(),0);
+  assert.equal(await tpanel.getByRole('button',{name:'Quyền tự động hóa',exact:true}).count(),0);
   await triage.screenshot({path:join(out,'06-triage-role-vi.png')});
   await axe(triage,'#feedback-admin','triage-vi');
   const other=await newPage('vi-VN',{width:1366,height:768});await signIn(other,'fb-other');

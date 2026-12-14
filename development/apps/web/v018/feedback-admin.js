@@ -16,7 +16,7 @@
   notice.setAttribute('role','status');notice.id='fb-admin-notice';
   title.append(el('p',tr('Report an issue or suggest an improvement.'),'fb-muted'),tabs);
   frame.append(title,notice,body);
-  const tabDefs=[['reports','Reports'],...(cap.is_manager?[['packages','Development packages'],['cleanup','Cleanup expired drafts']]:[]),...(cap.is_role_admin?[['roles','Feedback roles']]:[])];
+  const tabDefs=[['reports','Reports'],...(cap.is_manager?[['packages','Development packages'],['cleanup','Cleanup expired drafts']]:[]),...(cap.is_role_admin?[['roles','Feedback roles'],['automation','Automation access']]:[])];
   function tabsUpdate(){tabs.replaceChildren();for(const [v,label] of tabDefs){const b=btn(label,()=>void open(v));b.setAttribute('aria-pressed',String(state.view===v));b.classList.toggle('fb-primary',state.view===v);tabs.append(b)}}
   const clear=()=>{cleanUrls(state.urls);body.replaceChildren();notice.textContent=''};
   const names=()=>Object.fromEntries(state.people.map(p=>[p.id,p.name+' · '+p.id]));
@@ -24,9 +24,11 @@
   function error(parent,e,again){const row=el('div',null,'fb-inline');const p=el('p',errorText(e),'fb-error');p.setAttribute('role','alert');row.append(p);if(again)row.append(btn('Retry',again));parent.append(row)}
   async function action(parent,button,fn,after,{method='POST'}={}){
    if(button.disabled)return;button.disabled=true;
+   // A completed save may refresh its own view, never a subsequently selected tab.
+   const started=state.epoch;
    const old=parent.querySelector('.fb-operation-error');old?.remove();
-   try{await fn();if(!valid())return;notice.textContent=tr('Operation completed.');await after?.()}
-   catch(e){if(!valid())return;const p=el('p',errorText(e),'fb-error fb-operation-error');p.setAttribute('role','alert');parent.append(p);button.disabled=false}
+   try{await fn();if(!valid(started))return;notice.textContent=tr('Operation completed.');await after?.()}
+   catch(e){if(!valid(started))return;const p=el('p',errorText(e),'fb-error fb-operation-error');p.setAttribute('role','alert');parent.append(p);button.disabled=false}
    finally{if(button.isConnected&&!button.dataset.completed)button.disabled=false}
   }
   function operation(parent,label,path,bodyFn,after,method='POST'){
@@ -40,6 +42,12 @@
    state.view=view;state.detail=detail;const e=++state.epoch;clear();tabsUpdate();if(root.closest('.main'))root.closest('.main').scrollTop=0;
    const loading=el('p',tr('Loading…'),'fb-muted');loading.setAttribute('role','status');body.append(loading);
    try{
+    if(view==='automation'){
+     tabs.querySelector('[aria-pressed=true]').focus();
+     const access=await request('/admin/automation-access');
+     if(valid(e))automation(e,access);
+     return
+    }
     const {items}=await request('/admin/assignees');if(!valid(e))return;state.people=items;loading.remove();
     if(view==='reports')await reports(e,detail);
     else if(view==='packages')await packages(e,detail);
@@ -186,6 +194,68 @@
    },()=>open('packages',p.id),'PATCH');save.classList.add('fb-primary');
    content.append(actions);
    const exports=el('div',null,'fb-inline');for(const [format,label,ext] of [['json','Export JSON','json'],['md','Export Markdown','md']]){const b=btn(label,()=>void action(content,b,()=>downloadFile('/admin/packages/'+p.id+'/export?format='+format,p.package_code+'.'+ext)));exports.append(b)}actions.prepend(exports)
+  }
+  function automation(e,access,focusKey){
+   const functions={read:'Read reports',progress:'Update progress',read_evidence_images:'View evidence images',link_release:'Link release evidence',complete:'Complete reports'};
+   const panel=el('section',null,'fb-package-panel'),header=el('div',null,'fb-inline');
+   panel.id='fb-automation-access';panel.setAttribute('aria-label',tr('Automation access'));
+   const refresh=btn('Refresh',()=>void open('automation'));
+   header.append(el('strong',tr('All automation')));
+   panel.append(header);body.replaceChildren(panel);
+   if(!access.items.length){
+    header.replaceChildren(refresh);panel.append(el('p',tr('No automation configured.'),'fb-muted'));return
+   }
+   let restore;
+   function toggle(name,item){
+    const enabled=item?item.enabled:access.enabled;
+    const key=item?item.label+'/'+item.scope:'master';
+    const control=btn(enabled?'On':'Off',async()=>{
+     if(!valid(e)||control.disabled)return;
+     const change={revision:access.revision,enabled:!enabled};
+     if(item){change.label=item.label;change.scope=item.scope}
+     panel.setAttribute('aria-busy','true');notice.textContent=tr('Loading…');
+     for(const b of panel.querySelectorAll('button'))b.disabled=true;
+     try{
+      const next=await request('/admin/automation-access',{method:'PATCH',body:change});
+      if(!valid(e))return;
+      automation(e,next,key);notice.textContent=tr('Operation completed.')
+     }catch(err){
+      if(!valid(e))return;
+      // A lost response might have committed. Reload before allowing another edit.
+      clear();error(body,err,()=>void open('automation'));body.querySelector('button').focus()
+     }
+    });
+    control.dataset.scope=item?.scope??'master';control.setAttribute('role','switch');
+    control.setAttribute('aria-label',name);control.setAttribute('aria-checked',String(enabled));
+    if(key===focusKey)restore=control;
+    return control
+   }
+   header.append(toggle(tr('All automation')),refresh);
+   panel.append(el('p',tr('Changes apply on the next request. Turning automation off preserves individual settings.'),'fb-muted'),
+     el('p',tr('Turning access back on does not renew image access or extend expiry.'),'fb-muted'));
+   const wrap=el('div',null,'fb-admin-table-wrap'),table=el('table'),head=el('tr'),rows=el('tbody');
+   table.setAttribute('aria-label',tr('Automation access'));
+   for(const label of ['Service account','Function','Effective access','Expires','Last used','Manual setting']){
+    const col=el('th',tr(label));col.scope='col';head.append(col)
+   }
+   const format=new Intl.DateTimeFormat(document.documentElement.lang,{dateStyle:'medium',timeStyle:'long',timeZone:'Asia/Ho_Chi_Minh'});
+   const time=value=>{
+    const date=new Date(value),node=el('time',format.format(date));
+    node.dateTime=date.toISOString();return node
+   };
+   for(const item of access.items){
+    const row=el('tr'),name=tr(functions[item.scope]),account=el('td',item.account),expiry=el('td'),usage=el('td'),setting=el('td');
+    row.dataset.effective=String(item.effective);
+    account.append(el('div',item.label,'fb-muted'));expiry.append(time(item.expires_at));
+    usage.append(item.last_used_at?time(item.last_used_at):tr('Unknown'));
+    if(item.last_recorded_at){
+     const recorded=el('div',tr('Last recorded change')+' · ','fb-muted');
+     recorded.append(time(item.last_recorded_at));usage.append(recorded)
+    }
+    setting.append(toggle([name,item.account,item.label].join(' · '),item));
+    row.append(account,el('td',name),el('td',tr(item.effective?'Enabled':'Disabled')),expiry,usage,setting);rows.append(row)
+   }
+   const thead=el('thead');thead.append(head);table.append(thead,rows);wrap.append(table);panel.append(wrap);restore?.focus()
   }
   async function roles(e){
    const p=el('div',null,'fb-package-panel');body.append(p);p.append(el('h3',tr('Feedback roles')));

@@ -87,3 +87,10 @@
 .fb-image-stage{flex:1;min-height:0;overflow:auto;padding:8px;box-sizing:border-box;background:var(--fb-soft)}
 .fb-image-stage img{display:block;max-width:none;max-height:none;object-fit:fill;margin:auto;height:auto}
 .fb-image-dialog output{min-width:48px;text-align:center;font-variant-numeric:tabular-nums}
+
+#fb-automation-access{grid-template-columns:minmax(0,1fr)}
+#fb-automation-access .fb-inline>button:last-child{margin-inline-start:auto}
+#fb-automation-access td:first-child{overflow-wrap:anywhere;max-width:18em}
+#fb-automation-access [role=switch]{min-width:6em;white-space:nowrap}
+#fb-automation-access [role=switch]::before{content:"";width:1.75em;height:1em;border-radius:1em;background:radial-gradient(circle at 28% 50%,var(--fb-surface) .32em,transparent .36em),var(--fb-muted)}
+#fb-automation-access [aria-checked=true]::before{background:radial-gradient(circle at 72% 50%,var(--fb-surface) .32em,transparent .36em),var(--fb-accent)}

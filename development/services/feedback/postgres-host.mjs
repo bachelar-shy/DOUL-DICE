@@ -3,10 +3,12 @@ import {createFeedbackService} from './service.mjs';
 import {createFeedbackRoute} from './routes.mjs';
 import {fail} from './constants.mjs';
 import {createFeedbackAutomationAuth,runFeedbackAutomation} from './automation.mjs';
+import {ACCESS_PATH,automationInventory,manageAutomationAccess,restrictAutomation} from './automation-access.mjs';
 export function createPostgresFeedbackHost(pool,{verifyImage,encryption,automation}={}){
  if(typeof verifyImage!=='function')throw TypeError('Full image decode verifier required');
  if(encryption?.keyId!=='feedback-v1'||!Buffer.isBuffer(encryption.key)||encryption.key.length!==32)throw TypeError('Feedback attachment encryption required');
  const authenticate=createFeedbackAutomationAuth(automation);
+ const inventory=automationInventory(automation);
  return Object.freeze({
   automationEnabled:!!authenticate,
   async ready(){
@@ -28,8 +30,12 @@ export function createPostgresFeedbackHost(pool,{verifyImage,encryption,automati
     const repo=createPostgresFeedbackRepository(client);
     const attachmentStore=createPostgresFeedbackAttachmentStore(client,{encryption});
     let result;
-    if(principal)result=await runFeedbackAutomation({...ctx,body:payload,principal,repo,attachmentStore,verifyImage});
-    else{
+    if(principal){
+      const restricted=await restrictAutomation(client,inventory,principal);
+      result=await runFeedbackAutomation({...ctx,body:payload,principal:restricted,repo,attachmentStore,verifyImage});
+    }else if(ctx.url.pathname===ACCESS_PATH){
+      result=await manageAutomationAccess(client,repo,inventory,ctx,payload);
+    }else{
       const route=createFeedbackRoute(createFeedbackService({repo,attachmentStore,verifyImage}));
       result=await route({...ctx,body:payload});
     }

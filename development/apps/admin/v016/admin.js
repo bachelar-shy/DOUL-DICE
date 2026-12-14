@@ -158,6 +158,7 @@ const adminTranslations=Object.freeze({
  "Attachment count":["첨부파일 수", "Số tệp đính kèm"],
  "Attachment bytes":["첨부파일 저장량", "Dung lượng tệp"],
  "Recording bytes":["녹화 저장량", "Dung lượng bản ghi"],
+ "Feedback automation access changed":["제보 자동화 권한 변경","Thay đổi quyền tự động hóa góp ý"],
  "Audit events":["관리 이력 건수", "Số sự kiện kiểm toán"],
  "Accounting consistency":["저장량 집계 정합성", "Tính nhất quán lưu trữ"],
  "Verified":["일치", "Khớp"],
@@ -1408,7 +1409,11 @@ async function restoreAdminSession(){
 }
 function cell(row,value){const c=make('td',typeof value==='string'||typeof value==='number'?String(value):null);if(value instanceof Node)c.append(value);row.append(c);return c}
 function table(headers,rows){const outer=make('div',null,'table-scroll'),t=make('table'),head=make('thead'),headerRow=make('tr');for(const h of headers)headerRow.append(make('th',tr(h)));head.append(headerRow);t.append(head);const body=make('tbody');for(const values of rows){const row=make('tr');for(const v of values)cell(row,v);body.append(row)}t.append(body);outer.append(t);return outer}
-function auditAction(code){if(uiLanguage()==='en'||!Object.hasOwn(adminTranslations,code))return code;const d=make('div',null,'audit-action');d.append(make('span',tr(code)),make('small',code));return d}
+function auditAction(code){
+ const label=code==='feedback.automation.access'?'Feedback automation access changed':code;
+ if(label===code&&(uiLanguage()==='en'||!Object.hasOwn(adminTranslations,code)))return code;
+ const d=make('div',null,'audit-action');d.append(make('span',tr(label)),make('small',code));return d
+}
 function actions(...buttons){const d=make('div',null,'row-actions');d.append(...buttons.filter(Boolean));return d}
 function fields(list,submit,title){
  $('edit-title').textContent=tr(title);showError('edit-error','');const el=$('edit-fields');el.replaceChildren();
