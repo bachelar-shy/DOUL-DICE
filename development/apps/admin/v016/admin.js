@@ -1505,6 +1505,12 @@ $('edit').onclose=()=>{$('edit-fields').replaceChildren();showError('edit-error'
 const statusText={active:'Active',suspended:'Suspended',password_pending:'Password pending'};
 const employeeState=p=>p.status|| (p.enabled?'active':'suspended');
 const statusBadge=(value,label)=>make('span',tr(label),'status-tag status-'+value);
+const canChangeEmployeeDepartment=p=>has('bulk_department')&&(p.id===identity.id||p.role==='member'||auth.role==='super_admin');
+function openEmployeeDepartmentEditor(people){
+ const chosen=people.map(p=>({id:p.id,expected_department_id:p.department_id??null}));
+ if(!chosen.length||!people.every(canChangeEmployeeDepartment))return;
+ fields([{name:'department_id',label:'Department',options:[['',tr('Select destination department')],['__unassigned__',tr('Unassigned')],...depOptions().slice(1)],value:'',required:true}],v=>api('/api/admin/employees',{action:'batch-department',members:chosen,department_id:v.department_id==='__unassigned__'?null:v.department_id}),chosen.length===1?'Change department':tr('Change department for {n} employees',{n:chosen.length}))
+}
 function employeeActionButtons(p){
  const other=p.id!==identity.id,manageable=p.role==='member'||auth.role==='super_admin';
    const edit=(has('accounts')||has('profiles'))&&manageable?btn('Edit profile',()=>fields([{name:'name',label:'Display name',value:p.name,max:80},{name:'department_id',label:'Department',options:depOptions(),value:p.department_id||''},{name:'job_title',label:'Job title',value:p.job_title,required:false}],v=>api('/api/admin/employees',{action:'profile',id:p.id,name:v.name,department_id:v.department_id||null,job_title:v.job_title}),'Edit employee')):null;
@@ -1732,10 +1738,11 @@ function paintEmployeeDetail(){
  text.append(make('strong',p.name),make('small',p.id),statusBadge(state,statusText[state]));summary.replaceChildren(avatar,text);
  const menu=$('employee-more-actions'),more=$('employee-more'),buttons=employeeActionButtons(p);
  const sameMenuEmployee=menu.dataset.employeeId===p.id,wasOpen=sameMenuEmployee&&!menu.hidden,menuHadFocus=menu.contains(document.activeElement),focusedLabel=menuHadFocus?document.activeElement.textContent:null;
+ if(canChangeEmployeeDepartment(p))buttons.unshift(btn('Change department',()=>openEmployeeDepartmentEditor([p])));
  if(detailState.record)buttons.push(btn('Edit employee record',()=>editStaffRecord(detailState.record)));
  menu.replaceChildren(...buttons);menu.dataset.employeeId=p.id;menu.hidden=!wasOpen||!buttons.length;more.hidden=!buttons.length;more.setAttribute('aria-expanded',String(!menu.hidden));
  if(menuHadFocus&&wasOpen){const replacement=buttons.find(b=>b.textContent===focusedLabel);if(!menu.hidden&&replacement)replacement.focus({preventScroll:true});else if(!more.hidden)more.focus({preventScroll:true});else $('employee-detail-close').focus({preventScroll:true})}
- for(const b of buttons){const invoke=b.onclick;b.onclick=()=>{menu.hidden=true;more.setAttribute('aria-expanded','false');invoke()}}
+ for(const b of buttons){const invoke=b.onclick;b.onclick=()=>{closeEmployeeMore({restoreFocus:true});invoke()}}
 
  const tabRows=tab==='job'?values.slice(2,4):tab==='access'?values.slice(4):tab==='custom'?[]:values.slice(0,6);
  const r=detailState.record,extra=$('employee-detail-actions'),empty=$('employee-detail-empty');extra.replaceChildren();empty.hidden=true;
@@ -1810,11 +1817,9 @@ function employeeManager(content,e){
  resultCount.setAttribute('role','status');
  counter.append(resultCount,make('span',tr(' · Updated {time} · Refresh for current sign-in and activity.',{time:updatedAt.toLocaleTimeString(adminLocale())}),'employee-updated'));
  const selection=make('div',null,'batch-selection'),selectionCount=make('span'),batchMove=btn('Change department',()=>{
-  const chosen=rows.filter(p=>selected.has(p.id)).map(p=>({id:p.id,expected_department_id:p.department_id??null}));
-  if(!chosen.length)return;
-  fields([{name:'department_id',label:'Department',options:[['',tr('Select destination department')],['__unassigned__',tr('Unassigned')],...depOptions().slice(1)],value:'',required:true}],v=>api('/api/admin/employees',{action:'batch-department',members:chosen,department_id:v.department_id==='__unassigned__'?null:v.department_id}),tr('Change department for {n} employees',{n:chosen.length}))
+  openEmployeeDepartmentEditor(rows.filter(p=>selected.has(p.id)))
  });const clearSelection=btn('Clear selection',()=>{selected.clear();syncSelection()});selectionCount.setAttribute('role','status');selection.append(selectionCount,batchMove,clearSelection);selection.hidden=!canBatch;
- const eligible=p=>canBatch&&(p.id===identity.id||p.role==='member'||auth.role==='super_admin');
+ const eligible=canChangeEmployeeDepartment;
  let rowChecks=[],headerCheck=null,visibleEligible=[];
  function syncSelection(){
   selectionCount.textContent=tr('Selected {n} employees',{n:selected.size});batchMove.disabled=clearSelection.disabled=selected.size===0;

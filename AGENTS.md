@@ -15,6 +15,6 @@ Lark app's actual interaction and screen analysis precedes design acceptance for
 Follow analysis/rea-reconstruction-standard.md. A manual feature list or an AX screenshot is not a complete research result. Use target-appropriate REA structural and feature tracing, matching original/candidate observations, authenticated evidence and obligation/coverage evaluation. Track implementation status separately from equivalence and production readiness. A feature may enter independent engineering with an explicit provisional spec, but cannot be called Lark-equivalent while corresponding evidence obligations remain open. No proprietary server/protocol reproduction or collection of private staff data.
 
 ## Active development location
-- The canonical application source is `development/`; the current baseline is v0.0.24.
+- The canonical application source is `development/`. The source version is defined in `development/package.json`; verify the actual operating version separately through the health endpoint and deployment receipt.
 - Site-specific runtime paths, endpoints, account data, credentials, backup manifests and deployment evidence stay in private local storage. Consult the local handoff and `development/specs/release-handoff-v024.md` before deployment.
 - Older root-level application snapshots are preserved locally and are not part of the active Git source. A future deployment requires a fresh candidate and verified backup and rollback.

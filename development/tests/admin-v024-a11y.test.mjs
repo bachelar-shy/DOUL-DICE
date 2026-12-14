@@ -212,7 +212,7 @@ for(const restricted of [false,true]){
   if(!restricted){
    q('#employee-more').click();
    const actions=[...document.querySelectorAll('#employee-more-actions button')];
-   assert.deepEqual(actions.map(x=>x.textContent),['Edit profile','Role','Reset password','Suspend','Edit employee record']);
+   assert.deepEqual(actions.map(x=>x.textContent),['Change department','Edit profile','Role','Reset password','Suspend','Edit employee record']);
    assert.ok(document.activeElement===actions[0]);
    escape();
    assert.ok(dialog.open&&q('#employee-more-actions').hidden&&document.activeElement===q('#employee-more'));
