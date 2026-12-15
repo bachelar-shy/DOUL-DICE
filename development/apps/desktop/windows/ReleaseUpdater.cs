@@ -11,7 +11,7 @@ internal sealed class ReleaseUpdater : IDisposable
     private readonly byte[] publisher;
     private readonly long floor;
     private readonly Version installed = Version.Parse(Program.Version);
-    private readonly string root = Path.Combine(Program.DataDirectory, "Updates");
+    private readonly ReleaseCacheStore store;
     private readonly ReleaseSignature verifier = new();
     private ReleaseStamp? seen;
     private ReleaseCatalog? staged;
@@ -19,8 +19,6 @@ internal sealed class ReleaseUpdater : IDisposable
     private bool initialized;
     private bool checkedDisk;
     private bool disposed;
-    private string CatalogPath => Path.Combine(root, "catalog.json");
-    private string PackagePath => Path.Combine(root, "package.exe");
     private static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
     internal ReleaseUpdater(string key, byte[] publisher, long floor)
@@ -28,6 +26,7 @@ internal sealed class ReleaseUpdater : IDisposable
         this.key = key;
         this.publisher = publisher;
         this.floor = floor;
+        store = new ReleaseCacheStore(Path.Combine(Program.DataDirectory, "Updates"), key);
     }
 
     internal bool Ready => package is not null && staged is not null && IsUpgrade(staged);
@@ -41,21 +40,17 @@ internal sealed class ReleaseUpdater : IDisposable
             catch { verifier.Dispose(); throw; }
             initialized = true;
         }
-        Directory.CreateDirectory(root);
-        RequireLocalEntry(root);
-        RequireLocalEntry(CatalogPath);
-        RequireLocalEntry(PackagePath);
+        store.PrepareDirectory();
         if (!checkedDisk)
         {
-            if (File.Exists(CatalogPath))
+            var cached = await store.LoadCachedCatalogAsync((release, token) => verifier.VerifyAsync(release, key, token), cancel);
+            if (cached is not null)
             {
-                var bytes = ReadCachedCatalog();
-                var cached = await VerifyAsync(bytes, cancel);
                 seen = cached.Stamp;
-                if (IsUpgrade(cached) && File.Exists(PackagePath))
+                if (IsUpgrade(cached) && File.Exists(store.PackagePath))
                 {
                     try { await HoldPackageAsync(cached, cancel); }
-                    catch (InvalidDataException) { File.Delete(PackagePath); }
+                    catch (InvalidDataException) { File.Delete(store.PackagePath); }
                 }
             }
             checkedDisk = true;
@@ -71,14 +66,14 @@ internal sealed class ReleaseUpdater : IDisposable
         if (!catalog.IsCurrent(Now, floor, seen)) throw new InvalidDataException("Release is expired or replayed.");
         if (catalog.Stamp != seen)
         {
-            WriteCatalog(json);
+            store.WriteCatalog(json);
             seen = catalog.Stamp;
             ClearPackage();
         }
         if (!IsUpgrade(catalog) || Ready) return true;
 
-        var partial = PackagePath + ".part";
-        RequireLocalEntry(partial);
+        var partial = store.PackagePartPath;
+        ReleaseCacheStore.RequireLocalEntry(partial);
         try
         {
             await using (var output = new FileStream(partial, FileMode.Create, FileAccess.Write, FileShare.None,
@@ -88,9 +83,9 @@ internal sealed class ReleaseUpdater : IDisposable
                 if (status != 200) throw new InvalidDataException("Release package unavailable.");
             }
             cancel.ThrowIfCancellationRequested();
-            File.Move(partial, PackagePath, overwrite: true);
+            File.Move(partial, store.PackagePath, overwrite: true);
             try { await HoldPackageAsync(catalog, cancel); }
-            catch (InvalidDataException) { File.Delete(PackagePath); throw; }
+            catch (InvalidDataException) { File.Delete(store.PackagePath); throw; }
         }
         finally { File.Delete(partial); }
         return true;
@@ -108,7 +103,8 @@ internal sealed class ReleaseUpdater : IDisposable
     private async Task HoldPackageAsync(ReleaseCatalog catalog, CancellationToken cancel)
     {
         // Keep this handle through Process.Start. Sharing denies replacement or writes after verification.
-        var file = new FileStream(PackagePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        ReleaseCacheStore.RequireLocalEntry(store.PackagePath);
+        var file = new FileStream(store.PackagePath, FileMode.Open, FileAccess.Read, FileShare.Read);
         try
         {
             var valid = await Task.Run(() => catalog.MatchesPackage(file) &&
@@ -134,43 +130,12 @@ internal sealed class ReleaseUpdater : IDisposable
         }
     }
 
-    private byte[] ReadCachedCatalog()
-    {
-        using var file = File.OpenRead(CatalogPath);
-        if (file.Length > ReleaseCatalog.MaxCatalogBytes) throw new InvalidDataException("Cached catalog is too large.");
-        var bytes = new byte[(int)file.Length];
-        file.ReadExactly(bytes);
-        return bytes;
-    }
-
-    private void WriteCatalog(byte[] json)
-    {
-        var temporary = CatalogPath + ".tmp";
-        RequireLocalEntry(temporary);
-        using (var output = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
-        {
-            output.Write(json);
-            output.Flush(flushToDisk: true);
-        }
-        File.Move(temporary, CatalogPath, overwrite: true);
-    }
-
     private void ClearPackage()
     {
         package?.Dispose();
         package = null;
         staged = null;
-        File.Delete(PackagePath);
-    }
-
-    private static void RequireLocalEntry(string path)
-    {
-        try
-        {
-            if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
-                throw new InvalidDataException("Reparse points are not valid update cache locations.");
-        }
-        catch (FileNotFoundException) { }
+        File.Delete(store.PackagePath);
     }
 
     private async Task<int> DownloadAsync(CoreWebView2 web, string document, string action, Stream output,

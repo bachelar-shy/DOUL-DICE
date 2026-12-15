@@ -449,3 +449,17 @@ PY
     assert.match(stdout, /[0-9a-f]{64}\s+.*DICE-v0\.9\.10-win-x64-Setup\.exe/);
   }
 });
+
+test('installer.nsi checks installed binary file version after interrupted-swap recovery and before extraction', () => {
+  const nsi = source('installer.nsi');
+  const recovery = nsi.indexOf('Rename "$Previous" "$INSTDIR"');
+  const earlyCheck = nsi.indexOf('GetDLLVersion "$INSTDIR\\Dice.exe"');
+  const versionCompare = nsi.indexOf('${VersionCompare}');
+  const extract = nsi.indexOf('File /r "${PUBLISH_DIR}/*"');
+  const stagedVerify = nsi.indexOf('ExecWait \'"$Stage\\Dice.exe" --verify-install "${DICE_VERSION}" "$INSTDIR\\Dice.exe"\'');
+  assert.ok(recovery > 0 && earlyCheck > recovery, 'early check must run after interrupted-swap recovery');
+  assert.ok(versionCompare > earlyCheck && extract > versionCompare, 'early downgrade check must precede File /r extraction');
+  assert.ok(stagedVerify > extract, 'final staged Dice.exe --verify-install check must remain after extraction');
+  assert.ok(nsi.includes('!include "WordFunc.nsh"'));
+  assert.ok(nsi.includes('Call AcquireInstallLock') && nsi.includes('Call CheckInstallDirectories'));
+});

@@ -15,6 +15,21 @@ internal sealed record ReleaseCatalog(Version Version, long Sequence, long Expir
     private static readonly Regex VersionPattern = new(@"\A(?:0|[1-9][0-9]{0,5})(?:\.(?:0|[1-9][0-9]{0,5})){2}\z");
     private static readonly Regex HashPattern = new(@"\A[0-9a-f]{64}\z");
     private static readonly Regex SignaturePattern = new(@"\A[A-Za-z0-9_-]{86}\z");
+    private static readonly byte[] Ed25519SpkiPrefix = Convert.FromHexString("302a300506032b6570032100");
+
+    internal static byte[] ParseEd25519Spki(string key)
+    {
+        if (string.IsNullOrEmpty(key) || !string.Equals(key, key.Trim(), StringComparison.Ordinal))
+            throw new FormatException("Invalid Ed25519 SPKI catalog key.");
+        var der = Convert.FromBase64String(key);
+        if (der.Length != 44 || !der.AsSpan(0, Ed25519SpkiPrefix.Length).SequenceEqual(Ed25519SpkiPrefix) ||
+            !string.Equals(Convert.ToBase64String(der), key, StringComparison.Ordinal))
+            throw new FormatException("Invalid Ed25519 SPKI catalog key.");
+        return der;
+    }
+
+    internal static string CatalogKeyDigest(string key) =>
+        Convert.ToHexString(SHA256.HashData(ParseEd25519Spki(key))).ToLowerInvariant();
 
     internal ReleaseStamp Stamp => new(Sequence, Version.ToString(3), Convert.ToHexString(SHA256.HashData(SignedBytes)));
 
@@ -91,5 +106,78 @@ internal sealed record ReleaseCatalog(Version Version, long Sequence, long Expir
     {
         var value = item.GetProperty(key).GetInt64();
         return value >= min && value <= max ? value : throw new InvalidDataException($"Invalid {key}.");
+    }
+}
+
+internal sealed class ReleaseCacheStore
+{
+    internal string Root { get; }
+    internal string KeyDigest { get; }
+    internal string CatalogPath => Path.Combine(Root, $"catalog-{KeyDigest}.json");
+    internal string PackagePath => Path.Combine(Root, $"package-{KeyDigest}.exe");
+    internal string CatalogTempPath => CatalogPath + ".tmp";
+    internal string PackagePartPath => PackagePath + ".part";
+
+    internal ReleaseCacheStore(string root, string catalogKey)
+    {
+        Root = root;
+        KeyDigest = ReleaseCatalog.CatalogKeyDigest(catalogKey);
+    }
+
+    internal void PrepareDirectory()
+    {
+        Directory.CreateDirectory(Root);
+        RequireLocalEntry(Root);
+        RequireLocalEntry(CatalogPath);
+        RequireLocalEntry(PackagePath);
+    }
+
+    // Fail closed on corrupt or signature-invalid same-key cached catalogs.
+    // Never silently delete or ignore a corrupt same-key catalog, because doing
+    // so would reset the authenticated sequence high-water mark.
+    internal async Task<ReleaseCatalog?> LoadCachedCatalogAsync(
+        Func<ReleaseCatalog, CancellationToken, Task<bool>> verifySignature, CancellationToken cancel)
+    {
+        RequireLocalEntry(Root);
+        RequireLocalEntry(CatalogPath);
+        if (!File.Exists(CatalogPath)) return null;
+        var bytes = ReadCachedCatalog();
+        var cached = ReleaseCatalog.Parse(bytes);
+        if (!await verifySignature(cached, cancel)) throw new InvalidDataException("Invalid cached catalog signature.");
+        return cached;
+    }
+
+    internal byte[] ReadCachedCatalog()
+    {
+        RequireLocalEntry(CatalogPath);
+        using var file = File.OpenRead(CatalogPath);
+        if (file.Length > ReleaseCatalog.MaxCatalogBytes) throw new InvalidDataException("Cached catalog is too large.");
+        var bytes = new byte[(int)file.Length];
+        file.ReadExactly(bytes);
+        return bytes;
+    }
+
+    internal void WriteCatalog(byte[] json)
+    {
+        RequireLocalEntry(Root);
+        RequireLocalEntry(CatalogPath);
+        RequireLocalEntry(CatalogTempPath);
+        using (var output = new FileStream(CatalogTempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            output.Write(json);
+            output.Flush(flushToDisk: true);
+        }
+        File.Move(CatalogTempPath, CatalogPath, overwrite: true);
+    }
+
+    internal static void RequireLocalEntry(string path)
+    {
+        try
+        {
+            if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("Reparse points are not valid update cache locations.");
+        }
+        catch (FileNotFoundException) { }
+        catch (DirectoryNotFoundException) { }
     }
 }

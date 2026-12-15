@@ -13,23 +13,38 @@ internal static class WindowsPublisher
 
     internal static bool IsTrusted(FileStream file, byte[] publisher, Version version)
     {
-        var info = new TrustFile
-        {
-            Size = (uint)Marshal.SizeOf<TrustFile>(), Name = file.Name,
-            Handle = file.SafeFileHandle.DangerousGetHandle()
-        };
-        var infoPtr = Marshal.AllocHGlobal(Marshal.SizeOf<TrustFile>());
-        Marshal.StructureToPtr(info, infoPtr, false);
-        var data = new TrustData
-        {
-            Size = (uint)Marshal.SizeOf<TrustData>(), UiChoice = NoUi, RevocationChecks = WholeChain,
-            UnionChoice = FileChoice, File = infoPtr, StateAction = Verify,
-            Flags = RevocationExcludeRoot | DisableWeakHashes
-        };
+        if (publisher.Length != 32) return false;
+
+        Microsoft.Win32.SafeHandles.SafeFileHandle? handle = null;
+        var handleAdded = false;
+        var infoPtr = IntPtr.Zero;
+        var infoMarshaled = false;
+        var verifyCompleted = false;
+        var data = default(TrustData);
         var action = VerifyV2;
         try
         {
-            if (WinVerifyTrust(new IntPtr(-1), ref action, ref data) != 0 || data.State == IntPtr.Zero) return false;
+            handle = file.SafeFileHandle;
+            if (handle.IsInvalid || handle.IsClosed) return false;
+            handle.DangerousAddRef(ref handleAdded);
+            var info = new TrustFile
+            {
+                Size = (uint)Marshal.SizeOf<TrustFile>(), Name = file.Name,
+                Handle = handle.DangerousGetHandle()
+            };
+            infoPtr = Marshal.AllocHGlobal(Marshal.SizeOf<TrustFile>());
+            Marshal.StructureToPtr(info, infoPtr, false);
+            infoMarshaled = true;
+            data = new TrustData
+            {
+                Size = (uint)Marshal.SizeOf<TrustData>(), UiChoice = NoUi, RevocationChecks = WholeChain,
+                UnionChoice = FileChoice, File = infoPtr, StateAction = Verify,
+                Flags = RevocationExcludeRoot | DisableWeakHashes
+            };
+
+            var status = WinVerifyTrust(new IntPtr(-1), ref action, ref data);
+            verifyCompleted = true;
+            if (status != 0 || data.State == IntPtr.Zero) return false;
             var provider = WTHelperProvDataFromStateData(data.State);
             if (provider == IntPtr.Zero) return false;
             var signer = WTHelperGetProvSignerFromChain(provider, 0, false, 0);
@@ -45,13 +60,20 @@ internal static class WindowsPublisher
             return metadata.FileMajorPart == version.Major && metadata.FileMinorPart == version.Minor &&
                 metadata.FileBuildPart == version.Build && metadata.FilePrivatePart == 0;
         }
+        catch (ObjectDisposedException)
+        {
+            return false;
+        }
         finally
         {
-            data.StateAction = Close;
-            WinVerifyTrust(new IntPtr(-1), ref action, ref data);
-            Marshal.DestroyStructure<TrustFile>(infoPtr);
-            Marshal.FreeHGlobal(infoPtr);
-            GC.KeepAlive(file);
+            if (verifyCompleted)
+            {
+                data.StateAction = Close;
+                WinVerifyTrust(new IntPtr(-1), ref action, ref data);
+            }
+            if (infoMarshaled) Marshal.DestroyStructure<TrustFile>(infoPtr);
+            if (infoPtr != IntPtr.Zero) Marshal.FreeHGlobal(infoPtr);
+            if (handleAdded) handle!.DangerousRelease();
         }
     }
 

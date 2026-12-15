@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../apps/desktop/windows/ReleaseCatalog.cs" Link="ReleaseCatalog.cs" />
+    <Compile Include="../../apps/desktop/windows/WindowsPublisher.cs" Link="WindowsPublisher.cs" />
   </ItemGroup>
 </Project>

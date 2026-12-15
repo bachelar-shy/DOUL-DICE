@@ -1,6 +1,7 @@
 Unicode true
 !include "x64.nsh"
 !include "FileFunc.nsh"
+!include "WordFunc.nsh"
 Name "DICE"
 Icon "${DICE_ICON_PATH}"
 UninstallIcon "${DICE_ICON_PATH}"
@@ -96,11 +97,25 @@ FunctionEnd
 
 Section "DICE"
     ; Recover the old program if Windows or setup stopped between the two renames.
-    IfFileExists "$INSTDIR\Dice.exe" prepare
+    IfFileExists "$INSTDIR\Dice.exe" checkVersion
     IfFileExists "$Previous\Dice.exe" 0 prepare
     ClearErrors
     Rename "$Previous" "$INSTDIR"
     IfErrors failed
+checkVersion:
+    ; Reject downgrades from the installed binary's file version before extraction.
+    ; Never rely on the registry alone; staged Dice.exe --verify-install still runs later.
+    IfFileExists "$INSTDIR\Dice.exe" 0 prepare
+    ClearErrors
+    GetDLLVersion "$INSTDIR\Dice.exe" $0 $1
+    IfErrors prepare
+    IntOp $2 $0 >> 16
+    IntOp $2 $2 & 0x0000FFFF
+    IntOp $3 $0 & 0x0000FFFF
+    IntOp $4 $1 >> 16
+    IntOp $4 $4 & 0x0000FFFF
+    ${VersionCompare} "$2.$3.$4" "${DICE_VERSION}" $5
+    StrCmp $5 1 failed
 prepare:
     SetOutPath "$LOCALAPPDATA\Programs\DOUL"
     ClearErrors
