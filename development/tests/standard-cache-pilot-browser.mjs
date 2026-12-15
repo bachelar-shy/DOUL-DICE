@@ -4,11 +4,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {chromium} from 'playwright';
-export async function checkStandardCachePilotBrowser({base,actor,credential,phase2Fixture}){
+export async function checkStandardCachePilotBrowser({base,actor,credential,phase2Fixture,advanceGeneration}){
  assert.equal(new URL(base).hostname,'127.0.0.1');
  const refresh=fs.readFileSync(new URL('../apps/desktop/windows/WebRefresh.js',import.meta.url),'utf8');
  const guard=fs.readFileSync(new URL('../apps/desktop/windows/WorkGuard.js',import.meta.url),'utf8');
- const script=refresh.replace('__DICE_ORIGIN__',JSON.stringify(base)).replace('__DICE_WORK_GUARD__',guard).replace('const idleTime = 2 * 60 * 1000;','const idleTime = 0;');
+ const script=refresh.replace('__DICE_ORIGIN__',JSON.stringify(base)).replace('__DICE_WORK_GUARD__',guard).replace('const idleTime = 2 * 60 * 1000;','const idleTime = 0;').replace('const checkInterval = 5 * 60 * 1000;','const checkInterval = 0;');
  assert.notEqual(script,refresh);
  const browser=await chromium.launch({headless:true,executablePath:process.env.DICE_CHROME_PATH});
  try{
@@ -57,6 +57,25 @@ export async function checkStandardCachePilotBrowser({base,actor,credential,phas
   const refreshResult=await page.evaluate(()=>window.__diceWebRefresh.check());
   assert.equal(refreshResult,false);assert.equal(authPolls.length,before+1);
   assert.equal(await page.evaluate(()=>person.id),actor);
+  assert.equal(typeof advanceGeneration,'function');
+  // Put an unsent synthetic draft into the actual page's work state. No
+  // server mutation; the real guard must defer a live new-generation reload.
+  await page.evaluate(()=>drafts.set('__qa_unsent__',{text:'Synthetic unsent draft'}));
+  await advanceGeneration();
+  const changed=await page.evaluate(async()=>({document:Number(document.querySelector('meta[name="dice-ui-generation"]').content),remote:(await fetch('/api/info',{cache:'no-store'}).then(r=>r.json())).ui_generation}));
+  assert.deepEqual(changed,{document:7,remote:8});
+  assert.equal(await page.evaluate(()=>window.__diceWebRefresh.check()),false);
+  assert.equal(await page.evaluate(()=>drafts.get('__qa_unsent__').text),'Synthetic unsent draft');
+  await page.evaluate(()=>drafts.delete('__qa_unsent__'));
+  assert.equal(await page.evaluate(()=>window.__diceWebRefresh.check()),true);
+  const reloaded=page.waitForNavigation({waitUntil:'load'});
+  await page.evaluate(()=>{setTimeout(()=>window.__diceWebRefresh.reload(),0)});
+  await reloaded;
+  await page.locator('#app:not(.hidden)').waitFor({state:'visible'});
+  await page.waitForFunction(()=>!!person&&!entryPending&&outboxReady);
+  assert.equal(await page.evaluate(()=>Number(document.querySelector('meta[name="dice-ui-generation"]').content)),8);
+  assert.equal(await page.evaluate(()=>person.id),actor);assert.equal(loginCount,1);
+  assert.equal(await page.evaluate(()=>window.__diceWebRefresh.check()),false);
   await page.locator('#nav-calendar').click();
   await page.locator('#phase2-workspace').getByText('Fixture integrated Calendar',{exact:true}).waitFor();
   await page.locator('#nav-mail').click();
@@ -67,6 +86,6 @@ export async function checkStandardCachePilotBrowser({base,actor,credential,phas
   assert.ok(unique.length>=10,JSON.stringify(unique));
   assert.ok(unique.every(u=>/\?sha256=[0-9a-f]{64}$/.test(u)),JSON.stringify(unique));
   assert.deepEqual(errors,[]);assert.deepEqual(consoleErrors,[]);
-  console.log(JSON.stringify({passed:true,scope:'disposable real PostgreSQL pilot, actual browser module mounts and native refresh same-generation poll (accelerated idle threshold); not Windows or deployment switch',build:initial.build,generation:7,initialStaticTransfer:initial.transfer,warmStaticTransfer:warm,loginCount,authenticatedRefreshPolls:authPolls.length-before,calendar:'PASS',mail:'PASS',projects:'PASS',versionedModuleRequests:unique.length,pageErrors:errors}));
+  console.log(JSON.stringify({passed:true,scope:'disposable real PostgreSQL pilot, actual two-node same-origin proxy switch generation 7 to 8 and browser authenticated guarded reload; idle and poll intervals accelerated only in test; same static build; not actual Windows or production rollout',build:initial.build,generation:8,oldGeneration:7,newGenerationReload:'PASS',draftDeferral:'PASS',initialStaticTransfer:initial.transfer,warmStaticTransfer:warm,loginCount,authenticatedRefreshPolls:authPolls.length-before,calendar:'PASS',mail:'PASS',projects:'PASS',versionedModuleRequests:unique.length,pageErrors:errors}));
  }finally{await browser.close()}
 }

@@ -50,7 +50,7 @@
       "phase": "architecture",
       "description": "Equivalent-scope A/B/C Windows benchmarks and agreed decision criteria",
       "status": "pending",
-      "evidence": "development/architecture/windows-standard-cache-evaluation-20261215.md; windows-standard-cache-retention-20261215.md (prior Chromium timing caveat; actual Windows benchmark pending)",
+      "evidence": "development/architecture/windows-standard-native-runtime-20261215.md (actual Windows x64 WebView2 A0/A1 loopback; equivalent native alternatives, HTTPS/WAN and actual shell remain pending)",
       "mandatory": true
     },
     {
@@ -58,7 +58,7 @@
       "phase": "architecture",
       "description": "Security, common UI/API/origin/update contract independently reviewed",
       "status": "pending",
-      "evidence": "development/architecture/windows-standard-cache-rollout-20261215.md; preceding independent Neon review of 6fa0e50 (offline preflight and authenticated PostgreSQL integration; final independent review pending)",
+      "evidence": "development/architecture/windows-standard-native-runtime-20261215.md; preceding clean scoped Neon review of abba0da; actual disposable two-node guarded reload passes; independent final acceptance pending",
       "mandatory": true
     },
     {
@@ -95,17 +95,17 @@
     }
   ],
   "blockers": [
-    "Actual Windows x64 WebView2 host, HTTPS/WSS, authenticated phase-separated performance and native OS integration pending; no authorized Windows test host established",
-    "A1 passes offline static rollout preflight and disposable PostgreSQL browser login/module mounts; actual live rolling API compatibility, trusted promotion/retention, proxy/TLS and new-generation authenticated refresh remain open",
-    "Independent re-review and architecture/release approval pending",
-    "Hybrid research preserved on 2667de8; its defects and full-local-HTML Chromium LNA blocker remain open",
-    "Signed installer execution and release validation pending; no integration/push/deployment"
+    "Actual Windows x64 WebView2 A0/A1 runtime comparison passes in separate HTTP loopback probe; production-equivalent HTTPS/WSS, actual installed shell/OS integration and equivalent-scope native alternatives pending",
+    "Actual disposable two-node authenticated same-build generation switch passes; production artifact promotion/retention, changed-build API/schema compatibility and actual proxy/TLS remain open",
+    "Independent architecture/release acceptance pending; no gate waived",
+    "Unsigned candidate verified on non-elevated Windows but approved Authenticode publisher, signed install/upgrade/rollback and authorized pilot remain open",
+    "Original hybrid research preserved; no main integration/push/deployment"
   ],
   "progress": {
     "G-01": "verified governance",
     "R-01": "partial: prior REA and shared UI source mapped, Windows original runtime pending",
-    "B-01": "partial: previous 240-sample Chromium comparison; static vs login/API timing caveat recorded; Windows runtime benchmark pending",
-    "S-01": "partial: D-01/D-02/D-04/D-05 scoped fixes; D-03 actual authenticated browser same-generation poll, live rolling switch unverified; production promotion/proxy/API and Windows gates pending",
-    "B-02": "partial: 42 targeted Node tests; two-node offline staging preflight; actual disposable PostgreSQL 17.12 login/session and Calendar/Mail/Projects mounts with zero repeat base-static transfer; native Windows run pending"
+    "B-01": "partial: actual Windows 11 x64 WebView2 A0/A1 80 measured loopback trials with zero repeat static bytes; production HTTPS/WAN and equivalent native alternatives pending",
+    "S-01": "partial: abba0da scoped Neon review clean; actual Windows candidate headless verify-install passes; signature NotSigned; production promotion/proxy/API and OS trust/lifecycle gates pending",
+    "B-02": "partial: actual Windows probe and disposable PostgreSQL generation 7 to 8 authenticated guarded reload, synthetic draft deferral and session restore pass; shipped shell and changed-build compatibility remain pending"
   }
 }

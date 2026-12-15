@@ -213,11 +213,20 @@ try{
  const documents=createDocumentRepository(runtimePool);
  const standardCacheFixture=process.env.DICE_STANDARD_WEB_CACHE_FIXTURE==='1';
  if(standardCacheFixture)assert.ok(phase2Fixture&&projectExecution&&process.env.DICE_CHROME_PATH,'Standard cache test needs the isolated Phase 2 browser fixture');
- svc=createDice({database,mode:'pilot',uiVersion:'v024',...(standardCacheFixture?{standardWebCache:'postgres-fixture',standardWebGeneration:7}:{}),mobilePreview:process.env.DICE_ANDROID_PREVIEW==='1'?'postgres-fixture':false,postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:true,nativeTasks:service,documentService:documents,projectExecution,...(phase2Fixture?{phase2:phase2Fixture.phase2}:{})});
+ const pilotOptions={database,mode:'pilot',uiVersion:'v024',...(standardCacheFixture?{standardWebCache:'postgres-fixture',standardWebGeneration:7}:{}),mobilePreview:process.env.DICE_ANDROID_PREVIEW==='1'?'postgres-fixture':false,postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:true,nativeTasks:service,documentService:documents,projectExecution,...(phase2Fixture?{phase2:phase2Fixture.phase2}:{})};
+ svc=createDice(pilotOptions);
  const base=await svc.start();
  if(standardCacheFixture){
   const {checkStandardCachePilotBrowser}=await import('./standard-cache-pilot-browser.mjs');
-  await checkStandardCachePilotBrowser({base,actor:b,credential:pw,phase2Fixture});
+  const {withCacheRollingOrigin}=await import('./standard-cache-rolling-origin.mjs');
+  const second=createDice({...pilotOptions,postgresCore:createPostgresMessages(runtimePool),
+   nativeTasks:createPostgresTasks(runtimePool,{clock:()=>now,draftProvider:provider,projectLinks:true,projectAdapters:phase2Fixture.projectAdapters}),
+   standardWebGeneration:8});
+  try{
+   const next=await second.start();
+   await withCacheRollingOrigin(base,next,async({origin,advanceGeneration})=>
+    checkStandardCachePilotBrowser({base:origin,actor:b,credential:pw,phase2Fixture,advanceGeneration}));
+  }finally{await second.close()}
   return; // focused cache run; normal integrated regression below is unchanged
  }
  const request=async(path,token,status=200,data)=>{
