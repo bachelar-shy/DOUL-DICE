@@ -1,4 +1,5 @@
-// Bounded research packer. Source bytes are reused, not rewritten.
+// Bounded research packer. A reviewed route inventory pins the server source.
+// Production server routing remains unchanged until ADR acceptance.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -6,45 +7,49 @@ import {fileURLToPath} from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
-const mime = new Map([['.html','text/html; charset=utf-8'],['.js','text/javascript; charset=utf-8'],['.css','text/css; charset=utf-8'],['.svg','image/svg+xml'],['.png','image/png']]);
-function literals(value) {
-  const parts = value.split(',').map(s=>s.trim());
-  if (!parts.length || parts.some(s=>!/^'[a-z0-9-]+(?:\/[a-z0-9-]+)*\.[a-z0-9]+'$/i.test(s))) throw Error('Static route declaration changed; review before packaging');
-  return parts.map(s=>s.slice(1,-1));
+const mime = new Map([['.js','text/javascript; charset=utf-8'],['.css','text/css; charset=utf-8'],['.svg','image/svg+xml'],['.png','image/png']]);
+export function routeMime(route) {
+  if (route === '/') return 'text/html; charset=utf-8';
+  if (typeof route !== 'string' || route.trim() !== route || !/^\/ui\/(?:v018\/[a-z0-9-]+\.[a-z0-9]+|phase2\/[a-z0-9-]+\/[a-z0-9-]+\.[a-z0-9]+)$/.test(route)) return undefined;
+  return mime.get(path.extname(route));
+}
+export function validAlias(route, alias) {
+  return route !== '/' && typeof alias === 'string' && alias.trim() === alias && alias.startsWith(route+'?v=') &&
+    /^[A-Za-z0-9._-]{1,64}$/.test(alias.slice(route.length+3));
 }
 export function buildBundle(developmentRoot=root) {
   const web = fs.realpathSync(path.join(developmentRoot,'apps/web'));
   const server = fs.readFileSync(path.join(developmentRoot,'services/server.mjs'));
-  const source = server.toString('utf8');
-  if (!source.includes("syncChatList?'v018':uiVersion")) throw Error('Review current web entry route');
-  const groups = [...source.matchAll(/for\(const name of \[([^\n]*?)\]\)assets\.set\('\/ui\/v018\/'\+name/g)];
-  if (!groups.length) throw Error('No desktop static routes found');
-  const phase = source.match(/if\(method==='GET'&&url\.pathname\.startsWith\('\/ui\/phase2\/'\)\)\{([\s\S]*?)\n      \}/)?.[1];
-  const base = phase?.match(/allowed=\[([^\]]*)\]/)?.[1];
-  const project = phase?.match(/allowed\.push\(([^)]*)\)/)?.[1];
-  if (!base || !project) throw Error('Phase 2 route declaration changed');
-  const routes = new Map([['/','index-v018.html']]);
-  for (const name of groups.flatMap(m=>literals(m[1]))) routes.set('/ui/v018/'+name,'v018/'+name);
-  for (const name of [...literals(base),...literals(project)]) routes.set('/ui/phase2/'+name,name);
+  const sourceDigest=sha(server);
+  const inventory=JSON.parse(fs.readFileSync(path.join(developmentRoot,'apps/desktop/windows-hybrid-fixture/desktop-ui-routes.json'),'utf8'));
+  if (inventory.schema!==1 || inventory.serverSourceSha256!==sourceDigest) throw Error('Server route inventory drift: review and regenerate the pinned inventory');
+  if (!Array.isArray(inventory.routes)||inventory.routes.length<1||inventory.routes.length>100) throw Error('Invalid route inventory');
+  const seen=new Set(),aliases=new Set();
   let total=0;
-  const assets=[...routes].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([route,relative])=>{
-    const file=fs.realpathSync(path.join(web,relative));
-    if (!file.startsWith(web+path.sep) || !fs.statSync(file).isFile()) throw Error('Unsafe or missing asset: '+relative);
+  const assets=inventory.routes.slice().sort((a,b)=>a.route<b.route?-1:a.route>b.route?1:0).map(entry=>{
+    const {route,source,mime:type}=entry;
+    const expectedSource=route==='/'?'index-v018.html':route.startsWith('/ui/v018/')?route.slice('/ui/'.length):route.slice('/ui/phase2/'.length);
+    if (routeMime(route)!==type||!type||source!==expectedSource||seen.has(route)) throw Error('Invalid route descriptor '+route);
+    seen.add(route);
+    if (!Array.isArray(entry.aliases)||entry.aliases.length>4) throw Error('Invalid alias list '+route);
+    for (const alias of entry.aliases){
+      if(!validAlias(route,alias)||aliases.has(alias))throw Error('Invalid/duplicate alias '+alias);
+      aliases.add(alias);
+    }
+    const file=fs.realpathSync(path.join(web,source));
+    if (!file.startsWith(web+path.sep)||!fs.statSync(file).isFile()) throw Error('Unsafe asset '+source);
     const content=fs.readFileSync(file);
-    const type=mime.get(path.extname(file));
-    if (!type || content.length===0 || content.length>2*1024*1024) throw Error('Unsupported asset: '+relative);
+    if (!content.length||content.length>2*1024*1024) throw Error('Asset size '+route);
     total+=content.length;
-    return {route, mime:type,size:content.length,sha256:sha(content),content:content.toString('base64')};
+    return {route,mime:type,size:content.length,sha256:sha(content),aliases:entry.aliases.slice().sort(),content:content.toString('base64')};
   });
-  if (assets.length>100 || total>8*1024*1024) throw Error('Fixture resource limit exceeded');
+  if (!seen.has('/')||total>8*1024*1024) throw Error('Bundle limits');
   const entry=fs.readFileSync(path.join(web,'index-v018.html'),'utf8');
-  for (const m of entry.matchAll(/\b(?:src|href)="(\/[^"]+)"/g)) {
-    const route=m[1].split('?')[0];
-    if (!routes.has(route)) throw Error('Missing entry dependency: '+route);
-  }
+  for(const m of entry.matchAll(/\b(?:src|href)="(\/[^"]+)"/g))
+    if(!seen.has(m[1])&&!aliases.has(m[1])) throw Error('Missing exact entry dependency: '+m[1]);
   const version=JSON.parse(fs.readFileSync(path.join(developmentRoot,'package.json'),'utf8')).version;
-  if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('Expected stable source version');
-  return {schema:1,version,sourceRouteSha256:sha(server),assets,excluded:['LiveKit SDK loaded on demand; media not tested','Admin/join and mobile surfaces','All live API data and authentication']};
+  if (!/^(0|[1-9][0-9]{0,4})(\.(0|[1-9][0-9]{0,4})){2}$/.test(version)) throw Error('Expected stable source version');
+  return {schema:1,version,sourceRouteSha256:sourceDigest,assets,excluded:inventory.excluded};
 }
 if (process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const output=process.argv[2];

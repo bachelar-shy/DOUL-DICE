@@ -50,7 +50,7 @@
       "phase": "architecture",
       "description": "Equivalent-scope A/B/C Windows benchmarks and agreed decision criteria",
       "status": "pending",
-      "evidence": "development/architecture/windows-hybrid-signed-update-20261215.md (macOS-only preliminary measurements; Windows still pending)",
+      "evidence": "development/architecture/windows-hybrid-review-remediation-20261215.md; windows-hybrid-windows-benchmark-protocol.md (Windows tests pending)",
       "mandatory": true
     },
     {
@@ -58,7 +58,7 @@
       "phase": "architecture",
       "description": "Security, common UI/API/origin/update contract independently reviewed",
       "status": "pending",
-      "evidence": "development/architecture/windows-hybrid-signed-update-20261215.md (fixture trust boundary, signed update and failure tests; production contract and independent approval pending)",
+      "evidence": "development/architecture/windows-hybrid-review-remediation-20261215.md (Neon e872078 findings disposition; independent re-review and production contract pending)",
       "mandatory": true
     },
     {
@@ -95,16 +95,17 @@
     }
   ],
   "blockers": [
-    "Original Windows runtime and equivalent-scope Windows performance comparison pending",
-    "Signed store tested in isolation only: production authenticated origin/build negotiation, trust/key rotation, persistent anti-rollback and real Windows lifecycle pending",
-    "Windows signing, real GUI and full DICE function parity and independent architecture/release approval pending",
+    "Original Windows runtime and equivalent-scope Windows benchmark pending",
+    "Actual authenticated origin/build negotiation, rolling-deploy/session invalidation and OS-protected independent anti-rollback anchor pending; signed fixture not wired into live GUI",
+    "Real Windows filesystem/ACL/lifecycle, production signing/key policy, full function parity and architecture/release approval pending",
+    "Neon code review of e872078 found 2 P0/10 P1/3 P2; remediation re-review pending",
     "Installer and hybrid work local to isolated Git branches; integration and push pending"
   ],
   "progress": {
     "G-01": "verified governance",
     "R-01": "partial: prior REA and shared UI source mapped, Windows original runtime pending",
-    "B-01": "partial: control x64 build and equivalent-scope macOS Chromium bootstrap A/B (40 loads); real Windows process benchmark pending",
-    "S-01": "partial: Context7-verified portable signed manifest and synthetic-origin/API contract experiments implemented; production TLS/build negotiation and trust policy pending",
-    "B-02": "partial: signed manifest, delta object store, failure fallback and browser same-origin tests passed; fixture GUI does not yet consume signed store; full live parity pending"
+    "B-01": "partial: 120 measured diagnostic Mac browser loads and 30 store-only selection samples; deciding real Windows benchmark protocol prepared, not executed",
+    "S-01": "partial: signed challenge/lease observation, key-ring and separate floor research hardened following Neon review; real authority and Windows protection still pending",
+    "B-02": "partial: review remediation in fixture; 70 signed-update tests, 21 Node and 22 parser tests pass; live GUI/store integration still pending"
   }
 }

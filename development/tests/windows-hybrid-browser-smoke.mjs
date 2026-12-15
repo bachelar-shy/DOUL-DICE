@@ -11,7 +11,7 @@ const {chromium} = await import(process.env.DICE_PLAYWRIGHT_MODULE
 const raw=fs.readFileSync(bundleFile),bundle=JSON.parse(raw);
 const origin='https://dice-hybrid-fixture.invalid';
 const csp="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' blob: data:; font-src 'self'; media-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-const assets=new Map(bundle.assets.map(x=>[x.route,x]));
+const assets=new Map(bundle.assets.flatMap(x=>[x.route,...x.aliases].map(route=>[route,x])));
 const browser=await chromium.launch({headless:true,executablePath:process.env.DICE_CHROME_PATH});
 try {
  const ctx=await browser.newContext({viewport:{width:1180,height:760},serviceWorkers:'block'});
@@ -24,8 +24,7 @@ try {
   const reply=(status,body,contentType)=>{record.status=status;return route.fulfill({status,headers,body,contentType})};
   if(url.origin!==origin||req.method()!=='GET')return reply(403,JSON.stringify({error:'Fixture denies external origins and writes.'}),'application/json');
   if(url.pathname==='/api/info'&&!url.search)return reply(200,JSON.stringify({mode:'fixture',version:bundle.version,password_login:false,fixture:true}),'application/json');
-  const allowedIcon=['/ui/v018/dice-icon.svg','/ui/v018/dice-touch-icon.png'].includes(url.pathname)&&url.search==='?v=1';
-  const asset=(!url.search||allowedIcon)?assets.get(url.pathname):undefined;
+  const asset=assets.get(url.pathname+url.search);
   return asset?reply(200,Buffer.from(asset.content,'base64'),asset.mime):reply(404,JSON.stringify({error:'Not included in the isolated fixture.'}),'application/json');
  });
  const page=await ctx.newPage();

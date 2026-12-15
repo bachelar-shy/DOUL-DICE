@@ -28,3 +28,26 @@ node development/tests/windows-hybrid-browser-smoke.mjs "$out/bundle.json" "$out
 Use DICE_PLAYWRIGHT_MODULE and DICE_CHROME_PATH if existing dependency/browser paths are external to the worktree.
 
 The SHA-256 manifest tests integrity against expected bundled bytes, not independent authenticity: a production asset update needs an authenticated signed manifest, version binding, atomic switch/rollback and trusted package provenance. The fixture omits the dynamically loaded LiveKit SDK, admin/join/mobile surfaces and all live API data. It is not an offline messenger, full native shell, updater or deployable installer. Do not ship it to employees.
+
+
+## Post-Neon review: signed updater research schema 2
+
+See development/architecture/windows-hybrid-review-remediation-20261215.md for exact finding disposition and limitations.
+The route inventory is a reviewed mirror pinned to the server source digest;
+server routing remains unchanged. The signed store uses separate test manifest
+and observation keys, challenge-bound short-lived server observations, a
+pre-provisioned independent floor file, bounded transfers, exact signed aliases,
+and content-addressed staging. The GUI still uses the isolated embedded bundle;
+no live integration. This is not OS-protected anti-rollback or real authority
+transport. To run in a new private directory from repository root:
+
+```sh
+out=$(mktemp -d)
+node development/tests/windows-hybrid-update/make-fixture.mjs "$out/signed.json"
+dotnet build development/tests/windows-hybrid-update/HybridUpdateChecks.csproj -c Release --artifacts-path "$out/checks" -p:NuGetAudit=false
+dotnet "$out/checks/bin/HybridUpdateChecks/release/HybridUpdateChecks.dll" "$out/signed.json" "$out/store"
+```
+
+The fixture generator uses ephemeral private signing keys; only public keys and
+synthetic signed records are written. See the Windows benchmark protocol for
+requirements that remain unverified. No product-release change.
