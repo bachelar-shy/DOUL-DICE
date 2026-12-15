@@ -1,5 +1,6 @@
 import http from 'node:http';
 import {loadDesktopUiRoutes} from './desktop-ui-routes.mjs';
+import {createWebUiCache} from './web-ui-cache.mjs';
 import {mobilePreviewAsset,mobilePreviewDocument} from './mobile-preview.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
@@ -57,7 +58,7 @@ for(const name of ['admin.css','admin.js'])assets.set('/admin-assets/v012/'+name
 for(const name of ['admin.css','admin.js'])assets.set('/admin-assets/v016/'+name,{path:fileURLToPath(new URL('../apps/admin/v016/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
 const fail = (status, message) => Object.assign(new Error(message), {status});
 
-export function createDice({database, port=0, mode='fixture',translationProvider=null,postgresWorkspace=null,postgresCore=null,postgresWebFixture=false,postgresPasswordIdentity=false,postgresDomainAdmin=false,meetingService=null,taskPreview=null,nativeTasks=null,phase2=null,projectExecution=null,feedbackHost=null,documentService=null,oidcPreview=null,oidcRegistry=null,nativeOidc=null,desktopRelease=null,releaseVersion=null,mobilePreview=false,uiVersion=mode==='fixture'?'v024':'v014'}={}) {
+export function createDice({database, port=0, mode='fixture',translationProvider=null,postgresWorkspace=null,postgresCore=null,postgresWebFixture=false,postgresPasswordIdentity=false,postgresDomainAdmin=false,meetingService=null,taskPreview=null,nativeTasks=null,phase2=null,projectExecution=null,feedbackHost=null,documentService=null,oidcPreview=null,oidcRegistry=null,nativeOidc=null,desktopRelease=null,releaseVersion=null,mobilePreview=false,standardWebCache=false,uiVersion=mode==='fixture'?'v024':'v014'}={}) {
   if(!['v014','v015','v016','v017','v018','v019','v020','v021','v022','v023','v024'].includes(uiVersion)||mode==='pilot'&&!['v014','v019','v020','v021','v022','v023','v024'].includes(uiVersion))throw Error('Invalid preview UI version');
   if(mobilePreview){
     // The password pilot mode is also used by the isolated PostgreSQL Tasks test.
@@ -69,6 +70,12 @@ export function createDice({database, port=0, mode='fixture',translationProvider
   const syncChatList=['v019','v020','v021','v022','v023','v024'].includes(uiVersion);
   const fixturePasswords=mode==='fixture'&&['v020','v021','v022','v023','v024'].includes(uiVersion);
   const selectedWeb=uiVersion==='v014'?web:(syncChatList||uiVersion==='v018')?sharedDesktopUi.resolve('/').path:fileURLToPath(new URL('../apps/web/index-'+uiVersion+'.html',import.meta.url));
+  // Candidate opt-in only in isolated SQLite fixtures. The production
+  // pipeline and previous hybrid branch remain unchanged pending comparison.
+  if(typeof standardWebCache!=='boolean'||standardWebCache&&
+      (mode!=='fixture'||postgresCore||postgresWorkspace||mobilePreview||!(syncChatList||uiVersion==='v018')))
+    throw Error('Standard web cache evaluation requires an isolated shared-shell fixture');
+  const webCache=standardWebCache?createWebUiCache(sharedDesktopUi):null;
   if(releaseVersion!==null&&(typeof releaseVersion!=='string'||!/^\d+\.\d+\.\d+(?:-beta\.\d+)?$/.test(releaseVersion)))throw Error('Invalid release version');
   const release=releaseVersion??(meetingService?'0.0.25':uiVersion==='v024'?'0.0.24':uiVersion==='v023'?'0.0.23':uiVersion==='v022'?'0.0.22':extendedProfiles?'0.0.21':uiVersion==='v020'?'0.0.20':uiVersion==='v019'?'0.0.19':uiVersion==='v018'?'0.0.18':uiVersion==='v017'?'0.0.17':uiVersion==='v016'?'0.0.16':uiVersion==='v015'?'0.0.15':'0.0.14');
   if(!['fixture','pilot'].includes(mode))throw new Error('Invalid mode');
@@ -221,7 +228,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
       }
       if(method==='GET'&&url.pathname==='/android'&&!mobilePreview)throw fail(404,'Not found');
       if(method==='GET'&&(url.pathname==='/'||url.pathname==='/android')){
-        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'"+meetingCsp+"; media-src 'self' blob:; img-src 'self' blob:; frame-ancestors 'none'"});res.end(url.pathname==='/android'?mobilePreviewDocument(readFileSync(selectedWeb,'utf8')):readFileSync(selectedWeb));return;
+        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'"+meetingCsp+"; media-src 'self' blob:; img-src 'self' blob:; frame-ancestors 'none'"});res.end(url.pathname==='/android'?mobilePreviewDocument(readFileSync(selectedWeb,'utf8')):webCache?webCache.html():readFileSync(selectedWeb));return;
       }
       if(method==='GET'&&['/join','/join.js'].includes(url.pathname)){
         if(!postgresPasswordIdentity||!postgresDomainAdmin)throw fail(404,'Not found');
@@ -235,6 +242,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
       if(method==='GET'&&url.pathname==='/ui/v018/livekit-client.umd.js'&&meetingService){
         res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'private, max-age=3600','X-Content-Type-Options':'nosniff'});res.end(readFileSync(fileURLToPath(new URL('../node_modules/livekit-client/dist/livekit-client.umd.js',import.meta.url))));return;
       }
+      if(webCache?.serve(req,res,url,{phase2:!!phase2,projectExecution:!!projectExecution}))return;
       if(method==='GET'&&url.pathname.startsWith('/ui/phase2/')){
         const asset=sharedDesktopUi.resolve(url.pathname,{phase2:!!phase2,projectExecution:!!projectExecution});
         if(!asset)throw fail(404,'Not found');

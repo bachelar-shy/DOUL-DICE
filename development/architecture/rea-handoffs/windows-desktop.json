@@ -28,7 +28,7 @@
       "C separate native messenger",
       "D bundled Chromium shell"
     ],
-    "candidate": "B experiment; A control; C benchmark only",
+    "candidate": "A1 standard HTTP cache next comparison; A0 control; B1 static-only interception and B2 full local research; C benchmark only",
     "review": {
       "status": "pending",
       "reviewer": "",
@@ -50,7 +50,7 @@
       "phase": "architecture",
       "description": "Equivalent-scope A/B/C Windows benchmarks and agreed decision criteria",
       "status": "pending",
-      "evidence": "development/architecture/windows-hybrid-rereview-remediation-20261215.md; windows-hybrid-windows-benchmark-protocol.md (actual Windows benchmark pending)",
+      "evidence": "development/architecture/windows-standard-cache-evaluation-20261215.md (macOS Chromium comparison; actual Windows benchmark pending)",
       "mandatory": true
     },
     {
@@ -58,7 +58,7 @@
       "phase": "architecture",
       "description": "Security, common UI/API/origin/update contract independently reviewed",
       "status": "pending",
-      "evidence": "development/architecture/windows-hybrid-rereview-remediation-20261215.md (second independent review and follow-up; local Chromium WebSocket gate and production contract pending)",
+      "evidence": "development/architecture/windows-standard-cache-evaluation-20261215.md (standard cache candidate and independent review pending); prior hybrid findings preserved",
       "mandatory": true
     },
     {
@@ -95,17 +95,17 @@
     }
   ],
   "blockers": [
-    "Original Windows runtime and equivalent-scope Windows benchmark pending",
-    "Actual authenticated origin/build negotiation, rolling-deploy/session invalidation, OS-protected anti-rollback and production release signing pending; signed store not wired into live GUI",
-    "Local Chromium fulfilled-document WebSocket blocked by local-network-access policy; no bypass used; actual WebView2 WSS/LAN behavior unverified",
-    "Neon second review of a4598dc: 4 new P1 and 1 P2 cluster; four fixture fixes implemented and tested, third independent review pending",
-    "Candidate web shared registry and hybrid work remain isolated; release pipeline, integration and push pending"
+    "Actual Windows WebView2, HTTPS/WSS and equivalent-scope authenticated performance comparison pending",
+    "Standard cache candidate opt-in isolated fixture only; production immutable asset retention, dependency versioning, proxy/cache controls, rolling compatibility and safe refresh remain open",
+    "Independent review of standard candidate and architecture/release approval pending",
+    "Original signed hybrid research preserved on 2667de8; R-01/R-03/R-04 remain open for custom updater, full local HTML Chromium WebSocket LNA blocker reproduced",
+    "Native installer signing and real Windows release checks pending; no main integration/push/deployment"
   ],
   "progress": {
     "G-01": "verified governance",
     "R-01": "partial: prior REA and shared UI source mapped, Windows original runtime pending",
-    "B-01": "partial: 120 measured diagnostic Mac browser loads; actual Windows benchmark protocol tightened; no architecture decision",
-    "S-01": "partial: independent authority history, key-revocation recovery, bounded lock retry and application-boundary path checks hardened; real authority/OS protection pending",
-    "B-02": "partial: 90 signed-update, 24 Node, 22 parser checks pass; web and Windows consume shared registry; synthetic new menu two-object delta passed; local WebSocket compatibility blocked; real GUI integration pending"
+    "B-01": "partial: standards-based HTTP cache candidate compared on macOS; actual Windows measurements pending",
+    "S-01": "partial: existing remote HTTPS/persistent WebView2 UDF preserved; actual production trust, release continuity and Windows session security gates pending; signed updater unchanged",
+    "B-02": "partial: A1 opt-in HTTP caching with exact asset fingerprints and revalidation; synthetic menu executed across updates; A1 and B1 WebSocket authorized/revoked test pass, B2 LNA blocked"
   }
 }
