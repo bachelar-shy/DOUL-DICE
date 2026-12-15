@@ -66,7 +66,7 @@
       "phase": "release",
       "description": "Signed standard-user Windows install/upgrade/uninstall, trust negatives and rollback",
       "status": "pending",
-      "evidence": "",
+      "evidence": "development/architecture/windows-installer-lifecycle-20261215.md; seven verified actual unsigned Windows fixture records; signed publisher, trust and actual updater gates remain pending",
       "mandatory": true
     },
     {
@@ -98,14 +98,14 @@
     "Actual Windows x64 WebView2 A0/A1 runtime comparison passes in separate HTTP loopback probe; production-equivalent HTTPS/WSS, actual installed shell/OS integration and equivalent-scope native alternatives pending",
     "Actual disposable two-node authenticated same-build generation switch passes; production artifact promotion/retention, changed-build API/schema compatibility and actual proxy/TLS remain open",
     "Independent architecture/release acceptance pending; no gate waived",
-    "Unsigned candidate verified on non-elevated Windows but approved Authenticode publisher, signed install/upgrade/rollback and authorized pilot remain open",
+    "Actual unsigned standard-user Windows install/upgrade/downgrade refusal/interrupted-state recovery/uninstall verified; trusted Authenticode publisher, signed updater and authorized pilot remain open",
     "Original hybrid research preserved; no main integration/push/deployment"
   ],
   "progress": {
     "G-01": "verified governance",
     "R-01": "partial: prior REA and shared UI source mapped, Windows original runtime pending",
     "B-01": "partial: actual Windows 11 x64 WebView2 A0/A1 80 measured loopback trials with zero repeat static bytes; production HTTPS/WAN and equivalent native alternatives pending",
-    "S-01": "partial: abba0da scoped Neon review clean; actual Windows candidate headless verify-install passes; signature NotSigned; production promotion/proxy/API and OS trust/lifecycle gates pending",
+    "S-01": "partial: abba0da scoped independent review clean; eb2a158 NSIS packaging fix; seven actual unsigned Windows lifecycle checks verified; signing and production trust/promotion gates pending",
     "B-02": "partial: actual Windows probe and disposable PostgreSQL generation 7 to 8 authenticated guarded reload, synthetic draft deferral and session restore pass; shipped shell and changed-build compatibility remain pending"
   }
 }
