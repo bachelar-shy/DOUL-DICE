@@ -9,7 +9,7 @@
     <AssemblyName>Dice</AssemblyName>
     <ApplicationIcon>../assets/Dice.ico</ApplicationIcon>
     <RootNamespace>Doul.Dice</RootNamespace>
-    <Version Condition="'$(DiceVersion)' == ''">0.0.24</Version>
+    <Version Condition="'$(DiceVersion)' == ''">0.9.10</Version>
     <Version Condition="'$(DiceVersion)' != ''">$(DiceVersion)</Version>
     <DiceServerUrl Condition="'$(DiceServerUrl)' == ''">https://dice.invalid</DiceServerUrl>
   </PropertyGroup>
@@ -19,6 +19,19 @@
       <_Parameter1>DiceServerUrl</_Parameter1>
       <_Parameter2>$(DiceServerUrl)</_Parameter2>
     </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>DiceCatalogKey</_Parameter1>
+      <_Parameter2>$(DiceCatalogKey)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>DicePublisherSha256</_Parameter1>
+      <_Parameter2>$(DicePublisherSha256)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>DiceMinReleaseSequence</_Parameter1>
+      <_Parameter2>$(DiceMinReleaseSequence)</_Parameter2>
+    </AssemblyAttribute>
+    <EmbeddedResource Include="ReleaseBrowser.js;ReleaseSignature.js;WebRefresh.js;WorkGuard.js" />
   </ItemGroup>
   <Target Name="UseOnlyWinFormsWebView" BeforeTargets="ResolveAssemblyReferences">
     <ItemGroup>

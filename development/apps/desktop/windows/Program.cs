@@ -11,21 +11,94 @@ namespace Doul.Dice;
 internal static class Program
 {
     internal static readonly string Version = typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "Unknown";
+    internal static string DataDirectory => LocalPath("DOUL", "DICE");
+    private static string InstallDirectory => LocalPath("Programs", "DOUL", "DICE");
+    private static string LocalPath(params string[] parts) =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Path.Combine(parts));
+
+    private static string? Setting(string key) => typeof(Program).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+        .FirstOrDefault(attribute => attribute.Key == key)?.Value;
 
     [STAThread]
-    private static void Main()
+    private static int Main(string[] args)
     {
+        if (args is ["--verify-install", var version, var current]) return VerifyInstall(version, current);
         ApplicationConfiguration.Initialize();
-        var setting = typeof(Program).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .FirstOrDefault(attribute => attribute.Key == "DiceServerUrl")?.Value;
-        if (!Uri.TryCreate(setting, UriKind.Absolute, out var origin) || origin.Scheme != "https" ||
+        if (!Uri.TryCreate(Setting("DiceServerUrl"), UriKind.Absolute, out var origin) || origin.Scheme != "https" ||
+            origin.HostNameType != UriHostNameType.Dns ||
             origin.UserInfo.Length != 0 || origin.AbsolutePath != "/" ||
             origin.Query.Length != 0 || origin.Fragment.Length != 0)
         {
             MessageBox.Show("The DICE app does not have a valid HTTPS service address.", "DICE", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            return;
+            return 1;
         }
-        Application.Run(new DiceWindow(origin));
+        FileStream installLock;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(InstallDirectory)!);
+            installLock = new FileStream(InstallDirectory + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show("DICE is already open, or setup is in progress.", "DICE", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return 1;
+        }
+        using (installLock)
+        using (var updater = CreateUpdater())
+        using (var window = new DiceWindow(origin, updater: updater))
+        {
+            Application.Run(window);
+            if (window.CleanExit)
+            {
+                try { updater?.Apply(); }
+                catch (System.ComponentModel.Win32Exception)
+                {
+                    MessageBox.Show("The DICE update could not start. DICE is still installed.", "DICE");
+                }
+            }
+        }
+        return 0;
+    }
+
+    private static ReleaseUpdater? CreateUpdater()
+    {
+        if (!string.Equals(Path.GetDirectoryName(Application.ExecutablePath), InstallDirectory, StringComparison.OrdinalIgnoreCase))
+            return null;
+        var key = Setting("DiceCatalogKey");
+        var publisher = Setting("DicePublisherSha256");
+        if (string.IsNullOrEmpty(key) || publisher?.Length != 64 ||
+            !long.TryParse(Setting("DiceMinReleaseSequence"), out var floor) ||
+            floor is < 1 or > ReleaseCatalog.MaxSafeInteger) return null;
+        try { return new ReleaseUpdater(key, Convert.FromHexString(publisher), floor); }
+        catch (FormatException) { return null; }
+    }
+
+    private static int VerifyInstall(string version, string current)
+    {
+        if (!Environment.Is64BitProcess || Version != version || !System.Version.TryParse(version, out var candidate)) return 1;
+        if (!File.Exists(Path.Combine(AppContext.BaseDirectory, "WebView2Loader.dll"))) return 1;
+        if (File.Exists(current))
+        {
+            var existing = FileVersionInfo.GetVersionInfo(current);
+            var active = new Version(existing.FileMajorPart, existing.FileMinorPart, existing.FileBuildPart);
+            if (active > candidate) return 1;
+        }
+        foreach (var process in Process.GetProcessesByName("Dice"))
+        {
+            using (process)
+            {
+                try
+                {
+                    if (string.Equals(process.MainModule?.FileName, current, StringComparison.OrdinalIgnoreCase)) return 1;
+                }
+                catch (InvalidOperationException) { /* exited during inspection */ }
+                catch (System.ComponentModel.Win32Exception)
+                {
+                    if (!process.HasExited && process.SessionId == Process.GetCurrentProcess().SessionId) return 1;
+                }
+            }
+        }
+        return 0;
     }
 }
 
@@ -45,6 +118,9 @@ internal sealed class DiceWindow : Form
 
     private readonly Uri origin;
     private readonly bool main;
+    private readonly ReleaseUpdater? updater;
+    private readonly CancellationTokenSource lifetime = new();
+    private readonly System.Windows.Forms.Timer updateTimer = new() { Interval = 60000 };
     private readonly WebView2 browser = new() { Dock = DockStyle.Fill };
     private readonly Label feedback = new() { Dock = DockStyle.Bottom, Height = 28, TextAlign = ContentAlignment.MiddleLeft, Visible = false };
     private readonly ToolStripMenuItem reload = new("Reload") { ShortcutKeys = Keys.Control | Keys.R, Enabled = false };
@@ -52,11 +128,22 @@ internal sealed class DiceWindow : Form
     private CoreWebView2Environment? environment;
     private bool hotkeyRegistered;
     private bool taskHotkeyRegistered;
+    private bool checkingRelease;
+    private bool checkingWebRefresh;
+    private bool closing;
+    private bool closeApproved;
+    private bool pageLoaded;
+    private int popupsOpening;
+    private ulong? navigationInProgress;
+    private ulong loadedNavigation;
+    private DateTimeOffset nextReleaseCheck;
+    internal bool CleanExit { get; private set; }
 
-    internal DiceWindow(Uri origin, bool main = true, bool search = false)
+    internal DiceWindow(Uri origin, bool main = true, bool search = false, ReleaseUpdater? updater = null)
     {
         this.origin = origin;
         this.main = main;
+        this.updater = updater;
         Text = main ? "DICE" : search ? "DICE Search" : "DICE Chat";
         Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
         ClientSize = main ? new Size(1180, 760) : search ? new Size(920, 600) : new Size(1000, 680);
@@ -66,7 +153,7 @@ internal sealed class DiceWindow : Form
         Controls.Add(feedback);
 
         var connection = new ToolStripMenuItem("DICE");
-        reload.Click += (_, _) => browser.CoreWebView2?.Reload();
+        reload.Click += async (_, _) => await ReloadAsync();
         connection.DropDownItems.Add(reload);
         var check = new ToolStripMenuItem("Check server version");
         check.Click += async (_, _) => await CheckVersionAsync();
@@ -78,6 +165,12 @@ internal sealed class DiceWindow : Form
 
         if (main)
         {
+            updateTimer.Tick += async (_, _) =>
+            {
+                await CheckReleaseAsync();
+                await CheckWebRefreshAsync();
+            };
+            updateTimer.Start();
             var startup = new ToolStripMenuItem("Open at sign-in");
             startup.Checked = StartupEnabled();
             startup.Click += (_, _) => SetStartup(startup);
@@ -97,7 +190,7 @@ internal sealed class DiceWindow : Form
     {
         try
         {
-            var profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DOUL", "DICE", "WebView");
+            var profile = Path.Combine(Program.DataDirectory, "WebView");
             environment = await CoreWebView2Environment.CreateAsync(userDataFolder: profile);
             await InitializeWebViewAsync(environment);
             browser.CoreWebView2.Navigate(origin.AbsoluteUri);
@@ -114,35 +207,55 @@ internal sealed class DiceWindow : Form
         await browser.EnsureCoreWebView2Async(profile);
         var web = browser.CoreWebView2;
         web.Settings.AreDevToolsEnabled = false;
+        web.Settings.AreBrowserAcceleratorKeysEnabled = false;
         web.NavigationStarting += (_, args) =>
         {
-            if (Allowed(args.Uri)) return;
+            if (Allowed(args.Uri))
+            {
+                navigationInProgress = args.NavigationId;
+                return;
+            }
             args.Cancel = true;
             if (args.IsUserInitiated && !args.IsRedirected) OpenExternal(args.Uri);
         };
         web.FrameNavigationStarting += (_, args) => args.Cancel = !Allowed(args.Uri);
         web.NavigationCompleted += (_, args) =>
         {
+            if (navigationInProgress == args.NavigationId) navigationInProgress = null;
             if (args.IsSuccess)
             {
+                loadedNavigation = args.NavigationId;
+                pageLoaded = SameOrigin(web.Source);
                 feedback.Visible = false;
+                if (main && !closing) _ = CheckReleaseAsync();
             }
             else if (args.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled)
             {
+                pageLoaded = false;
                 ShowFeedback("DICE could not load. Check Tailscale and your network, then use DICE → Reload.");
             }
         };
         web.NewWindowRequested += OpenPopup;
         web.WindowCloseRequested += (_, _) => { if (!main) Close(); };
         var allowedOrigin = JsonSerializer.Serialize(origin.GetLeftPart(UriPartial.Authority));
-        await web.AddScriptToExecuteOnDocumentCreatedAsync(
-            $"if (window.top === window && location.origin === {allowedOrigin}) window.__diceNativeShell = true;");
+        var script = BrowserRelease.Script("ReleaseBrowser.js")
+            .Replace("__DICE_ORIGIN__", allowedOrigin, StringComparison.Ordinal)
+            .Replace("__DICE_MAIN__", main ? "true" : "false", StringComparison.Ordinal);
+        await web.AddScriptToExecuteOnDocumentCreatedAsync(script);
+        if (main)
+        {
+            var refresh = BrowserRelease.Script("WebRefresh.js")
+                .Replace("__DICE_ORIGIN__", allowedOrigin, StringComparison.Ordinal)
+                .Replace("__DICE_WORK_GUARD__", BrowserRelease.Script("WorkGuard.js"), StringComparison.Ordinal);
+            await web.AddScriptToExecuteOnDocumentCreatedAsync(refresh);
+        }
         reload.Enabled = true;
     }
 
     private async void OpenPopup(object? sender, CoreWebView2NewWindowRequestedEventArgs request)
     {
         request.Handled = true;
+        if (closing) return;
         if (!SameOrigin(request.Uri))
         {
             if (request.IsUserInitiated) OpenExternal(request.Uri);
@@ -152,6 +265,7 @@ internal sealed class DiceWindow : Form
         var search = new Uri(request.Uri).Query.Split('?', '&').Contains("search-window=1");
         using var pending = request.GetDeferral();
         DiceWindow? child = null;
+        popupsOpening++;
         try
         {
             child = new DiceWindow(origin, main: false, search);
@@ -166,7 +280,142 @@ internal sealed class DiceWindow : Form
             child?.Dispose();
             ShowFeedback("DICE could not open the separate window.");
         }
-        finally { pending.Complete(); }
+        finally { popupsOpening--; pending.Complete(); }
+    }
+
+    private async Task CheckReleaseAsync()
+    {
+        if (updater is null || checkingRelease || checkingWebRefresh || closing || IsDisposed || environment is null ||
+            browser.CoreWebView2 is not { } web || !SameOrigin(web.Source) ||
+            new Uri(web.Source).AbsolutePath != "/" || DateTimeOffset.UtcNow < nextReleaseCheck) return;
+        checkingRelease = true;
+        nextReleaseCheck = DateTimeOffset.UtcNow.AddMinutes(1);
+        try
+        {
+            if (await updater.CheckAsync(web, web.Source, environment, Handle, lifetime.Token))
+                nextReleaseCheck = DateTimeOffset.UtcNow.AddHours(1);
+            if (!closing && updater.Ready) ShowFeedback("A DICE app update is ready. It will install after you exit DICE.");
+        }
+        catch (Exception) when (closing || IsDisposed) { }
+        catch (Exception)
+        {
+            nextReleaseCheck = DateTimeOffset.UtcNow.AddMinutes(10);
+        }
+        finally { checkingRelease = false; }
+    }
+
+    private bool CanRefreshWeb(CoreWebView2 web) =>
+        !IsDisposed && !closing && !checkingRelease && pageLoaded && navigationInProgress is null &&
+        OwnedForms.Length == 0 && popupsOpening == 0 && web.Source == origin.AbsoluteUri;
+
+    private async Task CheckWebRefreshAsync()
+    {
+        if (checkingWebRefresh || IsDisposed || browser.CoreWebView2 is not { } web || !CanRefreshWeb(web))
+            return;
+        checkingWebRefresh = true;
+        var navigation = loadedNavigation;
+        try
+        {
+            var result = await BrowserRelease.CallAsync(web, origin.AbsoluteUri,
+                """
+                void Promise.resolve(window.__diceWebRefresh?.check()).then(
+                    value => chrome.webview.postMessage({ id, value: value === true }));
+                """, new { }, lifetime.Token);
+            if (result.ValueKind == JsonValueKind.True && loadedNavigation == navigation && CanRefreshWeb(web))
+                await web.ExecuteScriptAsync("window.__diceWebRefresh?.reload()")
+                    .WaitAsync(TimeSpan.FromSeconds(3), lifetime.Token);
+        }
+        catch (Exception) { /* a failed check leaves the page in place */ }
+        finally { checkingWebRefresh = false; }
+    }
+
+    private async Task<bool> IsCleanAsync(CoreWebView2 web, bool exit)
+    {
+        if (main && (OwnedForms.Length > 0 || popupsOpening > 0)) return false;
+        if (!SameOrigin(web.Source)) return web.Source == "about:blank";
+        try
+        {
+            var guard = BrowserRelease.Script("WorkGuard.js");
+            return await web.ExecuteScriptAsync($"{guard}({(exit ? "true" : "false")})")
+                .WaitAsync(TimeSpan.FromSeconds(3)) == "true";
+        }
+        catch (Exception) { return false; }
+    }
+
+    private async Task ReloadAsync()
+    {
+        if (closing || browser.CoreWebView2 is not { } web) return;
+        if ((!pageLoaded && OwnedForms.Length == 0 && popupsOpening == 0) || await IsCleanAsync(web, exit: false))
+            web.Reload();
+        else if (!IsDisposed) ShowFeedback("Finish your current work and close other DICE windows before reloading.");
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs args)
+    {
+        base.OnFormClosing(args);
+        if (args.Cancel || !main || closeApproved || args.CloseReason != CloseReason.UserClosing ||
+            browser.CoreWebView2 is not { } web) return;
+        if (!pageLoaded && OwnedForms.Length == 0 && popupsOpening == 0 && !closing) return;
+        args.Cancel = true;
+        if (!closing) _ = ExitAsync(web);
+    }
+
+    private async Task ExitAsync(CoreWebView2 web)
+    {
+        closing = true;
+        browser.Enabled = false;
+        try
+        {
+            if (!await IsCleanAsync(web, exit: true))
+            {
+                ShowMain();
+                ShowFeedback("Finish your current work and close other DICE windows before exiting.");
+                return;
+            }
+            if (!await LeavePageAsync(web))
+            {
+                ShowMain();
+                ShowFeedback("DICE is still open. Finish your current work and try exiting again.");
+                return;
+            }
+            CleanExit = true;
+            closeApproved = true;
+            Close();
+        }
+        finally
+        {
+            if (!IsDisposed)
+            {
+                browser.Enabled = true;
+                closing = false;
+            }
+        }
+    }
+
+    private static async Task<bool> LeavePageAsync(CoreWebView2 web)
+    {
+        if (web.Source == "about:blank") return true;
+        var result = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Complete(object? sender, CoreWebView2NavigationCompletedEventArgs args)
+        {
+            if (web.Source == "about:blank" || !args.IsSuccess) result.TrySetResult(args.IsSuccess && web.Source == "about:blank");
+        }
+        void Dialog(object? sender, CoreWebView2ScriptDialogOpeningEventArgs args) => result.TrySetResult(false);
+        web.NavigationCompleted += Complete;
+        web.ScriptDialogOpening += Dialog;
+        try
+        {
+            web.Settings.AreDefaultScriptDialogsEnabled = false;
+            web.Navigate("about:blank");
+            return await result.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch (Exception) { return false; }
+        finally
+        {
+            web.NavigationCompleted -= Complete;
+            web.ScriptDialogOpening -= Dialog;
+            web.Settings.AreDefaultScriptDialogsEnabled = true;
+        }
     }
 
     private bool Allowed(string value) => value == "about:blank" || SameOrigin(value);
@@ -210,6 +459,7 @@ internal sealed class DiceWindow : Form
 
     private async Task SearchAsync()
     {
+        if (closing) return;
         ShowMain();
         if (browser.CoreWebView2 is null) return;
         try { await browser.CoreWebView2.ExecuteScriptAsync("document.getElementById('rail-search')?.click();"); }
@@ -218,6 +468,7 @@ internal sealed class DiceWindow : Form
 
     private async Task QuickAddTaskAsync()
     {
+        if (closing) return;
         ShowMain();
         if (browser.CoreWebView2 is null || browser.Source is null || !SameOrigin(browser.Source.AbsoluteUri)) return;
         try
@@ -286,6 +537,12 @@ internal sealed class DiceWindow : Form
 
     protected override void Dispose(bool disposing)
     {
+        if (disposing && !IsDisposed)
+        {
+            updateTimer.Dispose();
+            lifetime.Cancel();
+            lifetime.Dispose();
+        }
         if (disposing && tray is not null)
         {
             tray.Visible = false;

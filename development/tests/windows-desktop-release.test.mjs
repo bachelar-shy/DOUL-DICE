@@ -1,0 +1,315 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {generateKeyPairSync, webcrypto} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {releaseBytes} from '../services/desktop-release.mjs';
+import {fixture} from './windows-release-client/fixture.mjs';
+
+const source = name => readFileSync(new URL('../apps/desktop/windows/' + name, import.meta.url), 'utf8');
+const session = 'a'.repeat(64);
+const sessionKey = 'dice.web.session.v1';
+const savedKey = 'dice.desktop.web.session.v1';
+const approved = 'https://dice.example.test';
+
+function renderer({profile = new Map(), tab = new Map(), origin = approved, main = true, fetch} = {}) {
+  class Storage {
+    constructor(rows) { this.rows = rows; }
+    getItem(key) { return this.rows.get(key) ?? null; }
+    setItem(key, value) { this.rows.set(key, String(value)); }
+    removeItem(key) { this.rows.delete(key); }
+    clear() { this.rows.clear(); }
+  }
+  const messages = [];
+  const window = {
+    chrome: {webview: {postMessage: value => messages.push(value)}},
+    addEventListener() {}
+  };
+  window.top = window;
+  const context = {Storage, window, fetch, URLSearchParams, AbortController, btoa,
+    location: {origin, pathname: '/'}, sessionStorage: new Storage(tab), localStorage: new Storage(profile),
+    token: session, person: {id: 'fixture-user'}};
+  runInNewContext(source('ReleaseBrowser.js').replaceAll('__DICE_ORIGIN__', JSON.stringify(approved))
+    .replaceAll('__DICE_MAIN__', String(main)), context);
+  return {window, messages, context};
+}
+
+test('Windows wrapper keeps normal web session inside its same-origin profile and clears it on logout', () => {
+  const profile = new Map();
+  const first = renderer({profile});
+  assert.equal(first.context.sessionStorage.getItem(sessionKey), null);
+  first.context.sessionStorage.setItem(sessionKey, session);
+  first.context.sessionStorage.setItem('other-key', 'not-persisted');
+  assert.deepEqual([...profile.keys()], [savedKey]);
+  const restart = renderer({profile});
+  assert.equal(restart.context.sessionStorage.getItem(sessionKey), session);
+  assert.equal(restart.context.sessionStorage.getItem('other-key'), null);
+  const separate = renderer({profile, main: false});
+  assert.equal(separate.context.sessionStorage.getItem(sessionKey), null);
+  separate.context.sessionStorage.setItem(sessionKey, session);
+  separate.context.sessionStorage.removeItem(sessionKey);
+  assert.ok(!profile.has(savedKey));
+  assert.equal(renderer({profile}).context.sessionStorage.getItem(sessionKey), null);
+  assert.equal(renderer({profile, origin: 'https://unapproved.example.test'}).window.__diceNativeShell, undefined);
+});
+
+test('Windows update bridge keeps authorization in WebView and cancels reads on logout', async () => {
+  const {packageBytes} = fixture();
+  const requests = [];
+  const {window, messages, context} = renderer({fetch: async (url, request) => {
+    requests.push({url, request});
+    return new Response(packageBytes, {headers: {'Content-Length': String(packageBytes.length)}});
+  }});
+  await window.__diceReleaseRequest({id: 'before-login', action: 'manifest', version: '0.9.10'});
+  assert.equal(messages.at(-1).value.status, 401);
+  assert.equal(requests.length, 0);
+  context.sessionStorage.setItem(sessionKey, session);
+  await window.__diceReleaseRequest({id: 'manifest', action: 'manifest', version: '0.9.10'});
+  assert.equal(requests[0].url, '/api/desktop/release?platform=windows-x64&version=0.9.10');
+  assert.equal(requests[0].request.redirect, 'error');
+  assert.equal(requests[0].request.headers.Authorization, 'Bearer ' + session);
+  await window.__diceReleaseRequest({id: 'wrong-size', action: 'package', length: 1});
+  assert.equal(messages.at(-1).value.status, 0);
+  await window.__diceReleaseRequest({id: 'package', action: 'package', length: packageBytes.length});
+  assert.equal(requests.at(-1).url, '/api/desktop/artifact?platform=windows-x64');
+  await window.__diceReleaseRequest({id: 'read', action: 'read', length: 8});
+  assert.equal(Buffer.from(messages.at(-1).value.bytes, 'base64').toString(), 'fixture ');
+  context.sessionStorage.removeItem(sessionKey);
+  await window.__diceReleaseRequest({id: 'logout', action: 'read', length: 8});
+  assert.equal(messages.at(-1).value.status, 0);
+  assert.equal(requests.at(-1).request.signal.aborted, true);
+  assert.equal(JSON.stringify(messages).includes(session), false);
+});
+
+test('isolated WebCrypto verifier accepts the Node signature and rejects tampering and unrelated keys', async () => {
+  const {keys, manifest} = fixture();
+  const verify = runInNewContext(source('ReleaseSignature.js'), {atob, Uint8Array, crypto: webcrypto});
+  const key = keys.publicKey.export({type: 'spki', format: 'der'}).toString('base64');
+  const document = {key, bytes: releaseBytes(manifest).toString('base64'),
+    signature: Buffer.from(manifest.signature, 'base64url').toString('base64')};
+  assert.equal(await verify(document), true);
+  assert.equal(await verify({...document, bytes: releaseBytes({...manifest, sequence: 11}).toString('base64')}), false);
+  const wrong = generateKeyPairSync('ed25519').publicKey.export({type: 'spki', format: 'der'}).toString('base64');
+  assert.equal(await verify({...document, key: wrong}), false);
+});
+
+test('Windows work guard defers exit and reload for active work', () => {
+  const check = ({exit = false, dirty = false, dialog = false, block = false, thread = '', draft = ''} = {}) => {
+    const document = {readyState: 'complete', querySelectorAll(selector) {
+      if (selector.includes('dialog')) return dialog ? [{getClientRects: () => [1]}] : [];
+      return dirty ? [{getClientRects: () => [1], value: 'typing'}] : [];
+    }};
+    const guard = runInNewContext(source('WorkGuard.js'), {
+      document, window: {dispatchEvent: () => !block}, Event,
+      threadDrafts: new Map([['thread', thread]]), drafts: new Map([['room', {text: draft}]])
+    });
+    return guard(exit);
+  };
+  assert.equal(check({exit: true}), true);
+  assert.equal(check({dialog: true}), false);
+  assert.equal(check({dirty: true}), false);
+  assert.equal(check({block: true}), false);
+  assert.equal(check({thread: 'unsent'}), false);
+  assert.equal(check({draft: 'stored', exit: true}), false);
+  assert.equal(check({draft: 'stored'}), true);
+});
+
+const refreshAttempt = 'dice.desktop.web.refresh-attempt.v1';
+const pilot = version => ({
+  version, mode: 'pilot', backend: 'postgres-password-pilot', password_login: true, profile_directory: true
+});
+
+function refreshPage({loaded = pilot('0.9.10'), remote = pilot('0.9.11'), tab = new Map([[sessionKey, session]])} = {}) {
+  const state = {
+    now: 0, reloads: 0, remote, profile: {profile: {id: 'fixture-user'}},
+    infoStatus: 200, profileStatus: 200, dialog: false, busy: false, view: 'messages', meeting: false
+  };
+  const requests = [];
+  const listeners = new Map();
+  const window = {
+    dispatchEvent: () => !state.busy,
+    addEventListener: (name, fn) => listeners.set(name, fn)
+  };
+  window.top = window;
+  const document = {
+    readyState: 'complete',
+    getElementById(id) {
+      if (id === 'app') return {dataset: {nav: state.view}, classList: {contains: () => false}};
+      if (id === 'session-startup') return {classList: {contains: () => true}};
+      if (id === 'text') return {};
+      if (id === 'mtg-panel') return {hidden: !state.meeting};
+      if (id === 'mtg-center') return {hidden: true};
+    },
+    querySelector: () => null,
+    querySelectorAll: selector => state.dialog && selector.startsWith('dialog') ? [{getClientRects: () => [1]}] : []
+  };
+  const context = {
+    window, document, navigator: {onLine: true}, performance: {now: () => state.now},
+    location: {href: approved + '/', reload: () => state.reloads++}, Map, Event, URL, AbortSignal, TextDecoder,
+    sessionStorage: {
+      getItem: key => tab.get(key) ?? null,
+      setItem: (key, value) => tab.set(key, value)
+    },
+    fetch: async (url, options) => {
+      requests.push({url: url.href, options});
+      const info = url.pathname === '/api/info';
+      if (info && state.remote instanceof Error) throw state.remote;
+      const body = info ? state.remote : state.profile;
+      return new Response(typeof body === 'string' ? body : JSON.stringify(body),
+        {status: info ? state.infoStatus : state.profileStatus, headers: {'Content-Type': 'application/json'}});
+    },
+    appInfo: Promise.resolve(loaded), token: session, person: {id: 'fixture-user'},
+    loginBusy: false, sending: false, threadSending: false, fileReading: false, taskBusy: false,
+    forwardBusy: false, bulkBusy: false, workflowSyncBusy: false, autoRetryRunning: false, inactiveRetryRunning: false,
+    draftTranslationInFlight: false, outboxReady: true, queued: {}, threadPending: new Map(),
+    reply: null, threadRoot: null, scheduleEditing: null, filterEditDraft: null,
+    drafts: new Map(), quoteDrafts: new Map(), fileDrafts: new Map(), threadDrafts: new Map(),
+    localRoomOperations: new Map(), localThreadOperations: new Map(), synced: new Map()
+  };
+  runInNewContext(source('WebRefresh.js').replace('__DICE_ORIGIN__', JSON.stringify(approved))
+    .replace('__DICE_WORK_GUARD__', source('WorkGuard.js')), context);
+  return {state, requests, listeners, context, refresher: window.__diceWebRefresh, tab};
+}
+
+test('web refresh waits for idle and reloads only a strictly newer authenticated server build', async () => {
+  const {state, requests, refresher, tab} = refreshPage({remote: pilot('0.9.10')});
+  assert.equal(await refresher.check(), false);
+  assert.equal(requests.length, 0);
+  state.now = 120_000;
+  assert.equal(await refresher.check(), false);
+  state.remote = pilot('0.9.9');
+  state.now += 300_000;
+  assert.equal(await refresher.check(), false);
+  state.remote = pilot('0.10.0');
+  state.now += 299_999;
+  assert.equal(await refresher.check(), false);
+  assert.equal(requests.length, 2);
+  state.now++;
+  assert.equal(await refresher.check(), true);
+  assert.deepEqual(requests.slice(-2).map(request => request.url),
+    [approved + '/api/info', approved + '/api/me/profile']);
+  for (const {options} of requests) {
+    assert.equal(options.headers.Authorization, 'Bearer ' + session);
+    assert.equal(options.cache, 'no-store');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.mode, 'same-origin');
+  }
+  assert.equal(state.reloads, 0);
+  refresher.reload();
+  assert.equal(state.reloads, 1);
+  assert.equal(tab.get(refreshAttempt), '0.10.0');
+  assert.equal(tab.get(sessionKey), session);
+});
+
+test('web refresh defers drafts, uploads, meetings, unfamiliar work and new activity before navigation', async () => {
+  const {state, requests, listeners, context, refresher, tab} = refreshPage({loaded: {...pilot('0.9.10'), meetings: true}});
+  state.now = 120_000;
+  context.drafts.set('inactive room', {text: 'still writing'});
+  assert.equal(await refresher.check(), false);
+  context.drafts.clear();
+  context.synced.set('inactive room', {busy: true});
+  assert.equal(await refresher.check(), false);
+  context.synced.clear();
+  context.fileReading = true;
+  assert.equal(await refresher.check(), false);
+  context.fileReading = false;
+  context.fileDrafts.set('inactive room', [{filename: 'fixture.txt'}]);
+  assert.equal(await refresher.check(), false);
+  context.fileDrafts.clear();
+  state.meeting = true;
+  assert.equal(await refresher.check(), false);
+  state.meeting = false;
+  state.view = 'mail';
+  assert.equal(await refresher.check(), false);
+  state.view = 'messages';
+  state.dialog = true;
+  assert.equal(await refresher.check(), false);
+  state.dialog = false;
+  state.busy = true;
+  assert.equal(await refresher.check(), false);
+  state.busy = false;
+  delete context.threadPending;
+  assert.equal(await refresher.check(), false);
+  context.threadPending = new Map();
+  context.location.href += '?project_start=manual';
+  assert.equal(await refresher.check(), false);
+  context.location.href = approved + '/';
+  assert.equal(requests.length, 0);
+  assert.equal(await refresher.check(), true);
+  listeners.get('keydown')({isTrusted: true});
+  refresher.reload();
+  assert.equal(state.reloads, 0);
+  assert.equal(tab.has(refreshAttempt), false);
+  state.now += 300_000;
+  assert.equal(await refresher.check(), true);
+  refresher.reload();
+  assert.equal(state.reloads, 1);
+});
+
+test('web refresh rejects malformed or untrusted metadata and leaves authorization intact', async () => {
+  for (const remote of [pilot('0.9.011'), pilot('0.9.11-beta.1'), pilot('0.9.11\n'), pilot(9011),
+    {...pilot('0.9.11'), mode: 'fixture'}, {...pilot('0.9.11'), backend: 'sqlite'}, '{broken',
+    ' '.repeat(32769), new Error('redirect rejected')]) {
+    const {state, refresher, tab, requests} = refreshPage({remote});
+    state.now = 120_000;
+    assert.equal(await refresher.check(), false);
+    refresher.reload();
+    assert.equal(state.reloads, 0);
+    assert.equal(tab.get(sessionKey), session);
+    assert.equal(requests.length, 1);
+  }
+
+  for (const account of [{status: 401}, {status: 200, profile: {profile: {id: 'other-account'}}}]) {
+    const {state, refresher, tab} = refreshPage();
+    state.now = 120_000;
+    state.profileStatus = account.status;
+    if (account.profile) state.profile = account.profile;
+    assert.equal(await refresher.check(), false);
+    refresher.reload();
+    assert.equal(state.reloads, 0);
+    assert.equal(tab.get(sessionKey), session);
+  }
+
+  const {state, refresher, requests} = refreshPage({loaded: {version: '0.9.10'}});
+  state.now = 120_000;
+  assert.equal(await refresher.check(), false);
+  assert.equal(requests.length, 0);
+});
+
+test('one automatic refresh attempt per build survives a reload that lands on the old version', async () => {
+  const first = refreshPage();
+  first.state.now = 120_000;
+  assert.equal(await first.refresher.check(), true);
+  first.refresher.reload();
+  first.refresher.reload();
+  assert.equal(first.state.reloads, 1);
+
+  const reopened = refreshPage({tab: first.tab});
+  reopened.state.now = 120_000;
+  assert.equal(await reopened.refresher.check(), false);
+  reopened.refresher.reload();
+  assert.equal(reopened.state.reloads, 0);
+  reopened.state.now += 300_000;
+  reopened.state.remote = pilot('0.9.12');
+  assert.equal(await reopened.refresher.check(), true);
+  reopened.tab.delete(sessionKey);
+  reopened.refresher.reload();
+  assert.equal(reopened.state.reloads, 0);
+  assert.equal(reopened.tab.get(refreshAttempt), '0.9.11');
+});
+
+test('delayed startup metadata cannot trigger overlapping version requests', async () => {
+  const {state, context, requests, refresher} = refreshPage({remote: pilot('0.9.10')});
+  let resolve;
+  context.appInfo = new Promise(done => { resolve = done; });
+  state.now = 120_000;
+  const first = refresher.check();
+  state.now += 120_000;
+  const second = refresher.check();
+  resolve(pilot('0.9.10'));
+  assert.deepEqual(await Promise.all([first, second]), [false, false]);
+  assert.equal(requests.length, 1);
+  state.now += 299_999;
+  assert.equal(await refresher.check(), false);
+  assert.equal(requests.length, 1);
+});

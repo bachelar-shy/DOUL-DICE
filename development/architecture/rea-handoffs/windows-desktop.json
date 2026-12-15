@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "task": "DICE-WIN-ARCH-20261215",
+  "scope": "Windows desktop architecture; bounded prototypes and safe maintenance pending acceptance",
+  "baseline": "c6a63a9 (candidates); main b6ad082",
+  "owner": "desktop integration worker (role; assignment pending)",
+  "reference": {
+    "summary": "development/architecture/rea-handoffs/lark-desktop-20261211.md",
+    "source": "analysis/lark-cloud-binary-delta-20261211.md",
+    "findings": [
+      "LD-01",
+      "LD-02",
+      "LD-03",
+      "LD-04"
+    ],
+    "limitations": [
+      "Windows original runtime not independently verified",
+      "Identical ASARs do not establish live behavior or exact engine",
+      "No equivalent-scope measured benchmark"
+    ]
+  },
+  "decision": {
+    "adr": "development/architecture/adr-006-desktop-client.md",
+    "status": "proposed",
+    "alternatives": [
+      "A remote WebView2",
+      "B hybrid local shared UI and shell",
+      "C separate native messenger",
+      "D bundled Chromium shell"
+    ],
+    "candidate": "B experiment; A control; C benchmark only",
+    "review": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    }
+  },
+  "plan": "development/architecture/windows-desktop-workplan-20261215.md",
+  "checks": [
+    {
+      "id": "ARCH-01",
+      "phase": "architecture",
+      "description": "Original evidence and native/web limitations independently reviewed",
+      "status": "pending",
+      "evidence": "",
+      "mandatory": true
+    },
+    {
+      "id": "ARCH-02",
+      "phase": "architecture",
+      "description": "Equivalent-scope A/B/C Windows benchmarks and agreed decision criteria",
+      "status": "pending",
+      "evidence": "",
+      "mandatory": true
+    },
+    {
+      "id": "ARCH-03",
+      "phase": "architecture",
+      "description": "Security, common UI/API/origin/update contract independently reviewed",
+      "status": "pending",
+      "evidence": "",
+      "mandatory": true
+    },
+    {
+      "id": "REL-01",
+      "phase": "release",
+      "description": "Signed standard-user Windows install/upgrade/uninstall, trust negatives and rollback",
+      "status": "pending",
+      "evidence": "",
+      "mandatory": true
+    },
+    {
+      "id": "REL-02",
+      "phase": "release",
+      "description": "Actual Windows UI/original comparison, multi-DPI/IME/locale and OS integration regression",
+      "status": "pending",
+      "evidence": "",
+      "mandatory": true
+    },
+    {
+      "id": "REL-03",
+      "phase": "release",
+      "description": "Session/revoke/account isolation, reconnect and work protection/soak",
+      "status": "pending",
+      "evidence": "",
+      "mandatory": true
+    },
+    {
+      "id": "REL-04",
+      "phase": "release",
+      "description": "Build provenance, publisher and owner release/pilot authorization",
+      "status": "pending",
+      "evidence": "",
+      "mandatory": true
+    }
+  ],
+  "blockers": [
+    "Original Windows runtime, parity and comparative performance remain open",
+    "Unsigned candidate; approved publisher and real Windows lifecycle pending",
+    "Windows candidates uncommitted and unintegrated"
+  ]
+}
