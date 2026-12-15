@@ -58,7 +58,7 @@
       "phase": "architecture",
       "description": "Security, common UI/API/origin/update contract independently reviewed",
       "status": "pending",
-      "evidence": "development/architecture/windows-standard-cutover-rehearsal-20261215.md; Neon e184f2a review; E-02/E-03/E-04 remedied in scoped tests, native follow-up assigned; independent final approval pending",
+      "evidence": "development/architecture/windows-standard-cutover-rehearsal-20261215.md; Neon e184f2a review; E-02/E-03/E-04 remedied in scoped tests, native follow-up assigned; independent final approval pending; windows-native-hardening-integrated-20261215.md (E-01/E-05/E-06 implementation and test; independent final approval pending)",
       "mandatory": true
     },
     {
@@ -66,7 +66,7 @@
       "phase": "release",
       "description": "Signed standard-user Windows install/upgrade/uninstall, trust negatives and rollback",
       "status": "pending",
-      "evidence": "development/architecture/windows-installer-lifecycle-20261215.md; seven verified actual unsigned Windows fixture records; signed publisher, trust and actual updater gates remain pending; windows-standard-release-preparation-20261215.md (actual WinVerifyTrust unsigned negatives, valid non-DICE control)",
+      "evidence": "development/architecture/windows-installer-lifecycle-20261215.md; seven verified actual unsigned Windows fixture records; signed publisher, trust and actual updater gates remain pending; windows-standard-release-preparation-20261215.md (actual WinVerifyTrust unsigned negatives, valid non-DICE control); development/architecture/windows-native-hardening-integrated-20261215.md (actual early refusal/recovery, revised WinVerifyTrust; unsigned)",
       "mandatory": true
     },
     {
@@ -98,14 +98,14 @@
     "Actual Windows WebView2 cache and secure anonymous production HTTPS pass; isolated actual LiveKit media 41/41; authenticated Windows HTTPS/WSS and installed shell/OS integration remain open",
     "Actual source-only legacy-to-configured-cache PG cutover passes; exact deployed relay source loopback passes; production Tailscale A1, retention and approved rollback/API/schema policy remain open",
     "No valid local code-signing identity found on tested hosts; desktop catalog pins not configured; signed native lifecycle and authorized pilot remain open",
-    "Independent architecture/release acceptance pending; native E-01/E-05/E-06 follow-up assigned; no gate waived",
+    "Independent architecture/release acceptance pending; native E-01/E-05/E-06 integrated and tested; no gate waived",
     "Original hybrid research preserved; no main integration/push/deployment"
   ],
   "progress": {
     "G-01": "verified governance",
     "R-01": "partial: prior REA and shared UI source mapped, Windows original runtime pending",
     "B-01": "partial: actual Windows 11 x64 WebView2 A0/A1 80 measured loopback trials with zero repeat static bytes; production HTTPS/WAN and equivalent native alternatives pending",
-    "S-01": "partial: Neon e184f2a no new P0, E-02/E-03/E-04 scoped fixes; 504 Node regressions and 41 isolated media checks pass; native E-01/E-05/E-06 assigned; signing/production gates pending",
+    "S-01": "partial: e184f2a review E-01\u2013E-06 addressed in bounded tests; integrated 505 Node, 42 portable .NET, actual Windows early refusal and revised trust negatives; approved bootstrap/signing and authenticated Windows/production gates pending",
     "B-02": "partial: actual deployed legacy source snapshot to changed-static-build configured candidate in isolated PG; 76 exact old resources, old/new module mounts, safe refresh/session; exact deployed relay loopback; actual Windows authenticated pilot pending"
   }
 }
