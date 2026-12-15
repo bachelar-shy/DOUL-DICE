@@ -211,7 +211,9 @@ try{
  await pool.query("UPDATE public.employee_profiles SET department_id='fixture-design-child' WHERE user_id=$1",[b]);
  const {createProjectExecutionHost}=await import('../services/project-execution/host.mjs');projectExecution=createProjectExecutionHost(runtimePool,{financeMode:'internal_records',workforceMode:'self_declared',managementMode:'internal_review',masterMode:'internal_review',intakeMode:'internal_review'});assert.equal(await projectExecution.ready(),true);await assert.rejects(runtimePool.query('UPDATE dice_project_execution.schema_version SET version=8'),{code:'42501'});}
  const documents=createDocumentRepository(runtimePool);
- const configuredCacheFixture=process.env.DICE_STANDARD_WEB_CACHE_FIXTURE==='2';
+ const legacyMigrationFixture=process.env.DICE_STANDARD_WEB_CACHE_FIXTURE==='3';
+ const configuredCacheFixture=process.env.DICE_STANDARD_WEB_CACHE_FIXTURE==='2'||legacyMigrationFixture;
+ let legacyServer,legacyArtifact;
  const standardCacheFixture=process.env.DICE_STANDARD_WEB_CACHE_FIXTURE==='1'||configuredCacheFixture;
  if(standardCacheFixture)assert.ok(phase2Fixture&&projectExecution&&process.env.DICE_CHROME_PATH,'Standard cache test needs the isolated Phase 2 browser fixture');
  let cacheOptions=standardCacheFixture?{standardWebCache:'postgres-fixture',standardWebGeneration:7}:{};
@@ -222,10 +224,24 @@ try{
   const artifactDirectory=join(await realpath(dir),'web-release-artifacts');
   await mkdir(artifactDirectory,{mode:0o700});
   await writeFile(join(artifactDirectory,artifact.build+'.json'),JSON.stringify(artifact),{flag:'wx',mode:0o600});
-  cacheOptions={standardWebCache:'configured-release',standardWebRelease:{schema:1,generation:7,activeBuild:artifact.build,artifactDirectory,retainedBuilds:[]}};
+  const retainedBuilds=[];
+  if(legacyMigrationFixture){
+   const stage=await realpath(process.env.DICE_LEGACY_TEST_SOURCE||'');
+   assert.ok(stage.includes('/.packaging-research/')&&stage.endsWith('/legacy-runtime-stage/development'),'Require an isolated source-only legacy snapshot');
+   const {pathToFileURL}=await import('node:url');
+   legacyServer=(await import(pathToFileURL(join(stage,'services/server.mjs')).href)).createDice;
+   legacyArtifact=createWebUiRelease(loadDesktopUiRoutes(stage));
+   assert.notEqual(artifact.build,legacyArtifact.build);
+   await writeFile(join(artifactDirectory,legacyArtifact.build+'.json'),JSON.stringify(legacyArtifact),{flag:'wx',mode:0o600});
+   retainedBuilds.push(legacyArtifact.build);
+  }
+  cacheOptions={standardWebCache:'configured-release',standardWebRelease:{schema:1,generation:7,activeBuild:artifact.build,artifactDirectory,retainedBuilds,...(legacyArtifact?{legacyBuild:legacyArtifact.build}:{})}};
  }
  const pilotOptions={database,mode:'pilot',uiVersion:'v024',...cacheOptions,mobilePreview:process.env.DICE_ANDROID_PREVIEW==='1'?'postgres-fixture':false,postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:true,nativeTasks:service,documentService:documents,projectExecution,...(phase2Fixture?{phase2:phase2Fixture.phase2}:{})};
- svc=createDice(pilotOptions);
+ if(legacyMigrationFixture){
+  const {standardWebCache,standardWebRelease,...legacyOptions}=pilotOptions;
+  svc=legacyServer(legacyOptions);
+ }else svc=createDice(pilotOptions);
  const base=await svc.start();
  if(standardCacheFixture){
   const {checkStandardCachePilotBrowser}=await import('./standard-cache-pilot-browser.mjs');
@@ -235,8 +251,14 @@ try{
    ...(configuredCacheFixture?{standardWebRelease:{...cacheOptions.standardWebRelease,generation:8}}:{standardWebGeneration:8})});
   try{
    const next=await second.start();
-   await withCacheRollingOrigin(base,next,async({origin,advanceGeneration})=>
-    checkStandardCachePilotBrowser({base:origin,actor:b,credential:pw,phase2Fixture,advanceGeneration}));
+   await withCacheRollingOrigin(base,next,async({origin,advanceGeneration})=>{
+    const options={base:origin,actor:b,credential:pw,phase2Fixture,advanceGeneration};
+    if(legacyMigrationFixture){
+     const {checkLegacyCacheMigrationBrowser}=await import('./standard-cache-legacy-browser.mjs');
+     return checkLegacyCacheMigrationBrowser({...options,legacyArtifact,activeBuild:cacheOptions.standardWebRelease.activeBuild});
+    }
+    return checkStandardCachePilotBrowser(options);
+   });
   }finally{await second.close()}
   return; // focused cache run; normal integrated regression below is unchanged
  }

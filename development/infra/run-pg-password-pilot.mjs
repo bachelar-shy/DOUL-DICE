@@ -22,11 +22,21 @@ import {createAttachmentCipher} from '../services/mail/attachment-crypto.mjs';
 import {openNativeOidcRegistry} from '../services/task-integration/native-oidc-registry.mjs';
 import {createNativeOidcProvider} from '../services/task-integration/native-oidc-routes.mjs';
 import {openDesktopRelease} from '../services/desktop-release.mjs';
-const file=resolve(process.argv[2]||'');
-if(process.argv.length!==3||!(await stat(file)).isFile()||((await stat(file)).mode&0o077))throw Error('Private runtime configuration required');
-const cfg=JSON.parse(await readFile(file,'utf8'));
-if(cfg.mode!=='existing-password-pilot'||cfg.host!=='127.0.0.1'||!Number.isInteger(cfg.port)||!Number.isInteger(cfg.pgPort)||cfg.pgPort<1||cfg.pgPort>65535||cfg.port!==18826||typeof cfg.identity!=='string'||typeof cfg.pgPassword!=='string'||cfg.pgPassword.length<32||cfg.pgDatabase!=='dice'||cfg.pgUser!=='dice_runtime')throw Error('Invalid dedicated pilot configuration');
-if(!((await stat(cfg.identity)).isFile())||((await stat(cfg.identity)).mode&0o077))throw Error('Private identity database required');
+import {readPilotConfiguration,configuredWebReleaseOptions} from './pilot-runtime-config.mjs';
+import {loadDesktopUiRoutes} from '../services/desktop-ui-routes.mjs';
+import {openConfiguredWebUiCache} from '../services/web-ui-cache.mjs';
+const preflight=process.argv[2]==='--verify-web-ui-config';
+if(process.argv.length!==(preflight?4:3))throw Error('Private runtime configuration required');
+const file=resolve(process.argv[preflight?3:2]||'');
+const cfg=readPilotConfiguration(file);
+const webReleaseOptions=configuredWebReleaseOptions(cfg);
+if(preflight){
+ // Exact entrypoint and config parsing, no database connection, no service
+ // bind or activation, no printing secrets. Not architecture/release approval.
+ const cache=cfg.webUiRelease===undefined?null:openConfiguredWebUiCache(loadDesktopUiRoutes(),cfg.webUiRelease,{serverVersion:'0.9.10',capabilities:{phase2:cfg.phase2===true,projectExecution:cfg.projectExecution===true}});
+ console.log(JSON.stringify({status:'CONFIG_PREFLIGHT_PASS',enabled:!!cache,build:cache?.build??null,generation:cache?.generation??null,legacyBuild:cache?.legacyBuild??null}));
+ process.exit(0);
+}
 const pg=createRequire(import.meta.url)(process.env.DICE_PG_MODULE||'pg');
 const pool=new pg.Pool({host:cfg.host,port:cfg.pgPort,user:cfg.pgUser,password:cfg.pgPassword,database:cfg.pgDatabase,max:12,connectionTimeoutMillis:3000,application_name:'dice-existing-password-pilot'});
 pool.on('error',()=>console.error('PostgreSQL connection interrupted'));
@@ -99,7 +109,7 @@ try{
 
  if(nativeTasks&&!await nativeTasks.ready())throw Error('Native Tasks migration not ready');
  const ready=(await pool.query("SELECT to_regclass('dice_governance') IS NOT NULL AS ready")).rows[0].ready;
- svc=createDice({...(cfg.webUiRelease===undefined?{}:{standardWebCache:'configured-release',standardWebRelease:cfg.webUiRelease}),releaseVersion:phase2?'0.9.10':ready?(nativeTasks?'0.0.29':'0.0.26'):null,phase2,projectExecution,nativeTasks,feedbackHost,documentService,nativeOidc,desktopRelease,meetingService:meetings,database:cfg.identity,mode:'pilot',port:cfg.port,uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:cfg.domainAdmin===true});
+ svc=createDice({...webReleaseOptions,releaseVersion:phase2?'0.9.10':ready?(nativeTasks?'0.0.29':'0.0.26'):null,phase2,projectExecution,nativeTasks,feedbackHost,documentService,nativeOidc,desktopRelease,meetingService:meetings,database:cfg.identity,mode:'pilot',port:cfg.port,uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:cfg.domainAdmin===true});
  const base=await svc.start();
  console.log(JSON.stringify({status:'ready',base,mode:'existing-password-pilot',backend:'postgres',identity:'local-password-verifier'}));
  for(const s of ['SIGINT','SIGTERM'])process.once(s,async()=>{await stop();process.exit(0)});

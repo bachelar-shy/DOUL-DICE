@@ -1,0 +1,22 @@
+// Shared parsing and preflight for the existing single-organization pilot.
+// The operator's private config is trusted; no credentials are logged.
+import {statSync} from 'node:fs';
+import {readPrivateReleaseFile} from '../services/private-release-files.mjs';
+export function readPilotConfiguration(file){
+ const cfg=JSON.parse(readPrivateReleaseFile(file,1024*1024).toString('utf8'));
+ if(!cfg||typeof cfg!=='object'||Array.isArray(cfg)||cfg.mode!=='existing-password-pilot'||
+    cfg.host!=='127.0.0.1'||!Number.isInteger(cfg.port)||!Number.isInteger(cfg.pgPort)||
+    cfg.pgPort<1||cfg.pgPort>65535||cfg.port!==18826||typeof cfg.identity!=='string'||
+    typeof cfg.pgPassword!=='string'||cfg.pgPassword.length<32||cfg.pgDatabase!=='dice'||cfg.pgUser!=='dice_runtime')
+  throw Error('Invalid dedicated pilot configuration');
+ const identity=statSync(cfg.identity);
+ if(!identity.isFile()||(identity.mode&0o077))throw Error('Private identity database required');
+ return cfg;
+}
+export function configuredWebReleaseOptions(cfg){
+ if(cfg.webUiRelease===undefined)return {};
+ if(!cfg.webUiRelease||typeof cfg.webUiRelease!=='object'||Array.isArray(cfg.webUiRelease)||
+    cfg.phase2!==true||cfg.nativeTasks!==true||cfg.domainAdmin!==true||cfg.projectLinks!==true)
+  throw Error('Configured web release requires authenticated Phase 2 pilot');
+ return {standardWebCache:'configured-release',standardWebRelease:cfg.webUiRelease};
+}

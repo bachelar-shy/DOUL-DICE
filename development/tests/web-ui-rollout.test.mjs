@@ -101,3 +101,27 @@ test('configured release requires exact current source and explicitly prepublish
  fs.writeFileSync(active,fs.readFileSync(path.join(artifactDirectory,plan.current.build+'.json')));
  assert.throws(()=>openConfiguredWebUiCache(registry,config),/identity mismatch/);
 });
+
+test('initial rollout pins unversioned legacy resources and never substitutes new bytes',async t=>{
+ const {dir,plan}=fixture(t),artifactDirectory=path.join(fs.realpathSync(dir),'node-a');
+ fs.chmodSync(artifactDirectory,0o700);
+ for(const r of [plan.current,plan.candidate,...plan.retained])fs.chmodSync(path.join(artifactDirectory,r.build+'.json'),0o600);
+ const config={schema:1,generation:3,activeBuild:plan.candidate.build,artifactDirectory,retainedBuilds:[plan.current.build],legacyBuild:plan.current.build};
+ const registry=loadDesktopUiRoutes(path.join(dir,'release-3'));
+ const cache=openConfiguredWebUiCache(registry,config);
+ assert.equal(cache.legacyBuild,plan.current.build);
+ const http=await import('node:http');
+ const server=http.createServer((req,res)=>{if(!cache.serve(req,res,new URL(req.url,'http://127.0.0.1')))res.writeHead(404).end()});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ t.after(()=>new Promise(resolve=>server.close(resolve)));
+ const origin='http://127.0.0.1:'+server.address().port,route='/ui/v018/probe.js';
+ for(const q of ['', '?v=legacy']){
+  const r=await fetch(origin+route+q);assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'no-store');assert.equal(await r.text(),'window.release=2;');
+ }
+ const old=JSON.parse(fs.readFileSync(path.join(artifactDirectory,config.legacyBuild+'.json'))).assets[0].sha256;
+ for(const [hash,v] of [[old,2],[cache.digest(route),3]]){
+  const r=await fetch(origin+route+'?sha256='+hash);assert.equal(r.status,200);assert.equal(await r.text(),'window.release='+v+';');
+ }
+ assert.throws(()=>openConfiguredWebUiCache(registry,{...config,retainedBuilds:[]}),/Invalid configured web release/);
+ assert.throws(()=>openConfiguredWebUiCache(registry,{...config,legacyBuild:'0'.repeat(64)}),/Invalid configured web release/);
+});

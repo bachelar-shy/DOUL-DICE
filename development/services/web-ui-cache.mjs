@@ -1,9 +1,10 @@
 // Standard browser HTTP cache; immutable, deploy-time release artifacts only.
 // No client updater, user data, native interception, or Service Worker.
-import {readFileSync,lstatSync,realpathSync} from 'node:fs';
+import {readFileSync,lstatSync} from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {routeMime,validAlias,routeCapability} from './desktop-ui-routes.mjs';
+import {requirePrivateReleasePath,readPrivateReleaseFile} from './private-release-files.mjs';
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const hex=/^[0-9a-f]{64}$/;
 const fingerprint=/^\?sha256=([0-9a-f]{64})$/;
@@ -86,6 +87,9 @@ export function readWebUiRelease(file){
  const info=lstatSync(file);if(!info.isFile()||info.size>maxReleaseFile)throw Error('Static release file too large or not a file');
  const bytes=readFileSync(file);
  if(bytes.length>maxReleaseFile)throw Error('Static release file too large');
+ return parseWebUiRelease(bytes);
+}
+function parseWebUiRelease(bytes){
  const release=JSON.parse(bytes.toString('utf8'));const assets=validateRelease(release);versionedHtml(release,assets,1);
  return release;
 }
@@ -124,10 +128,13 @@ function versionedHtml(release,assets,generation,{serverVersion=null,capabilitie
 // Each node must be configured with the SAME prepublished retained artifacts
 // before rollout; no implicit filesystem scanning, pruning, or active switch.
 // Include the candidate release on old nodes before switching HTML/API.
-export function createWebUiCache(registry,{retained=[],generation=1,serverVersion=null,capabilities={phase2:true,projectExecution:true}}={}){
- if(!Array.isArray(retained)||retained.length>maxRetained||
+export function createWebUiCache(registry,options={}){
+ return buildWebUiCache(registry,createWebUiRelease(registry),options);
+}
+function buildWebUiCache(registry,release,{retained=[],legacyBuild=null,generation=1,serverVersion=null,capabilities={phase2:true,projectExecution:true}}={}){
+ if(!Array.isArray(retained)||retained.length>maxRetained||legacyBuild!==null&&(typeof legacyBuild!=='string'||!hex.test(legacyBuild))||
     !Number.isSafeInteger(generation)||generation<1||serverVersion!==null&&(typeof serverVersion!=='string'||!/^\d+\.\d+\.\d+(?:-beta\.\d+)?$/.test(serverVersion)))throw Error('Invalid retained release configuration');
- const release=createWebUiRelease(registry),active=validateRelease(release);
+ const active=validateRelease(release);
  const byVersion=new Map(),routes=new Set(active.keys()),seen=new Set([release.build]);
  function add(assets){
   for(const [route,asset] of assets){
@@ -137,27 +144,33 @@ export function createWebUiCache(registry,{retained=[],generation=1,serverVersio
    if(!existing)byVersion.set(key,asset);
   }
  }
+ let legacy=legacyBuild===release.build?active:null;
  add(active);
  for(const old of retained){
   const assets=validateRelease(old);versionedHtml(old,assets,1);
+  if(old.build===legacyBuild)legacy=assets;
   if(seen.has(old.build))continue;
   seen.add(old.build);add(assets);
  }
+ if(legacyBuild!==null&&!legacy)throw Error('Legacy web build is not prepublished');
  const {bytes:htmlBytes,importMapCspHash}=versionedHtml(release,active,generation,{serverVersion,capabilities});
  return Object.freeze({
-  html:()=>Buffer.from(htmlBytes),build:release.build,generation,importMapCspHash,
+  html:()=>Buffer.from(htmlBytes),build:release.build,generation,legacyBuild,importMapCspHash,
   has:route=>routes.has(route),
   digest:route=>active.get(route)?.sha256,
   serve(req,res,url,capabilities={}){
    if(!routes.has(url.pathname))return false;
    const version=fingerprint.exec(url.search);
-   const asset=version?byVersion.get(url.pathname+url.search):url.searchParams.has('sha256')?undefined:active.get(url.pathname);
+   // A legacy document has no import map. During the initial migration,
+   // its unversioned URLs must resolve to one explicitly pinned old build,
+   // not silently substitute newer bytes. Current documents use hashes.
+   const asset=version?byVersion.get(url.pathname+url.search):url.searchParams.has('sha256')?undefined:(legacy??active).get(url.pathname);
    // Gate all current and retained releases before any validator response.
    if(!asset||!eligible(asset.capability,capabilities)){empty(res,404);return true}
    const current=active.get(url.pathname);
    if(current&&!registry.resolve(url.pathname,capabilities)){empty(res,404);return true}
    if(!['GET','HEAD'].includes(req.method)){empty(res,405,{Allow:'GET, HEAD'});return true}
-   const cacheControl=version&&asset.capability==='base'?immutable:revalidate;
+   const cacheControl=version&&asset.capability==='base'?immutable:!version&&legacy?noStore:revalidate;
    const headers={'Content-Type':asset.mime,'Cache-Control':cacheControl,ETag:asset.etag,Vary:'Accept-Encoding','X-Content-Type-Options':'nosniff'};
    // This endpoint serves identity bytes and requests no transformation.
    // Actual reverse proxy must honor that or generate encoding-specific ETags.
@@ -176,33 +189,31 @@ export function createWebUiCache(registry,{retained=[],generation=1,serverVersio
 // this configuration or selects the newest artifact. Validate exact active and
 // retained artifacts before the server can listen; no fallback or pruning.
 export function openConfiguredWebUiCache(registry,config,options={}){
- fields(config,['schema','generation','activeBuild','artifactDirectory','retainedBuilds']);
+ const keys=['schema','generation','activeBuild','artifactDirectory','retainedBuilds'];
+ if(config&&Object.hasOwn(config,'legacyBuild'))keys.push('legacyBuild');
+ fields(config,keys);
+ const legacyBuild=config.legacyBuild??null;
  const validBuild=x=>typeof x==='string'&&hex.test(x);
  if(config.schema!==1||!Number.isSafeInteger(config.generation)||config.generation<1||
     !validBuild(config.activeBuild)||!Array.isArray(config.retainedBuilds)||config.retainedBuilds.length>maxRetained||
     config.retainedBuilds.some(x=>!validBuild(x)||x===config.activeBuild)||
     new Set(config.retainedBuilds).size!==config.retainedBuilds.length||
+    legacyBuild!==null&&(!validBuild(legacyBuild)||legacyBuild!==config.activeBuild&&!config.retainedBuilds.includes(legacyBuild))||
     typeof config.artifactDirectory!=='string'||!path.isAbsolute(config.artifactDirectory)||
     path.resolve(config.artifactDirectory)!==config.artifactDirectory||
     typeof process.getuid!=='function')throw Error('Invalid configured web release');
- const dir=config.artifactDirectory,uid=process.getuid();
- function privatePath(file,kind){
-  const info=lstatSync(file);
-  if(!(kind==='directory'?info.isDirectory():info.isFile())||
-     info.uid!==uid||(info.mode&0o077)||realpathSync(file)!==file)
-   throw Error('Private, owned web release '+kind+' required');
- }
- privatePath(dir,'directory');
+ const dir=config.artifactDirectory;
+ requirePrivateReleasePath(dir,'directory');
  function open(build){
   const file=path.join(dir,build+'.json');
-  privatePath(file,'artifact');
-  const release=readWebUiRelease(file);
+  const release=parseWebUiRelease(readPrivateReleaseFile(file,maxReleaseFile));
   if(release.build!==build)throw Error('Configured web artifact identity mismatch');
   return release;
  }
  const active=open(config.activeBuild);
  const retained=config.retainedBuilds.map(open);
- const cache=createWebUiCache(registry,{...options,retained,generation:config.generation});
- if(cache.build!==active.build)throw Error('Runtime web source differs from configured artifact');
- return cache;
+ // Read the local source once for parity, then serve the already verified
+ // immutable artifact snapshot, not a later read of mutable source files.
+ if(createWebUiRelease(registry).build!==active.build)throw Error('Runtime web source differs from configured artifact');
+ return buildWebUiCache(registry,active,{...options,retained,legacyBuild,generation:config.generation});
 }
