@@ -55,7 +55,7 @@ internal sealed class LocalAssetBundle
         return result;
     }
 
-    private static string? MimeFor(string route)
+    internal static string? MimeFor(string route)
     {
         if (route == "/") return "text/html; charset=utf-8";
         if (!Regex.IsMatch(route, @"\A/ui/(?:v018/[a-z0-9-]+\.[a-z0-9]+|phase2/[a-z0-9-]+/[a-z0-9-]+\.[a-z0-9]+)\z"))

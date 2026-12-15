@@ -50,7 +50,7 @@
       "phase": "architecture",
       "description": "Equivalent-scope A/B/C Windows benchmarks and agreed decision criteria",
       "status": "pending",
-      "evidence": "",
+      "evidence": "development/architecture/windows-hybrid-signed-update-20261215.md (macOS-only preliminary measurements; Windows still pending)",
       "mandatory": true
     },
     {
@@ -58,7 +58,7 @@
       "phase": "architecture",
       "description": "Security, common UI/API/origin/update contract independently reviewed",
       "status": "pending",
-      "evidence": "",
+      "evidence": "development/architecture/windows-hybrid-signed-update-20261215.md (fixture trust boundary, signed update and failure tests; production contract and independent approval pending)",
       "mandatory": true
     },
     {
@@ -95,16 +95,16 @@
     }
   ],
   "blockers": [
-    "Original Windows runtime and equivalent-scope performance comparison pending",
-    "Hybrid fixture only: live authentication, same-origin API compatibility, local signed resource update/fallback and Windows runtime not verified",
-    "Windows publisher signing, real lifecycle and independent architecture/release approval pending",
+    "Original Windows runtime and equivalent-scope Windows performance comparison pending",
+    "Signed store tested in isolation only: production authenticated origin/build negotiation, trust/key rotation, persistent anti-rollback and real Windows lifecycle pending",
+    "Windows signing, real GUI and full DICE function parity and independent architecture/release approval pending",
     "Installer and hybrid work local to isolated Git branches; integration and push pending"
   ],
   "progress": {
     "G-01": "verified governance",
     "R-01": "partial: prior REA and shared UI source mapped, Windows original runtime pending",
-    "B-01": "partial: control x64 installer rebuilt, comparable Windows performance pending",
-    "S-01": "partial: Context7 Microsoft security/local content guidance verified; isolated prototype threat boundary implemented; production origin decision pending",
-    "B-02": "partial: local shared UI fixture built; offline asset parser, browser startup and cross-build passed; no live API or full feature parity"
+    "B-01": "partial: control x64 build and equivalent-scope macOS Chromium bootstrap A/B (40 loads); real Windows process benchmark pending",
+    "S-01": "partial: Context7-verified portable signed manifest and synthetic-origin/API contract experiments implemented; production TLS/build negotiation and trust policy pending",
+    "B-02": "partial: signed manifest, delta object store, failure fallback and browser same-origin tests passed; fixture GUI does not yet consume signed store; full live parity pending"
   }
 }
