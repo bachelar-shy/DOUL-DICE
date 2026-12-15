@@ -7,7 +7,7 @@ import http from 'node:http';
 import {createHash} from 'node:crypto';
 import {createDice} from '../services/server.mjs';
 import {loadDesktopUiRoutes} from '../services/desktop-ui-routes.mjs';
-import {createWebUiCache} from '../services/web-ui-cache.mjs';
+import {createWebUiCache,createWebUiRelease,readWebUiRelease} from '../services/web-ui-cache.mjs';
 
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const registry=loadDesktopUiRoutes();
@@ -37,6 +37,10 @@ test('legacy control serves original no-store HTML and JS',async t=>{
 test('HTML references exact static byte fingerprints while HTML and APIs remain no-store',async t=>{
  const base=await fixture(t,true);
  const root=await fetch(base);noStore(root);const html=await root.text();
+ const build=html.match(/<meta name="dice-ui-build" content="([0-9a-f]{64})">/)[1];
+ const imports=JSON.parse(html.match(/<script type="importmap">([^<]+)<\/script>/)[1]).imports;
+ assert.equal(imports['/ui/phase2/calendar/time-grid.js'],'/ui/phase2/calendar/time-grid.js?sha256='+ui.digest('/ui/phase2/calendar/time-grid.js'));
+ const metadata=await fetch(base+'/api/info').then(r=>r.json());assert.equal(metadata.ui_build,build);assert.equal(metadata.ui_generation,1);
  const refs=[...html.matchAll(/(?:src|href)="(\/ui\/[^"]+)"/g)].map(m=>m[1]);
  assert.equal(refs.length,62);
  for(const ref of new Set(refs)){
@@ -45,7 +49,7 @@ test('HTML references exact static byte fingerprints while HTML and APIs remain 
   assert.equal(url.search,'?sha256='+ui.digest(url.pathname));
   const res=await fetch(base+ref);
   assert.equal(res.status,200,ref);
-  assert.equal(res.headers.get('cache-control'),'private, max-age=31536000, immutable',ref);
+  assert.equal(res.headers.get('cache-control'),'private, max-age=31536000, immutable, no-transform',ref);
   assert.equal(res.headers.get('content-type'),row.mime,ref);
   assert.equal(hash(Buffer.from(await res.arrayBuffer())),url.searchParams.get('sha256'),ref);
   assert.equal(res.headers.get('etag'),'"sha256-'+ui.digest(url.pathname)+'"');
@@ -61,7 +65,7 @@ test('HTML references exact static byte fingerprints while HTML and APIs remain 
 test('RFC 9110 conditional GET/HEAD, weak validators, precedence, wrong hash and legacy queries',async t=>{
  const base=await fixture(t,true);
  const stable=await fetch(base+core);
- assert.equal(stable.headers.get('cache-control'),'private, no-cache, must-revalidate');
+ assert.equal(stable.headers.get('cache-control'),'private, no-cache, must-revalidate, no-transform');
  const etag=stable.headers.get('etag'),body=Buffer.from(await stable.arrayBuffer());
  assert.ok(etag);assert.equal(hash(body),ui.digest(core));
  for(const tag of [etag,'W/'+etag,'"unrelated,tag", W/'+etag,'*']){
@@ -74,6 +78,14 @@ test('RFC 9110 conditional GET/HEAD, weak validators, precedence, wrong hash and
  }
  const precondition=await fetch(base+core,{headers:{'If-Match':'W/'+etag,'If-None-Match':etag}});
  assert.equal(precondition.status,412);noStore(precondition);
+ for(const invalid of ['unquoted',',','*,'+etag,'']){
+  const r=await fetch(base+core,{headers:{'If-Match':invalid}});
+  assert.equal(r.status,412,invalid);noStore(r);
+ }
+ const conditional=await fetch(base+core,{headers:{'If-Match':etag,'If-None-Match':etag}});
+ assert.equal(conditional.status,304);assert.equal(conditional.headers.get('vary'),'Accept-Encoding');
+ const badMethod=await fetch(base+core,{method:'POST'});assert.equal(badMethod.status,405);assert.equal(badMethod.headers.get('allow'),'GET, HEAD');noStore(badMethod);
+ const rootHead=await fetch(base+'/',{method:'HEAD'});assert.equal(rootHead.status,200);noStore(rootHead);assert.equal((await rootHead.arrayBuffer()).byteLength,0);
  const head=await fetch(base+urlFor(ui,core),{method:'HEAD'});
  assert.equal(head.status,200);assert.equal(Number(head.headers.get('content-length')),body.length);assert.equal((await head.arrayBuffer()).byteLength,0);
  const head304=await fetch(base+core,{method:'HEAD',headers:{'If-None-Match':etag}});
@@ -83,7 +95,7 @@ test('RFC 9110 conditional GET/HEAD, weak validators, precedence, wrong hash and
   assert.equal(res.status,404,query);noStore(res);await res.arrayBuffer();
  }
  const legacy=await fetch(base+core+'?v=legacy');assert.equal(legacy.status,200);
- assert.equal(legacy.headers.get('cache-control'),'private, no-cache, must-revalidate');await legacy.arrayBuffer();
+ assert.equal(legacy.headers.get('cache-control'),'private, no-cache, must-revalidate, no-transform');await legacy.arrayBuffer();
 });
 test('disabled module routes cannot use validators or immutable cache to bypass server gates',async t=>{
  const base=await fixture(t,true);
@@ -104,7 +116,7 @@ test('enabled capability resources are revalidated and disabling returns 404, ne
  const base='http://127.0.0.1:'+server.address().port;
  const route='/ui/phase2/project-execution/workspace.js';
  const res=await fetch(base+urlFor(ui,route));
- assert.equal(res.status,200);assert.equal(res.headers.get('cache-control'),'private, no-cache, must-revalidate');
+ assert.equal(res.status,200);assert.equal(res.headers.get('cache-control'),'private, no-cache, must-revalidate, no-transform');
  const tag=res.headers.get('etag');await res.arrayBuffer();
  const revalidated=await fetch(base+urlFor(ui,route),{headers:{'If-None-Match':tag}});
  assert.equal(revalidated.status,304);
@@ -137,4 +149,64 @@ test('snapshot stays immutable within generation, new version has a different ha
  const after=await fetch(base+urlFor(current,route));assert.equal(await after.text(),'window.fixture=2;');
  const stale=await fetch(base+old,{headers:{'If-None-Match':'*'}});assert.equal(stale.status,404);noStore(stale);
  assert.ok(current.html().toString().includes(urlFor(current,route)));
+});
+
+test('prepublished retained release artifacts bridge old and new server generations without mixing bytes',async t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dice-retained-web-'));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const web=path.join(dir,'apps/web');fs.mkdirSync(path.join(web,'v018'),{recursive:true});
+ fs.mkdirSync(path.join(web,'calendar'),{recursive:true});
+ const route='/ui/v018/release-fixture.js',dynamic='/ui/phase2/calendar/calendar-ui.js',child='/ui/phase2/calendar/time-grid.js';
+ const rows=[
+ {route:'/',source:'index-v018.html',mime:'text/html; charset=utf-8',aliases:[],capability:'base'},
+ {route,source:'v018/release-fixture.js',mime:'text/javascript; charset=utf-8',aliases:[],capability:'base'},
+ {route:dynamic,source:'calendar/calendar-ui.js',mime:'text/javascript; charset=utf-8',aliases:[],capability:'phase2'},
+ {route:child,source:'calendar/time-grid.js',mime:'text/javascript; charset=utf-8',aliases:[],capability:'phase2'}];
+ fs.writeFileSync(path.join(web,'desktop-ui-routes.json'),JSON.stringify({schema:2,routes:rows,excluded:[]}));
+ fs.writeFileSync(path.join(web,'index-v018.html'),"<html><head><script src='"+route+"'></script></head></html>");
+ fs.writeFileSync(path.join(web,'v018/release-fixture.js'),"window.release=1;");
+ fs.writeFileSync(path.join(web,'calendar/calendar-ui.js'),"export {version} from './time-grid.js';");
+ fs.writeFileSync(path.join(web,'calendar/time-grid.js'),'export const version=1;');
+ const oldRegistry=loadDesktopUiRoutes(dir);
+ const oldRelease=createWebUiRelease(oldRegistry);
+ const file=path.join(dir,oldRelease.build+'.json');fs.writeFileSync(file,JSON.stringify(oldRelease));
+ assert.equal(readWebUiRelease(file).build,oldRelease.build);
+ fs.writeFileSync(path.join(web,'v018/release-fixture.js'),"window.release=2;");
+ fs.writeFileSync(path.join(web,'calendar/time-grid.js'),'export const version=2;');
+ const newRegistry=loadDesktopUiRoutes(dir),newRelease=createWebUiRelease(newRegistry);
+ // Reconstruct old node from the original immutable artifact bytes, not
+ // mutable source paths (deployment nodes have separate release dirs).
+ const oldDir=path.join(dir,'old-node'),oldWeb=path.join(oldDir,'apps/web');
+ fs.mkdirSync(path.join(oldWeb,'v018'),{recursive:true});fs.mkdirSync(path.join(oldWeb,'calendar'),{recursive:true});
+ fs.writeFileSync(path.join(oldWeb,'desktop-ui-routes.json'),JSON.stringify({schema:2,routes:rows,excluded:[]}));
+ fs.writeFileSync(path.join(oldWeb,'index-v018.html'),oldRelease.sourceHtml);
+ for(const a of oldRelease.assets){const source=rows.find(r=>r.route===a.route).source;fs.writeFileSync(path.join(oldWeb,source),Buffer.from(a.content,'base64'))}
+ const oldNode=createWebUiCache(loadDesktopUiRoutes(oldDir),{retained:[newRelease],generation:1});
+ const newNode=createWebUiCache(newRegistry,{retained:[oldRelease],generation:2});
+ assert.notEqual(oldNode.build,newNode.build);
+ let active=oldNode,capabilities={phase2:true};
+ const server=http.createServer((req,res)=>{
+  if(!active.serve(req,res,new URL(req.url,'http://127.0.0.1'),capabilities)){res.writeHead(404);res.end()}
+ });
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>new Promise(resolve=>server.close(resolve)));
+ const base='http://127.0.0.1:'+server.address().port;
+ for(const node of [oldNode,newNode]){
+  active=node;
+  for(const [release,v] of [[oldNode,1],[newNode,2]]){
+   const res=await fetch(base+urlFor(release,route));assert.equal(res.status,200);assert.equal(await res.text(),'window.release='+v+';');
+   const lazy=await fetch(base+urlFor(release,child));assert.equal(lazy.status,200);assert.equal(await lazy.text(),'export const version='+v+';');
+   assert.equal(lazy.headers.get('cache-control'),'private, no-cache, must-revalidate, no-transform');
+  }
+ }
+ assert.equal(oldNode.digest(dynamic),newNode.digest(dynamic),'unchanged parent module keeps fingerprint');
+ assert.ok(oldNode.html().toString().includes(urlFor(oldNode,child)));
+ assert.ok(newNode.html().toString().includes(urlFor(newNode,child)));
+ capabilities={phase2:false};
+ const denied=await fetch(base+urlFor(oldNode,child),{headers:{'If-None-Match':'*'}});
+ assert.equal(denied.status,404);noStore(denied);
+ const tampered=structuredClone(oldRelease);tampered.assets[0].content=Buffer.from('tampered').toString('base64');
+ assert.throws(()=>createWebUiCache(newRegistry,{retained:[tampered]}),/content mismatch/);
+ assert.throws(()=>createWebUiCache(newRegistry,{retained:[oldRelease,oldRelease,oldRelease,oldRelease]}),/Invalid retained release/);
+ const forged=structuredClone(oldRelease);forged.build='0'.repeat(64);
+ assert.throws(()=>createWebUiCache(newRegistry,{retained:[forged]}),/identity mismatch/);
 });

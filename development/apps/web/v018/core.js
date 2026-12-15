@@ -54,6 +54,16 @@ const drafts=new Map(),rendered=new Map(),admittedOperations=new Set(),outboxErr
 // Keep the existing bearer session only for this origin/tab. Never retain a
 // password or extend the server's expiry; every restoration is reauthorized.
 const webSessionKey='dice.web.session.v1';
+// Import maps handle JS modules. Dynamic styles need the document's own
+// immutable URL map; legacy pages deliberately retain the original path.
+function versionedStaticUiPath(path){
+ const node=document.getElementById('dice-ui-assets');
+ if(!node)return path;
+ const map=JSON.parse(node.textContent);
+ const target=Object.hasOwn(map,path)?map[path]:null;
+ if(typeof target!=='string'||!target.startsWith(path+'?sha256=')||!/^[0-9a-f]{64}$/.test(target.slice(path.length+8)))throw Error('Unknown versioned static asset');
+ return target;
+}
 const initialSessionQuery=new URLSearchParams(location.search);
 // The sign-in form is hidden in the initial HTML, including before scripts
 // and API requests finish. Only reveal it if authentication cannot resume.

@@ -6,6 +6,8 @@
     const idleTime = 2 * 60 * 1000;
     const checkInterval = 5 * 60 * 1000;
     const attemptKey = "dice.desktop.web.refresh-attempt.v1";
+    const uiAttemptKey = "dice.desktop.web.refresh-ui-attempt.v1";
+    const maxUiAttempts = 2;
     let lastActivity = performance.now();
     let nextCheck = 0;
     let candidate;
@@ -25,6 +27,40 @@
 
     const newer = (next, current) =>
         (next[0] - current[0] || next[1] - current[1] || next[2] - current[2]) > 0;
+
+    function uiIdentity(generation, build) {
+        return Number.isSafeInteger(generation) && generation > 0 &&
+            typeof build === "string" && /^[0-9a-f]{64}$/.test(build)
+            ? { generation, build } : null;
+    }
+
+    function documentUi() {
+        const generation = document.querySelector('meta[name="dice-ui-generation"]');
+        const build = document.querySelector('meta[name="dice-ui-build"]');
+        if (!generation && !build) return null; // original server contract
+        if (!generation || !build || !/^[1-9][0-9]{0,15}$/.test(generation.content)) return false;
+        return uiIdentity(Number(generation.content), build.content) ?? false;
+    }
+
+    function sameUi(a, b) {
+        return a === null && b === null || !!a && !!b && a.generation === b.generation && a.build === b.build;
+    }
+
+    // At most two attempts per published generation, with existing idle and
+    // polling intervals. A newer generation can supersede a previous failure;
+    // an older or inconsistent generation cannot cause repeated reloads.
+    function uiAttempts(session, target) {
+        const raw = sessionStorage.getItem(uiAttemptKey);
+        if (raw === null) return 0;
+        const prior = JSON.parse(raw);
+        if (!prior || typeof prior.actor !== "string" ||
+            !uiIdentity(prior.generation, prior.build) ||
+            !Number.isSafeInteger(prior.count) || prior.count < 1 || prior.count > maxUiAttempts) return null;
+        if (prior.actor !== session.actor) return 0;
+        if (target.generation < prior.generation ||
+            target.generation === prior.generation && target.build !== prior.build) return null;
+        return target.generation === prior.generation ? prior.count : 0;
+    }
 
     const pilot = info => info?.mode === "pilot" && info.backend === "postgres-password-pilot" &&
         info.password_login === true && info.profile_directory === true;
@@ -98,17 +134,29 @@
                 const session = currentSession();
                 const loaded = version(info?.version);
                 if (performance.now() < nextCheck || !loaded || !pilot(info) || !session || !idle(info)) return false;
-                const previous = sessionStorage.getItem(attemptKey);
+                const loadedUi = documentUi();
+                if (loadedUi === false) return false;
+                const previous = loadedUi === null ? sessionStorage.getItem(attemptKey) : null;
                 const attempted = previous === null ? null : version(previous);
                 if (previous !== null && !attempted) return false;
                 nextCheck = performance.now() + checkInterval;
                 const remote = await readJson("/api/info", session);
                 const next = version(remote?.version);
-                if (!pilot(remote) || !next || !newer(next, loaded) || attempted && !newer(next, attempted) ||
-                    !stillSignedIn(session) || !idle(info)) return false;
+                if (!pilot(remote) || !next || !stillSignedIn(session) || !idle(info) ||
+                    !sameUi(loadedUi, documentUi())) return false;
+                let targetUi = null;
+                if (loadedUi === null) {
+                    if (!newer(next, loaded) || attempted && !newer(next, attempted)) return false;
+                } else {
+                    targetUi = uiIdentity(remote.ui_generation, remote.ui_build);
+                    if (!targetUi || targetUi.generation <= loadedUi.generation ||
+                        newer(loaded, next) || targetUi.build === loadedUi.build && !newer(next, loaded)) return false;
+                    const attempts = uiAttempts(session, targetUi);
+                    if (attempts === null || attempts >= maxUiAttempts) return false;
+                }
                 const account = await readJson("/api/me/profile", session);
                 if (account?.profile?.id !== session.actor || !stillSignedIn(session) || !idle(info)) return false;
-                candidate = { info, session, version: remote.version, deadline: performance.now() + 5000 };
+                candidate = { info, session, version: remote.version, loadedUi, targetUi, deadline: performance.now() + 5000 };
                 return true;
             } catch { return false; }
         },
@@ -118,9 +166,18 @@
             candidate = undefined;
             try {
                 if (!ready || performance.now() >= ready.deadline ||
-                    !stillSignedIn(ready.session) || !idle(ready.info)) return;
-                // Retained by a normal reload. An unchanged or failed navigation gets one attempt per version.
-                sessionStorage.setItem(attemptKey, ready.version);
+                    !stillSignedIn(ready.session) || !idle(ready.info) ||
+                    !sameUi(ready.loadedUi, documentUi())) return;
+                if (ready.targetUi) {
+                    const count = uiAttempts(ready.session, ready.targetUi);
+                    if (count === null || count >= maxUiAttempts) return;
+                    sessionStorage.setItem(uiAttemptKey, JSON.stringify({
+                        actor: ready.session.actor, ...ready.targetUi, count: count + 1
+                    }));
+                } else {
+                    // Legacy servers retain the original one-attempt policy.
+                    sessionStorage.setItem(attemptKey, ready.version);
+                }
                 location.reload();
             } catch { /* manual Reload remains available */ }
         }

@@ -50,7 +50,7 @@
       "phase": "architecture",
       "description": "Equivalent-scope A/B/C Windows benchmarks and agreed decision criteria",
       "status": "pending",
-      "evidence": "development/architecture/windows-standard-cache-evaluation-20261215.md (macOS Chromium comparison; actual Windows benchmark pending)",
+      "evidence": "development/architecture/windows-standard-cache-evaluation-20261215.md; windows-standard-cache-retention-20261215.md (prior Chromium timing caveat; actual Windows benchmark pending)",
       "mandatory": true
     },
     {
@@ -58,7 +58,7 @@
       "phase": "architecture",
       "description": "Security, common UI/API/origin/update contract independently reviewed",
       "status": "pending",
-      "evidence": "development/architecture/windows-standard-cache-evaluation-20261215.md (standard cache candidate and independent review pending); prior hybrid findings preserved",
+      "evidence": "development/architecture/windows-standard-cache-retention-20261215.md (static retention and guarded refresh prototype, independent re-review pending)",
       "mandatory": true
     },
     {
@@ -95,17 +95,17 @@
     }
   ],
   "blockers": [
-    "Actual Windows WebView2, HTTPS/WSS and equivalent-scope authenticated performance comparison pending",
-    "Standard cache candidate opt-in isolated fixture only; production immutable asset retention, dependency versioning, proxy/cache controls, rolling compatibility and safe refresh remain open",
-    "Independent review of standard candidate and architecture/release approval pending",
-    "Original signed hybrid research preserved on 2667de8; R-01/R-03/R-04 remain open for custom updater, full local HTML Chromium WebSocket LNA blocker reproduced",
-    "Native installer signing and real Windows release checks pending; no main integration/push/deployment"
+    "Actual Windows x64 WebView2 HTTPS/WSS, authenticated phase-separated performance, native OS integration and equivalent-scope checks pending; no authorized Windows test host established",
+    "A1 static retention and import map prototype passes isolated tests; production artifact promotion/shared retention policy, full authenticated Phase 2 and API rolling compatibility, proxy/encoding and trusted deployment generation remain open",
+    "Independent re-review of follow-up and ADR/release approval pending",
+    "Hybrid research preserved on 2667de8; its R-01/R-03/R-04 and production gates remain open; B2 LNA blocker reproduced",
+    "Actual signed installer execution and release validation pending; no integration/push/deployment"
   ],
   "progress": {
     "G-01": "verified governance",
     "R-01": "partial: prior REA and shared UI source mapped, Windows original runtime pending",
-    "B-01": "partial: standards-based HTTP cache candidate compared on macOS; actual Windows measurements pending",
-    "S-01": "partial: existing remote HTTPS/persistent WebView2 UDF preserved; actual production trust, release continuity and Windows session security gates pending; signed updater unchanged",
-    "B-02": "partial: A1 opt-in HTTP caching with exact asset fingerprints and revalidation; synthetic menu executed across updates; A1 and B1 WebSocket authorized/revoked test pass, B2 LNA blocked"
+    "B-01": "partial: previous 240-sample Chromium comparison; static vs login/API timing caveat recorded; Windows runtime benchmark pending",
+    "S-01": "partial: retained exact hashes, capability-first revalidation, bounded generation refresh and native hardening; production pipeline and actual Windows unverified",
+    "B-02": "partial: 35 Node tests, real Chromium bidirectional static release continuity, actual DICE 13-resource module graph, actual app smoke with zero repeat static transfer"
   }
 }

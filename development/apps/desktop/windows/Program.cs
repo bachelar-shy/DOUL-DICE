@@ -195,9 +195,17 @@ internal sealed class DiceWindow : Form
             await InitializeWebViewAsync(environment);
             browser.CoreWebView2.Navigate(origin.AbsoluteUri);
         }
+        catch (WebView2RuntimeNotFoundException)
+        {
+            ShowFeedback("Microsoft Edge WebView2 Runtime was not found. Install or repair it and relaunch DICE.");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            ShowFeedback("DICE could not open its local browser data folder. Check disk space and folder access; do not delete your profile.");
+        }
         catch (Exception)
         {
-            ShowFeedback("DICE could not start WebView2. Install or repair the Microsoft Edge WebView2 Runtime and relaunch.");
+            ShowFeedback("DICE could not initialize WebView2. Check the runtime and local browser profile, then relaunch.");
         }
     }
 
@@ -207,6 +215,7 @@ internal sealed class DiceWindow : Form
         await browser.EnsureCoreWebView2Async(profile);
         var web = browser.CoreWebView2;
         web.Settings.AreDevToolsEnabled = false;
+        web.Settings.AreHostObjectsAllowed = false;
         web.Settings.AreBrowserAcceleratorKeysEnabled = false;
         web.NavigationStarting += (_, args) =>
         {

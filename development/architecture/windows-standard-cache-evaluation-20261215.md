@@ -143,3 +143,5 @@ it avoids native interception and custom signed-store complexity while
 delivering the desired common UI update and cache reuse. It does not
 accept ADR-006 or establish real Windows performance. Separate actual Windows
 benchmark and independent review remain necessary.
+
+Independent review follow-up: see windows-standard-cache-retention-20261215.md for C-05 timing interpretation. The 30% full authenticated timing difference includes variable login/API hydration, not just caching.

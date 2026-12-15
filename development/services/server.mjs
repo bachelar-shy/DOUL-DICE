@@ -58,7 +58,7 @@ for(const name of ['admin.css','admin.js'])assets.set('/admin-assets/v012/'+name
 for(const name of ['admin.css','admin.js'])assets.set('/admin-assets/v016/'+name,{path:fileURLToPath(new URL('../apps/admin/v016/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
 const fail = (status, message) => Object.assign(new Error(message), {status});
 
-export function createDice({database, port=0, mode='fixture',translationProvider=null,postgresWorkspace=null,postgresCore=null,postgresWebFixture=false,postgresPasswordIdentity=false,postgresDomainAdmin=false,meetingService=null,taskPreview=null,nativeTasks=null,phase2=null,projectExecution=null,feedbackHost=null,documentService=null,oidcPreview=null,oidcRegistry=null,nativeOidc=null,desktopRelease=null,releaseVersion=null,mobilePreview=false,standardWebCache=false,uiVersion=mode==='fixture'?'v024':'v014'}={}) {
+export function createDice({database, port=0, mode='fixture',translationProvider=null,postgresWorkspace=null,postgresCore=null,postgresWebFixture=false,postgresPasswordIdentity=false,postgresDomainAdmin=false,meetingService=null,taskPreview=null,nativeTasks=null,phase2=null,projectExecution=null,feedbackHost=null,documentService=null,oidcPreview=null,oidcRegistry=null,nativeOidc=null,desktopRelease=null,releaseVersion=null,mobilePreview=false,standardWebCache=false,standardWebRetained=[],standardWebGeneration=1,uiVersion=mode==='fixture'?'v024':'v014'}={}) {
   if(!['v014','v015','v016','v017','v018','v019','v020','v021','v022','v023','v024'].includes(uiVersion)||mode==='pilot'&&!['v014','v019','v020','v021','v022','v023','v024'].includes(uiVersion))throw Error('Invalid preview UI version');
   if(mobilePreview){
     // The password pilot mode is also used by the isolated PostgreSQL Tasks test.
@@ -75,7 +75,8 @@ export function createDice({database, port=0, mode='fixture',translationProvider
   if(typeof standardWebCache!=='boolean'||standardWebCache&&
       (mode!=='fixture'||postgresCore||postgresWorkspace||mobilePreview||!(syncChatList||uiVersion==='v018')))
     throw Error('Standard web cache evaluation requires an isolated shared-shell fixture');
-  const webCache=standardWebCache?createWebUiCache(sharedDesktopUi):null;
+  if(!Array.isArray(standardWebRetained)||!standardWebCache&&(standardWebRetained.length||standardWebGeneration!==1))throw Error('Retained artifacts require standard cache evaluation');
+  const webCache=standardWebCache?createWebUiCache(sharedDesktopUi,{retained:standardWebRetained,generation:standardWebGeneration}):null;
   if(releaseVersion!==null&&(typeof releaseVersion!=='string'||!/^\d+\.\d+\.\d+(?:-beta\.\d+)?$/.test(releaseVersion)))throw Error('Invalid release version');
   const release=releaseVersion??(meetingService?'0.0.25':uiVersion==='v024'?'0.0.24':uiVersion==='v023'?'0.0.23':uiVersion==='v022'?'0.0.22':extendedProfiles?'0.0.21':uiVersion==='v020'?'0.0.20':uiVersion==='v019'?'0.0.19':uiVersion==='v018'?'0.0.18':uiVersion==='v017'?'0.0.17':uiVersion==='v016'?'0.0.16':uiVersion==='v015'?'0.0.15':'0.0.14');
   if(!['fixture','pilot'].includes(mode))throw new Error('Invalid mode');
@@ -227,8 +228,8 @@ export function createDice({database, port=0, mode='fixture',translationProvider
         res.writeHead(200,{'Content-Type':asset.mime,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(asset.content);return;
       }
       if(method==='GET'&&url.pathname==='/android'&&!mobilePreview)throw fail(404,'Not found');
-      if(method==='GET'&&(url.pathname==='/'||url.pathname==='/android')){
-        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'"+meetingCsp+"; media-src 'self' blob:; img-src 'self' blob:; frame-ancestors 'none'"});res.end(url.pathname==='/android'?mobilePreviewDocument(readFileSync(selectedWeb,'utf8')):webCache?webCache.html():readFileSync(selectedWeb));return;
+      if((method==='GET'||webCache&&method==='HEAD'&&url.pathname==='/')&&(url.pathname==='/'||url.pathname==='/android')){
+        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'"+meetingCsp+"; media-src 'self' blob:; img-src 'self' blob:; frame-ancestors 'none'"});res.end(method==='HEAD'?undefined:url.pathname==='/android'?mobilePreviewDocument(readFileSync(selectedWeb,'utf8')):webCache?webCache.html():readFileSync(selectedWeb));return;
       }
       if(method==='GET'&&['/join','/join.js'].includes(url.pathname)){
         if(!postgresPasswordIdentity||!postgresDomainAdmin)throw fail(404,'Not found');
@@ -269,7 +270,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
         }
         return;
       }
-      if(method==='GET'&&url.pathname==='/api/info'){json(res,200,{mode,version:release,chat_list_sync:syncChatList,profile_directory:extendedProfiles,password_login:mode==='pilot'||fixturePasswords&&!!hasPasswordUsers.get(),...(phase2?{phase2:{...phase2.capabilities,feedback:!!feedbackHost}}:{}),...(feedbackHost?{feedback:true}:{}),...(projectExecution?{project_execution:true,project_execution_capabilities:projectExecution.capabilities}:{}),...(meetingService?{meetings:true}:{}),...(taskPreview?{tasks_preview:true}:{}),...(nativeTasks?{tasks_native_api:true,tasks_native_drafts:nativeTasks.draftEnabled===true,...(nativeTasks.projects?{projects_contract:1}:{})}:{}),...(oidcPreview?{oidc_preview:true}:{}),...(nativeOidc?{doul_sso:true}:{}),...(desktopRelease?{desktop_release:true}:{}),...(documentService?{documents_v1:true}:{}),backend:coreRoutes?(postgresPasswordIdentity?'postgres-password-pilot':'postgres-core-fixture'):postgresWorkspace?'hybrid-workspace-fixture':'sqlite'});return;}
+      if(method==='GET'&&url.pathname==='/api/info'){json(res,200,{mode,version:release,...(webCache?{ui_build:webCache.build,ui_generation:webCache.generation}:{}),chat_list_sync:syncChatList,profile_directory:extendedProfiles,password_login:mode==='pilot'||fixturePasswords&&!!hasPasswordUsers.get(),...(phase2?{phase2:{...phase2.capabilities,feedback:!!feedbackHost}}:{}),...(feedbackHost?{feedback:true}:{}),...(projectExecution?{project_execution:true,project_execution_capabilities:projectExecution.capabilities}:{}),...(meetingService?{meetings:true}:{}),...(taskPreview?{tasks_preview:true}:{}),...(nativeTasks?{tasks_native_api:true,tasks_native_drafts:nativeTasks.draftEnabled===true,...(nativeTasks.projects?{projects_contract:1}:{})}:{}),...(oidcPreview?{oidc_preview:true}:{}),...(nativeOidc?{doul_sso:true}:{}),...(desktopRelease?{desktop_release:true}:{}),...(documentService?{documents_v1:true}:{}),backend:coreRoutes?(postgresPasswordIdentity?'postgres-password-pilot':'postgres-core-fixture'):postgresWorkspace?'hybrid-workspace-fixture':'sqlite'});return;}
       if(method==='POST'&&url.pathname==='/api/dev/login'){
         json(res,200,identity.fixtureLogin(await body(req)));return;
       }

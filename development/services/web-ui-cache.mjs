@@ -1,24 +1,29 @@
-// Bounded standards-based candidate, not a custom client updater.
-// Immutable URLs identify exact static bytes (RFC 8246); legacy and gated
-// URLs revalidate (RFC 9110/9111). Never cache HTML, API or user data here.
-import {readFileSync} from 'node:fs';
+// Standard browser HTTP cache; immutable, deploy-time release artifacts only.
+// No client updater, user data, native interception, or Service Worker.
+import {readFileSync,statSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-
+import {routeMime,validAlias} from './desktop-ui-routes.mjs';
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+const hex=/^[0-9a-f]{64}$/;
 const fingerprint=/^\?sha256=([0-9a-f]{64})$/;
-const immutable='private, max-age=31536000, immutable';
-const revalidate='private, no-cache, must-revalidate';
+const immutable='private, max-age=31536000, immutable, no-transform';
+const revalidate='private, no-cache, must-revalidate, no-transform';
 const noStore='no-store';
-const maxAsset=2*1024*1024,maxTotal=8*1024*1024;
-
-// RFC 9110 entity-tag lists: opaque tags can contain commas. Do not split
-// inside quotes, nor accidentally accept '*' mixed with other tags.
+const maxAsset=2*1024*1024,maxTotal=8*1024*1024,maxReleaseFile=12*1024*1024;
+const maxRetained=3;
+const rootRoute='/';
+const capabilityFor=route=>route.startsWith('/ui/phase2/project-execution/')?'projectExecution':route.startsWith('/ui/phase2/')?'phase2':'base';
+const eligible=(cap,{phase2=false,projectExecution=false})=>cap==='base'||cap==='phase2'&&phase2||cap==='projectExecution'&&phase2&&projectExecution;
+const compare=(a,b)=>a.route<b.route?-1:a.route>b.route?1:0;
+function fields(obj,keys){
+ if(!obj||typeof obj!=='object'||Array.isArray(obj)||Object.keys(obj).length!==keys.length||!keys.every(k=>Object.hasOwn(obj,k)))
+  throw Error('Invalid static release fields');
+}
 function parseTags(value){
  if(typeof value!=='string')return null;
  const input=value.trim();
  if(input==='*')return '*';
- const result=[];
- let rest=input;
+ const result=[];let rest=input;
  const pattern=/^(W\/)?"([\x21\x23-\x7e\x80-\xff]*)"/;
  while(rest){
   if(rest[0]===','){rest=rest.slice(1).trimStart();continue}
@@ -33,61 +38,129 @@ function parseTags(value){
 function matches(tags,etag,weak){
  return tags==='*'||Array.isArray(tags)&&tags.some(t=>t.tag===etag&&(weak||!t.weak));
 }
-function empty(res,status){
- res.writeHead(status,{'Cache-Control':noStore,'X-Content-Type-Options':'nosniff'});res.end();
+function empty(res,status,extra={}){
+ res.writeHead(status,{'Cache-Control':noStore,'X-Content-Type-Options':'nosniff',...extra});res.end();
 }
-
-export function createWebUiCache(registry){
- const assets=new Map();
- let total=0;
- for(const row of registry.routes){
-  if(row.route==='/')continue;
+function canonicalAsset(a){return {route:a.route,mime:a.mime,capability:a.capability,aliases:a.aliases.slice().sort(),sha256:a.sha256};}
+function identity(sourceHtml,assets){
+ return hash(JSON.stringify({schema:1,format:'importmap-v1',sourceHtml,assets:assets.slice().sort(compare).map(canonicalAsset)}));
+}
+// Trusted release build input: validated static registry, never arbitrary
+// request paths. Exact original JS/CSS/image bytes are retained.
+export function createWebUiRelease(registry){
+ const sourceHtml=readFileSync(registry.resolve(rootRoute).path,'utf8');
+ const assets=registry.routes.filter(r=>r.route!==rootRoute).slice().sort(compare).map(row=>{
   const bytes=readFileSync(row.path);
-  if(!bytes.length||bytes.length>maxAsset||(total+=bytes.length)>maxTotal)
-   throw Error('Static cache snapshot exceeds fixture bounds');
-  const digest=hash(bytes);
-  assets.set(row.route,{bytes,digest,mime:row.mime,capability:row.capability,aliases:row.aliases,etag:'"sha256-'+digest+'"'});
- }
- // The current HTML has ordinary quoted src/href attributes. Restrict the
- // transformation to known static routes and declared aliases. Fail on drift
- // instead of fingerprinting arbitrary URLs or authenticated resources.
- const source=readFileSync(registry.resolve('/').path,'utf8');
- const html=source.replace(/\b(src|href)="(\/ui\/[^"\s]+)"/g,(whole,attr,address)=>{
-  const url=new URL(address,'https://cache-fixture.invalid');
-  const row=assets.get(url.pathname);
-  if(!row||row.capability!=='base'||url.hash||
-     url.search&&!row.aliases.includes(address))throw Error('Unregistered HTML static reference '+address);
-  return attr+'="'+url.pathname+'?sha256='+row.digest+'"';
+  return {...canonicalAsset({...row,sha256:hash(bytes)}),content:bytes.toString('base64')};
  });
- const htmlBytes=Buffer.from(html);
- const current=Object.freeze({
-  html:()=>Buffer.from(htmlBytes),
-  has:route=>assets.has(route),
-  digest:route=>assets.get(route)?.digest,
-  // Resolve the server capability first, before validators and any cache
-  // headers. A disabled route must not return 304, even for If-None-Match:*.
+ for(const a of assets)if(a.route.endsWith('.css')&&/@import\b|\burl\s*\(/i.test(Buffer.from(a.content,'base64').toString('utf8')))
+  throw Error('CSS dependency requires explicit build-time versioning: '+a.route);
+ const release={schema:1,build:identity(sourceHtml,assets),sourceHtml,assets};
+ validateRelease(release);
+ return release;
+}
+function validateRelease(release){
+ fields(release,['schema','build','sourceHtml','assets']);
+ if(release.schema!==1||typeof release.build!=='string'||!hex.test(release.build)||typeof release.sourceHtml!=='string'||
+    Buffer.byteLength(release.sourceHtml)>maxAsset||!Array.isArray(release.assets)||release.assets.length<1||release.assets.length>99)
+  throw Error('Invalid static release');
+ let total=0;const assets=new Map();
+ for(const a of release.assets){
+  fields(a,['route','mime','capability','aliases','sha256','content']);
+  if(typeof a.route!=='string'||a.route===rootRoute||a.route==='/ui/v018/livekit-client.umd.js'||
+     routeMime(a.route)!==a.mime||!a.mime||a.capability!==capabilityFor(a.route)||
+     assets.has(a.route)||!Array.isArray(a.aliases)||a.aliases.length>4||
+     new Set(a.aliases).size!==a.aliases.length||a.aliases.some(x=>!validAlias(a.route,x))||
+     typeof a.sha256!=='string'||!hex.test(a.sha256)||typeof a.content!=='string'||a.content.length>Math.ceil(maxAsset/3)*4)
+   throw Error('Invalid static release asset');
+  const bytes=Buffer.from(a.content,'base64');
+  if(!bytes.length||bytes.length>maxAsset||(total+=bytes.length)>maxTotal||
+     bytes.toString('base64')!==a.content||hash(bytes)!==a.sha256)throw Error('Static release content mismatch');
+  assets.set(a.route,{...canonicalAsset(a),bytes,etag:'"sha256-'+a.sha256+'"'});
+ }
+ if(identity(release.sourceHtml,release.assets)!==release.build)throw Error('Static release build identity mismatch');
+ return assets;
+}
+export function readWebUiRelease(file){
+ const info=statSync(file);if(!info.isFile()||info.size>maxReleaseFile)throw Error('Static release file too large or not a file');
+ const bytes=readFileSync(file);
+ if(bytes.length>maxReleaseFile)throw Error('Static release file too large');
+ const release=JSON.parse(bytes.toString('utf8'));validateRelease(release);
+ return release;
+}
+function versionedHtml(release,assets,generation){
+ // Bounded current shell HTML grammar; a new parser-dependent source shape
+ // needs build validation. Do not rewrite unregistered or personalized URLs.
+ const versioned=Object.fromEntries([...assets].map(([route,a])=>[route,route+'?sha256='+a.sha256]));
+ const source=release.sourceHtml;
+ if(/\b(?:src|href)\s*=\s*\/ui\//i.test(source)||/\b(?:srcset|integrity)\s*=/i.test(source)||
+    /<script\b[^>]*\btype\s*=\s*["']?importmap/i.test(source)||/id=["']dice-ui-assets["']/i.test(source))
+  throw Error('Unsupported shared shell resource markup');
+ let html=source.replace(/\b(src|href)\s*=\s*(["'])(\/ui\/[^"'\s]+)\2/gi,(whole,attr,quote,address)=>{
+  const u=new URL(address,'https://cache-fixture.invalid'),a=assets.get(u.pathname);
+  if(!a||a.capability!=='base'||u.hash||u.search&&!a.aliases.includes(address))throw Error('Unregistered HTML static reference '+address);
+  return attr+'='+quote+versioned[u.pathname]+quote;
+ });
+ // Native import maps resolve both absolute dynamic imports and relative
+ // dependencies at original pathname; query fingerprints do not change dirs.
+ // A separate inert JSON map supports explicit dynamic stylesheet helpers.
+ const imports=Object.fromEntries([...assets].filter(([p])=>p.endsWith('.js')).map(([p])=>[p,versioned[p]]));
+ const safeJson=value=>JSON.stringify(value).replaceAll('<','\\u003c');
+ const metadata='<meta name="dice-ui-build" content="'+release.build+'"><meta name="dice-ui-generation" content="'+generation+'">'+
+  '<script type="importmap">'+safeJson({imports})+'</script><script type="application/json" id="dice-ui-assets">'+safeJson(versioned)+'</script>';
+ const head=/<head(?:\s[^>]*)?>/i;
+ const charset=/<head(?:\s[^>]*)?>\s*<meta\s+charset\s*=\s*(?:["'][^"']+["']|[^\s>]+)\s*\/?>/i;
+ if(charset.test(html))html=html.replace(charset,tag=>tag+metadata);
+ else if(head.test(html))html=html.replace(head,tag=>tag+metadata);
+ else html=metadata+html;
+ return Buffer.from(html);
+}
+// Each node must be configured with the SAME prepublished retained artifacts
+// before rollout; no implicit filesystem scanning, pruning, or active switch.
+// Include the candidate release on old nodes before switching HTML/API.
+export function createWebUiCache(registry,{retained=[],generation=1}={}){
+ if(!Array.isArray(retained)||retained.length>maxRetained||
+    !Number.isSafeInteger(generation)||generation<1)throw Error('Invalid retained release configuration');
+ const release=createWebUiRelease(registry),active=validateRelease(release);
+ const byVersion=new Map(),routes=new Set(active.keys()),seen=new Set([release.build]);
+ function add(assets){
+  for(const [route,asset] of assets){
+   routes.add(route);const key=route+'?sha256='+asset.sha256;
+   const existing=byVersion.get(key);
+   if(existing&&(existing.mime!==asset.mime||existing.capability!==asset.capability))throw Error('Inconsistent retained asset metadata');
+   if(!existing)byVersion.set(key,asset);
+  }
+ }
+ add(active);
+ for(const old of retained){
+  const assets=validateRelease(old);
+  if(seen.has(old.build))continue;
+  seen.add(old.build);add(assets);
+ }
+ const htmlBytes=versionedHtml(release,active,generation);
+ return Object.freeze({
+  html:()=>Buffer.from(htmlBytes),build:release.build,generation,
+  has:route=>routes.has(route),
+  digest:route=>active.get(route)?.sha256,
   serve(req,res,url,capabilities={}){
-   if(!['GET','HEAD'].includes(req.method)||!assets.has(url.pathname))return false;
-   const row=registry.resolve(url.pathname,capabilities);
-   if(!row){empty(res,404);return true}
-   const asset=assets.get(url.pathname);
+   if(!routes.has(url.pathname))return false;
+   if(!['GET','HEAD'].includes(req.method)){empty(res,405,{Allow:'GET, HEAD'});return true}
    const version=fingerprint.exec(url.search);
-   // Reserve sha256 queries; never serve changed bytes under a prior immutable URL.
-   if(url.searchParams.has('sha256')&&(!version||version[1]!==asset.digest)){
-    empty(res,404);return true;
-   }
-   // Unknown legacy query parameters retain revalidation semantics. Gated
-   // static code may be stored privately but must recheck availability.
+   const asset=version?byVersion.get(url.pathname+url.search):url.searchParams.has('sha256')?undefined:active.get(url.pathname);
+   // Gate all current and retained releases before any validator response.
+   if(!asset||!eligible(asset.capability,capabilities)){empty(res,404);return true}
+   const current=active.get(url.pathname);
+   if(current&&!registry.resolve(url.pathname,capabilities)){empty(res,404);return true}
    const cacheControl=version&&asset.capability==='base'?immutable:revalidate;
-   const headers={'Content-Type':asset.mime,'Cache-Control':cacheControl,ETag:asset.etag,'X-Content-Type-Options':'nosniff'};
+   const headers={'Content-Type':asset.mime,'Cache-Control':cacheControl,ETag:asset.etag,Vary:'Accept-Encoding','X-Content-Type-Options':'nosniff'};
+   // This endpoint serves identity bytes and requests no transformation.
+   // Actual reverse proxy must honor that or generate encoding-specific ETags.
    const required=parseTags(req.headers['if-match']);
-   if(required&&!matches(required,asset.etag,false)){empty(res,412);return true}
-   const none=parseTags(req.headers['if-none-match']);
-   if(matches(none,asset.etag,true)){res.writeHead(304,headers);res.end();return true}
+   if(req.headers['if-match']!==undefined&&(!required||!matches(required,asset.etag,false))){empty(res,412);return true}
+   if(matches(parseTags(req.headers['if-none-match']),asset.etag,true)){res.writeHead(304,headers);res.end();return true}
    res.writeHead(200,{...headers,'Content-Length':asset.bytes.length});
    res.end(req.method==='HEAD'?undefined:asset.bytes);
    return true;
   }
  });
- return current;
 }

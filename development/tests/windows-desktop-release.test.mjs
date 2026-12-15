@@ -119,10 +119,10 @@ const pilot = version => ({
   version, mode: 'pilot', backend: 'postgres-password-pilot', password_login: true, profile_directory: true
 });
 
-function refreshPage({loaded = pilot('0.9.10'), remote = pilot('0.9.11'), tab = new Map([[sessionKey, session]])} = {}) {
+function refreshPage({loaded = pilot('0.9.10'), remote = pilot('0.9.11'), tab = new Map([[sessionKey, session]]), documentBuild=null} = {}) {
   const state = {
     now: 0, reloads: 0, remote, profile: {profile: {id: 'fixture-user'}},
-    infoStatus: 200, profileStatus: 200, dialog: false, busy: false, view: 'messages', meeting: false
+    infoStatus: 200, profileStatus: 200, dialog: false, busy: false, view: 'messages', meeting: false, documentBuild
   };
   const requests = [];
   const listeners = new Map();
@@ -140,7 +140,12 @@ function refreshPage({loaded = pilot('0.9.10'), remote = pilot('0.9.11'), tab = 
       if (id === 'mtg-panel') return {hidden: !state.meeting};
       if (id === 'mtg-center') return {hidden: true};
     },
-    querySelector: () => null,
+    querySelector(selector) {
+      if (!state.documentBuild) return null;
+      if(selector==='meta[name="dice-ui-generation"]')return {content:String(state.documentBuild.generation)};
+      if(selector==='meta[name="dice-ui-build"]')return {content:state.documentBuild.build};
+      return null;
+    },
     querySelectorAll: selector => state.dialog && selector.startsWith('dialog') ? [{getClientRects: () => [1]}] : []
   };
   const context = {
@@ -312,4 +317,49 @@ test('delayed startup metadata cannot trigger overlapping version requests', asy
   state.now += 299_999;
   assert.equal(await refresher.check(), false);
   assert.equal(requests.length, 1);
+});
+
+const uiAttempt='dice.desktop.web.refresh-ui-attempt.v1';
+const buildOne='1'.repeat(64),buildTwo='2'.repeat(64),buildThree='3'.repeat(64);
+const uiPilot=(generation,build)=>({...pilot('0.9.10'),ui_generation:generation,ui_build:build});
+test('same-version UI release checks document generation, with at most two safe attempts',async()=>{
+ const tab=new Map([[sessionKey,session]]);
+ const params={loaded:uiPilot(2,buildTwo),remote:uiPilot(2,buildTwo),tab,documentBuild:{generation:1,build:buildOne}};
+ for(let attempt=1;attempt<=2;attempt++){
+  const {state,refresher}=refreshPage(params);state.now=120_000;
+  assert.equal(await refresher.check(),true);
+  refresher.reload();refresher.reload();assert.equal(state.reloads,1);
+  assert.deepEqual(JSON.parse(tab.get(uiAttempt)),{actor:'fixture-user',generation:2,build:buildTwo,count:attempt});
+ }
+ const reopened=refreshPage(params);reopened.state.now=120_000;
+ assert.equal(await reopened.refresher.check(),false);
+ reopened.state.now+=300_000;reopened.state.remote=uiPilot(3,buildThree);
+ assert.equal(await reopened.refresher.check(),true);
+ reopened.refresher.reload();assert.equal(reopened.state.reloads,1);
+ assert.deepEqual(JSON.parse(tab.get(uiAttempt)),{actor:'fixture-user',generation:3,build:buildThree,count:1});
+});
+test('generation refresh rejects stale, malformed, inconsistent metadata and unsaved work',async()=>{
+ for(const remote of [uiPilot(1,buildTwo),uiPilot(0,buildTwo),uiPilot(2,'invalid'),uiPilot(2,buildOne),
+  {...uiPilot(2,buildTwo),version:'0.9.9'},uiPilot('2',buildTwo)]){
+  const p=refreshPage({remote,documentBuild:{generation:1,build:buildOne}});p.state.now=120_000;
+  assert.equal(await p.refresher.check(),false);p.refresher.reload();assert.equal(p.state.reloads,0);
+ }
+ const invalid=refreshPage({remote:uiPilot(2,buildTwo),documentBuild:{generation:'01',build:buildOne}});
+ invalid.state.now=120_000;assert.equal(await invalid.refresher.check(),false);assert.equal(invalid.requests.length,0);
+ const p=refreshPage({remote:uiPilot(2,buildTwo),documentBuild:{generation:1,build:buildOne}});p.state.now=120_000;
+ p.state.view='projects';assert.equal(await p.refresher.check(),false);
+ p.state.view='messages';p.context.drafts.set('room',{text:'unsaved'});assert.equal(await p.refresher.check(),false);
+ p.context.drafts.clear();assert.equal(await p.refresher.check(),true);
+ p.state.documentBuild={generation:2,build:buildTwo};p.refresher.reload();
+ assert.equal(p.state.reloads,0);assert.equal(p.tab.has(uiAttempt),false);
+});
+test('generation refresh preserves one origin, account and monotonic retry target',async()=>{
+ const tab=new Map([[sessionKey,session],[uiAttempt,JSON.stringify({actor:'fixture-user',generation:2,build:buildTwo,count:1})]]);
+ const p=refreshPage({remote:uiPilot(2,buildThree),tab,documentBuild:{generation:1,build:buildOne}});p.state.now=120_000;
+ assert.equal(await p.refresher.check(),false);
+ p.state.remote=uiPilot(3,buildThree);p.state.now+=300_000;
+ assert.equal(await p.refresher.check(),true);
+ p.tab.delete(sessionKey);p.refresher.reload();
+ assert.equal(p.state.reloads,0);
+ assert.equal(JSON.parse(tab.get(uiAttempt)).generation,2);
 });
