@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';
 import {randomBytes,randomUUID,createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
-import {readFile,mkdtemp,rm} from 'node:fs/promises';
+import {readFile,mkdtemp,rm,mkdir,writeFile,realpath} from 'node:fs/promises';
 import {tmpdir} from 'node:os';import {join} from 'node:path';import {DatabaseSync} from 'node:sqlite';
 import {createDice} from '../services/server.mjs';import {createPostgresMessages} from '../services/postgres-messages.mjs';
 import {promisify} from 'node:util';
@@ -211,9 +211,20 @@ try{
  await pool.query("UPDATE public.employee_profiles SET department_id='fixture-design-child' WHERE user_id=$1",[b]);
  const {createProjectExecutionHost}=await import('../services/project-execution/host.mjs');projectExecution=createProjectExecutionHost(runtimePool,{financeMode:'internal_records',workforceMode:'self_declared',managementMode:'internal_review',masterMode:'internal_review',intakeMode:'internal_review'});assert.equal(await projectExecution.ready(),true);await assert.rejects(runtimePool.query('UPDATE dice_project_execution.schema_version SET version=8'),{code:'42501'});}
  const documents=createDocumentRepository(runtimePool);
- const standardCacheFixture=process.env.DICE_STANDARD_WEB_CACHE_FIXTURE==='1';
+ const configuredCacheFixture=process.env.DICE_STANDARD_WEB_CACHE_FIXTURE==='2';
+ const standardCacheFixture=process.env.DICE_STANDARD_WEB_CACHE_FIXTURE==='1'||configuredCacheFixture;
  if(standardCacheFixture)assert.ok(phase2Fixture&&projectExecution&&process.env.DICE_CHROME_PATH,'Standard cache test needs the isolated Phase 2 browser fixture');
- const pilotOptions={database,mode:'pilot',uiVersion:'v024',...(standardCacheFixture?{standardWebCache:'postgres-fixture',standardWebGeneration:7}:{}),mobilePreview:process.env.DICE_ANDROID_PREVIEW==='1'?'postgres-fixture':false,postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:true,nativeTasks:service,documentService:documents,projectExecution,...(phase2Fixture?{phase2:phase2Fixture.phase2}:{})};
+ let cacheOptions=standardCacheFixture?{standardWebCache:'postgres-fixture',standardWebGeneration:7}:{};
+ if(configuredCacheFixture){
+  const {loadDesktopUiRoutes}=await import('../services/desktop-ui-routes.mjs');
+  const {createWebUiRelease}=await import('../services/web-ui-cache.mjs');
+  const artifact=createWebUiRelease(loadDesktopUiRoutes());
+  const artifactDirectory=join(await realpath(dir),'web-release-artifacts');
+  await mkdir(artifactDirectory,{mode:0o700});
+  await writeFile(join(artifactDirectory,artifact.build+'.json'),JSON.stringify(artifact),{flag:'wx',mode:0o600});
+  cacheOptions={standardWebCache:'configured-release',standardWebRelease:{schema:1,generation:7,activeBuild:artifact.build,artifactDirectory,retainedBuilds:[]}};
+ }
+ const pilotOptions={database,mode:'pilot',uiVersion:'v024',...cacheOptions,mobilePreview:process.env.DICE_ANDROID_PREVIEW==='1'?'postgres-fixture':false,postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:true,nativeTasks:service,documentService:documents,projectExecution,...(phase2Fixture?{phase2:phase2Fixture.phase2}:{})};
  svc=createDice(pilotOptions);
  const base=await svc.start();
  if(standardCacheFixture){
@@ -221,7 +232,7 @@ try{
   const {withCacheRollingOrigin}=await import('./standard-cache-rolling-origin.mjs');
   const second=createDice({...pilotOptions,postgresCore:createPostgresMessages(runtimePool),
    nativeTasks:createPostgresTasks(runtimePool,{clock:()=>now,draftProvider:provider,projectLinks:true,projectAdapters:phase2Fixture.projectAdapters}),
-   standardWebGeneration:8});
+   ...(configuredCacheFixture?{standardWebRelease:{...cacheOptions.standardWebRelease,generation:8}}:{standardWebGeneration:8})});
   try{
    const next=await second.start();
    await withCacheRollingOrigin(base,next,async({origin,advanceGeneration})=>

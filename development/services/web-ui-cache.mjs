@@ -1,6 +1,7 @@
 // Standard browser HTTP cache; immutable, deploy-time release artifacts only.
 // No client updater, user data, native interception, or Service Worker.
-import {readFileSync,lstatSync} from 'node:fs';
+import {readFileSync,lstatSync,realpathSync} from 'node:fs';
+import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {routeMime,validAlias,routeCapability} from './desktop-ui-routes.mjs';
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -168,4 +169,40 @@ export function createWebUiCache(registry,{retained=[],generation=1,serverVersio
    return true;
   }
  });
+}
+
+// The operator-owned private runtime configuration is the trust input, not a
+// release signature or approval. The normal pilot entrypoint never generates
+// this configuration or selects the newest artifact. Validate exact active and
+// retained artifacts before the server can listen; no fallback or pruning.
+export function openConfiguredWebUiCache(registry,config,options={}){
+ fields(config,['schema','generation','activeBuild','artifactDirectory','retainedBuilds']);
+ const validBuild=x=>typeof x==='string'&&hex.test(x);
+ if(config.schema!==1||!Number.isSafeInteger(config.generation)||config.generation<1||
+    !validBuild(config.activeBuild)||!Array.isArray(config.retainedBuilds)||config.retainedBuilds.length>maxRetained||
+    config.retainedBuilds.some(x=>!validBuild(x)||x===config.activeBuild)||
+    new Set(config.retainedBuilds).size!==config.retainedBuilds.length||
+    typeof config.artifactDirectory!=='string'||!path.isAbsolute(config.artifactDirectory)||
+    path.resolve(config.artifactDirectory)!==config.artifactDirectory||
+    typeof process.getuid!=='function')throw Error('Invalid configured web release');
+ const dir=config.artifactDirectory,uid=process.getuid();
+ function privatePath(file,kind){
+  const info=lstatSync(file);
+  if(!(kind==='directory'?info.isDirectory():info.isFile())||
+     info.uid!==uid||(info.mode&0o077)||realpathSync(file)!==file)
+   throw Error('Private, owned web release '+kind+' required');
+ }
+ privatePath(dir,'directory');
+ function open(build){
+  const file=path.join(dir,build+'.json');
+  privatePath(file,'artifact');
+  const release=readWebUiRelease(file);
+  if(release.build!==build)throw Error('Configured web artifact identity mismatch');
+  return release;
+ }
+ const active=open(config.activeBuild);
+ const retained=config.retainedBuilds.map(open);
+ const cache=createWebUiCache(registry,{...options,retained,generation:config.generation});
+ if(cache.build!==active.build)throw Error('Runtime web source differs from configured artifact');
+ return cache;
 }

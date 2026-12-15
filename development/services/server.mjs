@@ -1,6 +1,6 @@
 import http from 'node:http';
 import {loadDesktopUiRoutes} from './desktop-ui-routes.mjs';
-import {createWebUiCache} from './web-ui-cache.mjs';
+import {createWebUiCache,openConfiguredWebUiCache} from './web-ui-cache.mjs';
 import {mobilePreviewAsset,mobilePreviewDocument} from './mobile-preview.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
@@ -58,7 +58,7 @@ for(const name of ['admin.css','admin.js'])assets.set('/admin-assets/v012/'+name
 for(const name of ['admin.css','admin.js'])assets.set('/admin-assets/v016/'+name,{path:fileURLToPath(new URL('../apps/admin/v016/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
 const fail = (status, message) => Object.assign(new Error(message), {status});
 
-export function createDice({database, port=0, mode='fixture',translationProvider=null,postgresWorkspace=null,postgresCore=null,postgresWebFixture=false,postgresPasswordIdentity=false,postgresDomainAdmin=false,meetingService=null,taskPreview=null,nativeTasks=null,phase2=null,projectExecution=null,feedbackHost=null,documentService=null,oidcPreview=null,oidcRegistry=null,nativeOidc=null,desktopRelease=null,releaseVersion=null,mobilePreview=false,standardWebCache=false,standardWebRetained=[],standardWebGeneration=1,uiVersion=mode==='fixture'?'v024':'v014'}={}) {
+export function createDice({database, port=0, mode='fixture',translationProvider=null,postgresWorkspace=null,postgresCore=null,postgresWebFixture=false,postgresPasswordIdentity=false,postgresDomainAdmin=false,meetingService=null,taskPreview=null,nativeTasks=null,phase2=null,projectExecution=null,feedbackHost=null,documentService=null,oidcPreview=null,oidcRegistry=null,nativeOidc=null,desktopRelease=null,releaseVersion=null,mobilePreview=false,standardWebCache=false,standardWebRetained=[],standardWebGeneration=1,standardWebRelease=null,uiVersion=mode==='fixture'?'v024':'v014'}={}) {
   if(!['v014','v015','v016','v017','v018','v019','v020','v021','v022','v023','v024'].includes(uiVersion)||mode==='pilot'&&!['v014','v019','v020','v021','v022','v023','v024'].includes(uiVersion))throw Error('Invalid preview UI version');
   if(mobilePreview){
     // The password pilot mode is also used by the isolated PostgreSQL Tasks test.
@@ -70,20 +70,28 @@ export function createDice({database, port=0, mode='fixture',translationProvider
   const syncChatList=['v019','v020','v021','v022','v023','v024'].includes(uiVersion);
   const fixturePasswords=mode==='fixture'&&['v020','v021','v022','v023','v024'].includes(uiVersion);
   const selectedWeb=uiVersion==='v014'?web:(syncChatList||uiVersion==='v018')?sharedDesktopUi.resolve('/').path:fileURLToPath(new URL('../apps/web/index-'+uiVersion+'.html',import.meta.url));
-  // Candidate opt-in only in isolated SQLite fixtures. The production
-  // pipeline and previous hybrid branch remain unchanged pending comparison.
+  // Legacy and disposable fixtures retain their existing defaults.
   const sqliteCacheFixture=standardWebCache===true&&mode==='fixture'&&!postgresCore&&!postgresWorkspace;
-  // Only the existing disposable PG harness passes this explicit test mode.
-  // The production pilot runner does not enable it or expose a config switch.
+  // The existing disposable PG harness has a separate test mode.
   const pgCacheFixture=standardWebCache==='postgres-fixture'&&mode==='pilot'&&
     postgresCore&&postgresWebFixture&&postgresPasswordIdentity&&postgresDomainAdmin&&nativeTasks&&phase2&&
     !desktopRelease&&!nativeOidc&&!oidcPreview&&!postgresWorkspace;
-  if(standardWebCache!==false&&(!(sqliteCacheFixture||pgCacheFixture)||mobilePreview||!(syncChatList||uiVersion==='v018')))
-    throw Error('Standard web cache evaluation requires an isolated shared-shell fixture');
-  if(!Array.isArray(standardWebRetained)||!standardWebCache&&(standardWebRetained.length||standardWebGeneration!==1))throw Error('Retained artifacts require standard cache evaluation');
+  // This path is intentionally opt-in from private, operator-supplied
+  // deployment configuration only. Release gates are checked by operators;
+  // the static identity checks below are not publisher authentication.
+  const configuredCache=standardWebCache==='configured-release'&&mode==='pilot'&&
+    postgresCore&&postgresWebFixture&&postgresPasswordIdentity&&postgresDomainAdmin&&nativeTasks&&phase2&&
+    uiVersion==='v024'&&!oidcPreview&&!postgresWorkspace;
+  if(standardWebCache!==false&&(!(sqliteCacheFixture||pgCacheFixture||configuredCache)||mobilePreview||!(syncChatList||uiVersion==='v018')))
+    throw Error('Standard web cache evaluation requires an isolated shared-shell fixture or configured release');
+  if(!Array.isArray(standardWebRetained)||!standardWebCache&&(standardWebRetained.length||standardWebGeneration!==1)||
+     configuredCache&&(standardWebRelease===null||standardWebRetained.length||standardWebGeneration!==1)||
+     !configuredCache&&standardWebRelease!==null)throw Error('Invalid web release/cache options');
   if(releaseVersion!==null&&(typeof releaseVersion!=='string'||!/^\d+\.\d+\.\d+(?:-beta\.\d+)?$/.test(releaseVersion)))throw Error('Invalid release version');
   const release=releaseVersion??(meetingService?'0.0.25':uiVersion==='v024'?'0.0.24':uiVersion==='v023'?'0.0.23':uiVersion==='v022'?'0.0.22':extendedProfiles?'0.0.21':uiVersion==='v020'?'0.0.20':uiVersion==='v019'?'0.0.19':uiVersion==='v018'?'0.0.18':uiVersion==='v017'?'0.0.17':uiVersion==='v016'?'0.0.16':uiVersion==='v015'?'0.0.15':'0.0.14');
-  const webCache=standardWebCache?createWebUiCache(sharedDesktopUi,{retained:standardWebRetained,generation:standardWebGeneration,serverVersion:release,capabilities:{phase2:!!phase2,projectExecution:!!projectExecution}}):null;
+  const cacheOptions={serverVersion:release,capabilities:{phase2:!!phase2,projectExecution:!!projectExecution}};
+  const webCache=configuredCache?openConfiguredWebUiCache(sharedDesktopUi,standardWebRelease,cacheOptions):
+    standardWebCache?createWebUiCache(sharedDesktopUi,{...cacheOptions,retained:standardWebRetained,generation:standardWebGeneration}):null;
   if(!['fixture','pilot'].includes(mode))throw new Error('Invalid mode');
   if(taskPreview&&(mode!=='fixture'||postgresCore||postgresWorkspace||!['v018','v019','v020','v021','v022','v023','v024'].includes(uiVersion)))throw Error('Tasks preview is isolated SQLite fixture only');
   if(phase2&&(!nativeTasks||mode!=='pilot'||!postgresCore||!postgresPasswordIdentity||!postgresDomainAdmin||uiVersion!=='v024'||typeof phase2.handle!=='function'||typeof phase2.ready!=='function'))throw Error('Phase 2 requires authenticated PostgreSQL native host');

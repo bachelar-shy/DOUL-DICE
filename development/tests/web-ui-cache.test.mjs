@@ -250,3 +250,9 @@ test('artifact validation rejects unsupported metadata, CSS dependencies and sym
  bad.assets[0].content=bytes.toString('base64');bad.assets[0].sha256=hash(bytes);
  assert.throws(()=>createWebUiCache(registry(dir),{retained:[bad]}),/CSS dependency/);
 });
+
+test('configured production release cannot activate in SQLite or silently mix fixture options',()=>{
+ assert.throws(()=>createDice({standardWebCache:'configured-release',standardWebRelease:{}}),/isolated shared-shell fixture or configured release/);
+ assert.throws(()=>createDice({standardWebRelease:{}}),/Invalid web release\/cache options/);
+ assert.throws(()=>createDice({standardWebCache:true,standardWebRelease:{}}),/Invalid web release\/cache options/);
+});

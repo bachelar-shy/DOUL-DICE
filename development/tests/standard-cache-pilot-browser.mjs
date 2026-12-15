@@ -67,7 +67,10 @@ export async function checkStandardCachePilotBrowser({base,actor,credential,phas
   assert.equal(await page.evaluate(()=>window.__diceWebRefresh.check()),false);
   assert.equal(await page.evaluate(()=>drafts.get('__qa_unsent__').text),'Synthetic unsent draft');
   await page.evaluate(()=>drafts.delete('__qa_unsent__'));
-  assert.equal(await page.evaluate(()=>window.__diceWebRefresh.check()),true);
+  // The real guard may still defer while a workspace synchronization finishes.
+  // Poll the unmodified check, not its internal busy state; the 15s bound fails
+  // if no genuinely safe refresh becomes available.
+  await page.waitForFunction(async()=>await window.__diceWebRefresh.check(),{},{timeout:15000,polling:250});
   const reloaded=page.waitForNavigation({waitUntil:'load'});
   await page.evaluate(()=>{setTimeout(()=>window.__diceWebRefresh.reload(),0)});
   await reloaded;

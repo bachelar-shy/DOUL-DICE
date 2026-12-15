@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {loadDesktopUiRoutes} from '../services/desktop-ui-routes.mjs';
-import {createWebUiRelease} from '../services/web-ui-cache.mjs';
+import {createWebUiRelease,openConfiguredWebUiCache} from '../services/web-ui-cache.mjs';
 import {checkRollout} from '../tools/check-web-ui-rollout.mjs';
 
 function fixture(t){
@@ -65,4 +65,39 @@ test('preflight checks every actual staged node artifact, not only a manifest de
  assert.throws(()=>checkRollout(plan,dir));
  fs.copyFileSync(path.join(dir,plan.current.artifact),candidate);
  assert.throws(()=>checkRollout(plan,dir),/Node artifact does not match/);
+});
+
+test('configured release requires exact current source and explicitly prepublished private artifacts',t=>{
+ const {dir,plan}=fixture(t),base=fs.realpathSync(dir),artifactDirectory=path.join(base,'node-a');
+ fs.chmodSync(artifactDirectory,0o700);
+ for(const r of [plan.current,plan.candidate,...plan.retained])fs.chmodSync(path.join(artifactDirectory,r.build+'.json'),0o600);
+ const registry=loadDesktopUiRoutes(path.join(dir,'release-3'));
+ const config={schema:1,generation:3,activeBuild:plan.candidate.build,artifactDirectory,retainedBuilds:[plan.current.build,plan.retained[0].build]};
+ const cache=openConfiguredWebUiCache(registry,config,{serverVersion:'0.9.10'});
+ assert.equal(cache.build,plan.candidate.build);
+ assert.equal(cache.generation,3);
+ assert.ok(cache.html().toString().includes('dice-ui-generation" content="3"'));
+ for(const modify of [
+  c=>c.schema=2,c=>c.generation=0,c=>c.activeBuild=plan.current.build,
+  c=>c.activeBuild='../outside',c=>c.artifactDirectory='relative',
+  c=>c.retainedBuilds.push(c.activeBuild),c=>c.retainedBuilds.push(c.retainedBuilds[0]),
+  c=>c.retainedBuilds=['0'.repeat(64)],c=>c.unexpected=true
+ ]){
+  const invalid=structuredClone(config);modify(invalid);
+  assert.throws(()=>openConfiguredWebUiCache(registry,invalid));
+ }
+ const active=path.join(artifactDirectory,config.activeBuild+'.json');
+ fs.chmodSync(active,0o644);
+ assert.throws(()=>openConfiguredWebUiCache(registry,config),/Private, owned/);
+ fs.chmodSync(active,0o600);
+ fs.chmodSync(artifactDirectory,0o755);
+ assert.throws(()=>openConfiguredWebUiCache(registry,config),/Private, owned/);
+ fs.chmodSync(artifactDirectory,0o700);
+ const link=path.join(base,'linked-artifacts');fs.symlinkSync(artifactDirectory,link);
+ assert.throws(()=>openConfiguredWebUiCache(registry,{...config,artifactDirectory:link}),/Private, owned/);
+ fs.renameSync(active,active+'.original');fs.symlinkSync(active+'.original',active);
+ assert.throws(()=>openConfiguredWebUiCache(registry,config),/Private, owned/);
+ fs.unlinkSync(active);fs.renameSync(active+'.original',active);
+ fs.writeFileSync(active,fs.readFileSync(path.join(artifactDirectory,plan.current.build+'.json')));
+ assert.throws(()=>openConfiguredWebUiCache(registry,config),/identity mismatch/);
 });
