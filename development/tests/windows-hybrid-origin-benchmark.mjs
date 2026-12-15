@@ -74,6 +74,32 @@ const server=http.createServer((req,res)=>{
 });
 await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
 const origin='http://127.0.0.1:'+server.address().port;
+// Minimal one-message WebSocket endpoint for a loopback protocol probe only.
+// It accepts no application messages and never contacts real DICE.
+const wsOrigin=origin.replace(/^http:/,'ws:');
+const upgradedSockets=new Set();
+const upgradeChecks=[];
+headers['Content-Security-Policy']=csp.replace("connect-src 'self'", "connect-src 'self' "+wsOrigin);
+server.on('upgrade',(req,socket)=>{
+ upgradedSockets.add(socket);
+ socket.once('close',()=>upgradedSockets.delete(socket));
+ socket.on('error',()=>socket.destroy());
+ const url=new URL(req.url,origin),key=req.headers['sec-websocket-key'];
+ const checks={path:url.pathname==='/api/fixture/ws'&&!url.search,origin:req.headers.origin===origin,
+    session:cookieAuthorized(req),upgrade:req.headers.upgrade?.toLowerCase()==='websocket',
+    version:req.headers['sec-websocket-version']==='13',key:typeof key==='string'&&/^[A-Za-z0-9+/]{22}==$/.test(key)};
+ upgradeChecks.push(checks);
+ if(!Object.values(checks).every(Boolean)){
+  socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');return;
+ }
+ const accept=createHash('sha1').update(key+'258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+ socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: '+accept+'\r\n\r\n');
+ const payload=Buffer.from('synthetic-websocket-event');
+ socket.write(Buffer.concat([Buffer.from([0x81,payload.length]),payload]));
+ // The one-message probe does not implement arbitrary frame handling.
+ socket.once('data',()=>socket.end(Buffer.from([0x88,2,0x03,0xe8])));
+ socket.setTimeout(5000,()=>socket.destroy());
+});
 let browser;
 const results={remote:[],local:[]};
 try {
@@ -133,11 +159,14 @@ try {
   try{
    await ctx.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url());
+    if(url.origin===wsOrigin&&url.pathname==='/api/fixture/ws'&&!url.search)return route.continue();
     if(url.origin!==origin)return route.abort();
     const asset=mode==='local'?staticAsset(req.method(),url):undefined;
     return asset?route.fulfill({status:200,headers,contentType:asset.mime,body:asset.body}):route.continue();
    });
    const page=await ctx.newPage();
+   const socketDiagnostics=[];
+   page.on('console',m=>{if(/WebSocket|connect-src/.test(m.text()))socketDiagnostics.push(m.text())});
    await page.goto(origin+'/',{waitUntil:'load'});
    await page.locator('#fixture-login').waitFor({state:'visible',timeout:10000});
    const result=await page.evaluate(async()=>{
@@ -154,15 +183,31 @@ try {
       source.onmessage=e=>{clearTimeout(timer);source.close();resolve(e.data)};
       source.onerror=()=>{clearTimeout(timer);source.close();reject(Error('SSE failed'))};
     });
+    const wsProbe=()=>new Promise((resolve,reject)=>{
+      const url=new URL('/api/fixture/ws',location.href);url.protocol='ws:';
+      const ws=new WebSocket(url);
+      const timer=setTimeout(()=>{ws.close();reject(Error('WebSocket timeout'))},5000);
+      ws.onmessage=e=>{clearTimeout(timer);ws.close();resolve(e.data)};
+      ws.onerror=()=>{clearTimeout(timer);resolve('rejected')};
+      ws.onclose=()=>{clearTimeout(timer);resolve('rejected')};
+    });
+    const websocket=await wsProbe();
     const data=new FormData();data.append('file',new Blob(['fixture-upload-bytes']),'synthetic.txt');
     const upload=(await req('upload',{...post,body:data})).status;
     const forbiddenUpload=(await req('upload',{method:'POST',body:data})).status;
     const logout=(await req('cookie-logout',post)).status;
     const revoked=(await req('cookie-session')).status;
-    return {anonymous,csrfRejected,login,authorized,hidden,event,upload,forbiddenUpload,logout,revoked};
+    const websocketAfterLogout=await wsProbe();
+    return {anonymous,csrfRejected,login,authorized,hidden,event,websocket,upload,forbiddenUpload,logout,revoked,websocketAfterLogout};
    });
-   assert.deepEqual(result,{anonymous:401,csrfRejected:403,login:200,authorized:200,hidden:true,event:'synthetic-event',upload:200,forbiddenUpload:403,logout:200,revoked:401});
-   protocolChecks[mode]=result;
+   const {websocket,websocketAfterLogout,...httpChecks}=result;
+   assert.deepEqual(httpChecks,{anonymous:401,csrfRejected:403,login:200,authorized:200,hidden:true,event:'synthetic-event',upload:200,forbiddenUpload:403,logout:200,revoked:401});
+   const browserBlocked=mode==='local'&&websocket==='rejected'&&socketDiagnostics.some(x=>x.includes('ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS'));
+   if(!browserBlocked)assert.equal(websocket,'synthetic-websocket-event',mode+' authorized websocket');
+   assert.equal(websocketAfterLogout,'rejected',mode+' revoked websocket');
+   // Local-network-access denial is an observed compatibility blocker, NOT a passing WebSocket test.
+   protocolChecks[mode]={...result,websocketStatus:browserBlocked?'BLOCKED_LOCAL_NETWORK_ACCESS':'PASS',socketDiagnostics};
+   if(browserBlocked)console.error('OPEN COMPATIBILITY GATE: local fulfilled document WebSocket blocked by Chromium local network access policy; no bypass used');
   }finally{await ctx.close()}
  }
  const percentile=(values,p)=>{
@@ -181,7 +226,7 @@ try {
  const report={scope:'macOS Chromium, loopback HTTP synthetic fixture; NOT Windows/WebView2 performance, TLS, or live DICE auth',
   browser:browser.version(),bundleSha256:sha(bundleBytes),order:'four discarded warm-up pairs; 30 measured pairs alternating order; one browser process; HTTP cache disabled for both; diagnostic only',
   compatibility:{sameOriginRelativeApi:true,sessionSurvivesReload:true,noToken401:true,otherOriginStorageIsolated:true,noRealCredentials:true},
-  mockProtocolChecks:protocolChecks,nativeComparison:'not comparable: retired native prototype lacks equivalent UI/startup scope',summary,results};
+  mockProtocolChecks:protocolChecks,websocketUpgradeChecks:upgradeChecks,nativeComparison:'not comparable: retired native prototype lacks equivalent UI/startup scope',summary,results};
  fs.writeFileSync(reportPath,JSON.stringify(report,null,2)+'\n',{flag:'wx'});
  console.log(JSON.stringify({scope:report.scope,summary,compatibility:report.compatibility,mockProtocolChecks:report.mockProtocolChecks}));
-}finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve))}
+}finally{if(browser)await browser.close();for(const socket of upgradedSockets)socket.destroy();await new Promise(resolve=>server.close(resolve))}

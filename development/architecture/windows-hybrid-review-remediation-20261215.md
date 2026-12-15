@@ -1,5 +1,7 @@
 # Windows hybrid prototype — response to Neon code review of e872078
 
+Historical record for commit a4598dc only; subsequent changes and evidence are recorded in windows-hybrid-rereview-remediation-20261215.md.
+
 Scope: isolated research branch under proposed ADR-006. No production authentication,
 server routing, web UI, installer or operating data changes. The former WinForms
 Messenger remains retired. This is not architecture acceptance.

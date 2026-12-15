@@ -22,11 +22,11 @@ var root=Path.GetFullPath(args[1]);
 if(Directory.Exists(root))throw new InvalidOperationException("Use a fresh test directory.");
 Directory.CreateDirectory(root);
 var anchor=Path.Combine(root,"authority-floor.json");
-File.WriteAllBytes(anchor,baseline); // explicit synthetic authority provisioning, outside the cache
+File.WriteAllBytes(anchor,oldObs.Proof); // independent authority provisioning, outside the cache
 var cache=Path.Combine(root,"cache");
 var pointer=Path.Combine(cache,"active.json");
 var objectDir=Path.Combine(cache,"objects");
-var store=new VerifiedUiStore(cache,anchor,trust,10);
+var store=new VerifiedUiStore(cache,anchor,trust,10,root);
 int count=0;
 void Check(bool ok,string message){if(!ok)throw new InvalidOperationException(message);count++;Console.WriteLine("PASS "+message);}
 void Reject(Action action,string message){
@@ -40,6 +40,8 @@ var a=store.Activate(baseline,oldObs,Fetch);
 var distinct=SignedUiManifest.Verify(baseline,trust).Assets.Select(x=>x.Sha256).Distinct().Count();
 Check(a.Downloads==distinct && a.Reused==77-distinct,"initial fetch deduplicates objects");
 var selected=store.Select(oldObs);
+var siblingStore=new VerifiedUiStore(cache,anchor,trust,10,root);
+var siblingSelection=siblingStore.Select(oldObs);
 Check(selected.Count==79 && selected.Version=="0.9.10" && selected.BuildSha256==oldObs.BuildSha256 && selected.Expires>now,"complete snapshot has signed metadata and aliases");
 var uri=LocalAssetBundle.Origin+"/ui/v018/dice-icon.svg?v=1";
 Check(selected.Read("GET",uri,oldObs)?.Mime=="image/svg+xml","signed alias and MIME served");
@@ -52,6 +54,11 @@ Check(store.Select(newObs).Mode=="remote","server version mismatch falls back");
 Check(store.Select(Observe("bad.wrongBuildObservation")).Mode=="remote","same-version build mismatch falls back");
 Check(store.Select(Observe("bad.wrongManifestKey")).Mode=="remote","authority key approval mismatch falls back");
 Reject(()=>Observe("bad.wrongAuthority"),"untrusted observation signer rejected");
+var rogueTrust=new FixtureTrust(d.GetProperty("keys").EnumerateArray().Select(x=>x.GetBytesFromBase64()),d.GetProperty("unrelatedAuthorityKey").GetBytesFromBase64());
+var rogueEntry=Entry("bad.wrongAuthority");var rogueClock=new ManualClock(now);
+var rogueObs=FixtureServiceObservation.Verify(Envelope(rogueEntry.GetProperty("observation")),rogueTrust,rogueEntry.GetProperty("challenge").GetString()!,rogueClock,rogueClock.GetTimestamp());
+Check(store.Select(rogueObs).Mode=="remote" && selected.Read("GET",uri,rogueObs) is null,"observation from another trust root cannot select or serve");
+Reject(()=>store.Activate(baseline,rogueObs,Fetch),"observation from another trust root cannot poison floor");
 Reject(()=>Observe("bad.wrongContract"),"wrong observation contract rejected");
 Reject(()=>Observe("base",challenge:new string('0',64)),"replayed challenge rejected");
 foreach(var name in new[]{"signature","unrelated","digest","origin","route","alias","highS","wrongDomain","future","expired","lowSequence"})
@@ -91,6 +98,7 @@ Reject(()=>store.Activate(next,newObs,x=>{oldReadable=store.Select(oldObs).Seque
 Check(oldReadable,"previous window remains readable during candidate transfer");
 Check(store.Select(oldObs).Mode=="remote" && store.Select(newObs).Mode=="remote","after-floor interruption fails closed without mixed UI");
 Check(selected.Read("GET",uri,oldObs) is null,"advancing floor invalidates existing same-instance snapshot");
+Check(siblingSelection.Read("GET",uri,oldObs) is null,"advancing floor invalidates existing other-instance snapshot");
 Reject(()=>store.Activate(baseline,oldObs,Fetch),"advanced independent floor blocks old release");
 var b=store.Activate(next,newObs,Fetch);
 Check(b.Downloads==0 && b.Reused==77 && b.Sequence==11,"same signed target repairs interrupted activation");
@@ -127,18 +135,26 @@ Check(renewed.Sequence==12&&renewed.Downloads==0,"same-version signed freshness 
 Check(store.Select(Observe("renewal")).Version=="0.9.11","renewed manifest version retained");
 Check(store.Activate(Get("multi"),Observe("multi"),Fetch).Sequence==13 && store.Select(Observe("multi")).Version=="0.10.0","multi-digit versions compared numerically");
 Reject(()=>store.Activate(Get("renewal"),Observe("renewal"),Fetch),"older semantic version blocked");
+var featureObs=Observe("feature");
+var featureActivation=store.Activate(Get("feature"),featureObs,Fetch);
+var featureSelection=store.Select(featureObs);
+Check(featureActivation.Sequence==14 && featureActivation.Downloads==2 && featureSelection.Count==80,"new menu root and module delivered as two-object delta");
+Check(Encoding.UTF8.GetString(featureSelection.Read("GET",LocalAssetBundle.Origin+"/",featureObs)!.Bytes).Contains("nav-attendance-fixture"),"updated signed root contains synthetic attendance menu");
+Check(Encoding.UTF8.GetString(featureSelection.Read("GET",LocalAssetBundle.Origin+"/ui/v018/attendance-fixture.js",featureObs)!.Bytes).Contains("attendanceFixture"),"new signed module served without native binary replacement");
+Check(store.Select(Observe("multi")).Mode=="remote","previous UI generation cannot be mixed with feature update");
 File.Delete(anchor);
-Check(store.Select(Observe("multi")).Mode=="remote","missing independent anchor fails closed");
-Reject(()=>store.Activate(Get("multi"),Observe("multi"),Fetch),"missing anchor cannot be automatically reset");
-Reject(()=>new VerifiedUiStore(cache,anchor,trust,10),"new process refuses missing anchor");
+Check(store.Select(featureObs).Mode=="remote","missing independent anchor fails closed");
+Reject(()=>store.Activate(Get("feature"),featureObs,Fetch),"missing anchor cannot be automatically reset");
+Reject(()=>new VerifiedUiStore(cache,anchor,trust,10,root),"new process refuses missing anchor");
 // Fresh separately provisioned fixtures for path, quota and same-version drift tests.
-var anchor2=Path.Combine(root,"authority-floor-2.json");File.WriteAllBytes(anchor2,baseline);
-var store2=new VerifiedUiStore(Path.Combine(root,"cache2"),anchor2,trust,10);
+var anchor2=Path.Combine(root,"authority-floor-2.json");File.WriteAllBytes(anchor2,oldObs.Proof);
+var cache2=Path.Combine(root,"cache2");
+var store2=new VerifiedUiStore(cache2,anchor2,trust,10,root);
 store2.Activate(baseline,oldObs,Fetch);
 Reject(()=>store2.Activate(Get("bad.sameVersionDrift"),Observe("bad.sameVersionDrift"),Fetch),"same-version changed build rejected");
 var target=Path.Combine(root,"link-target");Directory.CreateDirectory(target);
 var link=Path.Combine(root,"link-cache");Directory.CreateSymbolicLink(link,target);
-Reject(()=>new VerifiedUiStore(link,anchor2,trust,10),"linked store root rejected before creation");
+Reject(()=>new VerifiedUiStore(link,anchor2,trust,10,root),"linked store root rejected before creation");
 Check(!Directory.Exists(Path.Combine(target,"objects")),"no writes through linked root");
 var linkedLock=Path.Combine(root,"cache2",".stage.lock");
 File.Delete(linkedLock);
@@ -150,8 +166,52 @@ File.Delete(linkedLock);
 var cache2Objects=Path.Combine(root,"cache2","objects");
 var quotaFile=Path.Combine(cache2Objects,SignedUiManifest.Verify(baseline,trust).Assets[0].Sha256);
 using(var f=new FileStream(quotaFile,FileMode.Open,FileAccess.Write))f.SetLength(21L*1024*1024);
-Reject(()=>store2.Activate(baseline,oldObs,Fetch),"retained object exceeding cache quota rejected");
 Check(store2.Select(oldObs).Mode=="remote","quota damage fails closed");
+File.WriteAllText(Path.Combine(cache2Objects,"Thumbs.db"),"disposable synthetic metadata");
+var repairedQuota=store2.Activate(baseline,oldObs,Fetch);
+Check(repairedQuota.Downloads==1 && store2.Select(oldObs).Mode=="local","oversized retained object repaired before quota check");
+Check(!File.Exists(Path.Combine(cache2Objects,"Thumbs.db")),"stray regular cache metadata cannot brick repair");
+// Containment and lock contention.
+var embeddedFloor=Path.Combine(cache2,"bad-floor.json");
+File.WriteAllBytes(embeddedFloor,oldObs.Proof);
+Reject(()=>new VerifiedUiStore(cache2+Path.DirectorySeparatorChar,embeddedFloor,trust,10,root),"trailing separator cannot place floor inside cache");
+File.Delete(embeddedFloor);
+var lockFile=anchor2+".lock";
+using(var held=new FileStream(lockFile,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None)){
+ var waiting=Task.Run(()=>store2.Select(oldObs));
+ Thread.Sleep(60);
+ held.Dispose();
+ Check(waiting.GetAwaiter().GetResult().Mode=="local","bounded lock retry tolerates transient contention");
+}
+var parallel=Enumerable.Range(0,4).Select(_=>Task.Run(()=>store2.Select(oldObs).Mode)).ToArray();
+Task.WaitAll(parallel);
+Check(parallel.All(x=>x.Result=="local"),"simultaneous window selections remain local");
+using(var held=new FileStream(lockFile,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None)){
+ var watch=System.Diagnostics.Stopwatch.StartNew();
+ Check(store2.Select(oldObs).Mode=="remote" && watch.ElapsedMilliseconds<1000,"persistent lock contention fails closed within bounded wait");
+}
+// Revocation: authority-signed floor remains readable after the old release key is removed.
+var newTrust=new FixtureTrust(d.GetProperty("keys").EnumerateArray().Skip(1).Select(x=>x.GetBytesFromBase64()),d.GetProperty("authorityKey").GetBytesFromBase64());
+var revokedStore=new VerifiedUiStore(cache2,anchor2,newTrust,10,root);
+Check(revokedStore.Select(oldObs).Mode=="remote","revoked manifest no longer selectable");
+Reject(()=>revokedStore.Activate(baseline,oldObs,Fetch),"revoked manifest cannot reactivate");
+Check(revokedStore.Activate(next,newObs,Fetch).Sequence==11 && revokedStore.Select(newObs).Mode=="local","authority floor survives key revocation and permits approved upgrade");
+Reject(()=>revokedStore.Activate(baseline,oldObs,Fetch),"revocation recovery cannot downgrade");
+var redirectedParent=Path.Combine(root,"redirected-parent");
+Directory.CreateDirectory(redirectedParent);
+var parentAlias=Path.Combine(root,"redirected-alias");
+Directory.CreateSymbolicLink(parentAlias,redirectedParent);
+var ownedBoundary=Path.Combine(parentAlias,"app-owned");
+Directory.CreateDirectory(ownedBoundary);
+var redirectedAnchor=Path.Combine(ownedBoundary,"authority.json");
+File.WriteAllBytes(redirectedAnchor,oldObs.Proof);
+var redirectedStore=new VerifiedUiStore(Path.Combine(ownedBoundary,"cache"),redirectedAnchor,trust,10,ownedBoundary);
+Check(redirectedStore.Activate(baseline,oldObs,Fetch).Sequence==10 && redirectedStore.Select(oldObs).Mode=="local","legitimate redirected parent above trusted boundary works");
+Reject(()=>new VerifiedUiStore(Path.Combine(parentAlias,"unsafe-cache"),redirectedAnchor,trust,10,ownedBoundary),"cache outside explicit application boundary rejected");
+Reject(()=>new VerifiedUiStore(Path.Combine(parentAlias,"cache"),redirectedAnchor,trust,10,parentAlias),"linked application boundary rejected");
+// A revoked release signature is never usable as an authority floor.
+var badAnchor=Path.Combine(root,"manifest-as-floor.json");File.WriteAllBytes(badAnchor,baseline);
+Reject(()=>new VerifiedUiStore(Path.Combine(root,"bad-authority-cache"),badAnchor,trust,10,root),"release-key-signed manifest cannot act as authority history");
 Console.WriteLine($"{count} signed update, recovery and negative checks passed; base payload {a.DownloadBytes} bytes; changed object {changed.Size} bytes.");
 
 sealed class ManualClock(long now) : TimeProvider

@@ -18,6 +18,7 @@ internal sealed class FixtureTrust
             throw new InvalidDataException("Separate fixture trust roots required.");
         authority = observationKey.ToArray();
     }
+    internal string AuthorityId => KeyId(authority);
     internal static string KeyId(byte[] spki) => SignedUiManifest.Hash(spki);
     internal (byte[] Payload, string KeyId) Manifest(byte[] envelope) =>
         Verify(envelope, "dice-fixture-ui-manifest-v2", id => keys.GetValueOrDefault(id));
@@ -51,6 +52,10 @@ internal sealed class FixtureTrust
     }
 }
 
+// Historical identity is authorized by the independent observation authority,
+// not by the release signing key. Reading it does NOT establish freshness.
+internal sealed record FixtureReleaseStamp(long Sequence, string Version, string BuildSha256, string Digest, string KeyId);
+
 // The signed response must match a caller's fresh challenge. Monotonic elapsed time,
 // not wall-clock time, bounds this short-lived synthetic server observation.
 // The caller must generate a unique challenge before fetching; transport is NOT implemented.
@@ -59,6 +64,8 @@ internal sealed class FixtureServiceObservation
     private readonly TimeProvider clock;
     private readonly long started;
     private readonly int lease;
+    private readonly byte[] proof;
+    private readonly string authorityId;
     internal string Origin { get; }
     internal string Version { get; }
     internal string BuildSha256 { get; }
@@ -67,9 +74,9 @@ internal sealed class FixtureServiceObservation
     internal string Contract { get; }
     internal long Sequence { get; }
     internal long ServerUnixTime { get; }
-    private FixtureServiceObservation(JsonElement o, TimeProvider clock, long started)
+    private FixtureServiceObservation(JsonElement o, TimeProvider clock, long started, byte[] proof, string authorityId)
     {
-        this.clock = clock; this.started = started;
+        this.clock = clock; this.started = started; this.proof = proof.ToArray(); this.authorityId = authorityId;
         Origin = o.GetProperty("origin").GetString() ?? "";
         Version = o.GetProperty("version").GetString() ?? "";
         BuildSha256 = o.GetProperty("buildSha256").GetString() ?? "";
@@ -84,17 +91,30 @@ internal sealed class FixtureServiceObservation
             Sequence is < 1 or > 9007199254740991L || ServerUnixTime is < 1 or > 253402300600L || lease is < 1 or > 120)
             throw new InvalidDataException("Invalid observation.");
     }
-    internal static FixtureServiceObservation Verify(byte[] envelope, FixtureTrust trust, string challenge, TimeProvider clock, long started)
+    internal FixtureReleaseStamp Stamp => new(Sequence, Version, BuildSha256, ManifestDigest, ManifestKeyId);
+    internal byte[] Proof => proof.ToArray();
+    internal bool AuthorizedBy(FixtureTrust trust) => authorityId == trust.AuthorityId;
+    private static FixtureServiceObservation Parse(byte[] envelope, FixtureTrust trust, TimeProvider clock, long started, string? challenge)
     {
         using var doc = JsonDocument.Parse(trust.Observation(envelope), new JsonDocumentOptions { MaxDepth = 6 });
         var o = doc.RootElement;
         SignedUiManifest.Fields(o, "schema", "challenge", "origin", "version", "buildSha256", "manifestDigest", "manifestKeyId", "contract", "sequence", "serverTime", "leaseSeconds");
-        if (o.GetProperty("schema").GetInt32() != 1 || !SignedUiManifest.Hex(challenge) || o.GetProperty("challenge").GetString() != challenge)
+        var actual = o.GetProperty("challenge").GetString();
+        if (o.GetProperty("schema").GetInt32() != 1 || !SignedUiManifest.Hex(actual) ||
+            challenge is not null && actual != challenge)
             throw new InvalidDataException("Observation challenge mismatch.");
-        var result = new FixtureServiceObservation(o, clock, started);
+        return new FixtureServiceObservation(o, clock, started, envelope, trust.AuthorityId);
+    }
+    internal static FixtureServiceObservation Verify(byte[] envelope, FixtureTrust trust, string challenge, TimeProvider clock, long started)
+    {
+        if (!SignedUiManifest.Hex(challenge)) throw new InvalidDataException("Challenge required.");
+        var result = Parse(envelope, trust, clock, started, challenge);
         if (result.CurrentUnixTime is null) throw new InvalidDataException("Observation lease expired.");
         return result;
     }
+    // Never return a usable lease from persisted history. Only the release stamp.
+    internal static FixtureReleaseStamp VerifyHistoricalStamp(byte[] envelope, FixtureTrust trust) =>
+        Parse(envelope, trust, TimeProvider.System, TimeProvider.System.GetTimestamp(), null).Stamp;
     internal long? CurrentUnixTime
     {
         get
@@ -189,13 +209,15 @@ internal sealed class SignedUiManifest
             Digest = Hash(payload), KeyId = keyId, Assets = assets.AsReadOnly() };
     }
 
-    internal bool Compatible(FixtureServiceObservation? observation) =>
-        observation is not null && observation.Origin == LocalAssetBundle.Origin && observation.Version == Version &&
+    internal bool Compatible(FixtureServiceObservation? observation, FixtureTrust trust) =>
+        observation is not null && observation.AuthorizedBy(trust) && observation.Origin == LocalAssetBundle.Origin && observation.Version == Version &&
         observation.BuildSha256 == BuildSha256 && observation.ManifestDigest == Digest && observation.ManifestKeyId == KeyId &&
         observation.Sequence == Sequence && observation.Contract == Contract &&
         observation.CurrentUnixTime is long now && now >= Issued && now < Expires;
 
-    internal void CheckSuccessor(SignedUiManifest previous)
+    internal FixtureReleaseStamp Stamp => new(Sequence, Version, BuildSha256, Digest, KeyId);
+
+    internal void CheckSuccessor(FixtureReleaseStamp previous)
     {
         if (Sequence < previous.Sequence || new Version(Version) < new Version(previous.Version) ||
             Sequence == previous.Sequence && (Digest != previous.Digest || KeyId != previous.KeyId) ||

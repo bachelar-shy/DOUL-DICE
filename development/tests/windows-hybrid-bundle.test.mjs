@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {buildBundle,routeMime,validAlias} from '../tools/build-windows-ui-bundle.mjs';
+import {loadDesktopUiRoutes} from '../services/desktop-ui-routes.mjs';
+import {createDice} from '../services/server.mjs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -34,16 +36,69 @@ test('strict static grammar and exact signed query aliases',()=>{
   assert.ok(validAlias('/ui/v018/dice-icon.svg','/ui/v018/dice-icon.svg?v=2'));
   for(const alias of ['/api/info?v=1','/ui/v018/dice-icon.svg?v=1&x=2','/ui/v018/dice-icon.svg?v=1\n']) assert.equal(validAlias('/ui/v018/dice-icon.svg',alias),false);
 });
-test('reviewed route inventory refuses unreviewed server drift',()=>{
-  const root=fs.mkdtempSync(path.join(os.tmpdir(),'dice-route-contract-'));
+test('one shared registry feeds web resolver and bundle; capabilities remain gated',()=>{
+  const registry=loadDesktopUiRoutes(),bundle=buildBundle();
+  assert.equal(registry.routes.length,bundle.assets.length);
+  assert.equal(registry.sourceSha256,bundle.sourceRouteSha256);
+  for(const a of bundle.assets){
+    const row=registry.resolve(a.route,{phase2:true,projectExecution:true});
+    assert.ok(row,a.route);assert.equal(row.mime,a.mime);
+    assert.deepEqual(fs.readFileSync(row.path),Buffer.from(a.content,'base64'),a.route);
+    if(row.capability==='base')assert.ok(registry.resolve(a.route));
+    else assert.equal(registry.resolve(a.route),undefined);
+    if(row.capability==='projectExecution')assert.equal(registry.resolve(a.route,{phase2:true}),undefined);
+  }
+  assert.equal(registry.resolve('/api/auth/login',{phase2:true,projectExecution:true}),undefined);
+});
+test('actual loopback web fixture serves identical shared root and base resources',async()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dice-route-http-'));
+  const svc=createDice({database:path.join(dir,'fixture.sqlite'),mode:'fixture',uiVersion:'v024'});
+  try{
+    const base=await svc.start(),bundle=buildBundle();
+    const registry=loadDesktopUiRoutes();
+    for(const asset of bundle.assets){
+      const entry=registry.resolve(asset.route,{phase2:true,projectExecution:true});
+      const res=await fetch(base+asset.route);
+      if(entry.capability==='base'){
+        assert.equal(res.status,200,asset.route);
+        assert.equal(res.headers.get('content-type'),asset.mime,asset.route);
+        assert.equal(hash(Buffer.from(await res.arrayBuffer())),asset.sha256,asset.route);
+      }else{assert.equal(res.status,404,asset.route);await res.arrayBuffer()}
+    }
+    const icon=bundle.assets.find(a=>a.route==='/ui/v018/dice-icon.svg');
+    const response=await fetch(base+icon.aliases[0]);assert.equal(response.status,200);
+    assert.equal(hash(Buffer.from(await response.arrayBuffer())),icon.sha256);
+    const unavailable=await fetch(base+'/ui/v018/livekit-client.umd.js');assert.equal(unavailable.status,401);await unavailable.arrayBuffer();
+  }finally{await svc.close();fs.rmSync(dir,{recursive:true,force:true})}
+});
+test('one catalog registration and web markup change include a synthetic new menu in next bundle',()=>{
+  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'dice-shared-route-'));
   try {
-    fs.mkdirSync(path.join(root,'apps/web'),{recursive:true});
-    fs.mkdirSync(path.join(root,'services'),{recursive:true});
-    fs.mkdirSync(path.join(root,'apps/desktop/windows-hybrid-fixture'),{recursive:true});
-    fs.writeFileSync(path.join(root,'services/server.mjs'),'unreviewed fixture');
-    fs.copyFileSync(new URL('../apps/desktop/windows-hybrid-fixture/desktop-ui-routes.json',import.meta.url),path.join(root,'apps/desktop/windows-hybrid-fixture/desktop-ui-routes.json'));
-    assert.throws(()=>buildBundle(root),/inventory drift/);
-  }finally{fs.rmSync(root,{recursive:true,force:true})}
+    const web=path.join(temp,'apps/web');fs.mkdirSync(web,{recursive:true});
+    const actual=loadDesktopUiRoutes();
+    const source=JSON.parse(fs.readFileSync(new URL('../apps/web/desktop-ui-routes.json',import.meta.url),'utf8'));
+    for(const row of actual.routes){
+      const dest=path.join(web,row.source);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.copyFileSync(row.path,dest);
+    }
+    fs.writeFileSync(path.join(temp,'package.json'),JSON.stringify({version:'0.10.1'}));
+    const catalog=path.join(web,'desktop-ui-routes.json');
+    fs.writeFileSync(catalog,JSON.stringify(source));
+    const before=buildBundle(temp);
+    const root=path.join(web,'index-v018.html');
+    fs.writeFileSync(root,fs.readFileSync(root,'utf8').replace('<button id="nav-calendar"','<button id="nav-attendance-fixture">Attendance fixture</button><button id="nav-calendar"'));
+    const route='/ui/v018/attendance-fixture.js',relative='v018/attendance-fixture.js';
+    fs.writeFileSync(path.join(web,relative),'export const attendanceFixture = true;');
+    source.routes.push({route,source:relative,mime:'text/javascript; charset=utf-8',aliases:[],capability:'base'});
+    fs.writeFileSync(catalog,JSON.stringify(source));
+    const next=buildBundle(temp),registry=loadDesktopUiRoutes(temp);
+    assert.equal(next.assets.length,before.assets.length+1);
+    assert.equal(registry.resolve(route).source,relative);
+    assert.ok(Buffer.from(next.assets.find(a=>a.route==='/').content,'base64').includes('nav-attendance-fixture'));
+    assert.equal(hash(fs.readFileSync(registry.resolve(route).path)),next.assets.find(a=>a.route===route).sha256);
+    assert.equal(next.assets.filter(a=>before.assets.find(b=>b.route===a.route)?.sha256!==a.sha256).length,2);
+    source.routes.at(-1).source='../secrets.js';fs.writeFileSync(catalog,JSON.stringify(source));
+    assert.throws(()=>buildBundle(temp),/Invalid shared route source or capability/);
+  }finally{fs.rmSync(temp,{recursive:true,force:true})}
 });
 
 test('literal desktop UI imports and styles have reviewed delivery paths',()=>{

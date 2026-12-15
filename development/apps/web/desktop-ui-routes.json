@@ -1,156 +1,180 @@
 {
-  "schema": 1,
-  "serverSourceSha256": "0ef1f15ab6a23707d4f9639c89f4c032b3691c9f208db4d2df36f1806942525a",
+  "schema": 2,
   "routes": [
     {
       "route": "/",
       "source": "index-v018.html",
       "mime": "text/html; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/phase2/calendar/calendar-ui.js",
       "source": "calendar/calendar-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "phase2"
     },
     {
       "route": "/ui/phase2/calendar/calendar.css",
       "source": "calendar/calendar.css",
       "mime": "text/css; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "phase2"
     },
     {
       "route": "/ui/phase2/calendar/time-grid.js",
       "source": "calendar/time-grid.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "phase2"
     },
     {
       "route": "/ui/phase2/mail/mail-ui.js",
       "source": "mail/mail-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "phase2"
     },
     {
       "route": "/ui/phase2/mail/mail.css",
       "source": "mail/mail.css",
       "mime": "text/css; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "phase2"
     },
     {
       "route": "/ui/phase2/project-decision/review-ui.js",
       "source": "project-decision/review-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "phase2"
     },
     {
       "route": "/ui/phase2/project-execution/management-ui.js",
       "source": "project-execution/management-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "projectExecution"
     },
     {
       "route": "/ui/phase2/project-execution/master-data-ui.js",
       "source": "project-execution/master-data-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "projectExecution"
     },
     {
       "route": "/ui/phase2/project-execution/monograph-shell.js",
       "source": "project-execution/monograph-shell.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "projectExecution"
     },
     {
       "route": "/ui/phase2/project-execution/rea-workflows.js",
       "source": "project-execution/rea-workflows.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "projectExecution"
     },
     {
       "route": "/ui/phase2/project-execution/utilization-ui.js",
       "source": "project-execution/utilization-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "projectExecution"
     },
     {
       "route": "/ui/phase2/project-execution/workspace.css",
       "source": "project-execution/workspace.css",
       "mime": "text/css; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "projectExecution"
     },
     {
       "route": "/ui/phase2/project-execution/workspace.js",
       "source": "project-execution/workspace.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "projectExecution"
     },
     {
       "route": "/ui/phase2/v018/phase2-host.css",
       "source": "v018/phase2-host.css",
       "mime": "text/css; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "phase2"
     },
     {
       "route": "/ui/phase2/v018/phase2-host.js",
       "source": "v018/phase2-host.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "phase2"
     },
     {
       "route": "/ui/v018/actions-ui.js",
       "source": "v018/actions-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/actions.css",
       "source": "v018/actions.css",
       "mime": "text/css; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/activity-ui.js",
       "source": "v018/activity-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/common-settings-frame.js",
       "source": "v018/common-settings-frame.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/common-settings-host.js",
       "source": "v018/common-settings-host.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/composer-menu.js",
       "source": "v018/composer-menu.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/contacts.css",
       "source": "v018/contacts.css",
       "mime": "text/css; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/conversation.css",
       "source": "v018/conversation.css",
       "mime": "text/css; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/core.js",
       "source": "v018/core.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/dice-icon.svg",
@@ -158,19 +182,22 @@
       "mime": "image/svg+xml",
       "aliases": [
         "/ui/v018/dice-icon.svg?v=1"
-      ]
+      ],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/dice-logo-dark.svg",
       "source": "v018/dice-logo-dark.svg",
       "mime": "image/svg+xml",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/dice-logo.svg",
       "source": "v018/dice-logo.svg",
       "mime": "image/svg+xml",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/dice-touch-icon.png",
@@ -178,295 +205,344 @@
       "mime": "image/png",
       "aliases": [
         "/ui/v018/dice-touch-icon.png?v=1"
-      ]
+      ],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/draft-ui.js",
       "source": "v018/draft-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/feedback-admin.js",
       "source": "v018/feedback-admin.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/feedback-ui.js",
       "source": "v018/feedback-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/feedback.css",
       "source": "v018/feedback.css",
       "mime": "text/css; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/file-card.css",
       "source": "v018/file-card.css",
       "mime": "text/css; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/file-ui.js",
       "source": "v018/file-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/format-ui.js",
       "source": "v018/format-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/group-ui.js",
       "source": "v018/group-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/i18n.js",
       "source": "v018/i18n.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/icons.js",
       "source": "v018/icons.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/increment.css",
       "source": "v018/increment.css",
       "mime": "text/css; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/init.js",
       "source": "v018/init.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/management.css",
       "source": "v018/management.css",
       "mime": "text/css; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/media-ui.js",
       "source": "v018/media-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/meeting-ui.js",
       "source": "v018/meeting-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/meeting.css",
       "source": "v018/meeting.css",
       "mime": "text/css; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/mention-ui.js",
       "source": "v018/mention-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/navigation-ui.js",
       "source": "v018/navigation-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/navigation.css",
       "source": "v018/navigation.css",
       "mime": "text/css; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/panels.css",
       "source": "v018/panels.css",
       "mime": "text/css; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/panels.js",
       "source": "v018/panels.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/parity.css",
       "source": "v018/parity.css",
       "mime": "text/css; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/phase2-host.css",
       "source": "v018/phase2-host.css",
       "mime": "text/css; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/phase2-host.js",
       "source": "v018/phase2-host.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/profile-ui.js",
       "source": "v018/profile-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/profile.css",
       "source": "v018/profile.css",
       "mime": "text/css; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/room-translation-ui.js",
       "source": "v018/room-translation-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/schedule-ui.js",
       "source": "v018/schedule-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/shell.css",
       "source": "v018/shell.css",
       "mime": "text/css; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/shell.js",
       "source": "v018/shell.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/social.css",
       "source": "v018/social.css",
       "mime": "text/css; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/social.js",
       "source": "v018/social.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/sync-workspace-ui.js",
       "source": "v018/sync-workspace-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/tasks-management-ui.js",
       "source": "v018/tasks-management-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/tasks-settings.js",
       "source": "v018/tasks-settings.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/tasks-ui.js",
       "source": "v018/tasks-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/tasks.css",
       "source": "v018/tasks.css",
       "mime": "text/css; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/text-preview-ui.js",
       "source": "v018/text-preview-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/thread-ui.js",
       "source": "v018/thread-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/timeline.js",
       "source": "v018/timeline.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/translation-ui.js",
       "source": "v018/translation-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/updates-ui.js",
       "source": "v018/updates-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/v016.css",
       "source": "v018/v016.css",
       "mime": "text/css; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/v017.css",
       "source": "v018/v017.css",
       "mime": "text/css; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/workflow.css",
       "source": "v018/workflow.css",
       "mime": "text/css; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/workflow.js",
       "source": "v018/workflow.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/workspace-ui.js",
       "source": "v018/workspace-ui.js",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     },
     {
       "route": "/ui/v018/workspace.css",
       "source": "v018/workspace.css",
       "mime": "text/css; charset=utf-8",
-      "aliases": []
+      "aliases": [],
+      "capability": "base"
     }
   ],
   "excluded": [

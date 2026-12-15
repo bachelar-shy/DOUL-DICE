@@ -33,11 +33,13 @@ The SHA-256 manifest tests integrity against expected bundled bytes, not indepen
 ## Post-Neon review: signed updater research schema 2
 
 See development/architecture/windows-hybrid-review-remediation-20261215.md for exact finding disposition and limitations.
-The route inventory is a reviewed mirror pinned to the server source digest;
-server routing remains unchanged. The signed store uses separate test manifest
+The shared route inventory now lives at development/apps/web/desktop-ui-routes.json.
+The candidate web server and Windows packer consume the same validated registry;
+existing feature gates remain in the web server. This change is research-branch only. The signed store uses separate test manifest
 and observation keys, challenge-bound short-lived server observations, a
-pre-provisioned independent floor file, bounded transfers, exact signed aliases,
-and content-addressed staging. The GUI still uses the isolated embedded bundle;
+pre-provisioned authority-signed historical floor, bounded transfers, exact signed aliases,
+and content-addressed staging. Store paths are confined to a caller-supplied
+application-owned boundary. The GUI still uses the isolated embedded bundle;
 no live integration. This is not OS-protected anti-rollback or real authority
 transport. To run in a new private directory from repository root:
 

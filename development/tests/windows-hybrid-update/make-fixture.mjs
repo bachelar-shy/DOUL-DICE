@@ -42,6 +42,18 @@ const changed=first.map(a=>{
 const base=manifest(first,source.version,10),next=manifest(changed,'0.9.11',11);
 const renewal={...next,sequence:12,issued:now,expires:now+86400};
 const multi=manifest(changed,'0.10.0',13);
+// Synthetic menu update proves a new static route and root markup can be delivered
+// without a new native binary. It is NOT an attendance product implementation.
+const featureContent=Buffer.from("export const attendanceFixture = true;\n");
+const featureRoute='/ui/v018/attendance-fixture.js';
+const featureAssets=changed.map(a=>{
+ if(a.route!=='/')return a;
+ const content=Buffer.from(Buffer.from(a.content,'base64').toString('utf8').replace('<button id="nav-calendar"', '<button id="nav-attendance-fixture" type="button">Attendance fixture</button><button id="nav-calendar"'));
+ if(!content.includes('nav-attendance-fixture'))throw Error('Fixture menu anchor absent');
+ return {...a,size:content.length,sha256:hash(content),content:content.toString('base64')};
+});
+featureAssets.push({route:featureRoute,mime:'text/javascript; charset=utf-8',size:featureContent.length,sha256:hash(featureContent),aliases:[],content:featureContent.toString('base64')});
+const feature=manifest(featureAssets,'0.10.1',14);
 const badDigest={...next,buildSha256:'0'.repeat(64)};
 const wrongOrigin={...next,origin:'https://untrusted.invalid'};
 const badRoute={...next,assets:[{...next.assets[0],route:'/api/auth/login'},...next.assets.slice(1)]};badRoute.buildSha256=digest(badRoute.assets);
@@ -52,9 +64,9 @@ const sameVersionDrift={...base,assets:next.assets,buildSha256:next.buildSha256,
 const tampered=envelope(next,rotated);tampered.signature=Buffer.alloc(64).toString('base64');
 const malleable=envelope(next,rotated);const mal=Buffer.from(malleable.signature,'base64');
 Buffer.from((order-BigInt('0x'+mal.subarray(32).toString('hex'))).toString(16).padStart(64,'0'),'hex').copy(mal,32);malleable.signature=mal.toString('base64');
-const objects=Object.fromEntries([...first,...changed].map(a=>[a.sha256,a.content]));
-const record={now,keys:[firstKey.der,rotated.der],authorityKey:authority.der,objects,
- base:entry(base),next:entry(next,rotated),renewal:entry(renewal,rotated),multi:entry(multi,rotated),
+const objects=Object.fromEntries([...first,...changed,...featureAssets].map(a=>[a.sha256,a.content]));
+const record={now,keys:[firstKey.der,rotated.der],authorityKey:authority.der,unrelatedAuthorityKey:unrelated.der,objects,
+ base:entry(base),next:entry(next,rotated),renewal:entry(renewal,rotated),multi:entry(multi,rotated),feature:entry(feature,rotated),
  bad:{signature:entry(next,rotated,{envelopeOverride:tampered}),unrelated:entry(next,unrelated),digest:entry(badDigest),origin:entry(wrongOrigin),route:entry(badRoute),alias:entry(badAlias),conflict:entry(conflict,rotated),rollback:entry(rollback,rotated),sameVersionDrift:entry(sameVersionDrift,rotated),
  highS:entry(next,rotated,{envelopeOverride:malleable}),wrongDomain:entry(next,rotated,{envelopeOverride:envelope(next,rotated,'other-domain')}),
  future:entry(next,rotated,{serverTime:now-61}),expired:entry(next,rotated,{serverTime:now+3600}),lowSequence:entry({...base,sequence:9}),
