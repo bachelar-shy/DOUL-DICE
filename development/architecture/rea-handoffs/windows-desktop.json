@@ -2,8 +2,8 @@
   "schema": 1,
   "task": "DICE-WIN-ARCH-20261215",
   "scope": "Windows desktop architecture; bounded prototypes and safe maintenance pending acceptance",
-  "baseline": "c6a63a9 (candidates); main b6ad082",
-  "owner": "desktop integration worker (role; assignment pending)",
+  "baseline": "ff9557c (preserved installer candidate); main governance 4b26419",
+  "owner": "current ChatGPT implementer; independent reviewer pending",
   "reference": {
     "summary": "development/architecture/rea-handoffs/lark-desktop-20261211.md",
     "source": "analysis/lark-cloud-binary-delta-20261211.md",
@@ -95,8 +95,16 @@
     }
   ],
   "blockers": [
-    "Original Windows runtime, parity and comparative performance remain open",
-    "Unsigned candidate; approved publisher and real Windows lifecycle pending",
-    "Windows candidates uncommitted and unintegrated"
-  ]
+    "Original Windows runtime and equivalent-scope performance comparison pending",
+    "Hybrid fixture only: live authentication, same-origin API compatibility, local signed resource update/fallback and Windows runtime not verified",
+    "Windows publisher signing, real lifecycle and independent architecture/release approval pending",
+    "Installer and hybrid work local to isolated Git branches; integration and push pending"
+  ],
+  "progress": {
+    "G-01": "verified governance",
+    "R-01": "partial: prior REA and shared UI source mapped, Windows original runtime pending",
+    "B-01": "partial: control x64 installer rebuilt, comparable Windows performance pending",
+    "S-01": "partial: Context7 Microsoft security/local content guidance verified; isolated prototype threat boundary implemented; production origin decision pending",
+    "B-02": "partial: local shared UI fixture built; offline asset parser, browser startup and cross-build passed; no live API or full feature parity"
+  }
 }
