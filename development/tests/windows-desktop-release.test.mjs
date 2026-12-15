@@ -1,7 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {generateKeyPairSync, webcrypto} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {runInNewContext} from 'node:vm';
 import {releaseBytes} from '../services/desktop-release.mjs';
 import {fixture} from './windows-release-client/fixture.mjs';
@@ -382,4 +386,66 @@ test('guarded refresh transitions between legacy and cached documents without ge
   const p=refreshPage({remote,documentBuild:{generation:1,build:buildOne,version:'0.9.10'}});p.state.now=120_000;
   assert.equal(await p.refresher.check(),false);
  }
+});
+
+test('Windows installer build.sh packages Unicode installer.nsi under non-UTF-8 POSIX locales', t => {
+  try {
+    execFileSync('makensis', ['-VERSION'], {stdio: 'ignore'});
+  } catch {
+    t.skip('makensis not installed on this host');
+    return;
+  }
+  const dir = mkdtempSync(join(tmpdir(), 'dice-nsis-locale-'));
+  t.after(() => rmSync(dir, {recursive: true, force: true}));
+  const nuget = join(dir, 'nuget');
+  const fakeDotnet = join(dir, 'fake-dotnet.sh');
+  writeFileSync(fakeDotnet, `#!/bin/bash
+set -euo pipefail
+out=""
+while [ $# -gt 0 ]; do
+  if [ "$1" = "-o" ]; then out="$2"; shift 2; else shift; fi
+done
+mkdir -p "$out"
+python3 - "$out" "$NUGET_PACKAGES" <<'PY'
+import json, pathlib, struct, sys
+out, nuget = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+lic_dir = nuget / 'microsoft.web.webview2' / '0.0.0'
+lic_dir.mkdir(parents=True, exist_ok=True)
+(lic_dir / 'LICENSE.txt').write_text('synthetic fixture license\\n')
+pe = bytearray(0x80)
+pe[0:2] = b'MZ'
+struct.pack_into('<I', pe, 0x3c, 0x40)
+pe[0x40:0x44] = b'PE\\0\\0'
+struct.pack_into('<H', pe, 0x44, 0x8664)
+(out / 'Dice.exe').write_bytes(pe)
+for name in ('WebView2Loader.dll', 'Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll'):
+    (out / name).write_bytes(b'stub')
+(out / 'Dice.deps.json').write_text(json.dumps({'libraries': {'Microsoft.Web.WebView2/0.0.0': {}}}))
+PY
+`);
+  chmodSync(fakeDotnet, 0o755);
+  const buildScript = fileURLToPath(new URL('../apps/desktop/windows/build.sh', import.meta.url));
+  for (const [label, localeEnv] of [
+    ['c-locale', {LC_ALL: 'C', LANG: 'C'}],
+    ['unset-locale', {}]
+  ]) {
+    const outDir = join(dir, label);
+    const env = {
+      PATH: process.env.PATH,
+      HOME: process.env.HOME,
+      TMPDIR: dir,
+      NUGET_PACKAGES: nuget,
+      DOTNET: fakeDotnet,
+      DICE_SERVER_URL: 'https://dice.invalid',
+      DICE_DESKTOP_VERSION: '0.9.10',
+      ...localeEnv
+    };
+    const stdout = execFileSync('bash', [buildScript, outDir], {env, encoding: 'utf8'});
+    assert.match(stdout, /Validated x64 app and WebView2 loader; uninstall list covers 6 shipped files\./);
+    const installer = join(outDir, 'DICE-v0.9.10-win-x64-Setup.exe');
+    const bytes = readFileSync(installer);
+    assert.equal(bytes.subarray(0, 2).toString('ascii'), 'MZ');
+    assert.ok(bytes.length > 50_000);
+    assert.match(stdout, /[0-9a-f]{64}\s+.*DICE-v0\.9\.10-win-x64-Setup\.exe/);
+  }
 });

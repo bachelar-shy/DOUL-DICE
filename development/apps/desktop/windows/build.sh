@@ -101,7 +101,47 @@ lines += [f'RMDir "$INSTDIR\\{nsis_path(path)}"' for path in dirs]
 manifest.write_text('\n'.join(lines) + '\n')
 print(f'Validated x64 app and WebView2 loader; uninstall list covers {len(files)} shipped files.')
 PY
-makensis -NOCD -DINSTALLER_PATH="$scratch/installer.exe" -DDICE_VERSION="$version" \
+# NSIS Unicode scripts abort with std::bad_alloc under non-UTF-8 POSIX locales
+# on macOS (libiconv wchar_t conversion fails on internal path constants such as
+# $LOCALAPPDATA; upstream NSIS bug #1333). Pin makensis to an available UTF-8
+# locale without modifying host configuration or installer behavior.
+nsis_locale=$(python3 - <<'PYLOC'
+import locale
+import subprocess
+import sys
+
+def is_utf8(name):
+    if not name:
+        return False
+    try:
+        locale.setlocale(locale.LC_CTYPE, name)
+        return locale.nl_langinfo(locale.CODESET).replace('-', '').upper() == 'UTF8'
+    except locale.Error:
+        return False
+
+try:
+    locale.setlocale(locale.LC_CTYPE, '')
+    if locale.nl_langinfo(locale.CODESET).replace('-', '').upper() == 'UTF8':
+        print(locale.setlocale(locale.LC_CTYPE, None))
+        sys.exit(0)
+except locale.Error:
+    pass
+
+candidates = ['C.UTF-8', 'C.utf8', 'en_US.UTF-8', 'en_US.utf8', 'UTF-8']
+try:
+    available = subprocess.check_output(['locale', '-a'], text=True).splitlines()
+    candidates.extend(line.strip() for line in available if 'utf' in line.lower())
+except (OSError, subprocess.SubprocessError):
+    pass
+
+for candidate in candidates:
+    if is_utf8(candidate):
+        print(candidate)
+        sys.exit(0)
+sys.exit('makensis Unicode packaging requires an installed UTF-8 locale.')
+PYLOC
+)
+LC_ALL="$nsis_locale" makensis -NOCD -DINSTALLER_PATH="$scratch/installer.exe" -DDICE_VERSION="$version" \
     -DPUBLISH_DIR="$publish" -DUNINSTALL_LIST="$scratch/uninstall.nsh" -DDICE_ICON_PATH="$root/../assets/Dice.ico" "$root/installer.nsi"
 mv "$scratch/installer.exe" "$archive"
 shasum -a 256 "$archive"
