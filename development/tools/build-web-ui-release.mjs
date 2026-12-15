@@ -19,7 +19,7 @@ if(fs.existsSync(dest)){
  try{
   try{fs.writeFileSync(fd,JSON.stringify(release)+'\n');fs.fsyncSync(fd)}finally{fs.closeSync(fd)}
   readWebUiRelease(temp);
-  fs.linkSync(temp,dest); // atomic create, never replace a published artifact
+  try{fs.linkSync(temp,dest)}catch(e){if(e.code!=='EEXIST'||readWebUiRelease(dest).build!==release.build)throw e} // atomic create/reuse, never overwrite
  }finally{fs.unlinkSync(temp)}
  console.log(JSON.stringify({build:release.build,assets:release.assets.length,file:dest,reused:false}));
 }

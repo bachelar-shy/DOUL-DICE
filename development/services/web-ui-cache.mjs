@@ -1,18 +1,17 @@
 // Standard browser HTTP cache; immutable, deploy-time release artifacts only.
 // No client updater, user data, native interception, or Service Worker.
-import {readFileSync,statSync} from 'node:fs';
+import {readFileSync,lstatSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {routeMime,validAlias} from './desktop-ui-routes.mjs';
+import {routeMime,validAlias,routeCapability} from './desktop-ui-routes.mjs';
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const hex=/^[0-9a-f]{64}$/;
 const fingerprint=/^\?sha256=([0-9a-f]{64})$/;
 const immutable='private, max-age=31536000, immutable, no-transform';
 const revalidate='private, no-cache, must-revalidate, no-transform';
 const noStore='no-store';
-const maxAsset=2*1024*1024,maxTotal=8*1024*1024,maxReleaseFile=12*1024*1024;
+const maxAsset=2*1024*1024,maxTotal=8*1024*1024,maxReleaseFile=16*1024*1024;
 const maxRetained=3;
 const rootRoute='/';
-const capabilityFor=route=>route.startsWith('/ui/phase2/project-execution/')?'projectExecution':route.startsWith('/ui/phase2/')?'phase2':'base';
 const eligible=(cap,{phase2=false,projectExecution=false})=>cap==='base'||cap==='phase2'&&phase2||cap==='projectExecution'&&phase2&&projectExecution;
 const compare=(a,b)=>a.route<b.route?-1:a.route>b.route?1:0;
 function fields(obj,keys){
@@ -53,10 +52,10 @@ export function createWebUiRelease(registry){
   const bytes=readFileSync(row.path);
   return {...canonicalAsset({...row,sha256:hash(bytes)}),content:bytes.toString('base64')};
  });
- for(const a of assets)if(a.route.endsWith('.css')&&/@import\b|\burl\s*\(/i.test(Buffer.from(a.content,'base64').toString('utf8')))
-  throw Error('CSS dependency requires explicit build-time versioning: '+a.route);
  const release={schema:1,build:identity(sourceHtml,assets),sourceHtml,assets};
- validateRelease(release);
+ const validated=validateRelease(release);
+ versionedHtml(release,validated,1);
+ if(Buffer.byteLength(JSON.stringify(release)) + 1 > maxReleaseFile)throw Error('Static release file too large');
  return release;
 }
 function validateRelease(release){
@@ -68,7 +67,7 @@ function validateRelease(release){
  for(const a of release.assets){
   fields(a,['route','mime','capability','aliases','sha256','content']);
   if(typeof a.route!=='string'||a.route===rootRoute||a.route==='/ui/v018/livekit-client.umd.js'||
-     routeMime(a.route)!==a.mime||!a.mime||a.capability!==capabilityFor(a.route)||
+     routeMime(a.route)!==a.mime||!a.mime||a.capability!==routeCapability(a.route)||
      assets.has(a.route)||!Array.isArray(a.aliases)||a.aliases.length>4||
      new Set(a.aliases).size!==a.aliases.length||a.aliases.some(x=>!validAlias(a.route,x))||
      typeof a.sha256!=='string'||!hex.test(a.sha256)||typeof a.content!=='string'||a.content.length>Math.ceil(maxAsset/3)*4)
@@ -76,25 +75,29 @@ function validateRelease(release){
   const bytes=Buffer.from(a.content,'base64');
   if(!bytes.length||bytes.length>maxAsset||(total+=bytes.length)>maxTotal||
      bytes.toString('base64')!==a.content||hash(bytes)!==a.sha256)throw Error('Static release content mismatch');
+  if(a.route.endsWith('.css')&&/@import\b|\burl\s*\(/i.test(bytes.toString('utf8')))throw Error('CSS dependency requires explicit build-time versioning: '+a.route);
   assets.set(a.route,{...canonicalAsset(a),bytes,etag:'"sha256-'+a.sha256+'"'});
  }
  if(identity(release.sourceHtml,release.assets)!==release.build)throw Error('Static release build identity mismatch');
  return assets;
 }
 export function readWebUiRelease(file){
- const info=statSync(file);if(!info.isFile()||info.size>maxReleaseFile)throw Error('Static release file too large or not a file');
+ const info=lstatSync(file);if(!info.isFile()||info.size>maxReleaseFile)throw Error('Static release file too large or not a file');
  const bytes=readFileSync(file);
  if(bytes.length>maxReleaseFile)throw Error('Static release file too large');
- const release=JSON.parse(bytes.toString('utf8'));validateRelease(release);
+ const release=JSON.parse(bytes.toString('utf8'));const assets=validateRelease(release);versionedHtml(release,assets,1);
  return release;
 }
-function versionedHtml(release,assets,generation){
+function versionedHtml(release,assets,generation,{serverVersion=null,capabilities={phase2:true,projectExecution:true}}={}){
  // Bounded current shell HTML grammar; a new parser-dependent source shape
  // needs build validation. Do not rewrite unregistered or personalized URLs.
- const versioned=Object.fromEntries([...assets].map(([route,a])=>[route,route+'?sha256='+a.sha256]));
+ const enabled=[...assets].filter(([,a])=>eligible(a.capability,capabilities));
+ const versioned=Object.fromEntries(enabled.map(([route,a])=>[route,route+'?sha256='+a.sha256]));
  const source=release.sourceHtml;
  if(/\b(?:src|href)\s*=\s*\/ui\//i.test(source)||/\b(?:srcset|integrity)\s*=/i.test(source)||
-    /<script\b[^>]*\btype\s*=\s*["']?importmap/i.test(source)||/id=["']dice-ui-assets["']/i.test(source))
+    /<script\b[^>]*\btype\s*=\s*["']?importmap/i.test(source)||
+    /\bid\s*=\s*["']?dice-ui-assets\b/i.test(source)||
+    /<base\b|<meta\b[^>]*\bname\s*=\s*["']?dice-ui-(?:build|generation|version)\b/i.test(source))
   throw Error('Unsupported shared shell resource markup');
  let html=source.replace(/\b(src|href)\s*=\s*(["'])(\/ui\/[^"'\s]+)\2/gi,(whole,attr,quote,address)=>{
   const u=new URL(address,'https://cache-fixture.invalid'),a=assets.get(u.pathname);
@@ -104,23 +107,25 @@ function versionedHtml(release,assets,generation){
  // Native import maps resolve both absolute dynamic imports and relative
  // dependencies at original pathname; query fingerprints do not change dirs.
  // A separate inert JSON map supports explicit dynamic stylesheet helpers.
- const imports=Object.fromEntries([...assets].filter(([p])=>p.endsWith('.js')).map(([p])=>[p,versioned[p]]));
+ const imports=Object.fromEntries(enabled.filter(([p])=>p.endsWith('.js')).map(([p])=>[p,versioned[p]]));
  const safeJson=value=>JSON.stringify(value).replaceAll('<','\\u003c');
+ const map=safeJson({imports});
  const metadata='<meta name="dice-ui-build" content="'+release.build+'"><meta name="dice-ui-generation" content="'+generation+'">'+
-  '<script type="importmap">'+safeJson({imports})+'</script><script type="application/json" id="dice-ui-assets">'+safeJson(versioned)+'</script>';
+  (serverVersion?'<meta name="dice-ui-version" content="'+serverVersion+'">':'')+
+  '<script type="importmap">'+map+'</script><script type="application/json" id="dice-ui-assets">'+safeJson(versioned)+'</script>';
  const head=/<head(?:\s[^>]*)?>/i;
  const charset=/<head(?:\s[^>]*)?>\s*<meta\s+charset\s*=\s*(?:["'][^"']+["']|[^\s>]+)\s*\/?>/i;
  if(charset.test(html))html=html.replace(charset,tag=>tag+metadata);
  else if(head.test(html))html=html.replace(head,tag=>tag+metadata);
  else html=metadata+html;
- return Buffer.from(html);
+ return {bytes:Buffer.from(html),importMapCspHash:"'sha256-"+createHash('sha256').update(map).digest('base64')+"'"};
 }
 // Each node must be configured with the SAME prepublished retained artifacts
 // before rollout; no implicit filesystem scanning, pruning, or active switch.
 // Include the candidate release on old nodes before switching HTML/API.
-export function createWebUiCache(registry,{retained=[],generation=1}={}){
+export function createWebUiCache(registry,{retained=[],generation=1,serverVersion=null,capabilities={phase2:true,projectExecution:true}}={}){
  if(!Array.isArray(retained)||retained.length>maxRetained||
-    !Number.isSafeInteger(generation)||generation<1)throw Error('Invalid retained release configuration');
+    !Number.isSafeInteger(generation)||generation<1||serverVersion!==null&&(typeof serverVersion!=='string'||!/^\d+\.\d+\.\d+(?:-beta\.\d+)?$/.test(serverVersion)))throw Error('Invalid retained release configuration');
  const release=createWebUiRelease(registry),active=validateRelease(release);
  const byVersion=new Map(),routes=new Set(active.keys()),seen=new Set([release.build]);
  function add(assets){
@@ -133,24 +138,24 @@ export function createWebUiCache(registry,{retained=[],generation=1}={}){
  }
  add(active);
  for(const old of retained){
-  const assets=validateRelease(old);
+  const assets=validateRelease(old);versionedHtml(old,assets,1);
   if(seen.has(old.build))continue;
   seen.add(old.build);add(assets);
  }
- const htmlBytes=versionedHtml(release,active,generation);
+ const {bytes:htmlBytes,importMapCspHash}=versionedHtml(release,active,generation,{serverVersion,capabilities});
  return Object.freeze({
-  html:()=>Buffer.from(htmlBytes),build:release.build,generation,
+  html:()=>Buffer.from(htmlBytes),build:release.build,generation,importMapCspHash,
   has:route=>routes.has(route),
   digest:route=>active.get(route)?.sha256,
   serve(req,res,url,capabilities={}){
    if(!routes.has(url.pathname))return false;
-   if(!['GET','HEAD'].includes(req.method)){empty(res,405,{Allow:'GET, HEAD'});return true}
    const version=fingerprint.exec(url.search);
    const asset=version?byVersion.get(url.pathname+url.search):url.searchParams.has('sha256')?undefined:active.get(url.pathname);
    // Gate all current and retained releases before any validator response.
    if(!asset||!eligible(asset.capability,capabilities)){empty(res,404);return true}
    const current=active.get(url.pathname);
    if(current&&!registry.resolve(url.pathname,capabilities)){empty(res,404);return true}
+   if(!['GET','HEAD'].includes(req.method)){empty(res,405,{Allow:'GET, HEAD'});return true}
    const cacheControl=version&&asset.capability==='base'?immutable:revalidate;
    const headers={'Content-Type':asset.mime,'Cache-Control':cacheControl,ETag:asset.etag,Vary:'Accept-Encoding','X-Content-Type-Options':'nosniff'};
    // This endpoint serves identity bytes and requests no transformation.

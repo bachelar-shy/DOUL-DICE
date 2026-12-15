@@ -12,6 +12,7 @@ export function routeMime(route){
  if(typeof route!=='string'||route.trim()!==route||!/^\/ui\/(?:v018\/[a-z0-9-]+\.[a-z0-9]+|phase2\/[a-z0-9-]+\/[a-z0-9-]+\.[a-z0-9]+)$/.test(route))return undefined;
  return mime.get(path.extname(route));
 }
+export const routeCapability=route=>route.startsWith('/ui/phase2/project-execution/')?'projectExecution':route.startsWith('/ui/phase2/')?'phase2':'base';
 export function validAlias(route,alias){
  return route!=='/'&&typeof alias==='string'&&alias.trim()===alias&&alias.startsWith(route+'?v=')&&/^[A-Za-z0-9._-]{1,64}$/.test(alias.slice(route.length+3));
 }
@@ -31,7 +32,7 @@ export function loadDesktopUiRoutes(developmentRoot=root){
   const {route,source,mime:type,capability}=entry;
   if(!type||routeMime(route)!==type||seen.has(route)||route==='/ui/v018/livekit-client.umd.js')throw Error('Invalid or duplicate shared route: '+route);
   const expectedSource=route==='/'?'index-v018.html':route.startsWith('/ui/v018/')?route.slice('/ui/'.length):route.slice('/ui/phase2/'.length);
-  const required=route.startsWith('/ui/phase2/project-execution/')?'projectExecution':route.startsWith('/ui/phase2/')?'phase2':'base';
+  const required=routeCapability(route);
   if(source!==expectedSource||capability!==required)throw Error('Invalid shared route source or capability: '+route);
   seen.add(route);
   if(!Array.isArray(entry.aliases)||entry.aliases.length>4)throw Error('Invalid shared alias list: '+route);

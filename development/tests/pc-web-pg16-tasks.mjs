@@ -211,8 +211,15 @@ try{
  await pool.query("UPDATE public.employee_profiles SET department_id='fixture-design-child' WHERE user_id=$1",[b]);
  const {createProjectExecutionHost}=await import('../services/project-execution/host.mjs');projectExecution=createProjectExecutionHost(runtimePool,{financeMode:'internal_records',workforceMode:'self_declared',managementMode:'internal_review',masterMode:'internal_review',intakeMode:'internal_review'});assert.equal(await projectExecution.ready(),true);await assert.rejects(runtimePool.query('UPDATE dice_project_execution.schema_version SET version=8'),{code:'42501'});}
  const documents=createDocumentRepository(runtimePool);
- svc=createDice({database,mode:'pilot',uiVersion:'v024',mobilePreview:process.env.DICE_ANDROID_PREVIEW==='1'?'postgres-fixture':false,postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:true,nativeTasks:service,documentService:documents,projectExecution,...(phase2Fixture?{phase2:phase2Fixture.phase2}:{})});
+ const standardCacheFixture=process.env.DICE_STANDARD_WEB_CACHE_FIXTURE==='1';
+ if(standardCacheFixture)assert.ok(phase2Fixture&&projectExecution&&process.env.DICE_CHROME_PATH,'Standard cache test needs the isolated Phase 2 browser fixture');
+ svc=createDice({database,mode:'pilot',uiVersion:'v024',...(standardCacheFixture?{standardWebCache:'postgres-fixture',standardWebGeneration:7}:{}),mobilePreview:process.env.DICE_ANDROID_PREVIEW==='1'?'postgres-fixture':false,postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:true,nativeTasks:service,documentService:documents,projectExecution,...(phase2Fixture?{phase2:phase2Fixture.phase2}:{})});
  const base=await svc.start();
+ if(standardCacheFixture){
+  const {checkStandardCachePilotBrowser}=await import('./standard-cache-pilot-browser.mjs');
+  await checkStandardCachePilotBrowser({base,actor:b,credential:pw,phase2Fixture});
+  return; // focused cache run; normal integrated regression below is unchanged
+ }
  const request=async(path,token,status=200,data)=>{
   const response=await fetch(base+path,{method:data===undefined?'GET':'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(data===undefined?{}:{'Content-Type':'application/json'})},body:data===undefined?undefined:JSON.stringify(data),signal:AbortSignal.timeout(10000)});
   const result=await response.json();assert.equal(response.status,status,path+' '+JSON.stringify(result.error||''));return result

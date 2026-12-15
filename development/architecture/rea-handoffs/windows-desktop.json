@@ -58,7 +58,7 @@
       "phase": "architecture",
       "description": "Security, common UI/API/origin/update contract independently reviewed",
       "status": "pending",
-      "evidence": "development/architecture/windows-standard-cache-retention-20261215.md (static retention and guarded refresh prototype, independent re-review pending)",
+      "evidence": "development/architecture/windows-standard-cache-rollout-20261215.md; preceding independent Neon review of 6fa0e50 (offline preflight and authenticated PostgreSQL integration; final independent review pending)",
       "mandatory": true
     },
     {
@@ -95,17 +95,17 @@
     }
   ],
   "blockers": [
-    "Actual Windows x64 WebView2 HTTPS/WSS, authenticated phase-separated performance, native OS integration and equivalent-scope checks pending; no authorized Windows test host established",
-    "A1 static retention and import map prototype passes isolated tests; production artifact promotion/shared retention policy, full authenticated Phase 2 and API rolling compatibility, proxy/encoding and trusted deployment generation remain open",
-    "Independent re-review of follow-up and ADR/release approval pending",
-    "Hybrid research preserved on 2667de8; its R-01/R-03/R-04 and production gates remain open; B2 LNA blocker reproduced",
-    "Actual signed installer execution and release validation pending; no integration/push/deployment"
+    "Actual Windows x64 WebView2 host, HTTPS/WSS, authenticated phase-separated performance and native OS integration pending; no authorized Windows test host established",
+    "A1 passes offline static rollout preflight and disposable PostgreSQL browser login/module mounts; actual live rolling API compatibility, trusted promotion/retention, proxy/TLS and new-generation authenticated refresh remain open",
+    "Independent re-review and architecture/release approval pending",
+    "Hybrid research preserved on 2667de8; its defects and full-local-HTML Chromium LNA blocker remain open",
+    "Signed installer execution and release validation pending; no integration/push/deployment"
   ],
   "progress": {
     "G-01": "verified governance",
     "R-01": "partial: prior REA and shared UI source mapped, Windows original runtime pending",
     "B-01": "partial: previous 240-sample Chromium comparison; static vs login/API timing caveat recorded; Windows runtime benchmark pending",
-    "S-01": "partial: retained exact hashes, capability-first revalidation, bounded generation refresh and native hardening; production pipeline and actual Windows unverified",
-    "B-02": "partial: 35 Node tests, real Chromium bidirectional static release continuity, actual DICE 13-resource module graph, actual app smoke with zero repeat static transfer"
+    "S-01": "partial: D-01/D-02/D-04/D-05 scoped fixes; D-03 actual authenticated browser same-generation poll, live rolling switch unverified; production promotion/proxy/API and Windows gates pending",
+    "B-02": "partial: 42 targeted Node tests; two-node offline staging preflight; actual disposable PostgreSQL 17.12 login/session and Calendar/Mail/Projects mounts with zero repeat base-static transfer; native Windows run pending"
   }
 }

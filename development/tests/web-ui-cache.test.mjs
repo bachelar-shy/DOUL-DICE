@@ -39,7 +39,10 @@ test('HTML references exact static byte fingerprints while HTML and APIs remain 
  const root=await fetch(base);noStore(root);const html=await root.text();
  const build=html.match(/<meta name="dice-ui-build" content="([0-9a-f]{64})">/)[1];
  const imports=JSON.parse(html.match(/<script type="importmap">([^<]+)<\/script>/)[1]).imports;
- assert.equal(imports['/ui/phase2/calendar/time-grid.js'],'/ui/phase2/calendar/time-grid.js?sha256='+ui.digest('/ui/phase2/calendar/time-grid.js'));
+ assert.equal(imports['/ui/phase2/calendar/time-grid.js'],undefined);
+ assert.equal(html.includes('/ui/phase2/calendar/time-grid.js'),false);
+ assert.match(root.headers.get('content-security-policy'),/script-src 'self' 'sha256-[^']+'/);
+ assert.ok(html.includes('<meta name="dice-ui-version" content="0.0.24">'));
  const metadata=await fetch(base+'/api/info').then(r=>r.json());assert.equal(metadata.ui_build,build);assert.equal(metadata.ui_generation,1);
  const refs=[...html.matchAll(/(?:src|href)="(\/ui\/[^"]+)"/g)].map(m=>m[1]);
  assert.equal(refs.length,62);
@@ -103,6 +106,18 @@ test('disabled module routes cannot use validators or immutable cache to bypass 
   for(const suffix of ['', '?sha256='+ui.digest(row.route)]){
    const res=await fetch(base+row.route+suffix,{headers:{'If-None-Match':'*'}});
    assert.equal(res.status,404,row.route);noStore(res);assert.equal(res.headers.get('etag'),null);await res.arrayBuffer();
+   const post=await fetch(base+row.route+suffix,{method:'POST'});
+   assert.equal(post.status,404,row.route);noStore(post);assert.equal(post.headers.get('allow'),null);await post.arrayBuffer();
+  }
+ }
+});
+test('unknown versioned asset paths fail closed for every method',async t=>{
+ const base=await fixture(t,true);
+ for(const pathname of ['/ui/v018/missing.js','/ui/phase2/project-execution/missing.js']){
+  for(const method of ['GET','HEAD','POST']){
+   const res=await fetch(base+pathname,{method,headers:{'If-None-Match':'*'}});
+   assert.equal(res.status,404,method+' '+pathname);noStore(res);
+   assert.equal(res.headers.get('allow'),null);await res.arrayBuffer();
   }
  }
 });
@@ -118,6 +133,7 @@ test('enabled capability resources are revalidated and disabling returns 404, ne
  const res=await fetch(base+urlFor(ui,route));
  assert.equal(res.status,200);assert.equal(res.headers.get('cache-control'),'private, no-cache, must-revalidate, no-transform');
  const tag=res.headers.get('etag');await res.arrayBuffer();
+ const method=await fetch(base+urlFor(ui,route),{method:'POST'});assert.equal(method.status,405);assert.equal(method.headers.get('allow'),'GET, HEAD');await method.arrayBuffer();
  const revalidated=await fetch(base+urlFor(ui,route),{headers:{'If-None-Match':tag}});
  assert.equal(revalidated.status,304);
  capabilities={phase2:true,projectExecution:false};
@@ -209,4 +225,28 @@ test('prepublished retained release artifacts bridge old and new server generati
  assert.throws(()=>createWebUiCache(newRegistry,{retained:[oldRelease,oldRelease,oldRelease,oldRelease]}),/Invalid retained release/);
  const forged=structuredClone(oldRelease);forged.build='0'.repeat(64);
  assert.throws(()=>createWebUiCache(newRegistry,{retained:[forged]}),/identity mismatch/);
+});
+
+test('artifact validation rejects unsupported metadata, CSS dependencies and symlinked file',t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dice-release-negative-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const web=path.join(dir,'apps/web');fs.mkdirSync(path.join(web,'v018'),{recursive:true});
+ const route='/ui/v018/probe.css';
+ fs.writeFileSync(path.join(web,'desktop-ui-routes.json'),JSON.stringify({schema:2,excluded:[],routes:[
+ {route:'/',source:'index-v018.html',mime:'text/html; charset=utf-8',aliases:[],capability:'base'},
+ {route,source:'v018/probe.css',mime:'text/css; charset=utf-8',aliases:[],capability:'base'}]}));
+ const root=path.join(web,'index-v018.html'),css=path.join(web,'v018/probe.css'),registry=loadDesktopUiRoutes;
+ fs.writeFileSync(css,'body{color:black}');
+ for(const markup of ['<base href="https://example.test/">','<meta name = dice-ui-build content="bad">','<script id = dice-ui-assets></script>']){
+  fs.writeFileSync(root,'<!doctype html><head>'+markup+'<link href="'+route+'" rel="stylesheet"></head>');
+  assert.throws(()=>createWebUiRelease(registry(dir)),/Unsupported shared shell/);
+ }
+ fs.writeFileSync(root,'<!doctype html><head><link href="'+route+'" rel="stylesheet"></head>');
+ fs.writeFileSync(css,'@import "/ui/v018/other.css";');assert.throws(()=>createWebUiRelease(registry(dir)),/CSS dependency/);
+ fs.writeFileSync(css,'body{color:black}');
+ const release=createWebUiRelease(registry(dir));
+ const artifact=path.join(dir,'release.json');fs.writeFileSync(artifact,JSON.stringify(release));
+ const linked=path.join(dir,'link.json');fs.symlinkSync(artifact,linked);assert.throws(()=>readWebUiRelease(linked),/not a file/);
+ const bad=structuredClone(release);const bytes=Buffer.from('@import "/ui/v018/other.css";');
+ bad.assets[0].content=bytes.toString('base64');bad.assets[0].sha256=hash(bytes);
+ assert.throws(()=>createWebUiCache(registry(dir),{retained:[bad]}),/CSS dependency/);
 });

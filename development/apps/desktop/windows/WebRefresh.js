@@ -37,13 +37,16 @@
     function documentUi() {
         const generation = document.querySelector('meta[name="dice-ui-generation"]');
         const build = document.querySelector('meta[name="dice-ui-build"]');
-        if (!generation && !build) return null; // original server contract
+        const release = document.querySelector('meta[name="dice-ui-version"]');
+        if (!generation && !build && !release) return null; // original server contract
         if (!generation || !build || !/^[1-9][0-9]{0,15}$/.test(generation.content)) return false;
-        return uiIdentity(Number(generation.content), build.content) ?? false;
+        const id = uiIdentity(Number(generation.content), build.content);
+        if (!id || release && !version(release.content)) return false;
+        return { ...id, version: release?.content ?? null };
     }
 
     function sameUi(a, b) {
-        return a === null && b === null || !!a && !!b && a.generation === b.generation && a.build === b.build;
+        return a === null && b === null || !!a && !!b && a.generation === b.generation && a.build === b.build && a.version === b.version;
     }
 
     // At most two attempts per published generation, with existing idle and
@@ -136,23 +139,33 @@
                 if (performance.now() < nextCheck || !loaded || !pilot(info) || !session || !idle(info)) return false;
                 const loadedUi = documentUi();
                 if (loadedUi === false) return false;
-                const previous = loadedUi === null ? sessionStorage.getItem(attemptKey) : null;
-                const attempted = previous === null ? null : version(previous);
-                if (previous !== null && !attempted) return false;
+                const documentVersion = loadedUi?.version ? version(loadedUi.version) : loaded;
                 nextCheck = performance.now() + checkInterval;
                 const remote = await readJson("/api/info", session);
                 const next = version(remote?.version);
                 if (!pilot(remote) || !next || !stillSignedIn(session) || !idle(info) ||
                     !sameUi(loadedUi, documentUi())) return false;
-                let targetUi = null;
-                if (loadedUi === null) {
-                    if (!newer(next, loaded) || attempted && !newer(next, attempted)) return false;
-                } else {
-                    targetUi = uiIdentity(remote.ui_generation, remote.ui_build);
-                    if (!targetUi || targetUi.generation <= loadedUi.generation ||
-                        newer(loaded, next) || targetUi.build === loadedUi.build && !newer(next, loaded)) return false;
+                const hasUiMetadata = Object.hasOwn(remote, "ui_generation") || Object.hasOwn(remote, "ui_build");
+                const targetUi = hasUiMetadata ? uiIdentity(remote.ui_generation, remote.ui_build) : null;
+                // Partial/malformed metadata or version rollback is never a
+                // reason to fall back and silently reload.
+                if (hasUiMetadata && !targetUi || newer(documentVersion, next)) return false;
+                if (targetUi) {
+                    // A deployment generation is global and monotonic, even
+                    // across semver changes. A reset/conflict is a failed
+                    // deployment preflight, not a new automatic update.
+                    if (loadedUi && targetUi.generation <= loadedUi.generation) return false;
                     const attempts = uiAttempts(session, targetUi);
                     if (attempts === null || attempts >= maxUiAttempts) return false;
+                } else {
+                    // Cached-to-legacy transitions require a strict document
+                    // version advance; legacy same-version mode changes do not
+                    // reload. A missing real version marker is conservative.
+                    if (loadedUi && !loadedUi.version) return false;
+                    const previous = sessionStorage.getItem(attemptKey);
+                    const attempted = previous === null ? null : version(previous);
+                    if (previous !== null && !attempted || !newer(next, documentVersion) ||
+                        attempted && !newer(next, attempted)) return false;
                 }
                 const account = await readJson("/api/me/profile", session);
                 if (account?.profile?.id !== session.actor || !stillSignedIn(session) || !idle(info)) return false;

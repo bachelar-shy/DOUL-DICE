@@ -144,6 +144,7 @@ function refreshPage({loaded = pilot('0.9.10'), remote = pilot('0.9.11'), tab = 
       if (!state.documentBuild) return null;
       if(selector==='meta[name="dice-ui-generation"]')return {content:String(state.documentBuild.generation)};
       if(selector==='meta[name="dice-ui-build"]')return {content:state.documentBuild.build};
+      if(selector==='meta[name="dice-ui-version"]'&&state.documentBuild.version!==undefined)return {content:state.documentBuild.version};
       return null;
     },
     querySelectorAll: selector => state.dialog && selector.startsWith('dialog') ? [{getClientRects: () => [1]}] : []
@@ -339,7 +340,7 @@ test('same-version UI release checks document generation, with at most two safe 
  assert.deepEqual(JSON.parse(tab.get(uiAttempt)),{actor:'fixture-user',generation:3,build:buildThree,count:1});
 });
 test('generation refresh rejects stale, malformed, inconsistent metadata and unsaved work',async()=>{
- for(const remote of [uiPilot(1,buildTwo),uiPilot(0,buildTwo),uiPilot(2,'invalid'),uiPilot(2,buildOne),
+ for(const remote of [uiPilot(1,buildTwo),uiPilot(0,buildTwo),uiPilot(2,'invalid'),uiPilot(1,buildOne),
   {...uiPilot(2,buildTwo),version:'0.9.9'},uiPilot('2',buildTwo)]){
   const p=refreshPage({remote,documentBuild:{generation:1,build:buildOne}});p.state.now=120_000;
   assert.equal(await p.refresher.check(),false);p.refresher.reload();assert.equal(p.state.reloads,0);
@@ -362,4 +363,23 @@ test('generation refresh preserves one origin, account and monotonic retry targe
  p.tab.delete(sessionKey);p.refresher.reload();
  assert.equal(p.state.reloads,0);
  assert.equal(JSON.parse(tab.get(uiAttempt)).generation,2);
+});
+
+test('guarded refresh transitions between legacy and cached documents without generation reset',async()=>{
+ for(const [loaded,remote,documentBuild,key] of [
+  [pilot('0.9.10'),uiPilot(1,buildOne),null,uiAttempt],
+  [pilot('0.9.10'),pilot('0.9.11'),{generation:1,build:buildOne,version:'0.9.10'},refreshAttempt],
+  [pilot('0.9.11'),{...uiPilot(2,buildOne),version:'0.9.11'},{generation:1,build:buildOne,version:'0.9.10'},uiAttempt]
+ ]){
+  const p=refreshPage({loaded,remote,documentBuild});p.state.now=120_000;
+  assert.equal(await p.refresher.check(),true);p.refresher.reload();assert.equal(p.state.reloads,1);assert.ok(p.tab.has(key));
+ }
+ for(const remote of [
+  {...uiPilot(1,buildTwo),version:'0.9.11'},
+  {...pilot('0.9.11'),ui_generation:2},
+  pilot('0.9.10')
+ ]){
+  const p=refreshPage({remote,documentBuild:{generation:1,build:buildOne,version:'0.9.10'}});p.state.now=120_000;
+  assert.equal(await p.refresher.check(),false);
+ }
 });

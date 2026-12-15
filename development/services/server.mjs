@@ -72,13 +72,18 @@ export function createDice({database, port=0, mode='fixture',translationProvider
   const selectedWeb=uiVersion==='v014'?web:(syncChatList||uiVersion==='v018')?sharedDesktopUi.resolve('/').path:fileURLToPath(new URL('../apps/web/index-'+uiVersion+'.html',import.meta.url));
   // Candidate opt-in only in isolated SQLite fixtures. The production
   // pipeline and previous hybrid branch remain unchanged pending comparison.
-  if(typeof standardWebCache!=='boolean'||standardWebCache&&
-      (mode!=='fixture'||postgresCore||postgresWorkspace||mobilePreview||!(syncChatList||uiVersion==='v018')))
+  const sqliteCacheFixture=standardWebCache===true&&mode==='fixture'&&!postgresCore&&!postgresWorkspace;
+  // Only the existing disposable PG harness passes this explicit test mode.
+  // The production pilot runner does not enable it or expose a config switch.
+  const pgCacheFixture=standardWebCache==='postgres-fixture'&&mode==='pilot'&&
+    postgresCore&&postgresWebFixture&&postgresPasswordIdentity&&postgresDomainAdmin&&nativeTasks&&phase2&&
+    !desktopRelease&&!nativeOidc&&!oidcPreview&&!postgresWorkspace;
+  if(standardWebCache!==false&&(!(sqliteCacheFixture||pgCacheFixture)||mobilePreview||!(syncChatList||uiVersion==='v018')))
     throw Error('Standard web cache evaluation requires an isolated shared-shell fixture');
   if(!Array.isArray(standardWebRetained)||!standardWebCache&&(standardWebRetained.length||standardWebGeneration!==1))throw Error('Retained artifacts require standard cache evaluation');
-  const webCache=standardWebCache?createWebUiCache(sharedDesktopUi,{retained:standardWebRetained,generation:standardWebGeneration}):null;
   if(releaseVersion!==null&&(typeof releaseVersion!=='string'||!/^\d+\.\d+\.\d+(?:-beta\.\d+)?$/.test(releaseVersion)))throw Error('Invalid release version');
   const release=releaseVersion??(meetingService?'0.0.25':uiVersion==='v024'?'0.0.24':uiVersion==='v023'?'0.0.23':uiVersion==='v022'?'0.0.22':extendedProfiles?'0.0.21':uiVersion==='v020'?'0.0.20':uiVersion==='v019'?'0.0.19':uiVersion==='v018'?'0.0.18':uiVersion==='v017'?'0.0.17':uiVersion==='v016'?'0.0.16':uiVersion==='v015'?'0.0.15':'0.0.14');
+  const webCache=standardWebCache?createWebUiCache(sharedDesktopUi,{retained:standardWebRetained,generation:standardWebGeneration,serverVersion:release,capabilities:{phase2:!!phase2,projectExecution:!!projectExecution}}):null;
   if(!['fixture','pilot'].includes(mode))throw new Error('Invalid mode');
   if(taskPreview&&(mode!=='fixture'||postgresCore||postgresWorkspace||!['v018','v019','v020','v021','v022','v023','v024'].includes(uiVersion)))throw Error('Tasks preview is isolated SQLite fixture only');
   if(phase2&&(!nativeTasks||mode!=='pilot'||!postgresCore||!postgresPasswordIdentity||!postgresDomainAdmin||uiVersion!=='v024'||typeof phase2.handle!=='function'||typeof phase2.ready!=='function'))throw Error('Phase 2 requires authenticated PostgreSQL native host');
@@ -229,7 +234,10 @@ export function createDice({database, port=0, mode='fixture',translationProvider
       }
       if(method==='GET'&&url.pathname==='/android'&&!mobilePreview)throw fail(404,'Not found');
       if((method==='GET'||webCache&&method==='HEAD'&&url.pathname==='/')&&(url.pathname==='/'||url.pathname==='/android')){
-        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'"+meetingCsp+"; media-src 'self' blob:; img-src 'self' blob:; frame-ancestors 'none'"});res.end(method==='HEAD'?undefined:url.pathname==='/android'?mobilePreviewDocument(readFileSync(selectedWeb,'utf8')):webCache?webCache.html():readFileSync(selectedWeb));return;
+        const content=url.pathname==='/android'?Buffer.from(mobilePreviewDocument(readFileSync(selectedWeb,'utf8'))):webCache?webCache.html():readFileSync(selectedWeb);
+        // Candidate shell uses registered external scripts and one import map.
+        const scriptPolicy=webCache?"'self' "+webCache.importMapCspHash:"'self' 'unsafe-inline'";
+        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Length':content.length,'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src "+scriptPolicy+"; style-src 'self' 'unsafe-inline'; connect-src 'self'"+meetingCsp+"; media-src 'self' blob:; img-src 'self' blob:; frame-ancestors 'none'"});res.end(method==='HEAD'?undefined:content);return;
       }
       if(method==='GET'&&['/join','/join.js'].includes(url.pathname)){
         if(!postgresPasswordIdentity||!postgresDomainAdmin)throw fail(404,'Not found');
@@ -244,6 +252,8 @@ export function createDice({database, port=0, mode='fixture',translationProvider
         res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'private, max-age=3600','X-Content-Type-Options':'nosniff'});res.end(readFileSync(fileURLToPath(new URL('../node_modules/livekit-client/dist/livekit-client.umd.js',import.meta.url))));return;
       }
       if(webCache?.serve(req,res,url,{phase2:!!phase2,projectExecution:!!projectExecution}))return;
+      // Never fall through to legacy API/auth handling for absent versioned assets.
+      if(webCache&&(url.pathname.startsWith('/ui/v018/')||url.pathname.startsWith('/ui/phase2/')))throw fail(404,'Not found');
       if(method==='GET'&&url.pathname.startsWith('/ui/phase2/')){
         const asset=sharedDesktopUi.resolve(url.pathname,{phase2:!!phase2,projectExecution:!!projectExecution});
         if(!asset)throw fail(404,'Not found');
