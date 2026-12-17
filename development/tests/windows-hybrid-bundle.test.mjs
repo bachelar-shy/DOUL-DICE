@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {buildBundle,routeMime,validAlias} from '../tools/build-windows-ui-bundle.mjs';
 import {loadDesktopUiRoutes} from '../services/desktop-ui-routes.mjs';
+import {createWebUiRelease} from '../services/web-ui-cache.mjs';
 import {createDice} from '../services/server.mjs';
 import os from 'node:os';
 import path from 'node:path';
@@ -27,6 +28,7 @@ test('bundle is deterministic and contains original static route bytes',()=>{
 test('main UI and dynamically loaded phase 2 module routes exist',()=>{
   const routes=new Set(buildBundle().assets.map(x=>x.route));
   for(const route of ['/ui/v018/core.js','/ui/v018/tasks-ui.js','/ui/v018/meeting-ui.js','/ui/v018/feedback-ui.js','/ui/phase2/calendar/calendar-ui.js','/ui/phase2/mail/mail-ui.js','/ui/phase2/project-execution/workspace.js','/ui/phase2/project-execution/monograph-shell.js']) assert.ok(routes.has(route),route);
+  for(const route of ['/ui/v018/vendor/pdfjs-6.5.438/build/pdf.min.mjs','/ui/v018/vendor/pdfjs-6.5.438/build/pdf.worker.min.mjs','/ui/v018/vendor/pdfjs-6.5.438/cmaps/78-H.bcmap','/ui/v018/vendor/pdfjs-6.5.438/standard_fonts/FoxitFixed.pfb','/ui/v018/vendor/pdfjs-6.5.438/wasm/openjpeg.wasm']) assert.ok(routes.has(route),route);
   for(const route of ['/api/info','/api/auth/login','/admin','/ui/v018/livekit-client.umd.js']) assert.ok(!routes.has(route),route);
 });
 
@@ -70,6 +72,22 @@ test('actual loopback web fixture serves identical shared root and base resource
     assert.equal(hash(Buffer.from(await response.arrayBuffer())),icon.sha256);
     const unavailable=await fetch(base+'/ui/v018/livekit-client.umd.js');assert.equal(unavailable.status,401);await unavailable.arrayBuffer();
   }finally{await svc.close();fs.rmSync(dir,{recursive:true,force:true})}
+});
+test('standard cache serves versioned shell and exact PDF vendor assets by canonical and hash routes',async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dice-pdf-cache-http-'));
+ const svc=createDice({database:path.join(dir,'fixture.sqlite'),mode:'fixture',uiVersion:'v018',standardWebCache:true});
+ try{
+  const base=await svc.start(),bundle=buildBundle(),release=createWebUiRelease(loadDesktopUiRoutes());
+  const html=await fetch(base+'/').then(r=>r.text());
+  assert.match(html,new RegExp('name="dice-ui-build" content="'+release.build+'"'));
+  const vendor=bundle.assets.filter(a=>['/ui/v018/vendor/pdfjs-6.5.438/build/pdf.min.mjs','/ui/v018/vendor/pdfjs-6.5.438/build/pdf.worker.min.mjs'].includes(a.route));
+  assert.equal(vendor.length,2);
+  for(const a of vendor){
+   const ordinary=await fetch(base+a.route),versioned=await fetch(base+a.route+'?sha256='+a.sha256),expected=Buffer.from(a.content,'base64');
+   for(const response of [ordinary,versioned]){assert.equal(response.status,200,a.route);assert.equal(response.headers.get('content-type'),a.mime);assert.deepEqual(Buffer.from(await response.arrayBuffer()),expected,a.route)}
+   assert.ok(html.includes(a.route+'?sha256='+a.sha256),a.route+' missing from versioned import map');
+  }
+ }finally{await svc.close();fs.rmSync(dir,{recursive:true,force:true})}
 });
 test('one catalog registration and web markup change include a synthetic new menu in next bundle',()=>{
   const temp=fs.mkdtempSync(path.join(os.tmpdir(),'dice-shared-route-'));

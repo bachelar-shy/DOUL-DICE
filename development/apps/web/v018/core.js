@@ -523,6 +523,7 @@ async function refreshRooms(){
  const visible=new Set(data.rooms.map(item=>item.id));
  const revoked=rooms.filter(item=>!visible.has(item.id));
  rooms=data.rooms;
+ if(rooms.find(item=>item.id===room)?.restrict_sharing)closePdfPreviewForRestriction();
  for(const item of revoked){
   forgetTranslationRoom(item.id);
   const roots=new Set(item.id===room?rendered.keys():[]);

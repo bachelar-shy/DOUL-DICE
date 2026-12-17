@@ -14,6 +14,33 @@ const registry=loadDesktopUiRoutes();
 const ui=createWebUiCache(registry);
 const core='/ui/v018/core.js';
 const urlFor=(cache,route)=>route+'?sha256='+cache.digest(route);
+test('legacy pin retains canonical behavior while only versioned PDF vendor assets fall back to current',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dice-pdf-pin-'));
+ try{
+  const web=path.join(dir,'apps/web');fs.mkdirSync(path.join(web,'v018/pdfjs/build'),{recursive:true});
+  const root='<html><script type="module" src="/ui/v018/core.js"></script></html>';
+  fs.writeFileSync(path.join(web,'index-v018.html'),root);fs.writeFileSync(path.join(web,'v018/core.js'),'window.core="legacy";');
+  const oldRows=[{route:'/',source:'index-v018.html',mime:'text/html; charset=utf-8',aliases:[],capability:'base'},{route:'/ui/v018/core.js',source:'v018/core.js',mime:'text/javascript; charset=utf-8',aliases:[],capability:'base'}];
+  fs.writeFileSync(path.join(web,'desktop-ui-routes.json'),JSON.stringify({schema:2,routes:oldRows,excluded:[]}));
+  const oldRelease=createWebUiRelease(loadDesktopUiRoutes(dir));
+  const vendor='/ui/v018/vendor/pdfjs-6.5.438/build/pdf.worker.min.mjs',newRoute='/ui/v018/new.js';
+  fs.writeFileSync(path.join(web,'v018/core.js'),'window.core="current";');fs.writeFileSync(path.join(web,'v018/new.js'),'window.newAsset=true;');
+  fs.writeFileSync(path.join(web,'v018/pdfjs/build/pdf.worker.min.mjs'),'synthetic worker bytes');
+  const rows=[...oldRows,{route:vendor,source:'v018/pdfjs/build/pdf.worker.min.mjs',mime:'text/javascript; charset=utf-8',aliases:[],capability:'base'},{route:newRoute,source:'v018/new.js',mime:'text/javascript; charset=utf-8',aliases:[],capability:'base'}];
+  fs.writeFileSync(path.join(web,'desktop-ui-routes.json'),JSON.stringify({schema:2,routes:rows,excluded:[]}));
+  const currentRegistry=loadDesktopUiRoutes(dir),currentRelease=createWebUiRelease(currentRegistry);
+  const cache=createWebUiCache(currentRegistry,{retained:[oldRelease],legacyBuild:oldRelease.build});
+  assert.equal(cache.legacyBuild,oldRelease.build);
+  assert.match(cache.html().toString(),new RegExp('name="dice-ui-build" content="'+currentRelease.build+'"'));
+  const vendorHash=hash(Buffer.from('synthetic worker bytes'));
+  assert.ok(cache.html().toString().includes(vendor+'?sha256='+vendorHash),'PDF worker must have an immutable import-map address');
+  function get(url){let status,headers={},body;const handled=cache.serve({method:'GET',headers:{}},{writeHead(s,h){status=s;headers=h||{}},end(b){body=b}},new URL(url,'https://fixture.invalid'));assert.equal(handled,true);return {status,headers,body}}
+  const canonicalVendor=get(vendor);assert.equal(canonicalVendor.status,200);assert.equal(canonicalVendor.headers['Content-Type'],'text/javascript; charset=utf-8');assert.equal(canonicalVendor.body.toString(),'synthetic worker bytes');
+  const versionedVendor=get(vendor+'?sha256='+cache.digest(vendor));assert.equal(versionedVendor.status,200);assert.equal(versionedVendor.body.toString(),'synthetic worker bytes');
+  const canonicalCore=get('/ui/v018/core.js');assert.equal(canonicalCore.status,200);assert.equal(canonicalCore.body.toString(),'window.core="legacy";');
+  assert.equal(get(newRoute).status,404);
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
 async function fixture(t,standardWebCache){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dice-standard-http-'));
  const svc=createDice({database:path.join(dir,'fixture.sqlite'),standardWebCache});

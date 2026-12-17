@@ -260,15 +260,21 @@ export function createDice({database, port=0, mode='fixture',translationProvider
         res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'private, max-age=3600','X-Content-Type-Options':'nosniff'});res.end(readFileSync(fileURLToPath(new URL('../node_modules/livekit-client/dist/livekit-client.umd.js',import.meta.url))));return;
       }
       if(webCache?.serve(req,res,url,{phase2:!!phase2,projectExecution:!!projectExecution}))return;
-      // Never fall through to legacy API/auth handling for absent versioned assets.
       if(webCache&&(url.pathname.startsWith('/ui/v018/')||url.pathname.startsWith('/ui/phase2/')))throw fail(404,'Not found');
+      if(method==='GET'&&url.pathname.startsWith('/ui/v018/vendor/pdfjs-6.5.438/')){
+        const asset=sharedDesktopUi.resolve(url.pathname);if(!asset)throw fail(404,'Not found');
+        let content;try{content=readFileSync(asset.path)}catch(e){if(e.code==='ENOENT')throw fail(404,'Not found');throw e;}
+        res.writeHead(200,{'Content-Type':asset.mime,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(content);return;
+      }
       if(method==='GET'&&url.pathname.startsWith('/ui/phase2/')){
         const asset=sharedDesktopUi.resolve(url.pathname,{phase2:!!phase2,projectExecution:!!projectExecution});
         if(!asset)throw fail(404,'Not found');
-        res.writeHead(200,{'Content-Type':asset.mime,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(readFileSync(asset.path));return;
+        let content;try{content=readFileSync(asset.path)}catch(e){if(e.code==='ENOENT')throw fail(404,'Not found');throw e;}
+        res.writeHead(200,{'Content-Type':asset.mime,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(content);return;
       }
       if(method==='GET'&&assets.has(url.pathname)){
-        const asset=assets.get(url.pathname);res.writeHead(200,{'Content-Type':asset.mime,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(readFileSync(asset.path));return;
+        const asset=assets.get(url.pathname);let content;try{content=readFileSync(asset.path)}catch(e){if(e.code==='ENOENT')throw fail(404,'Not found');throw e;}
+        res.writeHead(200,{'Content-Type':asset.mime,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(content);return;
       }
       if(method==='GET'&&url.pathname==='/health'){
         if(coreRoutes){let ready=false;try{ready=await postgresCore.health()}catch{}json(res,ready?200:503,{service:'dice',mode:postgresPasswordIdentity?'loopback-postgres-password-pilot':'loopback-postgres-core-fixture',version:release,database:ready});return;}

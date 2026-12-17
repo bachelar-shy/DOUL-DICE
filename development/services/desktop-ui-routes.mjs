@@ -6,10 +6,10 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const mime=new Map([['.js','text/javascript; charset=utf-8'],['.css','text/css; charset=utf-8'],['.svg','image/svg+xml'],['.png','image/png']]);
+const mime=new Map([['.js','text/javascript; charset=utf-8'],['.mjs','text/javascript; charset=utf-8'],['.css','text/css; charset=utf-8'],['.svg','image/svg+xml'],['.png','image/png'],['.bcmap','application/octet-stream'],['.pfb','application/octet-stream'],['.ttf','application/octet-stream'],['.wasm','application/wasm']]);
 export function routeMime(route){
  if(route==='/')return 'text/html; charset=utf-8';
- if(typeof route!=='string'||route.trim()!==route||!/^\/ui\/(?:v018\/[a-z0-9-]+\.[a-z0-9]+|phase2\/[a-z0-9-]+\/[a-z0-9-]+\.[a-z0-9]+)$/.test(route))return undefined;
+ if(typeof route!=='string'||route.trim()!==route||!/^\/ui\/(?:v018\/[a-z0-9-]+\.[a-z0-9]+|v018\/vendor\/pdfjs-6\.5\.438\/(?:build\/(?:pdf|pdf\.worker)\.min\.mjs|cmaps\/[A-Za-z0-9-]+\.bcmap|standard_fonts\/[A-Za-z0-9_-]+\.(?:pfb|ttf)|wasm\/(?:jbig2|openjpeg|qcms_bg)\.wasm)|phase2\/[a-z0-9-]+\/[a-z0-9-]+\.[a-z0-9]+)$/.test(route))return undefined;
  return mime.get(path.extname(route));
 }
 export const routeCapability=route=>route.startsWith('/ui/phase2/project-execution/')?'projectExecution':route.startsWith('/ui/phase2/')?'phase2':'base';
@@ -24,14 +24,14 @@ export function loadDesktopUiRoutes(developmentRoot=root){
  const bytes=fs.readFileSync(path.join(web,'desktop-ui-routes.json'));
  const data=JSON.parse(bytes);
  fields(data,['schema','routes','excluded']);
- if(data.schema!==2||!Array.isArray(data.routes)||data.routes.length<1||data.routes.length>100||
+ if(data.schema!==2||!Array.isArray(data.routes)||data.routes.length<1||data.routes.length>300||
     !Array.isArray(data.excluded)||data.excluded.some(v=>typeof v!=='string'))throw Error('Invalid shared route registry');
  const seen=new Set(),aliases=new Set();
  const routes=data.routes.map(entry=>{
   fields(entry,['route','source','mime','aliases','capability']);
   const {route,source,mime:type,capability}=entry;
   if(!type||routeMime(route)!==type||seen.has(route)||route==='/ui/v018/livekit-client.umd.js')throw Error('Invalid or duplicate shared route: '+route);
-  const expectedSource=route==='/'?'index-v018.html':route.startsWith('/ui/v018/')?route.slice('/ui/'.length):route.slice('/ui/phase2/'.length);
+  const expectedSource=route==='/'?'index-v018.html':route.startsWith('/ui/v018/vendor/pdfjs-6.5.438/')?'v018/pdfjs/'+route.slice('/ui/v018/vendor/pdfjs-6.5.438/'.length):route.startsWith('/ui/v018/')?route.slice('/ui/'.length):route.slice('/ui/phase2/'.length);
   const required=routeCapability(route);
   if(source!==expectedSource||capability!==required)throw Error('Invalid shared route source or capability: '+route);
   seen.add(route);
@@ -44,6 +44,8 @@ export function loadDesktopUiRoutes(developmentRoot=root){
   if(!file.startsWith(web+path.sep)||!fs.statSync(file).isFile())throw Error('Unsafe shared asset: '+source);
   return Object.freeze({...entry,aliases:Object.freeze(entry.aliases.slice().sort()),path:file});
  });
+ const pdfVendorCount=routes.filter(a=>a.route.startsWith('/ui/v018/vendor/pdfjs-6.5.438/')).length;
+ if(routes.length-pdfVendorCount>100||pdfVendorCount>200)throw Error('Shared route partition limit');
  if(!seen.has('/'))throw Error('Shared root document missing');
  const byRoute=new Map(routes.map(a=>[a.route,a]));
  return Object.freeze({routes:Object.freeze(routes),sourceSha256:createHash('sha256').update(bytes).digest('hex'),

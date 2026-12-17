@@ -379,6 +379,7 @@
    const err=el('p',null,'fb-error');err.setAttribute('role','alert');
    const reply=area('',4000,3);reply.required=true;
    const add=btn('Add clarification',async()=>{if(!reply.value.trim())return;add.disabled=true;try{await request('/reports/'+id+'/clarifications',{method:'POST',body:{body:reply.value}});if(alive())await ownDetail(id,parent,onReport)}catch(e){err.textContent=errorText(e);add.disabled=false}});
+   add.classList.add('fb-own-clarification-submit');
    parent.append(field('Add clarification',reply),add);
    let reopen;
    if(r.status==='resolved'){

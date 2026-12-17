@@ -14,6 +14,7 @@ const noStore='no-store';
 const maxAsset=2*1024*1024,maxTotal=8*1024*1024,maxReleaseFile=16*1024*1024;
 const maxRetained=3;
 const rootRoute='/';
+const isPdfVendorRoute=route=>route.startsWith('/ui/v018/vendor/pdfjs-6.5.438/');
 const eligible=(cap,{phase2=false,projectExecution=false})=>cap==='base'||cap==='phase2'&&phase2||cap==='projectExecution'&&phase2&&projectExecution;
 const compare=(a,b)=>a.route<b.route?-1:a.route>b.route?1:0;
 function fields(obj,keys){
@@ -63,7 +64,7 @@ export function createWebUiRelease(registry){
 function validateRelease(release){
  fields(release,['schema','build','sourceHtml','assets']);
  if(release.schema!==1||typeof release.build!=='string'||!hex.test(release.build)||typeof release.sourceHtml!=='string'||
-    Buffer.byteLength(release.sourceHtml)>maxAsset||!Array.isArray(release.assets)||release.assets.length<1||release.assets.length>99)
+    Buffer.byteLength(release.sourceHtml)>maxAsset||!Array.isArray(release.assets)||release.assets.length<1||release.assets.length>300)
   throw Error('Invalid static release');
  let total=0;const assets=new Map();
  for(const a of release.assets){
@@ -80,6 +81,8 @@ function validateRelease(release){
   if(a.route.endsWith('.css')&&/@import\b|\burl\s*\(/i.test(bytes.toString('utf8')))throw Error('CSS dependency requires explicit build-time versioning: '+a.route);
   assets.set(a.route,{...canonicalAsset(a),bytes,etag:'"sha256-'+a.sha256+'"'});
  }
+ const pdfVendorCount=[...assets.keys()].filter(isPdfVendorRoute).length;
+ if(assets.size-pdfVendorCount>99||pdfVendorCount>200)throw Error('Static release route partition limit');
  if(identity(release.sourceHtml,release.assets)!==release.build)throw Error('Static release build identity mismatch');
  return assets;
 }
@@ -112,7 +115,7 @@ function versionedHtml(release,assets,generation,{serverVersion=null,capabilitie
  // Native import maps resolve both absolute dynamic imports and relative
  // dependencies at original pathname; query fingerprints do not change dirs.
  // A separate inert JSON map supports explicit dynamic stylesheet helpers.
- const imports=Object.fromEntries(enabled.filter(([p])=>p.endsWith('.js')).map(([p])=>[p,versioned[p]]));
+ const imports=Object.fromEntries(enabled.filter(([p])=>/\.m?js$/.test(p)).map(([p])=>[p,versioned[p]]));
  const safeJson=value=>JSON.stringify(value).replaceAll('<','\\u003c');
  const map=safeJson({imports});
  const metadata='<meta name="dice-ui-build" content="'+release.build+'"><meta name="dice-ui-generation" content="'+generation+'">'+
@@ -164,7 +167,7 @@ function buildWebUiCache(registry,release,{retained=[],legacyBuild=null,generati
    // A legacy document has no import map. During the initial migration,
    // its unversioned URLs must resolve to one explicitly pinned old build,
    // not silently substitute newer bytes. Current documents use hashes.
-   const asset=version?byVersion.get(url.pathname+url.search):url.searchParams.has('sha256')?undefined:(legacy??active).get(url.pathname);
+   const asset=version?byVersion.get(url.pathname+url.search):url.searchParams.has('sha256')?undefined:(legacy??active).get(url.pathname)??(isPdfVendorRoute(url.pathname)?active.get(url.pathname):undefined);
    // Gate all current and retained releases before any validator response.
    if(!asset||!eligible(asset.capability,capabilities)){empty(res,404);return true}
    const current=active.get(url.pathname);
