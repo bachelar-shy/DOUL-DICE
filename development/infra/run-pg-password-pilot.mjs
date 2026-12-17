@@ -33,7 +33,7 @@ const webReleaseOptions=configuredWebReleaseOptions(cfg);
 if(preflight){
  // Exact entrypoint and config parsing, no database connection, no service
  // bind or activation, no printing secrets. Not architecture/release approval.
- const cache=cfg.webUiRelease===undefined?null:openConfiguredWebUiCache(loadDesktopUiRoutes(),cfg.webUiRelease,{serverVersion:'0.9.10',capabilities:{phase2:cfg.phase2===true,projectExecution:cfg.projectExecution===true}});
+ const cache=cfg.webUiRelease===undefined?null:openConfiguredWebUiCache(loadDesktopUiRoutes(),cfg.webUiRelease,{serverVersion:'0.9.14',capabilities:{phase2:cfg.phase2===true,projectExecution:cfg.projectExecution===true}});
  console.log(JSON.stringify({status:'CONFIG_PREFLIGHT_PASS',enabled:!!cache,build:cache?.build??null,generation:cache?.generation??null,legacyBuild:cache?.legacyBuild??null}));
  process.exit(0);
 }
@@ -109,7 +109,7 @@ try{
 
  if(nativeTasks&&!await nativeTasks.ready())throw Error('Native Tasks migration not ready');
  const ready=(await pool.query("SELECT to_regclass('dice_governance') IS NOT NULL AS ready")).rows[0].ready;
- svc=createDice({...webReleaseOptions,releaseVersion:phase2?'0.9.10':ready?(nativeTasks?'0.0.29':'0.0.26'):null,phase2,projectExecution,nativeTasks,feedbackHost,documentService,nativeOidc,desktopRelease,meetingService:meetings,database:cfg.identity,mode:'pilot',port:cfg.port,uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:cfg.domainAdmin===true});
+ svc=createDice({...webReleaseOptions,releaseVersion:phase2?'0.9.14':ready?(nativeTasks?'0.0.29':'0.0.26'):null,phase2,projectExecution,nativeTasks,feedbackHost,documentService,nativeOidc,desktopRelease,meetingService:meetings,database:cfg.identity,mode:'pilot',port:cfg.port,uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:cfg.domainAdmin===true});
  const base=await svc.start();
  console.log(JSON.stringify({status:'ready',base,mode:'existing-password-pilot',backend:'postgres',identity:'local-password-verifier'}));
  for(const s of ['SIGINT','SIGTERM'])process.once(s,async()=>{await stop();process.exit(0)});
