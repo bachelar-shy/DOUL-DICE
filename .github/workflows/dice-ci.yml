@@ -65,7 +65,7 @@ jobs:
           fi
           git diff --exit-code -- .
           mkdir -p .data/ci-package
-          git archive --format=tar --prefix=app/ "$GITHUB_SHA:development" apps services infra tools package.json package-lock.json > .data/ci-package/application.tar
+          git -C "$GITHUB_WORKSPACE" archive --format=tar --prefix=app/ "$GITHUB_SHA:development" apps services infra tools package.json package-lock.json > .data/ci-package/application.tar
           cp .data/ci-artifacts/*.json .data/ci-package/
           printf '%s\n' "$GITHUB_SHA" > .data/ci-package/source-commit.txt
           (cd .data/ci-package && sha256sum application.tar *.json source-commit.txt > SHA256SUMS)
