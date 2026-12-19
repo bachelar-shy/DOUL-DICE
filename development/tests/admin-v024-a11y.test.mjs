@@ -6,7 +6,7 @@ import test from 'node:test';
 import {directory} from './admin-lookup-fixture.mjs';
 
 const require=createRequire(import.meta.url);
-const {parseHTML}=require(process.env.LINKEDOM_PATH||'/opt/homebrew/lib/node_modules/openclaw/node_modules/linkedom');
+const {parseHTML}=require(process.env.LINKEDOM_PATH||'linkedom');
 const read=name=>readFileSync(new URL('../apps/admin/v016/'+name,import.meta.url),'utf8');
 
 test('initial setting search is a named native searchbox with a valid result reference',()=>{

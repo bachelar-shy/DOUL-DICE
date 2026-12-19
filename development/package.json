@@ -48,6 +48,7 @@
     "trial:postgres": "node infra/run-pg-trial.mjs --synthetic"
   },
   "devDependencies": {
+    "linkedom": "0.18.15",
     "pg": "8.23.1",
     "playwright": "1.63.0"
   },

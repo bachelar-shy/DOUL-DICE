@@ -4,7 +4,7 @@ import test from 'node:test';
 import {mountCalendar} from '../apps/web/calendar/calendar-ui.js';
 import {calendar,clock,events,zone} from '../../residual-output/fixtures.mjs';
 
-const {parseHTML}=createRequire(import.meta.url)(process.env.LINKEDOM_PATH||'/opt/homebrew/lib/node_modules/openclaw/node_modules/linkedom');
+const {parseHTML}=createRequire(import.meta.url)(process.env.LINKEDOM_PATH||'linkedom');
 
 async function mountGrid(t){
  const {document,window}=parseHTML('<html><body><main></main></body></html>');
