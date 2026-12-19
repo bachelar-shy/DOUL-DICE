@@ -18,8 +18,8 @@ test('initial setting search is a named native searchbox with a valid result ref
  assert.ok(document.getElementById(input.getAttribute('aria-controls')).hidden)
 });
 
-async function mountDirectory(restricted,language="en"){
-  const fixture=directory(restricted);
+async function mountDirectory(restricted,language="en",attendance=null){
+  const fixture=directory(restricted,attendance);
   const {document,window}=parseHTML(read('index.html'));
   const {HTMLElement,HTMLSelectElement,Node,Event}=window;
   const value=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value');
@@ -45,6 +45,21 @@ async function mountDirectory(restricted,language="en"){
   await new Promise(resolve=>setImmediate(resolve));
   return {document,fixture,Event};
 }
+
+test('Attendance admin entry probes only when server advertises the module and still requires configurator capability',async()=>{
+ const disabled=await mountDirectory(false);
+ assert.equal(disabled.document.getElementById('attendance-admin-entry').hidden,true);
+ assert.ok(disabled.fixture.calls.every(([,path])=>path!=='/api/workplace/attendance/today'));
+ const enabledButNotConfigurator=await mountDirectory(false,'en',{canConfigure:false});
+ assert.equal(enabledButNotConfigurator.document.getElementById('attendance-admin-entry').hidden,true);
+ assert.equal(enabledButNotConfigurator.fixture.calls.filter(([,path])=>path==='/api/workplace/attendance/today').length,1);
+ const configurator=await mountDirectory(false,'en',{canConfigure:true,employeeId:'qa-owner'});
+ const button=configurator.document.getElementById('attendance-admin-entry');
+ assert.equal(configurator.document.querySelectorAll('#attendance-admin-entry').length,1);
+ assert.equal(button.hidden,false);
+ assert.equal(button.textContent,'Attendance settings');
+ assert.equal(configurator.fixture.denied.length,0);
+});
 
 for(const restricted of [false,true]){
  test('setting search preserves keyboard navigation and capability filtering, restricted='+restricted,async()=>{

@@ -19,7 +19,7 @@ test('bundle is deterministic and contains original static route bytes',()=>{
     const bytes=Buffer.from(x.content,'base64');
     assert.equal(bytes.length,x.size);
     assert.equal(hash(bytes),x.sha256);
-    assert.match(x.route,/^\/(?:$|ui\/(?:v018|phase2)\/)/);
+    assert.match(x.route,/^\/(?:$|ui\/(?:v018|phase2)\/|workplace\/)/);
     assert.ok(!x.route.includes('..'));
   }
   const root=a.assets.find(x=>x.route==='/');
@@ -28,6 +28,7 @@ test('bundle is deterministic and contains original static route bytes',()=>{
 test('main UI and dynamically loaded phase 2 module routes exist',()=>{
   const routes=new Set(buildBundle().assets.map(x=>x.route));
   for(const route of ['/ui/v018/core.js','/ui/v018/tasks-ui.js','/ui/v018/meeting-ui.js','/ui/v018/feedback-ui.js','/ui/phase2/calendar/calendar-ui.js','/ui/phase2/mail/mail-ui.js','/ui/phase2/project-execution/workspace.js','/ui/phase2/project-execution/monograph-shell.js']) assert.ok(routes.has(route),route);
+  for(const route of ['/workplace/index.html','/workplace/app.js','/workplace/queue.js','/workplace/worker.js']) assert.ok(routes.has(route),route);
   for(const route of ['/ui/v018/vendor/pdfjs-6.5.438/build/pdf.min.mjs','/ui/v018/vendor/pdfjs-6.5.438/build/pdf.worker.min.mjs','/ui/v018/vendor/pdfjs-6.5.438/cmaps/78-H.bcmap','/ui/v018/vendor/pdfjs-6.5.438/standard_fonts/FoxitFixed.pfb','/ui/v018/vendor/pdfjs-6.5.438/wasm/openjpeg.wasm']) assert.ok(routes.has(route),route);
   for(const route of ['/api/info','/api/auth/login','/admin','/ui/v018/livekit-client.umd.js']) assert.ok(!routes.has(route),route);
 });
@@ -54,7 +55,7 @@ test('one shared registry feeds web resolver and bundle; capabilities remain gat
 });
 test('actual loopback web fixture serves identical shared root and base resources',async()=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'dice-route-http-'));
-  const svc=createDice({database:path.join(dir,'fixture.sqlite'),mode:'fixture',uiVersion:'v024'});
+  const svc=createDice({database:path.join(dir,'fixture.sqlite'),mode:'fixture',uiVersion:'v024',attendanceFixture:{}});
   try{
     const base=await svc.start(),bundle=buildBundle();
     const registry=loadDesktopUiRoutes();
@@ -67,6 +68,9 @@ test('actual loopback web fixture serves identical shared root and base resource
         assert.equal(hash(Buffer.from(await res.arrayBuffer())),asset.sha256,asset.route);
       }else{assert.equal(res.status,404,asset.route);await res.arrayBuffer()}
     }
+    const workplace=await fetch(base+'/workplace/app.js');
+    assert.equal(workplace.status,200);
+    assert.equal(hash(Buffer.from(await workplace.arrayBuffer())),bundle.assets.find(a=>a.route==='/workplace/app.js').sha256);
     const icon=bundle.assets.find(a=>a.route==='/ui/v018/dice-icon.svg');
     const response=await fetch(base+icon.aliases[0]);assert.equal(response.status,200);
     assert.equal(hash(Buffer.from(await response.arrayBuffer())),icon.sha256);
