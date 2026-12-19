@@ -49,3 +49,24 @@ jobs:
         run: npm run test:browser
         env:
           DICE_PLAYWRIGHT_PATH: ${{ github.workspace }}/development/node_modules/playwright
+
+      - name: Package verified release source and UI artifact
+        if: success()
+        run: |
+          if ! test -f tools/build-web-ui-release.mjs; then
+            echo "::notice::Historic baseline; CI-only, no CD artifact."
+            exit 0
+          fi
+          git diff --exit-code -- .
+          mkdir -p .data/ci-package
+          git archive --format=tar --prefix=app/ "$GITHUB_SHA:development" apps services infra tools package.json package-lock.json > .data/ci-package/application.tar
+          cp .data/ci-artifacts/*.json .data/ci-package/
+          printf '%s\n' "$GITHUB_SHA" > .data/ci-package/source-commit.txt
+          (cd .data/ci-package && sha256sum application.tar *.json source-commit.txt > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: success() && hashFiles('development/.data/ci-package/SHA256SUMS') != ''
+        with:
+          name: dice-release-${{ github.sha }}
+          path: development/.data/ci-package/
+          retention-days: 3
+          if-no-files-found: error
