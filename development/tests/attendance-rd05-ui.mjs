@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { chromium } from '/Volumes/DOUL-SSD/work/DICE/herdr-command/work/workplace-attendance-integration-20261218/development/node_modules/playwright/index.mjs';
-import { attendanceFixture, requestTransport } from '/Volumes/DOUL-SSD/work/DICE/herdr-command/work/workplace-attendance-integration-20261218/development/tests/attendance-fixture.mjs';
+import { chromium } from 'playwright';
+import { attendanceFixture, requestTransport } from './attendance-fixture.mjs';
 
 const candidate = new URL('../apps/web/attendance/', import.meta.url);
 const transport = requestTransport();
