@@ -4,7 +4,7 @@
  let capabilities={},mounted=null,version=0,mailModule=null;
  const root=()=>document.getElementById('phase2-workspace');
  const call=(method,path,data,options={})=>api('/api/phase2/v1'+path,method,data,method==='GET'?{}:{idempotencyKey:options.idempotencyKey??crypto.randomUUID()});
- function style(path){const href='/ui/phase2/'+path;if(document.querySelector('link[href="'+href+'"]'))return;const l=document.createElement('link');l.rel='stylesheet';l.href=href;document.head.append(l)}
+ function style(path){const href=versionedStaticUiPath('/ui/phase2/'+path);if(document.querySelector('link[href="'+href+'"]'))return;const l=document.createElement('link');l.rel='stylesheet';l.href=href;document.head.append(l)}
  function localize(){const labels=uiLanguage()==='ko'?['일정','메일','프로젝트']:uiLanguage()==='vi'?['Lịch','Thư','Dự án']:['Calendar','Mail','Projects'];for(const [i,k] of ['calendar','mail','projects'].entries()){const b=document.getElementById('nav-'+k);b.replaceChildren(icon(k),textNode('span','rail-nav-text',labels[i]));b.setAttribute('aria-label',labels[i]);b.title=labels[i]}}
  const loadProjects=()=>api('/api/projects','GET');
  const registrationLabels=()=>({

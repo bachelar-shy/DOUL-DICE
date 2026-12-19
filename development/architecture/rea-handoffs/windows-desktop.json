@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "task": "DICE-WIN-ARCH-20261215",
+  "scope": "Windows desktop architecture; bounded prototypes and safe maintenance pending acceptance",
+  "baseline": "ff9557c (preserved installer candidate); main governance 4b26419",
+  "owner": "current ChatGPT implementer; independent reviewer pending",
+  "reference": {
+    "summary": "development/architecture/rea-handoffs/lark-desktop-20261211.md",
+    "source": "analysis/lark-cloud-binary-delta-20261211.md",
+    "findings": [
+      "LD-01",
+      "LD-02",
+      "LD-03",
+      "LD-04"
+    ],
+    "limitations": [
+      "Windows original runtime not independently verified",
+      "Identical ASARs do not establish live behavior or exact engine",
+      "No equivalent-scope measured benchmark"
+    ]
+  },
+  "decision": {
+    "adr": "development/architecture/adr-006-desktop-client.md",
+    "status": "proposed",
+    "alternatives": [
+      "A remote WebView2",
+      "B hybrid local shared UI and shell",
+      "C separate native messenger",
+      "D bundled Chromium shell"
+    ],
+    "candidate": "A1 standard HTTP cache next comparison; A0 control; B1 static-only interception and B2 full local research; C benchmark only",
+    "review": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    }
+  },
+  "plan": "development/architecture/windows-desktop-workplan-20261215.md",
+  "checks": [
+    {
+      "id": "ARCH-01",
+      "phase": "architecture",
+      "description": "Original evidence and native/web limitations independently reviewed",
+      "status": "pending",
+      "evidence": "",
+      "mandatory": true
+    },
+    {
+      "id": "ARCH-02",
+      "phase": "architecture",
+      "description": "Equivalent-scope A/B/C Windows benchmarks and agreed decision criteria",
+      "status": "pending",
+      "evidence": "development/architecture/windows-standard-native-runtime-20261215.md (actual Windows x64 WebView2 A0/A1 loopback; equivalent native alternatives, HTTPS/WAN and actual shell remain pending)",
+      "mandatory": true
+    },
+    {
+      "id": "ARCH-03",
+      "phase": "architecture",
+      "description": "Security, common UI/API/origin/update contract independently reviewed",
+      "status": "pending",
+      "evidence": "development/architecture/windows-standard-cutover-rehearsal-20261215.md; Neon e184f2a review; E-02/E-03/E-04 remedied in scoped tests, native follow-up assigned; independent final approval pending; windows-native-hardening-integrated-20261215.md (E-01/E-05/E-06 implementation and test; independent final approval pending)",
+      "mandatory": true
+    },
+    {
+      "id": "REL-01",
+      "phase": "release",
+      "description": "Signed standard-user Windows install/upgrade/uninstall, trust negatives and rollback",
+      "status": "pending",
+      "evidence": "development/architecture/windows-installer-lifecycle-20261215.md; seven verified actual unsigned Windows fixture records; signed publisher, trust and actual updater gates remain pending; windows-standard-release-preparation-20261215.md (actual WinVerifyTrust unsigned negatives, valid non-DICE control); development/architecture/windows-native-hardening-integrated-20261215.md (actual early refusal/recovery, revised WinVerifyTrust; unsigned)",
+      "mandatory": true
+    },
+    {
+      "id": "REL-02",
+      "phase": "release",
+      "description": "Actual Windows UI/original comparison, multi-DPI/IME/locale and OS integration regression",
+      "status": "pending",
+      "evidence": "",
+      "mandatory": true
+    },
+    {
+      "id": "REL-03",
+      "phase": "release",
+      "description": "Session/revoke/account isolation, reconnect and work protection/soak",
+      "status": "pending",
+      "evidence": "development/architecture/windows-standard-release-preparation-20261215.md (actual secure anonymous Windows WebView2 page; unauthenticated WSS denial; authenticated Windows tests pending)",
+      "mandatory": true
+    },
+    {
+      "id": "REL-04",
+      "phase": "release",
+      "description": "Build provenance, publisher and owner release/pilot authorization",
+      "status": "pending",
+      "evidence": "",
+      "mandatory": true
+    }
+  ],
+  "blockers": [
+    "Actual Windows WebView2 cache and secure anonymous production HTTPS pass; isolated actual LiveKit media 41/41; authenticated Windows HTTPS/WSS and installed shell/OS integration remain open",
+    "Actual source-only legacy-to-configured-cache PG cutover passes; exact deployed relay source loopback passes; production Tailscale A1, retention and approved rollback/API/schema policy remain open",
+    "No valid local code-signing identity found on tested hosts; desktop catalog pins not configured; signed native lifecycle and authorized pilot remain open",
+    "Independent architecture/release acceptance pending; native E-01/E-05/E-06 integrated and tested; no gate waived",
+    "Original hybrid research preserved; no main integration/push/deployment"
+  ],
+  "progress": {
+    "G-01": "verified governance",
+    "R-01": "partial: prior REA and shared UI source mapped, Windows original runtime pending",
+    "B-01": "partial: actual Windows 11 x64 WebView2 A0/A1 80 measured loopback trials with zero repeat static bytes; production HTTPS/WAN and equivalent native alternatives pending",
+    "S-01": "partial: e184f2a review E-01\u2013E-06 addressed in bounded tests; integrated 505 Node, 42 portable .NET, actual Windows early refusal and revised trust negatives; approved bootstrap/signing and authenticated Windows/production gates pending",
+    "B-02": "partial: actual deployed legacy source snapshot to changed-static-build configured candidate in isolated PG; 76 exact old resources, old/new module mounts, safe refresh/session; exact deployed relay loopback; actual Windows authenticated pilot pending"
+  }
+}

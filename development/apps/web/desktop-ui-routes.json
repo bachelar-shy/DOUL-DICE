@@ -1,0 +1,1862 @@
+{
+  "schema": 2,
+  "routes": [
+    {
+      "route": "/",
+      "source": "index-v018.html",
+      "mime": "text/html; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/phase2/calendar/calendar-ui.js",
+      "source": "calendar/calendar-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "phase2"
+    },
+    {
+      "route": "/ui/phase2/calendar/calendar.css",
+      "source": "calendar/calendar.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "phase2"
+    },
+    {
+      "route": "/ui/phase2/calendar/time-grid.js",
+      "source": "calendar/time-grid.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "phase2"
+    },
+    {
+      "route": "/ui/phase2/mail/mail-ui.js",
+      "source": "mail/mail-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "phase2"
+    },
+    {
+      "route": "/ui/phase2/mail/mail.css",
+      "source": "mail/mail.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "phase2"
+    },
+    {
+      "route": "/ui/phase2/project-decision/review-ui.js",
+      "source": "project-decision/review-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "phase2"
+    },
+    {
+      "route": "/ui/phase2/project-execution/management-ui.js",
+      "source": "project-execution/management-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "projectExecution"
+    },
+    {
+      "route": "/ui/phase2/project-execution/master-data-ui.js",
+      "source": "project-execution/master-data-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "projectExecution"
+    },
+    {
+      "route": "/ui/phase2/project-execution/monograph-shell.js",
+      "source": "project-execution/monograph-shell.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "projectExecution"
+    },
+    {
+      "route": "/ui/phase2/project-execution/rea-workflows.js",
+      "source": "project-execution/rea-workflows.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "projectExecution"
+    },
+    {
+      "route": "/ui/phase2/project-execution/utilization-ui.js",
+      "source": "project-execution/utilization-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "projectExecution"
+    },
+    {
+      "route": "/ui/phase2/project-execution/workspace.css",
+      "source": "project-execution/workspace.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "projectExecution"
+    },
+    {
+      "route": "/ui/phase2/project-execution/workspace.js",
+      "source": "project-execution/workspace.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "projectExecution"
+    },
+    {
+      "route": "/ui/phase2/v018/phase2-host.css",
+      "source": "v018/phase2-host.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "phase2"
+    },
+    {
+      "route": "/ui/phase2/v018/phase2-host.js",
+      "source": "v018/phase2-host.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "phase2"
+    },
+    {
+      "route": "/ui/v018/actions-ui.js",
+      "source": "v018/actions-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/actions.css",
+      "source": "v018/actions.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/activity-ui.js",
+      "source": "v018/activity-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/common-settings-frame.js",
+      "source": "v018/common-settings-frame.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/common-settings-host.js",
+      "source": "v018/common-settings-host.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/composer-menu.js",
+      "source": "v018/composer-menu.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/contacts.css",
+      "source": "v018/contacts.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/conversation.css",
+      "source": "v018/conversation.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/core.js",
+      "source": "v018/core.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/dice-icon.svg",
+      "source": "v018/dice-icon.svg",
+      "mime": "image/svg+xml",
+      "aliases": [
+        "/ui/v018/dice-icon.svg?v=1"
+      ],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/dice-logo-dark.svg",
+      "source": "v018/dice-logo-dark.svg",
+      "mime": "image/svg+xml",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/dice-logo.svg",
+      "source": "v018/dice-logo.svg",
+      "mime": "image/svg+xml",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/dice-touch-icon.png",
+      "source": "v018/dice-touch-icon.png",
+      "mime": "image/png",
+      "aliases": [
+        "/ui/v018/dice-touch-icon.png?v=1"
+      ],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/draft-ui.js",
+      "source": "v018/draft-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/feedback-admin.js",
+      "source": "v018/feedback-admin.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/feedback-ui.js",
+      "source": "v018/feedback-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/feedback.css",
+      "source": "v018/feedback.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/file-card.css",
+      "source": "v018/file-card.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/file-ui.js",
+      "source": "v018/file-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/format-ui.js",
+      "source": "v018/format-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/group-ui.js",
+      "source": "v018/group-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/i18n.js",
+      "source": "v018/i18n.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/icons.js",
+      "source": "v018/icons.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/increment.css",
+      "source": "v018/increment.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/init.js",
+      "source": "v018/init.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/management.css",
+      "source": "v018/management.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/media-ui.js",
+      "source": "v018/media-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/meeting-ui.js",
+      "source": "v018/meeting-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/meeting.css",
+      "source": "v018/meeting.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/mention-ui.js",
+      "source": "v018/mention-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/navigation-ui.js",
+      "source": "v018/navigation-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/navigation.css",
+      "source": "v018/navigation.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/panels.css",
+      "source": "v018/panels.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/panels.js",
+      "source": "v018/panels.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/parity.css",
+      "source": "v018/parity.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/phase2-host.css",
+      "source": "v018/phase2-host.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/phase2-host.js",
+      "source": "v018/phase2-host.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/profile-ui.js",
+      "source": "v018/profile-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/profile.css",
+      "source": "v018/profile.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/room-translation-ui.js",
+      "source": "v018/room-translation-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/schedule-ui.js",
+      "source": "v018/schedule-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/shell.css",
+      "source": "v018/shell.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/shell.js",
+      "source": "v018/shell.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/social.css",
+      "source": "v018/social.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/social.js",
+      "source": "v018/social.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/sync-workspace-ui.js",
+      "source": "v018/sync-workspace-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/tasks-management-ui.js",
+      "source": "v018/tasks-management-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/tasks-settings.js",
+      "source": "v018/tasks-settings.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/tasks-ui.js",
+      "source": "v018/tasks-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/tasks.css",
+      "source": "v018/tasks.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/text-preview-ui.js",
+      "source": "v018/text-preview-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/thread-ui.js",
+      "source": "v018/thread-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/timeline.js",
+      "source": "v018/timeline.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/translation-ui.js",
+      "source": "v018/translation-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/updates-ui.js",
+      "source": "v018/updates-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/v016.css",
+      "source": "v018/v016.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/v017.css",
+      "source": "v018/v017.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/workflow.css",
+      "source": "v018/workflow.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/workflow.js",
+      "source": "v018/workflow.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/workspace-ui.js",
+      "source": "v018/workspace-ui.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/workspace.css",
+      "source": "v018/workspace.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/78-EUC-H.bcmap",
+      "source": "v018/pdfjs/cmaps/78-EUC-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/78-EUC-V.bcmap",
+      "source": "v018/pdfjs/cmaps/78-EUC-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/78-H.bcmap",
+      "source": "v018/pdfjs/cmaps/78-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/78-RKSJ-H.bcmap",
+      "source": "v018/pdfjs/cmaps/78-RKSJ-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/78-RKSJ-V.bcmap",
+      "source": "v018/pdfjs/cmaps/78-RKSJ-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/78-V.bcmap",
+      "source": "v018/pdfjs/cmaps/78-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/78ms-RKSJ-H.bcmap",
+      "source": "v018/pdfjs/cmaps/78ms-RKSJ-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/78ms-RKSJ-V.bcmap",
+      "source": "v018/pdfjs/cmaps/78ms-RKSJ-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/83pv-RKSJ-H.bcmap",
+      "source": "v018/pdfjs/cmaps/83pv-RKSJ-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/90ms-RKSJ-H.bcmap",
+      "source": "v018/pdfjs/cmaps/90ms-RKSJ-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/90ms-RKSJ-V.bcmap",
+      "source": "v018/pdfjs/cmaps/90ms-RKSJ-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/90msp-RKSJ-H.bcmap",
+      "source": "v018/pdfjs/cmaps/90msp-RKSJ-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/90msp-RKSJ-V.bcmap",
+      "source": "v018/pdfjs/cmaps/90msp-RKSJ-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/90pv-RKSJ-H.bcmap",
+      "source": "v018/pdfjs/cmaps/90pv-RKSJ-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/90pv-RKSJ-V.bcmap",
+      "source": "v018/pdfjs/cmaps/90pv-RKSJ-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Add-H.bcmap",
+      "source": "v018/pdfjs/cmaps/Add-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Add-RKSJ-H.bcmap",
+      "source": "v018/pdfjs/cmaps/Add-RKSJ-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Add-RKSJ-V.bcmap",
+      "source": "v018/pdfjs/cmaps/Add-RKSJ-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Add-V.bcmap",
+      "source": "v018/pdfjs/cmaps/Add-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-CNS1-0.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-CNS1-0.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-CNS1-1.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-CNS1-1.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-CNS1-2.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-CNS1-2.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-CNS1-3.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-CNS1-3.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-CNS1-4.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-CNS1-4.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-CNS1-5.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-CNS1-5.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-CNS1-6.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-CNS1-6.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-CNS1-UCS2.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-CNS1-UCS2.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-GB1-0.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-GB1-0.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-GB1-1.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-GB1-1.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-GB1-2.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-GB1-2.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-GB1-3.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-GB1-3.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-GB1-4.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-GB1-4.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-GB1-5.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-GB1-5.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-GB1-UCS2.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-GB1-UCS2.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-Japan1-0.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-Japan1-0.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-Japan1-1.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-Japan1-1.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-Japan1-2.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-Japan1-2.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-Japan1-3.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-Japan1-3.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-Japan1-4.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-Japan1-4.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-Japan1-5.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-Japan1-5.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-Japan1-6.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-Japan1-6.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-Japan1-UCS2.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-Japan1-UCS2.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-Korea1-0.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-Korea1-0.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-Korea1-1.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-Korea1-1.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-Korea1-2.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-Korea1-2.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Adobe-Korea1-UCS2.bcmap",
+      "source": "v018/pdfjs/cmaps/Adobe-Korea1-UCS2.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/B5-H.bcmap",
+      "source": "v018/pdfjs/cmaps/B5-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/B5-V.bcmap",
+      "source": "v018/pdfjs/cmaps/B5-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/B5pc-H.bcmap",
+      "source": "v018/pdfjs/cmaps/B5pc-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/B5pc-V.bcmap",
+      "source": "v018/pdfjs/cmaps/B5pc-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/CNS-EUC-H.bcmap",
+      "source": "v018/pdfjs/cmaps/CNS-EUC-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/CNS-EUC-V.bcmap",
+      "source": "v018/pdfjs/cmaps/CNS-EUC-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/CNS1-H.bcmap",
+      "source": "v018/pdfjs/cmaps/CNS1-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/CNS1-V.bcmap",
+      "source": "v018/pdfjs/cmaps/CNS1-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/CNS2-H.bcmap",
+      "source": "v018/pdfjs/cmaps/CNS2-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/CNS2-V.bcmap",
+      "source": "v018/pdfjs/cmaps/CNS2-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/ETHK-B5-H.bcmap",
+      "source": "v018/pdfjs/cmaps/ETHK-B5-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/ETHK-B5-V.bcmap",
+      "source": "v018/pdfjs/cmaps/ETHK-B5-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/ETen-B5-H.bcmap",
+      "source": "v018/pdfjs/cmaps/ETen-B5-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/ETen-B5-V.bcmap",
+      "source": "v018/pdfjs/cmaps/ETen-B5-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/ETenms-B5-H.bcmap",
+      "source": "v018/pdfjs/cmaps/ETenms-B5-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/ETenms-B5-V.bcmap",
+      "source": "v018/pdfjs/cmaps/ETenms-B5-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/EUC-H.bcmap",
+      "source": "v018/pdfjs/cmaps/EUC-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/EUC-V.bcmap",
+      "source": "v018/pdfjs/cmaps/EUC-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Ext-H.bcmap",
+      "source": "v018/pdfjs/cmaps/Ext-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Ext-RKSJ-H.bcmap",
+      "source": "v018/pdfjs/cmaps/Ext-RKSJ-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Ext-RKSJ-V.bcmap",
+      "source": "v018/pdfjs/cmaps/Ext-RKSJ-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Ext-V.bcmap",
+      "source": "v018/pdfjs/cmaps/Ext-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/GB-EUC-H.bcmap",
+      "source": "v018/pdfjs/cmaps/GB-EUC-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/GB-EUC-V.bcmap",
+      "source": "v018/pdfjs/cmaps/GB-EUC-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/GB-H.bcmap",
+      "source": "v018/pdfjs/cmaps/GB-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/GB-V.bcmap",
+      "source": "v018/pdfjs/cmaps/GB-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/GBK-EUC-H.bcmap",
+      "source": "v018/pdfjs/cmaps/GBK-EUC-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/GBK-EUC-V.bcmap",
+      "source": "v018/pdfjs/cmaps/GBK-EUC-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/GBK2K-H.bcmap",
+      "source": "v018/pdfjs/cmaps/GBK2K-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/GBK2K-V.bcmap",
+      "source": "v018/pdfjs/cmaps/GBK2K-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/GBKp-EUC-H.bcmap",
+      "source": "v018/pdfjs/cmaps/GBKp-EUC-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/GBKp-EUC-V.bcmap",
+      "source": "v018/pdfjs/cmaps/GBKp-EUC-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/GBT-EUC-H.bcmap",
+      "source": "v018/pdfjs/cmaps/GBT-EUC-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/GBT-EUC-V.bcmap",
+      "source": "v018/pdfjs/cmaps/GBT-EUC-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/GBT-H.bcmap",
+      "source": "v018/pdfjs/cmaps/GBT-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/GBT-V.bcmap",
+      "source": "v018/pdfjs/cmaps/GBT-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/GBTpc-EUC-H.bcmap",
+      "source": "v018/pdfjs/cmaps/GBTpc-EUC-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/GBTpc-EUC-V.bcmap",
+      "source": "v018/pdfjs/cmaps/GBTpc-EUC-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/GBpc-EUC-H.bcmap",
+      "source": "v018/pdfjs/cmaps/GBpc-EUC-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/GBpc-EUC-V.bcmap",
+      "source": "v018/pdfjs/cmaps/GBpc-EUC-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/H.bcmap",
+      "source": "v018/pdfjs/cmaps/H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/HKdla-B5-H.bcmap",
+      "source": "v018/pdfjs/cmaps/HKdla-B5-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/HKdla-B5-V.bcmap",
+      "source": "v018/pdfjs/cmaps/HKdla-B5-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/HKdlb-B5-H.bcmap",
+      "source": "v018/pdfjs/cmaps/HKdlb-B5-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/HKdlb-B5-V.bcmap",
+      "source": "v018/pdfjs/cmaps/HKdlb-B5-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/HKgccs-B5-H.bcmap",
+      "source": "v018/pdfjs/cmaps/HKgccs-B5-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/HKgccs-B5-V.bcmap",
+      "source": "v018/pdfjs/cmaps/HKgccs-B5-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/HKm314-B5-H.bcmap",
+      "source": "v018/pdfjs/cmaps/HKm314-B5-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/HKm314-B5-V.bcmap",
+      "source": "v018/pdfjs/cmaps/HKm314-B5-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/HKm471-B5-H.bcmap",
+      "source": "v018/pdfjs/cmaps/HKm471-B5-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/HKm471-B5-V.bcmap",
+      "source": "v018/pdfjs/cmaps/HKm471-B5-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/HKscs-B5-H.bcmap",
+      "source": "v018/pdfjs/cmaps/HKscs-B5-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/HKscs-B5-V.bcmap",
+      "source": "v018/pdfjs/cmaps/HKscs-B5-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Hankaku.bcmap",
+      "source": "v018/pdfjs/cmaps/Hankaku.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Hiragana.bcmap",
+      "source": "v018/pdfjs/cmaps/Hiragana.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/KSC-EUC-H.bcmap",
+      "source": "v018/pdfjs/cmaps/KSC-EUC-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/KSC-EUC-V.bcmap",
+      "source": "v018/pdfjs/cmaps/KSC-EUC-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/KSC-H.bcmap",
+      "source": "v018/pdfjs/cmaps/KSC-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/KSC-Johab-H.bcmap",
+      "source": "v018/pdfjs/cmaps/KSC-Johab-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/KSC-Johab-V.bcmap",
+      "source": "v018/pdfjs/cmaps/KSC-Johab-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/KSC-V.bcmap",
+      "source": "v018/pdfjs/cmaps/KSC-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/KSCms-UHC-H.bcmap",
+      "source": "v018/pdfjs/cmaps/KSCms-UHC-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/KSCms-UHC-HW-H.bcmap",
+      "source": "v018/pdfjs/cmaps/KSCms-UHC-HW-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/KSCms-UHC-HW-V.bcmap",
+      "source": "v018/pdfjs/cmaps/KSCms-UHC-HW-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/KSCms-UHC-V.bcmap",
+      "source": "v018/pdfjs/cmaps/KSCms-UHC-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/KSCpc-EUC-H.bcmap",
+      "source": "v018/pdfjs/cmaps/KSCpc-EUC-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/KSCpc-EUC-V.bcmap",
+      "source": "v018/pdfjs/cmaps/KSCpc-EUC-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Katakana.bcmap",
+      "source": "v018/pdfjs/cmaps/Katakana.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/NWP-H.bcmap",
+      "source": "v018/pdfjs/cmaps/NWP-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/NWP-V.bcmap",
+      "source": "v018/pdfjs/cmaps/NWP-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/RKSJ-H.bcmap",
+      "source": "v018/pdfjs/cmaps/RKSJ-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/RKSJ-V.bcmap",
+      "source": "v018/pdfjs/cmaps/RKSJ-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/Roman.bcmap",
+      "source": "v018/pdfjs/cmaps/Roman.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniCNS-UCS2-H.bcmap",
+      "source": "v018/pdfjs/cmaps/UniCNS-UCS2-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniCNS-UCS2-V.bcmap",
+      "source": "v018/pdfjs/cmaps/UniCNS-UCS2-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniCNS-UTF16-H.bcmap",
+      "source": "v018/pdfjs/cmaps/UniCNS-UTF16-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniCNS-UTF16-V.bcmap",
+      "source": "v018/pdfjs/cmaps/UniCNS-UTF16-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniCNS-UTF32-H.bcmap",
+      "source": "v018/pdfjs/cmaps/UniCNS-UTF32-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniCNS-UTF32-V.bcmap",
+      "source": "v018/pdfjs/cmaps/UniCNS-UTF32-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniCNS-UTF8-H.bcmap",
+      "source": "v018/pdfjs/cmaps/UniCNS-UTF8-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniCNS-UTF8-V.bcmap",
+      "source": "v018/pdfjs/cmaps/UniCNS-UTF8-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniGB-UCS2-H.bcmap",
+      "source": "v018/pdfjs/cmaps/UniGB-UCS2-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniGB-UCS2-V.bcmap",
+      "source": "v018/pdfjs/cmaps/UniGB-UCS2-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniGB-UTF16-H.bcmap",
+      "source": "v018/pdfjs/cmaps/UniGB-UTF16-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniGB-UTF16-V.bcmap",
+      "source": "v018/pdfjs/cmaps/UniGB-UTF16-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniGB-UTF32-H.bcmap",
+      "source": "v018/pdfjs/cmaps/UniGB-UTF32-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniGB-UTF32-V.bcmap",
+      "source": "v018/pdfjs/cmaps/UniGB-UTF32-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniGB-UTF8-H.bcmap",
+      "source": "v018/pdfjs/cmaps/UniGB-UTF8-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniGB-UTF8-V.bcmap",
+      "source": "v018/pdfjs/cmaps/UniGB-UTF8-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniJIS-UCS2-H.bcmap",
+      "source": "v018/pdfjs/cmaps/UniJIS-UCS2-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniJIS-UCS2-HW-H.bcmap",
+      "source": "v018/pdfjs/cmaps/UniJIS-UCS2-HW-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniJIS-UCS2-HW-V.bcmap",
+      "source": "v018/pdfjs/cmaps/UniJIS-UCS2-HW-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniJIS-UCS2-V.bcmap",
+      "source": "v018/pdfjs/cmaps/UniJIS-UCS2-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniJIS-UTF16-H.bcmap",
+      "source": "v018/pdfjs/cmaps/UniJIS-UTF16-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniJIS-UTF16-V.bcmap",
+      "source": "v018/pdfjs/cmaps/UniJIS-UTF16-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniJIS-UTF32-H.bcmap",
+      "source": "v018/pdfjs/cmaps/UniJIS-UTF32-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniJIS-UTF32-V.bcmap",
+      "source": "v018/pdfjs/cmaps/UniJIS-UTF32-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniJIS-UTF8-H.bcmap",
+      "source": "v018/pdfjs/cmaps/UniJIS-UTF8-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniJIS-UTF8-V.bcmap",
+      "source": "v018/pdfjs/cmaps/UniJIS-UTF8-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniJIS2004-UTF16-H.bcmap",
+      "source": "v018/pdfjs/cmaps/UniJIS2004-UTF16-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniJIS2004-UTF16-V.bcmap",
+      "source": "v018/pdfjs/cmaps/UniJIS2004-UTF16-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniJIS2004-UTF32-H.bcmap",
+      "source": "v018/pdfjs/cmaps/UniJIS2004-UTF32-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniJIS2004-UTF32-V.bcmap",
+      "source": "v018/pdfjs/cmaps/UniJIS2004-UTF32-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniJIS2004-UTF8-H.bcmap",
+      "source": "v018/pdfjs/cmaps/UniJIS2004-UTF8-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniJIS2004-UTF8-V.bcmap",
+      "source": "v018/pdfjs/cmaps/UniJIS2004-UTF8-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniJISPro-UCS2-HW-V.bcmap",
+      "source": "v018/pdfjs/cmaps/UniJISPro-UCS2-HW-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniJISPro-UCS2-V.bcmap",
+      "source": "v018/pdfjs/cmaps/UniJISPro-UCS2-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniJISPro-UTF8-V.bcmap",
+      "source": "v018/pdfjs/cmaps/UniJISPro-UTF8-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniJISX0213-UTF32-H.bcmap",
+      "source": "v018/pdfjs/cmaps/UniJISX0213-UTF32-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniJISX0213-UTF32-V.bcmap",
+      "source": "v018/pdfjs/cmaps/UniJISX0213-UTF32-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniJISX02132004-UTF32-H.bcmap",
+      "source": "v018/pdfjs/cmaps/UniJISX02132004-UTF32-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniJISX02132004-UTF32-V.bcmap",
+      "source": "v018/pdfjs/cmaps/UniJISX02132004-UTF32-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniKS-UCS2-H.bcmap",
+      "source": "v018/pdfjs/cmaps/UniKS-UCS2-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniKS-UCS2-V.bcmap",
+      "source": "v018/pdfjs/cmaps/UniKS-UCS2-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniKS-UTF16-H.bcmap",
+      "source": "v018/pdfjs/cmaps/UniKS-UTF16-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniKS-UTF16-V.bcmap",
+      "source": "v018/pdfjs/cmaps/UniKS-UTF16-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniKS-UTF32-H.bcmap",
+      "source": "v018/pdfjs/cmaps/UniKS-UTF32-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniKS-UTF32-V.bcmap",
+      "source": "v018/pdfjs/cmaps/UniKS-UTF32-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniKS-UTF8-H.bcmap",
+      "source": "v018/pdfjs/cmaps/UniKS-UTF8-H.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/UniKS-UTF8-V.bcmap",
+      "source": "v018/pdfjs/cmaps/UniKS-UTF8-V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/V.bcmap",
+      "source": "v018/pdfjs/cmaps/V.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/cmaps/WP-Symbol.bcmap",
+      "source": "v018/pdfjs/cmaps/WP-Symbol.bcmap",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/standard_fonts/FoxitDingbats.pfb",
+      "source": "v018/pdfjs/standard_fonts/FoxitDingbats.pfb",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/standard_fonts/FoxitFixed.pfb",
+      "source": "v018/pdfjs/standard_fonts/FoxitFixed.pfb",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/standard_fonts/FoxitFixedBold.pfb",
+      "source": "v018/pdfjs/standard_fonts/FoxitFixedBold.pfb",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/standard_fonts/FoxitFixedBoldItalic.pfb",
+      "source": "v018/pdfjs/standard_fonts/FoxitFixedBoldItalic.pfb",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/standard_fonts/FoxitFixedItalic.pfb",
+      "source": "v018/pdfjs/standard_fonts/FoxitFixedItalic.pfb",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/standard_fonts/FoxitSerif.pfb",
+      "source": "v018/pdfjs/standard_fonts/FoxitSerif.pfb",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/standard_fonts/FoxitSerifBold.pfb",
+      "source": "v018/pdfjs/standard_fonts/FoxitSerifBold.pfb",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/standard_fonts/FoxitSerifBoldItalic.pfb",
+      "source": "v018/pdfjs/standard_fonts/FoxitSerifBoldItalic.pfb",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/standard_fonts/FoxitSerifItalic.pfb",
+      "source": "v018/pdfjs/standard_fonts/FoxitSerifItalic.pfb",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/standard_fonts/FoxitSymbol.pfb",
+      "source": "v018/pdfjs/standard_fonts/FoxitSymbol.pfb",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/standard_fonts/LiberationSans-Bold.ttf",
+      "source": "v018/pdfjs/standard_fonts/LiberationSans-Bold.ttf",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/standard_fonts/LiberationSans-BoldItalic.ttf",
+      "source": "v018/pdfjs/standard_fonts/LiberationSans-BoldItalic.ttf",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/standard_fonts/LiberationSans-Italic.ttf",
+      "source": "v018/pdfjs/standard_fonts/LiberationSans-Italic.ttf",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/standard_fonts/LiberationSans-Regular.ttf",
+      "source": "v018/pdfjs/standard_fonts/LiberationSans-Regular.ttf",
+      "mime": "application/octet-stream",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/wasm/jbig2.wasm",
+      "source": "v018/pdfjs/wasm/jbig2.wasm",
+      "mime": "application/wasm",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/wasm/openjpeg.wasm",
+      "source": "v018/pdfjs/wasm/openjpeg.wasm",
+      "mime": "application/wasm",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/wasm/qcms_bg.wasm",
+      "source": "v018/pdfjs/wasm/qcms_bg.wasm",
+      "mime": "application/wasm",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/build/pdf.min.mjs",
+      "source": "v018/pdfjs/build/pdf.min.mjs",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/build/pdf.worker.min.mjs",
+      "source": "v018/pdfjs/build/pdf.worker.min.mjs",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    }
+  ],
+  "excluded": [
+    "LiveKit SDK loaded on demand; media not tested",
+    "Admin/join and mobile surfaces",
+    "All live API data and authentication"
+  ]
+}

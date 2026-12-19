@@ -384,7 +384,7 @@ try{
   await staffChange('/deployment',{deployed_version:'0.9.3',note:'Public operational fixture retest passed.'});
   await staffChange('/transition',{to_status:'resolved'});
   await f('/admin/reports/'+browserReport.id+'/comments',T,201,{visibility:'private',body:'DO NOT EXPOSE PRIVATE FIXTURE NOTE'});
-  await fab.click();await dialog.getByRole('button',{name:'내 제보',exact:true}).click();const row=dialog.locator('.fb-report-row').filter({hasText:browserReport.fb_number});
+  await fab.click();await dialog.getByRole('button',{name:'완료된 제보',exact:true}).click();const row=dialog.locator('.fb-report-row').filter({hasText:browserReport.fb_number});
   await row.waitFor();assert.equal(await row.locator('[data-done=true]').count(),3);
   await row.click();await dialog.getByText('Public operational fixture retest passed.',{exact:true}).waitFor();
   assert.equal(await dialog.getByText('DO NOT EXPOSE PRIVATE FIXTURE NOTE',{exact:true}).count(),0);

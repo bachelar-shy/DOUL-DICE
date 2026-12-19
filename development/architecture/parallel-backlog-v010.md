@@ -50,3 +50,9 @@ Implemented and candidate-verified bounded portions of R01, C01 draft synchroniz
 ## FB-20261214-0006 Feedback Center badge
 
 Implemented in the web widget. Rendering an active own-report detail acknowledges its pending completion notice through the existing owner write route. The badge uses the confirmed unread count and keeps manual retry available if the write fails. The in-process widget check and 11 feedback service tests passed. The synthetic Chromium regression was blocked by local sandbox restrictions on loopback and browser launch.
+
+## P01-4 DICE Windows x64 private installer pilot
+
+- Windows desktop owns WebView2 session continuity, user-initiated reload and clean exit, the signed catalog client, and the per-user NSIS swap.
+- Existing desktop release routes and password-pilot authorization are the contract. QA uses synthetic artifacts and fixture trust settings.
+- Track cross-build, portable verification, and actual Windows lifecycle evidence separately in [the pilot runbook](../apps/desktop/windows/PILOT.md).

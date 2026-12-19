@@ -32,6 +32,24 @@
 .fb-message{font-size:13px;margin:0;overflow-wrap:anywhere}.fb-message:empty,.fb-error:empty{display:none}.fb-error{color:var(--fb-danger);font-size:12px;overflow-wrap:anywhere}
 .fb-report-row{width:100%;display:grid;grid-template-columns:minmax(100px,auto) minmax(0,1fr) auto;gap:8px;align-items:center;text-align:left;border:1px solid var(--fb-line);border-radius:6px;padding:10px 9px;margin:5px 0;background:var(--fb-surface);color:var(--fb-ink);font:inherit;font-size:12px}.fb-report-row>span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fb-status{display:inline-block;white-space:nowrap;background:var(--fb-soft);color:var(--fb-ink);border-radius:4px;font-size:11px;padding:4px 7px}
+.fb-report-status{white-space:normal;overflow-wrap:anywhere;font-weight:600;background:var(--fb-status-light,var(--fb-soft));color:var(--fb-status-light-ink,var(--fb-ink))}
+.fb-report-status{
+ background:light-dark(var(--fb-status-light,var(--fb-soft)),var(--fb-status-dark,var(--fb-soft)));
+ color:light-dark(var(--fb-status-light-ink,var(--fb-ink)),var(--fb-status-dark-ink,var(--fb-ink)))
+}
+:root:not([data-theme]) .fb-admin .fb-report-status{color-scheme:light dark}
+.fb-report-status[data-status=received]{--fb-status-light:#e4edff;--fb-status-light-ink:#183e83;--fb-status-dark:#233b64;--fb-status-dark-ink:#d8e7ff}
+.fb-report-status[data-status=triage]{--fb-status-light:#f4e9ff;--fb-status-light-ink:#552784;--fb-status-dark:#472d5f;--fb-status-dark-ink:#f0ddff}
+.fb-report-status[data-status=planned]{--fb-status-light:#e8eafa;--fb-status-light-ink:#333b7c;--fb-status-dark:#34395d;--fb-status-dark-ink:#e2e5ff}
+.fb-report-status[data-status=in_progress]{--fb-status-light:#ffedda;--fb-status-light-ink:#733a13;--fb-status-dark:#55341f;--fb-status-dark-ink:#ffe2c5}
+.fb-report-status[data-status=verification]{--fb-status-light:#dff4f3;--fb-status-light-ink:#155052;--fb-status-dark:#1d4548;--fb-status-dark-ink:#cef7f6}
+.fb-report-status[data-status=resolved]{--fb-status-light:#e0f5e7;--fb-status-light-ink:#195231;--fb-status-dark:#234734;--fb-status-dark-ink:#d2f8df}
+.fb-report-status[data-status=deferred]{--fb-status-light:#fff3cf;--fb-status-light-ink:#604815;--fb-status-dark:#4e401e;--fb-status-dark-ink:#ffedb0}
+.fb-report-status[data-status=duplicate]{--fb-status-light:#e9edf2;--fb-status-light-ink:#3c4857;--fb-status-dark:#39434f;--fb-status-dark-ink:#edf2f8}
+.fb-report-status[data-status=reopened]{--fb-status-light:#ffe6eb;--fb-status-light-ink:#792839;--fb-status-dark:#552b38;--fb-status-dark-ink:#ffdee7}
+.fb-report-row .fb-report-status{max-inline-size:13em}
+.fb-own-toolbar,.fb-own-notice{flex:none;border-bottom:1px solid var(--fb-line);padding:7px 18px}
+.fb-own-notice{margin:0;border-radius:0}
 .fb-report-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0 7px}.fb-description-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.55;margin:6px 0}
 .fb-comment{padding:8px 10px;border:1px solid var(--fb-line);border-radius:6px;margin-bottom:7px}
 .fb-image-dialog{width:min(1000px,calc(100vw - 36px));max-width:1000px;max-height:calc(100dvh - 36px);background:var(--fb-surface);border:1px solid var(--fb-line);border-radius:9px;padding:12px}
@@ -74,6 +92,7 @@
 .fb-admin .fb-package-panel .fb-actions{border-top:1px solid var(--fb-line);justify-content:flex-end}
 @media(max-width:900px){.fb-admin .fb-filters{grid-template-columns:repeat(2,minmax(115px,1fr))}}
 @media(max-width:550px){.fb-admin .fb-filters,.fb-admin .fb-ref-row{grid-template-columns:1fr}.fb-compose>.fb-grid2{grid-template-columns:1fr}}
+@media(max-width:480px){.fb-report-row .fb-report-status{max-inline-size:9em}}
 
 .fb-receipt{display:grid;gap:12px;min-height:160px;padding:14px 2px;outline:none}
 .fb-receipt h3{margin:0;font-size:19px;color:var(--fb-ink)}
@@ -94,3 +113,5 @@
 #fb-automation-access [role=switch]{min-width:6em;white-space:nowrap}
 #fb-automation-access [role=switch]::before{content:"";width:1.75em;height:1em;border-radius:1em;background:radial-gradient(circle at 28% 50%,var(--fb-surface) .32em,transparent .36em),var(--fb-muted)}
 #fb-automation-access [aria-checked=true]::before{background:radial-gradient(circle at 72% 50%,var(--fb-surface) .32em,transparent .36em),var(--fb-accent)}
+
+.fb-dialog .fb-own-clarification-submit{margin-block-start:8px}

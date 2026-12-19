@@ -5,9 +5,10 @@
  const priorities={p0:'P0',p1:'P1',p2:'P2',p3:'P3'};
  function mount(root,{alive=()=>root.isConnected,cap}={}){
   disposeCurrent?.();
-  const {request,tr,el,btn,field,select,input,area,errorText,reportContent,cleanUrls,downloadFile,categories,statuses,modules,severities,transitions,approval,lanes}=window.diceFeedback;
+  const {request,tr,el,btn,field,select,input,area,errorText,reportContent,statusBadge,matchingReportPage,cleanUrls,downloadFile,categories,statuses,modules,severities,transitions,approval,lanes}=window.diceFeedback;
   if(!cap?.is_triage)throw Object.assign(Error('Permission unavailable'),{status:403});
   const state={epoch:0,view:'reports',filter:{q:'',status:'',category:'',priority:'',severity:'',module:'',assignee_id:''},rows:[],selected:new Map(),detail:null,urls:new Set(),people:[],disposed:false,busy:false};
+  const completionFilter={category:'',module:'',from:'',through:''};
   const valid=(e=state.epoch)=>!state.disposed&&alive()&&state.epoch===e;
   const release=()=>{state.disposed=true;state.epoch++;cleanUrls(state.urls)};
   disposeCurrent=release;
@@ -16,12 +17,13 @@
   notice.setAttribute('role','status');notice.id='fb-admin-notice';
   title.append(el('p',tr('Report an issue or suggest an improvement.'),'fb-muted'),tabs);
   frame.append(title,notice,body);
-  const tabDefs=[['reports','Reports'],...(cap.is_manager?[['packages','Development packages'],['cleanup','Cleanup expired drafts']]:[]),...(cap.is_role_admin?[['roles','Feedback roles'],['automation','Automation access']]:[])];
+  const tabDefs=[['reports','Reports'],['completed','Completed'],...(cap.is_manager?[['packages','Development packages'],['cleanup','Cleanup expired drafts']]:[]),...(cap.is_role_admin?[['roles','Feedback roles'],['automation','Automation access']]:[])];
   function tabsUpdate(){tabs.replaceChildren();for(const [v,label] of tabDefs){const b=btn(label,()=>void open(v));b.setAttribute('aria-pressed',String(state.view===v));b.classList.toggle('fb-primary',state.view===v);tabs.append(b)}}
   const clear=()=>{cleanUrls(state.urls);body.replaceChildren();notice.textContent=''};
   const names=()=>Object.fromEntries(state.people.map(p=>[p.id,p.name+' · '+p.id]));
   const personLabel=id=>state.people.find(p=>p.id===id)?.name??id??tr('Unassigned');
-  function error(parent,e,again){const row=el('div',null,'fb-inline');const p=el('p',errorText(e),'fb-error');p.setAttribute('role','alert');row.append(p);if(again)row.append(btn('Retry',again));parent.append(row)}
+  const reportModule=row=>row.classified_module??row.context?.module??'other';
+  function error(parent,e,again){const row=el('div',null,'fb-inline');const p=el('p',errorText(e),'fb-error');p.setAttribute('role','alert');row.append(p);if(again)row.append(btn('Retry',again));parent.append(row);return row}
   async function action(parent,button,fn,after,{method='POST'}={}){
    if(button.disabled)return;button.disabled=true;
    // A completed save may refresh its own view, never a subsequently selected tab.
@@ -49,34 +51,58 @@
      return
     }
     const {items}=await request('/admin/assignees');if(!valid(e))return;state.people=items;loading.remove();
-    if(view==='reports')await reports(e,detail);
+    if(view==='reports'||view==='completed')await reports(e,detail,view);
     else if(view==='packages')await packages(e,detail);
     else if(view==='roles')await roles(e);
     else await cleanup(e);
    }catch(err){if(valid(e)){loading.remove();body.replaceChildren();error(body,err,()=>void open(view,detail))}}
   }
-  async function reports(e,detail){
-   const filter=el('form',null,'fb-filters'),q=input('search',state.filter.q,120),fields={q};q.placeholder=tr('Search');
-   filter.append(field('Search',q));
-   for(const [k,label,values] of [['status','Status',statuses],['category','Type',categories],['module','Module',modules],['priority','Priority',priorities],['severity','Severity',severities],['assignee_id','Assignee',names()]]){
-    const s=select(values,state.filter[k],label,true);fields[k]=s;filter.append(field(label,s))
+  async function reports(e,detail,view){
+   const completed=view==='completed';
+   const values=completed?completionFilter:state.filter;
+   const filter=el('form',null,'fb-filters'),fields={};
+   const common=[['category','Type',categories],['module','Module',modules]];
+   if(completed){
+    fields.from=input('date',values.from);fields.through=input('date',values.through);
+    filter.append(field('Completed from (UTC+7)',fields.from),field('Completed through (UTC+7)',fields.through));
+    fields.from.oninput=fields.through.oninput=()=>fields.through.setCustomValidity('')
+   }else{
+    fields.q=input('search',values.q,120);fields.q.placeholder=tr('Search');filter.append(field('Search',fields.q))
+   }
+   const options=completed?common:[['status','Status',statuses],...common,['priority','Priority',priorities],['severity','Severity',severities],['assignee_id','Assignee',names()]];
+   for(const [k,label,optionsForField] of options){
+    const s=select(optionsForField,values[k],label,true);fields[k]=s;filter.append(field(label,s))
    }
    const search=el('button',tr('Search'),'fb-button fb-primary');search.type='submit';filter.append(search);
-   filter.onsubmit=ev=>{ev.preventDefault();for(const [k,v] of Object.entries(fields))state.filter[k]=v.value;void open('reports')};
+   filter.onsubmit=ev=>{
+    ev.preventDefault();
+    if(completed&&fields.from.value&&fields.through.value&&fields.from.value>fields.through.value){
+     fields.through.setCustomValidity(tr('Completion start date must be on or before the end date.'));fields.through.reportValidity();return
+    }
+    for(const [k,v] of Object.entries(fields))values[k]=v.value;
+    void open(view)
+   };
    const metrics=el('div',null,'fb-admin-metrics'),toolbar=el('div',null,'fb-admin-top'),layout=el('div',null,'fb-admin-list'),left=el('section',null,'fb-admin-table-wrap'),right=el('section',null,'fb-admin-detail');right.id='fb-admin-detail';right.setAttribute('aria-label',tr('Details'));
-   body.append(metrics,filter,toolbar,layout);layout.append(left,right);
-   let nextCursor=null,fetching=false;
+   if(!completed)body.append(metrics);
+   body.append(filter,toolbar,layout);layout.append(left,right);
+   state.rows=[];
+   let nextCursor=null,continuation=null,fetching=false,scanError=null;
+   const visibleIds=new Set();
    const totalSelected=el('span',null,'fb-muted');
    let packageButton=null;
-   if(cap.is_manager)packageButton=btn('Create development package',()=>void createPackage(), 'fb-button fb-primary');
+   if(!completed&&cap.is_manager)packageButton=btn('Create development package',()=>void createPackage(), 'fb-button fb-primary');
    function selected(){totalSelected.textContent=tr('Reports selected')+' · '+state.selected.size;if(packageButton)packageButton.disabled=!state.selected.size}
-   toolbar.append(totalSelected);if(packageButton)toolbar.append(packageButton);toolbar.append(btn('Refresh',()=>void open('reports',state.detail)));selected();
+   if(!completed)toolbar.append(totalSelected);
+   if(packageButton)toolbar.append(packageButton);
+   toolbar.append(btn('Refresh',()=>void open(view,state.detail)));selected();
    const table=el('table'),thead=el('thead'),head=el('tr'),tbody=el('tbody');table.append(thead,tbody);thead.append(head);
    const checkAll=el('input');checkAll.type='checkbox';checkAll.setAttribute('aria-label',tr('Select visible reports'));
-   const selectionHead=el('th');selectionHead.scope='col';selectionHead.append(checkAll);head.append(selectionHead);
-   for(const h of ['Report number','Status','Module','Priority','Assignee']){const th=el('th',tr(h));th.scope='col';head.append(th)}
+   if(!completed){const selectionHead=el('th');selectionHead.scope='col';selectionHead.append(checkAll);head.append(selectionHead)}
+   for(const h of ['Report number','Status','Module',...(completed?['Type','Completed on']:['Priority','Assignee'])]){const th=el('th',tr(h));th.scope='col';head.append(th)}
    left.append(table);
    const empty=el('p',tr('No matching reports.'),'fb-muted');empty.hidden=true;left.append(empty);
+   const scanStatus=completed?el('p',null,'fb-message fb-muted'):null;
+   if(scanStatus){scanStatus.setAttribute('role','status');left.append(scanStatus)}
    const more=btn('Load more',()=>void load(true));more.hidden=true;left.append(more);
    function checkSelection(){
     const boxes=[...tbody.querySelectorAll('input[type=checkbox]')];
@@ -86,37 +112,72 @@
    checkAll.onchange=()=>{for(const row of state.rows){if(checkAll.checked){if(state.selected.size<50)state.selected.set(row.id,row)}else state.selected.delete(row.id)}checkSelection()};
    function rowRender(row){
     const trr=el('tr');trr.dataset.reportId=row.id;trr.dataset.selected=String(state.detail===row.id);
-    const c=el('td'),check=el('input');check.type='checkbox';check.value=row.id;check.setAttribute('aria-label',tr('Select report')+' '+row.fb_number);check.checked=state.selected.has(row.id);
-    check.onchange=()=>{if(check.checked&&state.selected.size<50)state.selected.set(row.id,row);else state.selected.delete(row.id);checkSelection()};c.append(check);trr.append(c);
+    if(!completed){
+     const c=el('td'),check=el('input');check.type='checkbox';check.value=row.id;check.setAttribute('aria-label',tr('Select report')+' '+row.fb_number);check.checked=state.selected.has(row.id);
+     check.onchange=()=>{if(check.checked&&state.selected.size<50)state.selected.set(row.id,row);else state.selected.delete(row.id);checkSelection()};c.append(check);trr.append(c)
+    }
     const d=el('td'),openBtn=btn(row.fb_number,()=>void detailView(row.id),'fb-row-open');openBtn.dataset.reportOpen=row.id;
     d.append(openBtn,el('span',row.description.slice(0,150),'fb-table-summary'),el('small',personLabel(row.reporter_id),'fb-muted'));trr.append(d);
-    for(const v of [tr(statuses[row.status]??row.status),tr(modules[row.classified_module??row.context?.module]??'Other'),row.priority?.toUpperCase()??'—',personLabel(row.assignee_id)])trr.append(el('td',v));
+    const status=el('td');status.append(statusBadge(row.status));
+    trr.append(status,el('td',tr(modules[reportModule(row)]??'Other')));
+    const columns=completed?[tr(categories[row.category]??row.category),row.resolved_at_vn??'—']:[row.priority?.toUpperCase()??'—',personLabel(row.assignee_id)];
+    for(const value of columns)trr.append(el('td',value));
     tbody.append(trr)
+   }
+   function matchesCompletion(row){
+    const date=row.resolved_at_vn?.slice(0,10);
+    return row.status==='resolved'&&(!values.category||row.category===values.category)&&
+     (!values.module||reportModule(row)===values.module)&&
+     (!values.from||(date&&date>=values.from))&&(!values.through||(date&&date<=values.through))
    }
    async function load(append=false){
     if(fetching||!valid(e))return;fetching=true;more.disabled=true;
+    if(scanStatus){scanError?.remove();scanStatus.textContent=tr('Loading…')}
     try{
-     const query=new URLSearchParams({limit:'50'});for(const [k,v] of Object.entries(state.filter))if(v)query.set(k,v);
-     if(append&&nextCursor)query.set('cursor',nextCursor);
-     const r=await request('/admin/reports?'+query.toString());if(!valid(e))return;
-     if(!append){state.rows=[];tbody.replaceChildren();metrics.replaceChildren();
+     const query=new URLSearchParams({limit:'50'});
+     // Match the displayed module, including reports that only have a submitted module.
+     const filters=completed?{status:'resolved',category:values.category}:values;
+     for(const [k,v] of Object.entries(filters))if(v)query.set(k,v);
+     const fetchPage=cursor=>{
+      if(cursor)query.set('cursor',cursor);
+      return request('/admin/reports?'+query.toString())
+     };
+     const cursor=append?nextCursor:null;
+     const matches=row=>matchesCompletion(row)&&(!append||!visibleIds.has(row.id));
+     const r=completed?await matchingReportPage(fetchPage,append?continuation:null,matches,()=>valid(e)):await fetchPage(cursor);
+     if(!r||!valid(e))return;
+     if(!append){state.rows=[];visibleIds.clear();tbody.replaceChildren();metrics.replaceChildren()}
+     if(!completed&&!append){
       const groups=[['All',Object.values(r.counts_by_status).reduce((a,b)=>a+b,0),''],['Received',r.counts_by_status.received??0,'received'],['In progress',r.counts_by_status.in_progress??0,'in_progress'],['Resolved',r.counts_by_status.resolved??0,'resolved']];
       for(const [label,n,key] of groups){const b=btn('',()=>{state.filter.status=key;void open('reports')},'fb-metric');b.append(el('span',tr(label)),el('strong',n));b.setAttribute('aria-pressed',String(state.filter.status===key));metrics.append(b)}
      }
-     for(const row of r.items){state.rows.push(row);if(state.selected.has(row.id))state.selected.set(row.id,row);rowRender(row)}
-     nextCursor=r.next_cursor;more.hidden=!nextCursor;empty.hidden=state.rows.length!==0;checkSelection()
-    }catch(err){if(valid(e))error(left,err,()=>void load(append))}
+     for(const row of r.items){state.rows.push(row);visibleIds.add(row.id);if(!completed&&state.selected.has(row.id))state.selected.set(row.id,row);rowRender(row)}
+     nextCursor=r.next_cursor;continuation=r.continuation;
+     more.hidden=!nextCursor;empty.hidden=state.rows.length!==0||(completed&&!!continuation);
+     if(scanStatus)scanStatus.textContent=continuation&&!r.items.length?tr('No matches in the pages checked. Load more to continue.'):'';
+     if(!completed)checkSelection()
+    }catch(err){
+     if(valid(e)){
+      if(scanStatus)scanStatus.textContent='';
+      const retryRow=error(left,err,()=>void load(append));
+      if(scanStatus)scanError=retryRow
+     }
+    }
     finally{fetching=false;more.disabled=false}
    }
    let detailEpoch=0;
-   async function detailView(id){
+   async function detailView(id,listFresh=false){
     const d=++detailEpoch;state.detail=id;cleanUrls(state.urls);right.replaceChildren(el('p',tr('Loading…'),'fb-muted'));
     const detailAlive=()=>valid(e)&&state.detail===id&&d===detailEpoch;
     for(const trr of tbody.children)trr.dataset.selected=String(trr.dataset.reportId===id);
     try{
      const {report:r}=await request('/reports/'+id);if(!detailAlive())return;
+     if(completed&&!matchesCompletion(r)){
+      if(!listFresh){await open(view);return}
+      state.detail=null;right.replaceChildren(el('p',tr('Select report'),'fb-muted'));return
+     }
      right.replaceChildren();reportContent(r,right,state.urls,detailAlive);
-     const base='/admin/reports/'+id,refresh=async()=>{await load(false);if(detailAlive())await detailView(id)};
+     const base='/admin/reports/'+id,refresh=async()=>{if(completed){await open(view,id);return}await load(false);if(detailAlive())await detailView(id)};
      const section=(label)=>{const s=el('section');s.append(el('h3',tr(label)));right.append(s);return s};
      const triage=section('Triage'),grid=el('div',null,'fb-grid2');triage.append(grid);
      const category=select(categories,r.category,'Type'),module=select(modules,r.classified_module??r.context?.module,'Module',true),severity=select(severities,r.severity??'','Severity',true),priority=select(priorities,r.priority??'','Priority',true),assignee=select(names(),r.assignee_id??'','Assignee',true),feature=input('text',r.classified_feature??'',80);
@@ -152,7 +213,7 @@
      pkg=(await request('/admin/packages',{method:'POST',body:data,key:attempt.key})).package
     },async()=>{dlg.close();state.selected.clear();await open('packages',pkg.id)}),'fb-button fb-primary');foot.append(submit);panel.append(foot);dlg.append(panel);document.body.append(dlg);dlg.addEventListener('close',()=>dlg.remove(),{once:true});dlg.addEventListener('cancel',ev=>{if(submit.disabled)ev.preventDefault()});dlg.showModal()
    }
-   await load();if(valid(e)&&detail)await detailView(detail);else if(valid(e))right.append(el('p',tr('Select report'),'fb-muted'))
+   await load();if(valid(e)&&detail)await detailView(detail,true);else if(valid(e))right.append(el('p',tr('Select report'),'fb-muted'))
   }
   async function packages(e,detail){
    const panel=el('div',null,'fb-package-panel');body.append(panel);
