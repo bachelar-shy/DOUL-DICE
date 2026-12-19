@@ -16,7 +16,7 @@ npm run build:web-ui-release -- "$RUNNER_TEMP/dice-ui-release"
 
 The test command runs the Attendance unit and fixture suites, shared web UI cache compatibility tests, and browser workflows for generation upgrade/offline rollback, punch queue recovery, report scoping, readiness, correction review, day-boundary cases, and Workplace admission/navigation. It uses synthetic fixture identities (`office`, `field`, `night`, `lead`, `alternate`, `outside`, `unassigned`, `minh`, `test-08`, `test-09`, and `test-10`) with explicit role and denial tests. These identities do not populate the runtime enrollment list. The runner needs the pinned Playwright package, matching Chromium browser, and loopback binding for the shared server/cache tests; it does not access production. This restricted local sandbox denies loopback `listen` with `EPERM`, so those shared server tests require the authorized self-hosted runner.
 
-The build command writes one immutable `BUILD_ID.json` release artifact to an existing directory. It never overwrites an existing file and does not deploy. Preserve the output and record both the embedded `build` and the artifact file SHA-256. The release parser in `services/web-ui-cache.mjs` verifies all asset hashes and the aggregate build identity.
+The build command writes one immutable JSON release artifact named for its content-derived build ID to an existing directory. It never overwrites an existing file and does not deploy. Preserve the output and record both the embedded `build` and the artifact file SHA-256. The release parser in `services/web-ui-cache.mjs` verifies all asset hashes and the aggregate build identity.
 
 ## Workflow behavior
 
