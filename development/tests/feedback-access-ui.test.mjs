@@ -6,7 +6,7 @@ import {createRequire} from 'node:module';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const {parseHTML}=createRequire(import.meta.url)(process.env.LINKEDOM_PATH||'/opt/homebrew/lib/node_modules/openclaw/node_modules/linkedom');
+const {parseHTML}=createRequire(import.meta.url)(process.env.LINKEDOM_PATH||'linkedom');
 const read=path=>readFileSync(new URL('../apps/'+path,import.meta.url),'utf8');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 

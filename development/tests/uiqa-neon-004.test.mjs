@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {captureClock,markup,mount,projectedTasks,setup,today,web} from './uiqa-neon-004-fixture.mjs';
 
 const require=createRequire(import.meta.url);
-const {parseHTML}=require(process.env.LINKEDOM_PATH||'/opt/homebrew/lib/node_modules/openclaw/node_modules/linkedom');
+const {parseHTML}=require(process.env.LINKEDOM_PATH||'linkedom');
 
 test('Tasks service projects deadlines at the capture clock and across local midnight',async()=>{
  const current=await projectedTasks(today);
