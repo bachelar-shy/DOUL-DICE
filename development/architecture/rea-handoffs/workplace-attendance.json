@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "task": "DICE-WORKPLACE-ATTENDANCE-20261218",
+  "scope": "Phase 1 Attendance synthetic loopback fixture",
+  "baseline": "4b26419; PRD d51b70b",
+  "owner": "Attendance fixture implementer",
+  "reference": {
+    "summary": "development/specs/workplace-prd-v0.2-20261218.md",
+    "source": "d51b70b, sections 02A, 04–04C, 09, 11, 12A, 12C and Attendance figures",
+    "findings": [
+      "desktop.png presents today's work and recent records together",
+      "clock.png distinguishes pending device time from received server time",
+      "review.png pairs the scoped queue with original and proposed time evidence"
+    ],
+    "limitations": [
+      "DICE concept figures contain synthetic examples, not authenticated reference interactions",
+      "Lark Attendance client, build, trace and matched interactions are unverified",
+      "Jibble and MISA AMIS HRM are PRD comparison candidates awaiting scope selection and authorized interaction"
+    ]
+  },
+  "decision": {
+    "adr": "development/architecture/adr-workplace-attendance.md",
+    "status": "proposed",
+    "alternatives": ["DICE module", "Separate service with identity adapter", "Separate native and web UIs"],
+    "candidate": "DICE module with a shared browser interface on the existing SQLite fixture",
+    "review": {"status": "pending", "reviewer": "", "evidence": ""}
+  },
+  "plan": "development/specs/workplace-attendance-progress.md",
+  "checks": [
+    {"id":"ARCH-01","phase":"architecture","description":"Independent review of evidence, origins and architecture alternatives","status":"pending","evidence":"","mandatory":true},
+    {"id":"ARCH-02","phase":"architecture","description":"Equivalent boundary benchmarks, security and migration review","status":"pending","evidence":"","mandatory":true},
+    {"id":"REL-01","phase":"release","description":"Independent T01–T12 and 12C acceptance on actual PC and phones","status":"pending","evidence":"","mandatory":true},
+    {"id":"REL-02","phase":"release","description":"Authenticated original/reference and candidate replay with required scope","status":"pending","evidence":"","mandatory":true},
+    {"id":"REL-03","phase":"release","description":"Current release lineage, production controls, effective HR inputs, backup, restore and pilot authorization","status":"pending","evidence":"","mandatory":true}
+  ],
+  "blockers": ["Independent reviewer unassigned", "Authorized original reference replay pending", "Production and pilot gate outside fixture scope"]
+}

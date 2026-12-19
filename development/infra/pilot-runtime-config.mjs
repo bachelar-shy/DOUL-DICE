@@ -2,6 +2,7 @@
 // The operator's private config is trusted; no credentials are logged.
 import {statSync} from 'node:fs';
 import {readPrivateReleaseFile} from '../services/private-release-files.mjs';
+import {attendancePilotConfig} from '../services/attendance/pilot-config.mjs';
 export function readPilotConfiguration(file){
  const cfg=JSON.parse(readPrivateReleaseFile(file,1024*1024).toString('utf8'));
  if(!cfg||typeof cfg!=='object'||Array.isArray(cfg)||cfg.mode!=='existing-password-pilot'||
@@ -19,4 +20,9 @@ export function configuredWebReleaseOptions(cfg){
     cfg.phase2!==true||cfg.nativeTasks!==true||cfg.domainAdmin!==true||cfg.projectLinks!==true)
   throw Error('Configured web release requires authenticated Phase 2 pilot');
  return {standardWebCache:'configured-release',standardWebRelease:cfg.webUiRelease};
+}
+export function configuredAttendancePilot(cfg){
+ const pilot=attendancePilotConfig(cfg.attendance);
+ if(pilot&&cfg.domainAdmin!==true)throw Error('Attendance requires authenticated PostgreSQL domain administration');
+ return pilot;
 }

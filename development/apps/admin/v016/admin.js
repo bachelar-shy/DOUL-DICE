@@ -1384,6 +1384,24 @@ async function api(path,data){
  if(r.status===401&&requestToken&&token===requestToken){clearSavedAdminSession();token='';if(!$('console').hidden)location.reload()}
  const j=await r.json();if(!r.ok)throw Object.assign(Error(j.error||'Request failed'),{status:r.status});return j
 }
+async function refreshAttendanceAdminEntry(){
+ const b=$('attendance-admin-entry'),currentToken=token;
+ b.hidden=true;
+ try{
+  const a=await api('/api/workplace/attendance/today');
+  if(token!==currentToken||!a.canConfigure||a.employee?.id!==identity?.id)return;
+  b.textContent=({ko:'근태 설정',vi:'Cài đặt chấm công',en:'Attendance settings'})[uiLanguage()];
+  b.hidden=false;
+  b.onclick=async()=>{
+   try{
+    const latest=await api('/api/workplace/attendance/today');
+    if(!latest.canConfigure||latest.employee?.id!==identity?.id){b.hidden=true;return}
+    sessionStorage.setItem('dice.attendance.handoff',JSON.stringify({id:identity.id,token}));
+    location.assign('/workplace?view=settings&from=admin')
+   }catch(e){showError('error',e)}
+  }
+ }catch{}
+}
 async function activateAdminSession(accessToken,authenticatedUser=null){
  if(!/^[a-f0-9]{64}$/.test(accessToken||''))throw Error('Login required');
  token=accessToken;auth=await api('/api/me');
@@ -1392,7 +1410,7 @@ async function activateAdminSession(accessToken,authenticatedUser=null){
  if(!identity?.id)throw Error('Login required');
  saveAdminSession(accessToken);
  $('account').textContent=identity.name+' · '+roleName(auth.role);$('signout').hidden=false;$('login').hidden=true;$('console').hidden=false;finishAdminStartup();
- $('admin-modes').hidden=false;refreshAdminNavigation();
+ $('admin-modes').hidden=false;refreshAdminNavigation();void refreshAttendanceAdminEntry();
  const requested=new URLSearchParams(location.search).get('page');await openPage(Object.hasOwn(required,requested||'')&&has(required[requested])?requested:Object.keys(required).find(k=>has(required[k])))
 }
 async function login(user,password){

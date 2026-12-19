@@ -22,7 +22,7 @@ import {createAttachmentCipher} from '../services/mail/attachment-crypto.mjs';
 import {openNativeOidcRegistry} from '../services/task-integration/native-oidc-registry.mjs';
 import {createNativeOidcProvider} from '../services/task-integration/native-oidc-routes.mjs';
 import {openDesktopRelease} from '../services/desktop-release.mjs';
-import {readPilotConfiguration,configuredWebReleaseOptions} from './pilot-runtime-config.mjs';
+import {readPilotConfiguration,configuredWebReleaseOptions,configuredAttendancePilot} from './pilot-runtime-config.mjs';
 import {loadDesktopUiRoutes} from '../services/desktop-ui-routes.mjs';
 import {openConfiguredWebUiCache} from '../services/web-ui-cache.mjs';
 const preflight=process.argv[2]==='--verify-web-ui-config';
@@ -30,11 +30,12 @@ if(process.argv.length!==(preflight?4:3))throw Error('Private runtime configurat
 const file=resolve(process.argv[preflight?3:2]||'');
 const cfg=readPilotConfiguration(file);
 const webReleaseOptions=configuredWebReleaseOptions(cfg);
+const attendancePilot=configuredAttendancePilot(cfg);
 if(preflight){
  // Exact entrypoint and config parsing, no database connection, no service
  // bind or activation, no printing secrets. Not architecture/release approval.
  const cache=cfg.webUiRelease===undefined?null:openConfiguredWebUiCache(loadDesktopUiRoutes(),cfg.webUiRelease,{serverVersion:'0.9.14',capabilities:{phase2:cfg.phase2===true,projectExecution:cfg.projectExecution===true}});
- console.log(JSON.stringify({status:'CONFIG_PREFLIGHT_PASS',enabled:!!cache,build:cache?.build??null,generation:cache?.generation??null,legacyBuild:cache?.legacyBuild??null}));
+ console.log(JSON.stringify({status:'CONFIG_PREFLIGHT_PASS',enabled:!!cache,build:cache?.build??null,generation:cache?.generation??null,legacyBuild:cache?.legacyBuild??null,...(attendancePilot?{attendanceEnabled:true}:{})}));
  process.exit(0);
 }
 const pg=createRequire(import.meta.url)(process.env.DICE_PG_MODULE||'pg');
@@ -109,7 +110,7 @@ try{
 
  if(nativeTasks&&!await nativeTasks.ready())throw Error('Native Tasks migration not ready');
  const ready=(await pool.query("SELECT to_regclass('dice_governance') IS NOT NULL AS ready")).rows[0].ready;
- svc=createDice({...webReleaseOptions,releaseVersion:phase2?'0.9.14':ready?(nativeTasks?'0.0.29':'0.0.26'):null,phase2,projectExecution,nativeTasks,feedbackHost,documentService,nativeOidc,desktopRelease,meetingService:meetings,database:cfg.identity,mode:'pilot',port:cfg.port,uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:cfg.domainAdmin===true});
+ svc=createDice({...webReleaseOptions,releaseVersion:phase2?'0.9.14':ready?(nativeTasks?'0.0.29':'0.0.26'):null,phase2,projectExecution,nativeTasks,feedbackHost,documentService,nativeOidc,desktopRelease,meetingService:meetings,database:cfg.identity,mode:'pilot',port:cfg.port,uiVersion:'v024',postgresCore:core,postgresWebFixture:true,postgresPasswordIdentity:true,postgresDomainAdmin:cfg.domainAdmin===true,...(attendancePilot?{attendancePilot,attendancePool:pool}:{})});
  const base=await svc.start();
  console.log(JSON.stringify({status:'ready',base,mode:'existing-password-pilot',backend:'postgres',identity:'local-password-verifier'}));
  for(const s of ['SIGINT','SIGTERM'])process.once(s,async()=>{await stop();process.exit(0)});

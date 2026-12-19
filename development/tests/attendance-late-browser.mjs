@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { attendanceFixture,requestTransport,testPassword } from './attendance-fixture.mjs';
+const transport=requestTransport();
+const fixture=await attendanceFixture({transport,provision:true});
+transport.restore();
+let browser, context;
+try{
+ const day='2026-12-18', next='2026-12-19';
+ const local=(date,hour)=>new Date(date+'T'+hour+':00+07:00');
+ for(const site of (await fixture.expect('office','/today')).locations)
+   await fixture.set('location',site.id,{name:site.name,active:false},day,site.revision);
+ await fixture.set('schedule','office',{...fixture.plan([]),holidays:[next]},next,fixture.schedules.office.revision);
+ const late=local(day,'18:10');fixture.advance(late.toISOString());
+ browser=await chromium.launch({headless:true,args:['--single-process','--disable-gpu']});
+ context=await browser.newContext({viewport:{width:1366,height:768},serviceWorkers:'block',timezoneId:'Asia/Ho_Chi_Minh'});
+ await context.route(fixture.origin+'/**',async route=>{
+  const r=route.request(),out=await transport.request(r.url(),{method:r.method(),headers:await r.allHeaders(),body:r.postData()??undefined});
+  await route.fulfill({status:out.status,body:out.text,headers:Object.fromEntries(Object.entries(out.headers).map(([k,v])=>[k.toLowerCase(),v]))});
+ });
+ const page=await context.newPage();page.setDefaultTimeout(12000);
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.clock.setFixedTime(late);
+ await page.goto(fixture.origin+'/workplace');
+ await page.getByLabel('Account',{exact:true}).fill('office');
+ await page.getByLabel('Password',{exact:true}).fill(testPassword);
+ await page.getByRole('button',{name:'Sign in',exact:true}).click();
+ const checkIn=page.getByRole('button',{name:'Check in',exact:true});
+ await checkIn.waitFor();
+ assert.equal(await checkIn.isEnabled(),true);
+ await page.getByText('Scheduled start has passed. You can still check in.').waitFor();
+ await checkIn.click();
+ await page.getByLabel('Location name',{exact:true}).fill('Synthetic late office');
+ await page.getByRole('button',{name:'Save change',exact:true}).click();
+ await page.getByText('Work location selected.').waitFor();
+ await checkIn.click();
+ await page.getByRole('button',{name:'Check out',exact:true}).waitFor();
+ await page.getByText('Late by 610 min',{exact:true}).waitFor();
+ const old=(await fixture.expect('office','/today')).current.id;
+ // Existing open view must update when the next day arrives.
+ const holiday=local(next,'13:00');
+ fixture.advance(holiday.toISOString());
+ await page.clock.setFixedTime(holiday);
+ await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await checkIn.waitFor();
+ await page.getByText('Work on a planned day off').waitFor();
+ await checkIn.click();
+ await page.getByRole('button',{name:'Check out',exact:true}).waitFor();
+ const current=(await fixture.expect('office','/today')).current;
+ assert.equal(current.holidayWork,true);assert.notEqual(current.id,old);
+ const prior=await fixture.expect('office','/segments/'+old);
+ assert.equal(prior.state,'missing_out');assert.equal(prior.rawOut,null);
+ assert.equal(prior.effectiveIn,late.toISOString());
+ await page.setViewportSize({width:390,height:844});
+ const out=local(next,'14:00');fixture.advance(out.toISOString());await page.clock.setFixedTime(out);
+ await page.getByRole('button',{name:'Check out',exact:true}).click();
+ await page.getByRole('button',{name:'Start additional work',exact:true}).waitFor();
+ assert.equal((await fixture.expect('office','/segments/'+current.id)).minutes,60);
+ assert.deepEqual(errors,[]);
+ console.log('PASS browser: no location -> declare -> late check-in after scheduled end -> day rollover -> holiday check-in -> mobile checkout, preserved previous missing checkout');
+}finally{await context?.unrouteAll({behavior:'ignoreErrors'});await browser?.close();await fixture.close()}

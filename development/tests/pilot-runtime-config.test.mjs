@@ -49,6 +49,13 @@ test('actual pilot runner config-only entrypoint validates active bytes without 
  write({...cfg,webUiRelease});
  r=run();assert.equal(r.status,0,r.stderr);
  assert.deepEqual(JSON.parse(r.stdout),{status:'CONFIG_PREFLIGHT_PASS',enabled:true,build:release.build,generation:7,legacyBuild:null});
+ const attendance={enabled:true,publicOrigin:'https://dice-attendance.test',accounts:['synthetic-worker']};
+ write({...cfg,webUiRelease,attendance});
+ r=run();assert.equal(r.status,0,r.stderr);
+ assert.deepEqual(JSON.parse(r.stdout),{status:'CONFIG_PREFLIGHT_PASS',enabled:true,build:release.build,generation:7,legacyBuild:null,attendanceEnabled:true});
+ assert.ok(!r.stdout.includes(attendance.accounts[0]));
+ write({...cfg,webUiRelease,attendance:{...attendance,publicOrigin:'http://dice-attendance.test'}});
+ r=run();assert.notEqual(r.status,0);assert.match(r.stderr,/Invalid Attendance HTTPS origin/);
  write({...cfg,webUiRelease:{...webUiRelease,activeBuild:'0'.repeat(64)}});
  r=run();assert.notEqual(r.status,0);assert.ok(!r.stdout.includes('CONFIG_PREFLIGHT_PASS'));
  assert.ok(!r.stderr.includes(cfg.pgPassword));

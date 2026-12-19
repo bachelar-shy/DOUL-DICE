@@ -1,6 +1,9 @@
 // All visible interface labels (not user messages) use this local dictionary.
 // Language/theme preferences belong to this browser; no third-party translation.
 const translations={
+ 'Workplace':['사내업무','Nội bộ'],
+ 'Sign out':['로그아웃','Đăng xuất'],
+ 'Attendance is unavailable. Try again.':['근태 기능을 사용할 수 없습니다. 다시 시도하세요.','Không thể mở chấm công. Vui lòng thử lại.'],
  'Pin shortcut':['바로가기 고정','Ghim lối tắt'],
  'Unpin':['고정 해제','Bỏ ghim'],
  'Rename':['이름 변경','Đổi tên'],

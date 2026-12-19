@@ -517,30 +517,16 @@
       "capability": "base"
     },
     {
-      "route": "/ui/v018/workflow.css",
-      "source": "v018/workflow.css",
-      "mime": "text/css; charset=utf-8",
-      "aliases": [],
-      "capability": "base"
-    },
-    {
-      "route": "/ui/v018/workflow.js",
-      "source": "v018/workflow.js",
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/build/pdf.min.mjs",
+      "source": "v018/pdfjs/build/pdf.min.mjs",
       "mime": "text/javascript; charset=utf-8",
       "aliases": [],
       "capability": "base"
     },
     {
-      "route": "/ui/v018/workspace-ui.js",
-      "source": "v018/workspace-ui.js",
+      "route": "/ui/v018/vendor/pdfjs-6.5.438/build/pdf.worker.min.mjs",
+      "source": "v018/pdfjs/build/pdf.worker.min.mjs",
       "mime": "text/javascript; charset=utf-8",
-      "aliases": [],
-      "capability": "base"
-    },
-    {
-      "route": "/ui/v018/workspace.css",
-      "source": "v018/workspace.css",
-      "mime": "text/css; charset=utf-8",
       "aliases": [],
       "capability": "base"
     },
@@ -1840,16 +1826,37 @@
       "capability": "base"
     },
     {
-      "route": "/ui/v018/vendor/pdfjs-6.5.438/build/pdf.min.mjs",
-      "source": "v018/pdfjs/build/pdf.min.mjs",
+      "route": "/ui/v018/workflow.css",
+      "source": "v018/workflow.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/workflow.js",
+      "source": "v018/workflow.js",
       "mime": "text/javascript; charset=utf-8",
       "aliases": [],
       "capability": "base"
     },
     {
-      "route": "/ui/v018/vendor/pdfjs-6.5.438/build/pdf.worker.min.mjs",
-      "source": "v018/pdfjs/build/pdf.worker.min.mjs",
+      "route": "/ui/v018/workplace.css",
+      "source": "v018/workplace.css",
+      "mime": "text/css; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/workspace-ui.js",
+      "source": "v018/workspace-ui.js",
       "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/workspace.css",
+      "source": "v018/workspace.css",
+      "mime": "text/css; charset=utf-8",
       "aliases": [],
       "capability": "base"
     }

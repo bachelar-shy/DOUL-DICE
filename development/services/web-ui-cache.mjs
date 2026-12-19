@@ -51,10 +51,40 @@ function identity(sourceHtml,assets){
 // request paths. Exact original JS/CSS/image bytes are retained.
 export function createWebUiRelease(registry){
  const sourceHtml=readFileSync(registry.resolve(rootRoute).path,'utf8');
- const assets=registry.routes.filter(r=>r.route!==rootRoute).slice().sort(compare).map(row=>{
+ let assets=registry.routes.filter(r=>r.route!==rootRoute).slice().sort(compare).map(row=>{
   const bytes=readFileSync(row.path);
   return {...canonicalAsset({...row,sha256:hash(bytes)}),content:bytes.toString('base64')};
  });
+ const workplace=new Map(assets.filter(a=>a.route.startsWith('/workplace/')).map(a=>[a.route,a]));
+ const fingerprint=asset=>asset.route+'?sha256='+asset.sha256;
+ // Give the attendance worker a cache generation derived from the complete
+ // pre-rewrite attendance source bundle. Its own bytes and URL then change
+ // whenever any attendance asset changes, including app-only releases.
+ const workplaceBundleId=hash(JSON.stringify([...workplace].map(([route,asset])=>[route,asset.sha256])));
+ const app=workplace.get('/workplace/app.js'),worker=workplace.get('/workplace/worker.js');
+ const rewrite=(asset,bytes)=>{asset.content=bytes.toString('base64');asset.sha256=hash(bytes)};
+ if(worker){
+  const bytes=Buffer.from(worker.content,'base64').toString('utf8');
+  if(!bytes.includes("const releaseId = '__DICE_ATTENDANCE_RELEASE__';"))throw Error('Attendance worker release marker missing');
+  rewrite(worker,Buffer.from(bytes.replace("const releaseId = '__DICE_ATTENDANCE_RELEASE__';",`const releaseId = '${workplaceBundleId}';`)));
+ }
+ if(app&&worker){
+  let bytes=Buffer.from(app.content,'base64').toString('utf8');
+  bytes=bytes.replaceAll("'./queue.js'",JSON.stringify(fingerprint(workplace.get('/workplace/queue.js'))))
+    .replaceAll("'./strings.js'",JSON.stringify(fingerprint(workplace.get('/workplace/strings.js'))))
+    .replaceAll("'/workplace/worker.js'",JSON.stringify(fingerprint(worker)));
+  rewrite(app,Buffer.from(bytes));
+ }
+ const entry=workplace.get('/workplace/index.html');
+ if(entry){
+  let html=Buffer.from(entry.content,'base64').toString('utf8');
+  for(const name of ['app.js','styles.css']){
+   const asset=workplace.get('/workplace/'+name);
+   html=html.replaceAll('/workplace/'+name,fingerprint(asset));
+  }
+  rewrite(entry,Buffer.from(html));
+ }
+ assets.sort(compare);
  const release={schema:1,build:identity(sourceHtml,assets),sourceHtml,assets};
  const validated=validateRelease(release);
  versionedHtml(release,validated,1);
@@ -173,8 +203,12 @@ function buildWebUiCache(registry,release,{retained=[],legacyBuild=null,generati
    const current=active.get(url.pathname);
    if(current&&!registry.resolve(url.pathname,capabilities)){empty(res,404);return true}
    if(!['GET','HEAD'].includes(req.method)){empty(res,405,{Allow:'GET, HEAD'});return true}
-   const cacheControl=version&&asset.capability==='base'?immutable:!version&&legacy?noStore:revalidate;
-   const headers={'Content-Type':asset.mime,'Cache-Control':cacheControl,ETag:asset.etag,Vary:'Accept-Encoding','X-Content-Type-Options':'nosniff'};
+   const cacheControl=url.pathname==='/workplace/worker.js'&&!version?noStore:
+    version&&asset.capability==='base'?immutable:!version&&legacy?noStore:revalidate;
+   const headers={'Content-Type':asset.mime,'Cache-Control':cacheControl,ETag:asset.etag,Vary:'Accept-Encoding','X-Content-Type-Options':'nosniff',
+    ...(url.pathname==='/workplace/worker.js'?{'Service-Worker-Allowed':'/workplace'}:{}),
+    ...(url.pathname.startsWith('/workplace/')?{'Referrer-Policy':'no-referrer','Permissions-Policy':'geolocation=()',
+      'Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}:{})};
    // This endpoint serves identity bytes and requests no transformation.
    // Actual reverse proxy must honor that or generate encoding-specific ETags.
    const required=parseTags(req.headers['if-match']);

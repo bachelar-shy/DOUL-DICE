@@ -44,6 +44,9 @@
     "test:postgres:room-workspace": "node tests/postgres-room-workspace-v023.mjs .data/postgres-room-workspace-report.json",
     "test:postgres:web-migration": "node tests/postgres-web-migration-v023.mjs .data/postgres-web-migration-report.json",
     "test:postgres:process": "node tests/postgres-process-v023.mjs .data/postgres-process-report.json",
+    "test:browser:workplace": "node tests/browser-workplace-shell.mjs",
+    "test:workplace-attendance": "node --test tests/attendance*.test.mjs tests/web-ui-cache.test.mjs && node tests/attendance-release-cache-browser.mjs && node tests/attendance-browser.mjs --intercepted && node tests/browser-workplace-shell.mjs --intercepted && node tests/attendance-rd01-browser.mjs && node tests/attendance-p0-rd01-mine-browser.mjs && node tests/attendance-rd05-ui.mjs && node tests/attendance-ux-browser.mjs && node tests/attendance-late-browser.mjs && node tests/attendance-p0-rd02-browser.mjs && node tests/attendance-p0-rd03-browser.mjs",
+    "build:web-ui-release": "node tools/build-web-ui-release.mjs",
     "test:browser:native-search": "node tests/browser-native-search-v023.mjs",
     "trial:postgres": "node infra/run-pg-trial.mjs --synthetic"
   },

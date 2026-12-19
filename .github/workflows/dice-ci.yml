@@ -1,7 +1,7 @@
 name: DICE isolated checks
 on:
   push:
-    branches: [main, ci/github-actions-20261219]
+    branches: [main, ci/github-actions-20261219, feature/workplace-attendance-ci-20261219]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,7 +13,7 @@ defaults:
     working-directory: development
 jobs:
   basic:
-    if: github.repository == 'bachelar-shy/DOUL-DICE' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ci/github-actions-20261219')
+    if: github.repository == 'bachelar-shy/DOUL-DICE' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ci/github-actions-20261219' || github.ref == 'refs/heads/feature/workplace-attendance-ci-20261219')
     runs-on: [self-hosted, Linux, ARM64, dice-ci]
     timeout-minutes: 20
     steps:
@@ -39,7 +39,7 @@ jobs:
         run: |
           if test -f tools/build-web-ui-release.mjs; then
             mkdir -p .data/ci-artifacts
-            node tools/build-web-ui-release.mjs .data/ci-artifacts
+            npm run build:web-ui-release -- .data/ci-artifacts
           else
             echo "::notice::This historic baseline has no content-addressed release builder; no deployment artifact was created."
           fi
@@ -49,6 +49,12 @@ jobs:
         run: npm run test:browser
         env:
           DICE_PLAYWRIGHT_PATH: ${{ github.workspace }}/development/node_modules/playwright
+
+      - name: Attendance unit, loopback, cache and browser regressions
+        run: npm run test:workplace-attendance
+
+      - name: Workplace REA handoff preflight
+        run: node tools/check-rea-gate.mjs architecture/rea-handoffs/workplace-attendance.json preflight
 
       - name: Package verified release source and UI artifact
         if: success()

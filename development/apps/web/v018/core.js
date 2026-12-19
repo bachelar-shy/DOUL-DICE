@@ -1,6 +1,7 @@
 
 const $=id=>document.getElementById(id);
 let panelPrefs={nav:null,list:null};
+let workplaceReturnRoomsOpen=false;
 const panelStorage='dice.dev.panel-widths';
 try{
   const stored=JSON.parse(localStorage.getItem(panelStorage)||'{}');
@@ -75,12 +76,26 @@ const validAccessToken=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 function savedWebSession(){try{const value=sessionStorage.getItem(webSessionKey);return validAccessToken(value)?value:''}catch{return ''}}
 function saveWebSession(value){if(loginMode==='pilot'&&validAccessToken(value))try{sessionStorage.setItem(webSessionKey,value)}catch{}}
 function clearSavedWebSession(){try{sessionStorage.removeItem(webSessionKey)}catch{}}
-function invalidateWebSession(requestToken,{reload=true}={}){
+const logoutSyncKey='dice.auth.logout.v1';
+function clearAttendanceSession(){
+ try{sessionStorage.removeItem('dice.attendance.handoff');sessionStorage.removeItem('dice.attendance.session.v1')}catch{}
+}
+function broadcastLogout(id){
+ if(!id)return;
+ try{localStorage.setItem(logoutSyncKey,JSON.stringify({id,at:Date.now(),n:Math.random().toString(36).slice(2)}))}catch{}
+}
+function invalidateWebSession(requestToken,{reload=true,broadcast=false}={}){
  if(!requestToken||requestToken!==token)return;
+ const activeId=person?.id;
  destroyAppShortcuts();
- clearSavedWebSession();token='';
+ clearSavedWebSession();clearAttendanceSession();token='';
+ if(broadcast&&activeId)broadcastLogout(activeId);
  if(reload&&person&&!$('app').classList.contains('hidden'))location.reload()
 }
+window.addEventListener('storage',event=>{
+ if(event.key!==logoutSyncKey||!event.newValue||!token||!person?.id)return;
+ try{const data=JSON.parse(event.newValue);if(data?.id===person.id)invalidateWebSession(token)}catch{}
+});
 async function api(path,method='GET',data,options={}){
   const requestToken=token;
   const r=await fetch(path,{method,...(options.signal?{signal:options.signal}:{}),headers:{...(requestToken?{Authorization:'Bearer '+requestToken}:{}),...(data?{'Content-Type':'application/json'}:{}),...(options.idempotencyKey?{'Idempotency-Key':options.idempotencyKey}:{})},...(data?{body:JSON.stringify(data)}:{})});
@@ -590,6 +605,7 @@ async function activateSession(accessToken,authenticatedUser=null){
   const profile=authenticatedUser??(await api('/api/me/profile')).profile;
   if(!profile?.id)throw Error('Message unavailable');
   person={id:profile.id,name:profile.name};
+  if(savedWebSession()!==accessToken)clearAttendanceSession();
   saveWebSession(accessToken);
   if(typeof initializeNativeTasks==='function')await initializeNativeTasks();
   $('admin-open').classList.toggle('hidden',!me.capabilities.length);
@@ -603,8 +619,26 @@ async function activateSession(accessToken,authenticatedUser=null){
   try{await loadQueue(dedicatedChatId);outboxReady=true;await updateOutboxReview()}
   catch{outboxReady=false}
   $('login').classList.add('hidden');$('app').classList.remove('hidden');finishWebStartup();applyPanels();
+  if($('nav-workplace')){
+    const entry=$('nav-workplace');
+    entry.classList.toggle('hidden',(me.workplace_attendance!==true&&info.workplace_attendance!==true)||
+      !!(dedicatedChatId||dedicatedMailWindow||dedicatedCalendarWindow));
+    const openWorkplace=async()=>{
+      if(!person||!token)return;
+      if($('app').dataset.nav!=='workplace')workplaceReturnRoomsOpen=$('app').classList.contains('rooms-open');
+      if(window.diceAttendanceResume){showNavigation('workplace');void window.diceAttendanceResume({id:person.id,token});return}
+      try{sessionStorage.setItem('dice.attendance.handoff',JSON.stringify({id:person.id,token}))}catch{}
+      showNavigation('workplace');
+      try{await import('/workplace/app.js')}catch{try{sessionStorage.removeItem('dice.attendance.handoff')}catch{}$('workspace')?.removeAttribute('aria-busy');const message=$('message');if(message)message.textContent=t('Attendance is unavailable. Try again.')}
+    };
+    entry.onclick=openWorkplace;
+    $('mobile-workplace').classList.toggle('hidden',entry.classList.contains('hidden'));
+    $('mobile-workplace').onclick=openWorkplace;
+    if($('workplace-back'))$('workplace-back').onclick=()=>showNavigation('messages');
+    if($('workplace-signout'))$('workplace-signout').onclick=()=>$('logout')?.click();
+  }
   if(accessToken===token&&!dedicatedChatId&&!dedicatedMailWindow&&!dedicatedCalendarWindow&&document.documentElement.dataset.diceMobile!=='true')initAppShortcuts(person.id);
-  void window.diceFeedbackBoot?.({getToken:()=>token,getActor:()=>person?.id,info:window.diceFeedbackInfo,getModule:()=>{if($('settings-dialog')?.open)return 'settings';if($('mtg-center')&&!$('mtg-center').hidden)return 'meetings';return ({messages:'messenger',contacts:'contacts',tasks:'tasks',calendar:'calendar',mail:'mail',projects:'projects'})[$('app').dataset.nav]||'messenger'}});
+  void window.diceFeedbackBoot?.({getToken:()=>token,getActor:()=>person?.id,info:window.diceFeedbackInfo,getModule:()=>{if($('settings-dialog')?.open)return 'settings';if($('mtg-center')&&!$('mtg-center').hidden)return 'meetings';return ({messages:'messenger',contacts:'contacts',tasks:'tasks',calendar:'calendar',mail:'mail',projects:'projects',workplace:'workplace'})[$('app').dataset.nav]||'messenger'}});
   if(target&&document.documentElement.dataset.diceMobile!=='true')choose(target);else{if(document.documentElement.dataset.diceMobile==='true')showNavigation('messages');$('roomname').textContent=t('Create a chat to start');setStatus('Connected');$('app').classList.add('rooms-open');$('send').disabled=true;}
   startUpdates();startActivity();if(!dedicatedChatId){
    const requested=initialSessionQuery.get('dice_project'),start=initialSessionQuery.get('project_start');
@@ -646,7 +680,7 @@ async function restoreWebSession(){
  finally{loginBusy=false;finishWebStartup(!person)}
 }
 document.addEventListener('DOMContentLoaded',()=>void restoreWebSession(),{once:true});
-$('logout').onclick=$('mobile-exit').onclick=async()=>{destroyAppShortcuts();clearSavedWebSession();try{await api('/api/auth/logout','POST',{})}catch{}finally{destroyAppShortcuts();token='';person=null;location.reload()}};
+$('logout').onclick=$('mobile-exit').onclick=async()=>{const activeId=person?.id;destroyAppShortcuts();clearSavedWebSession();clearAttendanceSession();broadcastLogout(activeId);try{await api('/api/auth/logout','POST',{})}catch{}finally{destroyAppShortcuts();token='';person=null;location.reload()}};
 $('back').onclick=()=>{saveRoomAnchor();clearSelection();closeSidePanel();hideMessageMenu();$('app').classList.add('rooms-open')};
 $('room-filter').oninput=renderRooms;$('room-mode').onchange=renderRooms;
 function renderPeople(){
@@ -658,15 +692,19 @@ $('new-chat').onclick=async()=>{
   try{people=(await api('/api/people')).people;renderPeople()}catch(e){$('chat-error').textContent=t(e.message)}
 };
 function showNavigation(view){
-  const isTasks=view==='tasks'&&typeof tasksPreviewEnabled!=='undefined'&&tasksPreviewEnabled,isContacts=view==='contacts',isPhase2=['calendar','mail','projects'].includes(view)&&window.dicePhase2Capabilities?.[view]===true;
-  $('app').dataset.nav=isPhase2?view:isTasks?'tasks':isContacts?'contacts':'messages';applyWorkflowPreferences();
-  $('message-list-panel').classList.toggle('hidden',isContacts||isTasks||isPhase2);
+  const isTasks=view==='tasks'&&typeof tasksPreviewEnabled!=='undefined'&&tasksPreviewEnabled,isContacts=view==='contacts',isWorkplace=view==='workplace'&&$('nav-workplace')&&!$('nav-workplace').classList.contains('hidden'),isPhase2=['calendar','mail','projects'].includes(view)&&window.dicePhase2Capabilities?.[view]===true;
+  const wasWorkplace=$('app').dataset.nav==='workplace';
+  $('app').dataset.nav=isWorkplace?'workplace':isPhase2?view:isTasks?'tasks':isContacts?'contacts':'messages';
+  if(isWorkplace)$('app').classList.remove('rooms-open');else if(wasWorkplace&&!isContacts&&!isTasks&&!isPhase2&&workplaceReturnRoomsOpen&&(innerWidth<=680||document.documentElement.dataset.diceMobile==='true'))$('app').classList.add('rooms-open');
+  applyWorkflowPreferences();
+  $('message-list-panel').classList.toggle('hidden',isContacts||isTasks||isPhase2||isWorkplace);
   $('contacts-panel').classList.toggle('hidden',!isContacts);
   if($('tasks-sidebar'))$('tasks-sidebar').classList.toggle('hidden',!isTasks);
   if($('tasks-main'))$('tasks-main').classList.toggle('hidden',!isTasks);
   if($('phase2-main'))$('phase2-main').classList.toggle('hidden',!isPhase2);
+  if($('workplace-main'))$('workplace-main').classList.toggle('hidden',!isWorkplace);
   const active='nav-'+$('app').dataset.nav;
-  for(const id of ['nav-messages','nav-contacts','nav-tasks','nav-calendar','nav-mail','nav-projects']){const el=$(id);if(!el)continue;if(id===active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')}
+  for(const id of ['nav-messages','nav-contacts','nav-tasks','nav-calendar','nav-mail','nav-projects','nav-workplace']){const el=$(id);if(!el)continue;if(id===active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')}
   document.dispatchEvent(new Event('dice-navigation-change'));
 }
 function renderDirectory(){renderDirectoryUI()}

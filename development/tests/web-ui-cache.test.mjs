@@ -72,7 +72,7 @@ test('HTML references exact static byte fingerprints while HTML and APIs remain 
  assert.ok(html.includes('<meta name="dice-ui-version" content="0.0.24">'));
  const metadata=await fetch(base+'/api/info').then(r=>r.json());assert.equal(metadata.ui_build,build);assert.equal(metadata.ui_generation,1);
  const refs=[...html.matchAll(/(?:src|href)="(\/ui\/[^"]+)"/g)].map(m=>m[1]);
- assert.equal(refs.length,62);
+ assert.equal(refs.length,63);
  for(const ref of new Set(refs)){
   const url=new URL(ref,base),row=registry.resolve(url.pathname);
   assert.ok(row,ref);
