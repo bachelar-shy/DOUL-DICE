@@ -10,7 +10,7 @@ on:
       operation:
         required: true
         type: choice
-        options: [status, preflight, backup, deploy, rollback, restart]
+        options: [status, dbtest, preflight, backup, deploy, rollback, restart]
       generation:
         type: string
         default: '-'
@@ -45,7 +45,7 @@ jobs:
           ln -T "$req" /tmp/doul.request
           for i in {1..375}; do
             if [[ -s "$out" ]]; then
-              /opt/actions-runner/externals/node24/bin/node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));console.log(r); if(!(r.registered===true||["ok","ready","backed-up","restarted","rolled-back","deployed","recovered"].includes(r.status)))process.exit(1)' "$out"
+              /opt/actions-runner/externals/node24/bin/node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));console.log(r); if(!(r.registered===true||["db-verified","ok","ready","backed-up","restarted","rolled-back","deployed","recovered"].includes(r.status)))process.exit(1)' "$out"
               exit 0
             fi
             sleep 2
