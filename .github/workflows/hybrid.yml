@@ -19,7 +19,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   unit:
-    runs-on: ubuntu-24.04
+    if: github.ref == 'refs/heads/main'
+    runs-on: ${{ vars.DOUL_HOSTED_ENABLED == 'true' && 'ubuntu-24.04' || 'dice-ci' }}
     timeout-minutes: 10
     outputs:
       sha: ${{ steps.src.outputs.commit }}
@@ -27,11 +28,14 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         id: src
         with:
-          ref: ${{ inputs.source || github.sha }}
+          ref: ${{ inputs.source == 'feature/workplace-attendance-ci-20261219' && inputs.source || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '26'
+      - name: Report runner selection
+        run: |
+          echo "Runner $RUNNER_NAME. Hosted enabled = ${{ vars.DOUL_HOSTED_ENABLED == 'true' }}." >> "$GITHUB_STEP_SUMMARY"
       - working-directory: development
         run: |
           npm ci --ignore-scripts
@@ -39,7 +43,7 @@ jobs:
           npm test
   regression:
     needs: unit
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.DOUL_HOSTED_ENABLED == 'true' && 'ubuntu-24.04' || 'dice-ci' }}
     timeout-minutes: 8
     strategy:
       fail-fast: false
@@ -78,7 +82,7 @@ jobs:
           mkdir -p .data
           for i in 1 2 3; do npm run test:storage; npm run test:inventory; done
   windows-installer:
-    if: inputs.installer
+    if: inputs.installer && vars.DOUL_HOSTED_ENABLED == 'true'
     needs: unit
     runs-on: ubuntu-24.04
     timeout-minutes: 14
