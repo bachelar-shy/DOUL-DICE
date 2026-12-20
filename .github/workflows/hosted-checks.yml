@@ -1,0 +1,84 @@
+name: DICE hosted checks
+on:
+  push:
+    branches: [main]
+    paths: ['development/**']
+  workflow_dispatch:
+    inputs:
+      source:
+        type: choice
+        options: [main, feature/workplace-attendance-ci-20261219]
+        default: main
+      installer:
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: hosted-${{ inputs.source || github.ref }}
+  cancel-in-progress: false
+jobs:
+  unit:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      sha: ${{ steps.src.outputs.commit }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        id: src
+        with:
+          ref: ${{ inputs.source == 'feature/workplace-attendance-ci-20261219' && inputs.source || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '26'
+      - working-directory: development
+        run: |
+          npm ci --ignore-scripts
+          mkdir -p .data
+          npm test
+  regression:
+    needs: unit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [storage, inventory]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ needs.unit.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '26'
+      - working-directory: development
+        run: |
+          npm ci --ignore-scripts
+          mkdir -p .data
+          npm run test:${{ matrix.suite }}
+  windows-installer:
+    if: inputs.installer
+    needs: unit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ needs.unit.outputs.sha }}
+          persist-credentials: false
+      - name: Build unsigned Windows x64 test installer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y nsis
+          DICE_SERVER_URL=https://dice.invalid bash development/apps/desktop/windows/build.sh "$RUNNER_TEMP/unsigned"
+          cd "$RUNNER_TEMP/unsigned"
+          sha256sum *.exe > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unsigned-test-only-${{ needs.unit.outputs.sha }}
+          path: ${{ runner.temp }}/unsigned/
+          retention-days: 1
+          if-no-files-found: error
