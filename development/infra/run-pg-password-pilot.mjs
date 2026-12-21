@@ -26,6 +26,7 @@ import {readPilotConfiguration,configuredWebReleaseOptions,configuredAttendanceP
 import {loadDesktopUiRoutes} from '../services/desktop-ui-routes.mjs';
 import {openConfiguredWebUiCache} from '../services/web-ui-cache.mjs';
 import {parseWorkplaceTestConfig} from '../services/workplace-test.mjs';
+import {openLeaveCheckpoint} from '../leave/src/checkpoint-store.mjs';
 const preflight=process.argv[2]==='--verify-web-ui-config';
 if(process.argv.length!==(preflight?4:3))throw Error('Private runtime configuration required');
 const file=resolve(process.argv[preflight?3:2]||'');
@@ -34,7 +35,9 @@ const webReleaseOptions=configuredWebReleaseOptions(cfg);
 const attendancePilot=configuredAttendancePilot(cfg);
 if(cfg.workplaceTest!==undefined){
  if(!attendancePilot)throw Error('Workplace test requires the configured Attendance pilot');
- parseWorkplaceTestConfig(cfg.workplaceTest);
+ const workplace=parseWorkplaceTestConfig(cfg.workplaceTest);
+ const checkpoint=openLeaveCheckpoint(workplace.checkpointPath,workplace,{readOnly:true});
+ checkpoint.close();
 }
 if(preflight){
  // Exact entrypoint and config parsing, no database connection, no service

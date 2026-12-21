@@ -1,23 +1,26 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import http from 'node:http';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
+import { tmpdir } from 'node:os';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { createDice } from '../services/server.mjs';
 import { loadDesktopUiRoutes } from '../services/desktop-ui-routes.mjs';
 import { createWebUiRelease } from '../services/web-ui-cache.mjs';
-import { parseWorkplaceTestConfig, workplaceIngress } from '../services/workplace-test.mjs';
+import { parseWorkplaceTestConfig, workplaceIngress, workplaceTestSeed } from '../services/workplace-test.mjs';
+import { initializeLeaveCheckpoint, openLeaveCheckpoint } from '../leave/src/checkpoint-store.mjs';
+import { workplaceToday } from '../leave/src/domain.mjs';
 import { contractPool } from './attendance-postgres-contract-pool.mjs';
 import { seedAttendanceIdentity } from './attendance-postgres-scenario.mjs';
 
 const legacyHost='legacy.example.invalid:10007';
 const tailscale='tail.example.invalid:8444';
 const lan='lan.example.invalid:8444';
-const testConfig={hosts:[tailscale,lan],accounts:['qa-01','qa-03','qa-04'],reviewer:'qa-03',alternate:'qa-04'};
+const testConfig={checkpointPath:'/fixture/checkpoint.sqlite',hosts:[tailscale,lan],accounts:['qa-01','qa-03','qa-04'],reviewer:'qa-03',alternate:'qa-04'};
 const attendance='/api/workplace/attendance';
 const leave='/api/workplace/leave';
 const password='AttendanceFixture-42!';
@@ -72,9 +75,15 @@ test('IP ingress requires the explicit switch, loopback port, HTTPS proxy and a 
 });
 
 test('actual server dispatcher preserves legacy Attendance and scopes the test UI, accounts and API',async t=>{
-  const temp=await mkdtemp(join(import.meta.dirname,'../workplace-fixture-'));
+  const temp=await mkdtemp(join(await realpath(tmpdir()),'dice-workplace-fixture-'));
   t.after(()=>rm(temp,{recursive:true,force:true}));
   const database=join(temp,'identity.sqlite');
+  const checkpointPath=join(temp,'leave.sqlite');
+  initializeLeaveCheckpoint(checkpointPath,{state:workplaceTestSeed(workplaceToday(),testConfig),source:{kind:'verified-seed-only',evidenceSha256:'a'.repeat(64),runtimeSha256:'b'.repeat(64)}});
+  const checkpoint=openLeaveCheckpoint(checkpointPath);
+  const status=checkpoint.status();
+  checkpoint.setFrozen(false,status.revision,status.sha256);
+  checkpoint.close();
   const db=new DatabaseSync(database);
   db.exec("CREATE TABLE dice_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL); INSERT INTO dice_meta VALUES('mode','pilot'),('identity_only','1')");
   db.close();
@@ -93,7 +102,7 @@ test('actual server dispatcher preserves legacy Attendance and scopes the test U
   let server;
   try {
     server=createDice({port:18826,database,mode:'pilot',uiVersion:'v024',postgresCore,postgresWebFixture:true,
-      postgresPasswordIdentity:true,postgresDomainAdmin:true,attendancePool:f.pool,workplaceTestConfig:testConfig,standardWebCache:'postgres-fixture',nativeTasks:{canManageProjects:async()=>false,ready:async()=>true},phase2:{ready:async()=>true,handle:async()=>null},
+      postgresPasswordIdentity:true,postgresDomainAdmin:true,attendancePool:f.pool,workplaceTestConfig:{...testConfig,checkpointPath},standardWebCache:'postgres-fixture',nativeTasks:{canManageProjects:async()=>false,ready:async()=>true},phase2:{ready:async()=>true,handle:async()=>null},
       attendancePilot:{enabled:true,publicOrigin:'https://'+legacyHost,accounts:['pg-member'],configurators:['pg-member']}});
   } finally {
     listener.restore();

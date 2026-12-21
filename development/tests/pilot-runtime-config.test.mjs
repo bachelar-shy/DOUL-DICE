@@ -8,6 +8,8 @@ import {fileURLToPath} from 'node:url';
 import {readPilotConfiguration,configuredWebReleaseOptions} from '../infra/pilot-runtime-config.mjs';
 import {loadDesktopUiRoutes} from '../services/desktop-ui-routes.mjs';
 import {createWebUiRelease} from '../services/web-ui-cache.mjs';
+import {initializeLeaveCheckpoint} from '../leave/src/checkpoint-store.mjs';
+import {workplaceTestSeed} from '../services/workplace-test.mjs';
 import {readPrivateReleaseFile} from '../services/private-release-files.mjs';
 
 function fixture(t){
@@ -54,7 +56,8 @@ test('actual pilot runner config-only entrypoint validates active bytes without 
  r=run();assert.equal(r.status,0,r.stderr);
  assert.deepEqual(JSON.parse(r.stdout),{status:'CONFIG_PREFLIGHT_PASS',enabled:true,build:release.build,generation:7,legacyBuild:null,attendanceEnabled:true});
  assert.ok(!r.stdout.includes(attendance.accounts[0]));
- const workplaceTest={hosts:['workplace.example.invalid:8444'],accounts:['fixture-reviewer','fixture-alternate'],reviewer:'fixture-reviewer',alternate:'fixture-alternate'};
+ const workplaceTest={checkpointPath:path.join(dir,'leave.sqlite'),hosts:['workplace.example.invalid:8444'],accounts:['fixture-reviewer','fixture-alternate'],reviewer:'fixture-reviewer',alternate:'fixture-alternate'};
+ initializeLeaveCheckpoint(workplaceTest.checkpointPath,{state:workplaceTestSeed('2026-12-21',workplaceTest),source:{kind:'verified-seed-only',evidenceSha256:'a'.repeat(64),runtimeSha256:'b'.repeat(64)}});
  write({...cfg,webUiRelease,attendance,workplaceTest});
  r=run();assert.equal(r.status,0,r.stderr);assert.ok(!r.stdout.includes(workplaceTest.reviewer));
  write({...cfg,webUiRelease,attendance,workplaceTest:{...workplaceTest,alternate:'other'}});

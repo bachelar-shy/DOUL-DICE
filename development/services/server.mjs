@@ -175,8 +175,6 @@ export function createDice({database, port=0, mode='fixture',translationProvider
   }
   const attendanceHost=attendanceConfig?createPostgresAttendance({pool:attendancePool,pilot:attendanceConfig,
     authenticate:authenticateAttendance,recheck:recheckAttendance}):null;
-  const testLeave=workplaceTest?createTestLeave({config:workplaceTest,identity,enforcePilotSession,
-    authorize:id=>postgresCore.authorize(id)}):null;
   const rooms=createRooms(db,mode,{fixturePasswords});
   const starredContacts=createStarredContacts(db,rooms);
   const profiles=createProfiles(db,rooms);
@@ -275,6 +273,8 @@ export function createDice({database, port=0, mode='fixture',translationProvider
   }
   let inviteWindow=0,inviteAttempts=0,inviteBusy=0;
   const feedbackUploads=new Map();let feedbackUploadCount=0;
+  const testLeave=workplaceTest?createTestLeave({config:workplaceTest,identity,enforcePilotSession,
+    authorize:id=>postgresCore.authorize(id)}):null;
   const server=http.createServer(async(req,res)=>{
     try {
       const actual=server.address().port;
@@ -295,7 +295,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
       if(leaveRoute){
         if(!testLeave||!ingress?.test)throw fail(404,'Not found');
         if(!['GET','POST'].includes(method))throw fail(405,'Method not allowed');
-        await testLeave(req,res,url,ingress);return;
+        await testLeave.handle(req,res,url,ingress);return;
       }
       if(attendanceHost&&(workplaceAsset||attendanceApi)){
         if(!workplaceOriginAllowed(req,ingress,method!=='GET'))throw fail(403,'Attendance requires the configured HTTPS origin');
@@ -790,7 +790,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
   });
   return {
     async start(){if(attendanceHost&&!await attendanceHost.ready())throw Error('Attendance schema or grants not ready');if(feedbackHost&&!await feedbackHost.ready())throw Error('Feedback schema not ready');if(projectExecution&&!await projectExecution.ready())throw Error('Project execution schema not ready');if(phase2&&!await phase2.ready())throw Error('Phase 2 schema not ready');if(coreRoutes&&!await postgresCore.health())throw Error('PostgreSQL core schema not ready');if(nativeTasks&&!await nativeTasks.ready())throw Error('Native Tasks schema not ready');if(meetingService&&!await meetingService.schemaReady())throw Error('Meeting schema not ready');await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',resolve);});if(coreRoutes)postgresCore.start?.();else schedules.start();meetingService?.start();nativeTasks?.start?.();taskPreview?.start(ids=>updates.users(ids));return 'http://127.0.0.1:'+server.address().port;},
-    async close(){schedules.close();if(nativeTasks)await nativeTasks.close?.();if(taskPreview)await taskPreview.close();if(meetingService)await meetingService.close();if(coreRoutes)await postgresCore.close?.();updates.close();await new Promise(resolve=>server.close(resolve));db.close();},
+    async close(){schedules.close();testLeave?.close();if(nativeTasks)await nativeTasks.close?.();if(taskPreview)await taskPreview.close();if(meetingService)await meetingService.close();if(coreRoutes)await postgresCore.close?.();updates.close();await new Promise(resolve=>server.close(resolve));db.close();},
     snapshot(path){db.prepare('VACUUM INTO ?').run(path);},
     provision:identity.provision,
     provisionBatch:identity.provisionBatch,
