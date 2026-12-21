@@ -36,6 +36,7 @@ export function requestTransport() {
         const req = Readable.from(body === undefined ? [] : [Buffer.from(typeof body === 'string' ? body : JSON.stringify(body))]);
         req.url = new URL(path, origin).pathname + new URL(path, origin).search;
         req.method = method;
+        req.socket = { remoteAddress: '127.0.0.1' };
         req.headers = { host: '127.0.0.1:19973', ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...headers };
         const res = Object.assign(new EventEmitter(), {
           writeHead(status, outgoing) { this.status = status; this.headers = outgoing; this.headersSent = true; },

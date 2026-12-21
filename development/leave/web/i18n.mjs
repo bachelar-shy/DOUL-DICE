@@ -1,0 +1,36 @@
+const words = {
+  language:['언어','Language','Ngôn ngữ'], heading:['내 휴가','My leave','Nghỉ phép của tôi'],
+  apply:['휴가 신청','Request leave','Xin nghỉ phép'], type:['휴가 유형','Leave type','Loại nghỉ'],
+  from:['시작일','From','Từ ngày'], to:['종료일','To','Đến ngày'], unit:['신청 단위','Unit','Đơn vị'],
+  start:['시작 시각','Start time','Giờ bắt đầu'],end:['종료 시각','End time','Giờ kết thúc'],
+  preview:['차감 미리보기','Preview deduction','Xem trước mức trừ'],draft:['초안 저장','Save draft','Lưu bản nháp'],
+  requests:['내 신청','My requests','Đơn của tôi'],review:['결재 대기','Review queue','Chờ duyệt'],
+  team:['팀 부재','Team absences','Vắng mặt trong nhóm'],admin:['휴가 관리','Leave administration','Quản lý nghỉ phép'],
+  employee:['직원 ID','Employee ID','Mã nhân viên'], lookup:['조회','View','Xem'],empty:['표시할 항목이 없습니다.','No items to show.','Không có mục nào.'],
+  day:['종일','Full day','Cả ngày'],am:['오전 반차','Morning half-day','Nửa ngày sáng'],pm:['오후 반차','Afternoon half-day','Nửa ngày chiều'],hour:['시간 단위','Hours','Theo giờ'],
+  annual:['연차','Annual leave','Nghỉ hằng năm'],sick:['병가','Sick leave','Nghỉ ốm'],unpaid:['무급휴가','Unpaid leave','Nghỉ không lương'],
+  pending:['결재 대기','Pending','Chờ duyệt'],approved:['승인됨','Approved','Đã duyệt'],cancel_pending:['취소 결재 대기','Cancellation pending','Chờ duyệt hủy'],
+  cancelled:['취소됨','Cancelled','Đã hủy'],withdrawn:['회수됨','Withdrawn','Đã thu hồi'],rejected:['반려됨','Rejected','Đã từ chối'],
+  superseded:['변경됨','Replaced','Đã thay thế'],submit:['제출','Submit','Gửi duyệt'],withdraw:['회수','Withdraw','Thu hồi'],
+  requestCancel:['취소 신청','Request cancellation','Yêu cầu hủy'],approve:['승인','Approve','Duyệt'],reject:['반려','Reject','Từ chối'],
+  return:['보완 요청','Return for revision','Yêu cầu bổ sung'],amend:['변경 신청','Request a change','Yêu cầu thay đổi'],
+  confirmed:['확정','Confirmed','Đã xác nhận'],reserved:['예약','Reserved','Đã giữ chỗ'],available:['사용 가능','Available','Khả dụng'],
+  missing:['미등록','Not registered','Chưa đăng ký'],minute:['분','min','phút'],days:['일','days','ngày'],
+  saved:['처리했습니다.','Saved.','Đã lưu.'],approvers:['결재자','Reviewers','Người duyệt'],
+  forbidden:['현재 권한으로 처리할 수 없습니다.','You are not authorized for this action.','Bạn không có quyền thực hiện.'],
+  sign_in_required:['DICE에 다시 로그인해 주세요.','Sign in to DICE again.','Vui lòng đăng nhập lại DICE.'],
+  insufficient_balance:['사용 가능 잔액이 부족합니다.','The available balance is insufficient.','Số dư khả dụng không đủ.'],
+  overlap:['같은 시간대에 이미 신청이 있습니다.','A request already covers this time.','Đã có đơn trùng thời gian.'],
+  reconfirmation_required:['근무표나 정책이 바뀌었습니다. 보완 요청 후 다시 확인하세요.','The schedule or policy changed. Return the request for confirmation.','Lịch làm việc hoặc chính sách đã đổi. Hãy yêu cầu xác nhận lại.'],
+  balance_unregistered:['해당 기간의 잔액이 등록되지 않았습니다.','No balance is registered for the period.','Chưa đăng ký số dư cho kỳ này.'],
+  schedule_unregistered:['승인된 근무표가 필요합니다.','An approved schedule is required.','Cần lịch làm việc đã được duyệt.'],
+  no_work_time:['선택 기간에 차감할 근무 시간이 없습니다.','No working time in the selected period.','Không có giờ làm việc trong khoảng đã chọn.'],
+  version_conflict:['신청 상태가 바뀌었습니다. 다시 불러오세요.','The request changed. Reload it.','Đơn đã thay đổi. Hãy tải lại.'],
+  change_pending:['변경 요청이 이미 대기 중입니다.','A change request is already pending.','Đã có yêu cầu thay đổi đang chờ.'],
+  retry_same_key:['응답이 지연됐습니다. 같은 동작을 재시도하세요.','The operation timed out. Retry the same action.','Thao tác bị gián đoạn. Hãy thử lại cùng thao tác.'],
+  service_unavailable:['잠시 후 다시 시도하세요.','Try again later.','Vui lòng thử lại sau.'],
+};
+export function translate(locale,key) {
+  const index={ko:0,en:1,vi:2}[locale]??0;
+  return words[key]?.[index] ?? key;
+}

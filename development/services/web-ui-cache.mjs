@@ -188,7 +188,10 @@ function buildWebUiCache(registry,release,{retained=[],legacyBuild=null,generati
  if(legacyBuild!==null&&!legacy)throw Error('Legacy web build is not prepublished');
  const {bytes:htmlBytes,importMapCspHash}=versionedHtml(release,active,generation,{serverVersion,capabilities});
  return Object.freeze({
-  html:()=>Buffer.from(htmlBytes),build:release.build,generation,legacyBuild,importMapCspHash,
+  html:()=>Buffer.from(htmlBytes),workplaceHtml:()=>{
+   const asset=active.get('/workplace/index.html');
+   return asset&&Buffer.from(asset.bytes);
+  },build:release.build,generation,legacyBuild,importMapCspHash,
   has:route=>routes.has(route),
   digest:route=>active.get(route)?.sha256,
   serve(req,res,url,capabilities={}){
@@ -197,7 +200,7 @@ function buildWebUiCache(registry,release,{retained=[],legacyBuild=null,generati
    // A legacy document has no import map. During the initial migration,
    // its unversioned URLs must resolve to one explicitly pinned old build,
    // not silently substitute newer bytes. Current documents use hashes.
-   const asset=version?byVersion.get(url.pathname+url.search):url.searchParams.has('sha256')?undefined:(legacy??active).get(url.pathname)??(isPdfVendorRoute(url.pathname)?active.get(url.pathname):undefined);
+   const asset=version?byVersion.get(url.pathname+url.search):url.searchParams.has('sha256')?undefined:(legacy??active).get(url.pathname)??(isPdfVendorRoute(url.pathname)||url.pathname.startsWith('/workplace/')?active.get(url.pathname):undefined);
    // Gate all current and retained releases before any validator response.
    if(!asset||!eligible(asset.capability,capabilities)){empty(res,404);return true}
    const current=active.get(url.pathname);

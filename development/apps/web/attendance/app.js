@@ -1394,6 +1394,22 @@ async function start() {
   const handoff = stored(sessionStorage, handoffKey);
   write(sessionStorage, handoffKey, null);
   const storedSession = stored(sessionStorage, sessionKey);
+  let webToken;
+  if (!embedded && document.querySelector('[data-workplace-test-leave]')) {
+    try { webToken = sessionStorage.getItem(webSessionKey); } catch {}
+  }
+  if (!handoff && /^[a-f0-9]{64}$/.test(webToken ?? '') && webToken !== storedSession?.token) {
+    try {
+      const data = await api('/today', { auth: { token: webToken } });
+      session = { id: data.employee.id, token: webToken, expiresAt: data.expiresAt };
+      await connect();
+    } catch (error) {
+      clearMatchingWebSession(error.status === 401 ? { token: webToken } : null);
+      resetIdentity();
+      renderLogin(error.network ? 'offlineFirst' : 'signInAgain');
+    }
+    return;
+  }
   if (handoff?.id && handoff?.token) {
     session = { id: handoff.id, token: handoff.token };
     const same = storedSession?.id === handoff.id && storedSession?.token === handoff.token;

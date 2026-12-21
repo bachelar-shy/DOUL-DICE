@@ -53,6 +53,13 @@ jobs:
       - name: Attendance unit, loopback, cache and browser regressions
         run: npm run test:workplace-attendance
 
+      - name: Leave and Workplace integration regression
+        run: |
+          node --test leave/tests/leave.test.mjs tests/workplace-routing.test.mjs
+          node leave/tests/browser.mjs
+        env:
+          DICE_PLAYWRIGHT_PATH: ${{ github.workspace }}/development/node_modules/playwright/index.mjs
+
       - name: Workplace REA handoff preflight
         run: node tools/check-rea-gate.mjs architecture/rea-handoffs/workplace-attendance.json preflight
 
@@ -65,7 +72,7 @@ jobs:
           fi
           git diff --exit-code -- .
           mkdir -p .data/ci-package
-          git -C "$GITHUB_WORKSPACE" archive --format=tar --prefix=app/ "$GITHUB_SHA:development" apps services infra tools package.json package-lock.json > .data/ci-package/application.tar
+          git -C "$GITHUB_WORKSPACE" archive --format=tar --prefix=app/ "$GITHUB_SHA:development" apps services infra tools leave/src leave/web package.json package-lock.json > .data/ci-package/application.tar
           cp .data/ci-artifacts/*.json .data/ci-package/
           printf '%s\n' "$GITHUB_SHA" > .data/ci-package/source-commit.txt
           (cd .data/ci-package && sha256sum application.tar *.json source-commit.txt > SHA256SUMS)

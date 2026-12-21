@@ -54,6 +54,13 @@ test('actual pilot runner config-only entrypoint validates active bytes without 
  r=run();assert.equal(r.status,0,r.stderr);
  assert.deepEqual(JSON.parse(r.stdout),{status:'CONFIG_PREFLIGHT_PASS',enabled:true,build:release.build,generation:7,legacyBuild:null,attendanceEnabled:true});
  assert.ok(!r.stdout.includes(attendance.accounts[0]));
+ const workplaceTest={hosts:['workplace.example.invalid:8444'],accounts:['fixture-reviewer','fixture-alternate'],reviewer:'fixture-reviewer',alternate:'fixture-alternate'};
+ write({...cfg,webUiRelease,attendance,workplaceTest});
+ r=run();assert.equal(r.status,0,r.stderr);assert.ok(!r.stdout.includes(workplaceTest.reviewer));
+ write({...cfg,webUiRelease,attendance,workplaceTest:{...workplaceTest,alternate:'other'}});
+ r=run();assert.notEqual(r.status,0);assert.match(r.stderr,/Invalid Workplace test configuration/);
+ write({...cfg,webUiRelease,workplaceTest});
+ r=run();assert.notEqual(r.status,0);assert.match(r.stderr,/Workplace test requires the configured Attendance pilot/);
  write({...cfg,webUiRelease,attendance:{...attendance,publicOrigin:'http://dice-attendance.test'}});
  r=run();assert.notEqual(r.status,0);assert.match(r.stderr,/Invalid Attendance HTTPS origin/);
  write({...cfg,webUiRelease:{...webUiRelease,activeBuild:'0'.repeat(64)}});

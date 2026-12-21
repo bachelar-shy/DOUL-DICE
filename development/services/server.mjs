@@ -12,6 +12,7 @@ import {projectRoute} from './projects/routes.mjs';
 import {documentRoute} from './documents/routes.mjs';
 import {attendancePrefix,createAttendance} from './attendance/service.mjs';
 import {createPostgresAttendance} from './attendance/postgres.mjs';
+import {createTestLeave,isLeavePath,parseWorkplaceTestConfig,workplaceIngress,workplaceOriginAllowed} from './workplace-test.mjs';
 import {attendancePilotConfig} from './attendance/pilot-config.mjs';
 import {createAdmin} from './admin.mjs';
 import {createGroupManagement} from './group-management.mjs';
@@ -61,7 +62,7 @@ for(const name of ['admin.css','admin.js'])assets.set('/admin-assets/v012/'+name
 for(const name of ['admin.css','admin.js'])assets.set('/admin-assets/v016/'+name,{path:fileURLToPath(new URL('../apps/admin/v016/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
 const fail = (status, message) => Object.assign(new Error(message), {status});
 
-export function createDice({database, port=0, mode='fixture',translationProvider=null,postgresWorkspace=null,postgresCore=null,postgresWebFixture=false,postgresPasswordIdentity=false,postgresDomainAdmin=false,meetingService=null,taskPreview=null,nativeTasks=null,phase2=null,projectExecution=null,feedbackHost=null,documentService=null,oidcPreview=null,oidcRegistry=null,nativeOidc=null,desktopRelease=null,releaseVersion=null,mobilePreview=false,attendanceFixture=null,attendancePilot,attendancePool=null,standardWebCache=false,standardWebRetained=[],standardWebGeneration=1,standardWebRelease=null,uiVersion=mode==='fixture'?'v024':'v014'}={}) {
+export function createDice({database, port=0, mode='fixture',translationProvider=null,postgresWorkspace=null,postgresCore=null,postgresWebFixture=false,postgresPasswordIdentity=false,postgresDomainAdmin=false,meetingService=null,taskPreview=null,nativeTasks=null,phase2=null,projectExecution=null,feedbackHost=null,documentService=null,oidcPreview=null,oidcRegistry=null,nativeOidc=null,desktopRelease=null,releaseVersion=null,mobilePreview=false,attendanceFixture=null,attendancePilot,attendancePool=null,workplaceTestConfig,standardWebCache=false,standardWebRetained=[],standardWebGeneration=1,standardWebRelease=null,uiVersion=mode==='fixture'?'v024':'v014'}={}) {
   if(!['v014','v015','v016','v017','v018','v019','v020','v021','v022','v023','v024'].includes(uiVersion)||mode==='pilot'&&!['v014','v019','v020','v021','v022','v023','v024'].includes(uiVersion))throw Error('Invalid preview UI version');
   if(mobilePreview){
     // The password pilot mode is also used by the isolated PostgreSQL Tasks test.
@@ -104,7 +105,9 @@ export function createDice({database, port=0, mode='fixture',translationProvider
     throw Error('Attendance requires the authenticated PostgreSQL pilot');
   }
   const attendanceOrigin=attendanceConfig?.publicOrigin;
-  const attendanceProxyHost=attendanceOrigin?new URL(attendanceOrigin).host:null;
+  if(workplaceTestConfig!==undefined&&(!attendanceConfig||port!==18826))
+    throw Error('Workplace test requires the configured Attendance pilot');
+  const workplaceTest=workplaceTestConfig===undefined?null:parseWorkplaceTestConfig(workplaceTestConfig);
   if(attendanceFixture!==null&&(!sqliteAttendanceFixture||uiVersion!=='v024'||
     nativeOidc||oidcPreview||desktopRelease||taskPreview||typeof attendanceFixture!=='object'||Array.isArray(attendanceFixture))){
     throw Error('Attendance requires an isolated SQLite fixture');
@@ -172,6 +175,8 @@ export function createDice({database, port=0, mode='fixture',translationProvider
   }
   const attendanceHost=attendanceConfig?createPostgresAttendance({pool:attendancePool,pilot:attendanceConfig,
     authenticate:authenticateAttendance,recheck:recheckAttendance}):null;
+  const testLeave=workplaceTest?createTestLeave({config:workplaceTest,identity,enforcePilotSession,
+    authorize:id=>postgresCore.authorize(id)}):null;
   const rooms=createRooms(db,mode,{fixturePasswords});
   const starredContacts=createStarredContacts(db,rooms);
   const profiles=createProfiles(db,rooms);
@@ -279,22 +284,28 @@ export function createDice({database, port=0, mode='fixture',translationProvider
       const method=req.method;
       const workplaceAsset=url.pathname==='/workplace'||url.pathname.startsWith('/workplace/');
       const attendanceApi=url.pathname===attendancePrefix||url.pathname.startsWith(attendancePrefix+'/');
-      const attendanceIngress=!!attendanceHost&&req.headers['x-forwarded-proto']==='https'&&
-        req.headers['x-forwarded-host']===attendanceProxyHost;
-      const attendanceOriginRoute=workplaceAsset||attendanceApi||url.pathname==='/api/me'||
+      const ingress=workplaceIngress(req,{attendanceOrigin,testConfig:workplaceTest,port:actual});
+      const leaveRoute=isLeavePath(url.pathname);
+      const workplaceOriginRoute=workplaceAsset||attendanceApi||leaveRoute||url.pathname==='/api/me'||
         url.pathname==='/api/auth/login'||url.pathname==='/api/auth/logout';
       if(req.headers.origin&&!allowed.map(x=>'http://'+x).includes(req.headers.origin)&&
-        !(attendanceIngress&&attendanceOriginRoute&&req.headers.origin===attendanceOrigin))throw fail(403,'Cross-origin denied');
+        !(workplaceOriginRoute&&workplaceOriginAllowed(req,ingress)))throw fail(403,'Cross-origin denied');
+      if(ingress?.test&&workplaceOriginRoute&&!workplaceOriginAllowed(req,ingress,method!=='GET'&&method!=='HEAD'))
+        throw fail(403,'Workplace requires the matching HTTPS origin');
+      if(leaveRoute){
+        if(!testLeave||!ingress?.test)throw fail(404,'Not found');
+        if(!['GET','POST'].includes(method))throw fail(405,'Method not allowed');
+        await testLeave(req,res,url,ingress);return;
+      }
       if(attendanceHost&&(workplaceAsset||attendanceApi)){
-        if(!attendanceIngress||(req.headers.origin!==undefined&&req.headers.origin!==attendanceOrigin)||
-          (method!=='GET'&&req.headers.origin!==attendanceOrigin))throw fail(403,'Attendance requires the configured HTTPS origin');
+        if(!workplaceOriginAllowed(req,ingress,method!=='GET'))throw fail(403,'Attendance requires the configured HTTPS origin');
         if(attendanceApi){
           if(!['GET','POST'].includes(method))throw fail(405,'Method not allowed');
           sendAttendance(res,await attendanceHost.handle(req,{method,url,body:()=>body(req,8192)}));return;
         }
       }
-      if(webCache&&attendanceHost&&workplaceAsset&&method==='GET'){
-        if(!attendanceIngress)throw fail(403,'Attendance requires the configured HTTPS origin');
+      const testAttendanceShell=ingress?.test&&!url.search&&['/workplace','/workplace/','/workplace/index.html'].includes(url.pathname);
+      if(webCache&&attendanceHost&&workplaceAsset&&method==='GET'&&!testAttendanceShell){
         const assetUrl=new URL(url);
         if(assetUrl.pathname==='/workplace'||assetUrl.pathname==='/workplace/'){
           assetUrl.pathname='/workplace/index.html';
@@ -312,7 +323,10 @@ export function createDice({database, port=0, mode='fixture',translationProvider
           'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Permissions-Policy':'geolocation=()',
           'Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
           ...(asset==='worker.js'?{'Service-Worker-Allowed':'/workplace'}:{})});
-        res.end(readFileSync(new URL('../apps/web/attendance/'+asset,import.meta.url)));return;
+        const content=(testAttendanceShell&&webCache?.workplaceHtml())||
+          readFileSync(new URL('../apps/web/attendance/'+asset,import.meta.url));
+        res.end(testAttendanceShell?content.toString('utf8').replace('<div id="preferences">',
+          '<a href="/workplace/leave">연차·휴가 (Leave)</a><div id="preferences">'):content);return;
       }
       if(sqliteAttendanceFixture&&attendanceApi){
         if(!attendance)throw fail(404,'Not found');
@@ -334,7 +348,15 @@ export function createDice({database, port=0, mode='fixture',translationProvider
       }
       if(method==='GET'&&url.pathname==='/android'&&!mobilePreview)throw fail(404,'Not found');
       if((method==='GET'||webCache&&method==='HEAD'&&url.pathname==='/')&&(url.pathname==='/'||url.pathname==='/android')){
-        const content=url.pathname==='/android'?Buffer.from(mobilePreviewDocument(readFileSync(selectedWeb,'utf8'))):webCache?webCache.html():readFileSync(selectedWeb);
+        let content=url.pathname==='/android'?Buffer.from(mobilePreviewDocument(readFileSync(selectedWeb,'utf8'))):webCache?webCache.html():readFileSync(selectedWeb);
+        if(url.pathname==='/'&&ingress?.test){
+          const htmlStr=content.toString('utf8');
+          const navTarget='<button id="nav-workplace" class="hidden" type="button" data-ui-icon="workplace" data-ui-label="Workplace" data-ui-text="true">Workplace</button>';
+          if(htmlStr.includes(navTarget)&&!htmlStr.includes('id="nav-leave-direct"')){
+            const links='<a id="nav-attendance-direct" href="/workplace" style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;text-decoration:none;color:inherit;font-size:13px;font-weight:600;">🕒 근태 (Attendance)</a><a id="nav-leave-direct" href="/workplace/leave" style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;text-decoration:none;color:inherit;font-size:13px;font-weight:600;">🗓️ 연차·휴가 (Leave)</a>';
+            content=Buffer.from(htmlStr.replace(navTarget, navTarget+links), 'utf8');
+          }
+        }
         // Candidate shell uses registered external scripts and one import map.
         const scriptPolicy=webCache?"'self' "+webCache.importMapCspHash:"'self' 'unsafe-inline'";
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Length':content.length,'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src "+scriptPolicy+"; style-src 'self' 'unsafe-inline'; connect-src 'self'"+meetingCsp+"; media-src 'self' blob:; img-src 'self' blob:; frame-ancestors 'none'"});res.end(method==='HEAD'?undefined:content);return;
@@ -464,7 +486,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
           const fb=await feedbackHost.handle({actor:id,method:'GET',url:new URL('http://localhost/api/phase2/v1/feedback/capabilities')});
           if(fb.is_triage)me.capabilities=[...new Set([...me.capabilities,'feedback_admin'])];
         }
-        if(attendanceIngress&&(!req.headers.origin||req.headers.origin===attendanceOrigin)&&
+        if(workplaceOriginAllowed(req,ingress)&&
           await attendanceHost.admitted(req).catch(()=>false))me.workplace_attendance=true;
         json(res,200,me);return;
       }
