@@ -1,26 +1,13 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { createLeaveHandler } from '../leave/src/api.mjs';
-import { apply, LeaveError, newState } from '../leave/src/domain.mjs';
+import { LeaveError } from '../leave/src/domain.mjs';
 import { openLeaveCheckpoint } from '../leave/src/checkpoint-store.mjs';
-import { isAbsolute } from 'node:path';
+import { testTenant } from '../leave/src/reset-approval.mjs';
+export {parseWorkplaceTestConfig} from '../leave/src/test-config.mjs';
+export {workplaceTestSeed} from '../leave/src/test-seed.mjs';
 
 const localPeers = new Set(['127.0.0.1', '::ffff:127.0.0.1', '::1']);
-const tenant = 'dice-test-8444';
-
-export function parseWorkplaceTestConfig(config) {
-  const { hosts, accounts, reviewer, alternate, checkpointPath } = config ?? {};
-  if (!Array.isArray(hosts) || hosts.length === 0 || hosts.length > 8 ||
-      hosts.some(host => typeof host !== 'string' || !/^[a-z0-9.-]+:8444$/.test(host)) ||
-      new Set(hosts).size !== hosts.length || !Array.isArray(accounts) ||
-      accounts.length < 2 || accounts.length > 30 ||
-      accounts.some(id => typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(id)) ||
-      new Set(accounts).size !== accounts.length || reviewer === alternate ||
-      !accounts.includes(reviewer) || !accounts.includes(alternate) ||
-      typeof checkpointPath !== 'string' || !isAbsolute(checkpointPath)) {
-    throw Error('Invalid Workplace test configuration');
-  }
-  return { hosts: new Set(hosts), accounts, reviewer, alternate, checkpointPath };
-}
+const tenant = testTenant;
 
 function singleHeader(req, name) {
   return (req.headersDistinct?.[name]?.length ?? 1) === 1 ? req.headers[name] : undefined;
@@ -45,31 +32,6 @@ export function workplaceOriginAllowed(req, ingress, required = false) {
 
 export function isLeavePath(path) {
   return ['/workplace/leave','/api/workplace/leave'].some(prefix => path === prefix || path.startsWith(prefix + '/'));
-}
-
-export function workplaceTestSeed(today, { accounts, reviewer, alternate }) {
-  const year = Number(today.slice(0,4));
-  const week = [[], ...Array.from({length:5}, () => [[480,720],[780,1020]]), []];
-  const units = ['day','am','pm','hour'];
-  const state = newState({
-    employees: Object.fromEntries(accounts.map(id => [id, {
-      active:true, team:'dice-test', admin:id === reviewer, approvers:[id === reviewer ? alternate : reviewer],
-      employmentStart:`${year}-01-01`,
-    }])),
-    schedules: Object.fromEntries(accounts.map(id => [id, {
-      revision:'test-8444', timeZone:'Asia/Ho_Chi_Minh', week, holidays:[`${year}-01-01`,`${year+1}-01-01`],
-    }])),
-    types:{
-      annual:{revision:'test-8444', debit:true, dayMinutes:480, units,
-        monthlyAccrualMinutes:480, carryoverLimitMinutes:960, carryoverExpiry:'03-31'},
-      unpaid:{revision:'test-8444', debit:false, dayMinutes:480, units},
-    },
-  });
-  for (const employee of accounts) for (const y of [year, year + 1]) {
-    apply(state, reviewer, 'grant', { employee, type:'annual', effective:`${y}-01-01`,
-      expires:`${y}-12-31`, reference:`test-opening-${y}`, minutes:4800 }, today);
-  }
-  return state;
 }
 
 export function createTestLeave({ config, identity, enforcePilotSession, authorize, now = () => new Date() }) {

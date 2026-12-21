@@ -1,9 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, constants, fsyncSync, linkSync, openSync, unlinkSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname,join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { requirePrivateReleasePath } from '../../services/private-release-files.mjs';
-import { LeaveError } from './domain.mjs';
+import { LeaveError,workplaceToday } from './domain.mjs';
+import { resetDigest,testResetKind,validateTestReset } from './reset-approval.mjs';
+import { workplaceTestSeed } from './test-seed.mjs';
 
 const hex = /^[0-9a-f]{64}$/;
 const digest = value => createHash('sha256').update(value).digest('hex');
@@ -21,10 +23,15 @@ function encodeState(state) {
 }
 
 function validateSource(source) {
-  if (!source || !['reviewed-live-export','verified-seed-only'].includes(source.kind) ||
+  if (!source || !['reviewed-live-export','verified-seed-only',testResetKind].includes(source.kind) ||
       !hex.test(source.evidenceSha256) || !hex.test(source.runtimeSha256))
     throw Error('Reviewed Leave checkpoint provenance required');
-  return JSON.stringify({kind:source.kind,evidenceSha256:source.evidenceSha256,runtimeSha256:source.runtimeSha256});
+  const provenance={kind:source.kind,evidenceSha256:source.evidenceSha256,runtimeSha256:source.runtimeSha256};
+  if(source.kind===testResetKind){
+    if(typeof source.approvalId!=='string'||!/^[0-9a-f-]{36}$/.test(source.approvalId))throw Error('Leave reset approval identifier required');
+    provenance.approvalId=source.approvalId;
+  }
+  return JSON.stringify(provenance);
 }
 
 function dbAt(path,readOnly=false) {
@@ -37,7 +44,29 @@ function dbAt(path,readOnly=false) {
   } catch(error) { db.close(); throw error; }
 }
 
-export function initializeLeaveCheckpoint(path, { state, source }) {
+export function initializeLeaveCheckpoint(path,input){
+  if(input.source?.kind===testResetKind)throw Error('Use the scoped Leave test reset command');
+  createLeaveCheckpoint(path,input);
+}
+
+export function initializeApprovedLeaveTestReset(approvalBytes,expectedSha,configBytes){
+  if(resetDigest(approvalBytes)!==expectedSha)throw Error('Leave reset approval digest differs');
+  const approval=JSON.parse(approvalBytes);
+  const config=validateTestReset(approval,configBytes);
+  const dir=dirname(config.checkpointPath);
+  requirePrivateReleasePath(dir,'directory');
+  const used=join(dir,'reset-initialized-'+approval.approvalId);
+  const flags=constants.O_WRONLY|constants.O_CREAT|constants.O_EXCL|constants.O_NOFOLLOW;
+  const fd=openSync(used,flags,0o600);
+  try{fsyncSync(fd);}finally{closeSync(fd);}
+  const parent=openSync(dir,constants.O_RDONLY);
+  try{fsyncSync(parent);}finally{closeSync(parent);}
+  const source={kind:testResetKind,evidenceSha256:expectedSha,runtimeSha256:approval.runtimeSha256,approvalId:approval.approvalId};
+  createLeaveCheckpoint(config.checkpointPath,{state:workplaceTestSeed(workplaceToday(),config),source});
+  return config;
+}
+
+function createLeaveCheckpoint(path, { state, source }) {
   const json = encodeState(state);
   const provenance = validateSource(source);
   requirePrivateReleasePath(dirname(path),'directory');
