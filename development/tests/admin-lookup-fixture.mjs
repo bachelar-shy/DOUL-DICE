@@ -5,7 +5,8 @@ export function directory(restricted,attendance=null){
  const f=admin(restricted,!restricted);
  if(!restricted)f.capabilities.push('profiles');
   return {...f,read(path,method){
-   if(path==='/api/info'&&attendance)return {...f.read(path,method),workplace_attendance:true};
+   if(path==='/api/info'&&attendance?.advertisePublicly)return {...f.read(path,method),workplace_attendance:true};
+   if(path==='/api/me'&&attendance?.admitted)return {...f.read(path,method),workplace_attendance:true};
    if(path==='/api/workplace/attendance/today'&&attendance){
     f.calls.push([method,path]);
     if(method!=='GET'){f.denied.push([method,path]);throw Error(method+' '+path)}

@@ -46,14 +46,17 @@ async function mountDirectory(restricted,language="en",attendance=null){
   return {document,fixture,Event};
 }
 
-test('Attendance admin entry probes only when server advertises the module and still requires configurator capability',async()=>{
+test('Attendance admin entry requires pilot admission and configurator capability',async()=>{
  const disabled=await mountDirectory(false);
  assert.equal(disabled.document.getElementById('attendance-admin-entry').hidden,true);
  assert.ok(disabled.fixture.calls.every(([,path])=>path!=='/api/workplace/attendance/today'));
- const enabledButNotConfigurator=await mountDirectory(false,'en',{canConfigure:false});
+ const unadmitted=await mountDirectory(false,'en',{advertisePublicly:true});
+ assert.equal(unadmitted.document.getElementById('attendance-admin-entry').hidden,true);
+ assert.ok(unadmitted.fixture.calls.every(([,path])=>path!=='/api/workplace/attendance/today'));
+ const enabledButNotConfigurator=await mountDirectory(false,'en',{admitted:true,canConfigure:false});
  assert.equal(enabledButNotConfigurator.document.getElementById('attendance-admin-entry').hidden,true);
  assert.equal(enabledButNotConfigurator.fixture.calls.filter(([,path])=>path==='/api/workplace/attendance/today').length,1);
- const configurator=await mountDirectory(false,'en',{canConfigure:true,employeeId:'qa-owner'});
+ const configurator=await mountDirectory(false,'en',{admitted:true,canConfigure:true,employeeId:'qa-owner'});
  const button=configurator.document.getElementById('attendance-admin-entry');
  assert.equal(configurator.document.querySelectorAll('#attendance-admin-entry').length,1);
  assert.equal(button.hidden,false);
