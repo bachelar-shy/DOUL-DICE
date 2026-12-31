@@ -60,6 +60,12 @@ test('actual pilot runner config-only entrypoint validates active bytes without 
  initializeLeaveCheckpoint(workplaceTest.checkpointPath,{state:workplaceTestSeed('2026-12-21',workplaceTest),source:{kind:'verified-seed-only',evidenceSha256:'a'.repeat(64),runtimeSha256:'b'.repeat(64)}});
  write({...cfg,webUiRelease,attendance,workplaceTest});
  r=run();assert.equal(r.status,0,r.stderr);assert.ok(!r.stdout.includes(workplaceTest.reviewer));
+ write({...cfg,testPasswordPolicy:'test-eight-character'});
+ r=run();assert.notEqual(r.status,0);assert.match(r.stderr,/dedicated test-host configuration/);
+ write({...cfg,webUiRelease,attendance,workplaceTest,testPasswordPolicy:'unexpected'});
+ r=run();assert.notEqual(r.status,0);assert.match(r.stderr,/dedicated test-host configuration/);
+ write({...cfg,webUiRelease,attendance,workplaceTest,testPasswordPolicy:'test-eight-character'});
+ r=run();assert.equal(r.status,0,r.stderr);
  write({...cfg,webUiRelease,attendance,workplaceTest:{...workplaceTest,alternate:'other'}});
  r=run();assert.notEqual(r.status,0);assert.match(r.stderr,/Invalid Workplace test configuration/);
  write({...cfg,webUiRelease,workplaceTest});

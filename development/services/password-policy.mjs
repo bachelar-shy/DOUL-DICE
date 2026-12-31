@@ -2,16 +2,27 @@
 // the existing verifier compatibility until migration; MFA policy is for the
 // central IdP and must not be activated from a browser flag.
 export const PASSWORD_POLICIES=Object.freeze({
- legacy:Object.freeze({id:'legacy-v026',minCharacters:8,maxUtf8Bytes:256,mfaRequired:false,transitionOnly:true}),
+ legacy:Object.freeze({id:'legacy-v026',minCharacters:12,maxUtf8Bytes:256,mfaRequired:false,transitionOnly:true}),
  mfa:Object.freeze({id:'doul-mfa-v1',minCharacters:8,maxCharacters:128,maxUtf8Bytes:512,mfaRequired:true}),
  passwordOnly:Object.freeze({id:'doul-single-factor-v1',minCharacters:15,maxCharacters:128,maxUtf8Bytes:512,mfaRequired:false})
 });
-// Local pilot accounts use an eight-character minimum. Existing longer
-// credentials remain valid; the byte limit and future IdP policies are unchanged.
-export function validLegacyPassword(password){
- return typeof password==='string'&&password.length>=PASSWORD_POLICIES.legacy.minCharacters&&Buffer.byteLength(password,'utf8')<=PASSWORD_POLICIES.legacy.maxUtf8Bytes;
+// Secure default; the dedicated test-host launcher may explicitly opt in.
+let legacyMinimum=PASSWORD_POLICIES.legacy.minCharacters;
+export let LEGACY_PASSWORD_ERROR='Password must be at least '+legacyMinimum+' characters';
+export function configureTestPasswordPolicy(profile){
+ if(profile!==undefined&&profile!=='test-eight-character')throw Error('Invalid test password policy');
+ legacyMinimum=profile==='test-eight-character'?8:PASSWORD_POLICIES.legacy.minCharacters;
+ LEGACY_PASSWORD_ERROR='Password must be at least '+legacyMinimum+' characters';
 }
-export const LEGACY_PASSWORD_ERROR='Password must be at least '+PASSWORD_POLICIES.legacy.minCharacters+' characters';
+export function validLegacyPassword(password){
+ return typeof password==='string'&&password.length>=legacyMinimum&&Buffer.byteLength(password,'utf8')<=PASSWORD_POLICIES.legacy.maxUtf8Bytes;
+}
+// Only password-related admin and invitation assets are passed here; keep the
+// source files and ordinary deployments on the twelve-character default.
+export function renderLegacyPasswordUi(content){
+ if(legacyMinimum===12)return content;
+ return Buffer.from(content.toString('utf8').replace(/minLength=12\b/g,'minLength=8').replace(/minlength="12"/g,'minlength="8"').replace(/12 characters/g,'8 characters').replace(/12자/g,'8자').replace(/12 ký tự/g,'8 ký tự'));
+}
 // New credential enrollment policy; validatedMfa is a trusted provider-side
 // enrollment/assurance result, never a user-provided field. A real compromised
 // password screening service is mandatory, not a short hardcoded wordlist.

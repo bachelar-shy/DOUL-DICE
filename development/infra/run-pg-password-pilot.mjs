@@ -4,6 +4,7 @@ import {readFile,stat} from 'node:fs/promises';
 import {resolve,dirname,join} from 'node:path';
 import {createRequire} from 'node:module';
 import {createDice} from '../services/server.mjs';
+import {configureTestPasswordPolicy} from '../services/password-policy.mjs';
 import {createPostgresMessages} from '../services/postgres-messages.mjs';
 import {createConfiguredTranslationProvider} from '../services/openai-translation.mjs';
 import {createTranslationUsageMeter} from '../services/translation-usage.mjs';
@@ -46,6 +47,7 @@ if(preflight){
  console.log(JSON.stringify({status:'CONFIG_PREFLIGHT_PASS',enabled:!!cache,build:cache?.build??null,generation:cache?.generation??null,legacyBuild:cache?.legacyBuild??null,...(attendancePilot?{attendanceEnabled:true}:{})}));
  process.exit(0);
 }
+configureTestPasswordPolicy(cfg.testPasswordPolicy);
 const pg=createRequire(import.meta.url)(process.env.DICE_PG_MODULE||'pg');
 const pool=new pg.Pool({host:cfg.host,port:cfg.pgPort,user:cfg.pgUser,password:cfg.pgPassword,database:cfg.pgDatabase,max:12,connectionTimeoutMillis:3000,application_name:'dice-existing-password-pilot'});
 pool.on('error',()=>console.error('PostgreSQL connection interrupted'));

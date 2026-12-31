@@ -5,6 +5,7 @@ import {mobilePreviewAsset,mobilePreviewDocument} from './mobile-preview.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import {createIdentity} from './identity.mjs';
+import {renderLegacyPasswordUi} from './password-policy.mjs';
 import {createOidcPreviewRoutes} from './task-integration/oidc-preview-routes.mjs';
 import {createNativeOidcRoutes} from './task-integration/native-oidc-routes.mjs';
 import {nativeTasksRoute} from './tasks/native-routes.mjs';
@@ -365,10 +366,10 @@ export function createDice({database, port=0, mode='fixture',translationProvider
         if(!postgresPasswordIdentity||!postgresDomainAdmin)throw fail(404,'Not found');
         const script=url.pathname.endsWith('.js');
         res.writeHead(200,{'Content-Type':script?'text/javascript; charset=utf-8':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"});
-        res.end(readFileSync(fileURLToPath(new URL('../apps/admin/v016/'+(script?'join.js':'join.html'),import.meta.url))));return;
+        res.end(renderLegacyPasswordUi(readFileSync(fileURLToPath(new URL('../apps/admin/v016/'+(script?'join.js':'join.html'),import.meta.url)))));return;
       }
       if(method==='GET'&&url.pathname==='/admin'){
-        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob:; frame-ancestors 'none'"});res.end(readFileSync(fileURLToPath(new URL('../apps/admin/'+(['v016','v017','v018','v019','v020','v021','v022','v023','v024'].includes(uiVersion)?'v016':'v012')+'/index.html',import.meta.url))));return;
+        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' blob:; frame-ancestors 'none'"});res.end(renderLegacyPasswordUi(readFileSync(fileURLToPath(new URL('../apps/admin/'+(['v016','v017','v018','v019','v020','v021','v022','v023','v024'].includes(uiVersion)?'v016':'v012')+'/index.html',import.meta.url)))));return;
       }
       if(method==='GET'&&url.pathname==='/ui/v018/livekit-client.umd.js'&&meetingService){
         res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'private, max-age=3600','X-Content-Type-Options':'nosniff'});res.end(readFileSync(fileURLToPath(new URL('../node_modules/livekit-client/dist/livekit-client.umd.js',import.meta.url))));return;
@@ -388,7 +389,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
       }
       if(method==='GET'&&assets.has(url.pathname)){
         const asset=assets.get(url.pathname);let content;try{content=readFileSync(asset.path)}catch(e){if(e.code==='ENOENT')throw fail(404,'Not found');throw e;}
-        res.writeHead(200,{'Content-Type':asset.mime,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(content);return;
+        res.writeHead(200,{'Content-Type':asset.mime,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(url.pathname.startsWith('/admin-assets/')&&url.pathname.endsWith('/admin.js')?renderLegacyPasswordUi(content):content);return;
       }
       if(method==='GET'&&url.pathname==='/health'){
         if(coreRoutes){let ready=false;try{ready=await postgresCore.health()}catch{}json(res,ready?200:503,{service:'dice',mode:postgresPasswordIdentity?'loopback-postgres-password-pilot':'loopback-postgres-core-fixture',version:release,database:ready});return;}

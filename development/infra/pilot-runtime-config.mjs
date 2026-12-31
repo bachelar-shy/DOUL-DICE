@@ -10,6 +10,8 @@ export function readPilotConfiguration(file){
     cfg.pgPort<1||cfg.pgPort>65535||cfg.port!==18826||typeof cfg.identity!=='string'||
     typeof cfg.pgPassword!=='string'||cfg.pgPassword.length<32||cfg.pgDatabase!=='dice'||cfg.pgUser!=='dice_runtime')
   throw Error('Invalid dedicated pilot configuration');
+ if(cfg.testPasswordPolicy!==undefined&&(cfg.testPasswordPolicy!=='test-eight-character'||!cfg.workplaceTest||!cfg.attendance||cfg.domainAdmin!==true))
+  throw Error('Eight-character password policy requires the dedicated test-host configuration');
  const identity=statSync(cfg.identity);
  if(!identity.isFile()||(identity.mode&0o077))throw Error('Private identity database required');
  return cfg;

@@ -3,7 +3,7 @@ import {createHash} from 'node:crypto';
 import test from 'node:test';
 import {bearer,components,fixture,openDatabase,privateRoom,roles,searchTerm} from './pc-release-audit-fixture.mjs';
 import {createIdentity} from '../services/identity.mjs';
-import {validLegacyPassword} from '../services/password-policy.mjs';
+import {validLegacyPassword,configureTestPasswordPolicy} from '../services/password-policy.mjs';
 import {range,rev,time} from '../services/calendar/validation.mjs';
 import {envelope} from '../services/mail/validation.mjs';
 
@@ -95,6 +95,8 @@ await fixture(5,2,async({db,database,accounts})=>{
  });
 
  await test('local pilot account reset accepts eight characters and preserves user role',async()=>{
+  configureTestPasswordPolicy('test-eight-character');
+  try{
   const password='R8m!Q2tZ';
   await assert.rejects(identity.resetEmployeePassword(req[0],superAdmin.id,{id:member.id,name:member.id,enabled:true},password.slice(0,7)),{status:400});
   const result=await identity.resetEmployeePassword(req[0],superAdmin.id,{id:member.id,name:member.id,enabled:true},password);
@@ -103,12 +105,13 @@ await fixture(5,2,async({db,database,accounts})=>{
   const session=await identity.login({user:member.id,password});
   assert.equal(identity.user(bearer(session.token)),member.id);
   assert.equal(admin.me(member.id).role,roles[4]);
+  }finally{configureTestPasswordPolicy(undefined)}
  });
 });
 
 test('password, Calendar, Mail and revision boundaries accept the edge and reject outside it',()=>{
  assert.equal(validLegacyPassword('x'.repeat(12)),true);
- assert.equal(validLegacyPassword('x'.repeat(8)),true);
+ assert.equal(validLegacyPassword('x'.repeat(8)),false);
  assert.equal(validLegacyPassword('x'.repeat(7)),false);
  assert.equal(validLegacyPassword('é'.repeat(128)),true);
  assert.equal(validLegacyPassword('é'.repeat(129)),false);
