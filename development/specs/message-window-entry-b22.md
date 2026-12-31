@@ -91,27 +91,81 @@ A–B–A, malformed and denied windows, private hide during a delayed response 
 membership removal. Record host results separately. Real devices, cross-host
 behavior, equivalence and production readiness remain unverified.
 
+## B2.3a+b directional paging candidate | baseline f8892db | 2027-01-01
+
+The approved starting revision was `f8892db693bc84b2aead8d181f9a39538b0dbe70`.
+Codex owns `apps/web/v018/core.js`, `apps/web/v018/workflow.js` and the entry
+probe additions in `tests/message-window-entry-browser.mjs`. The independent
+reviewer is pending; Boram owns host Chromium verification. The original Lark
+runtime evidence, authenticated comparison and corresponding equivalence
+review remain open, so this is fixture implementation only.
+
+- The bounded visit now schedules one before/after position operation, binds
+  it to the visit turn and position serial, and suppresses anchor restoration
+  after user movement. Existing controller requests still carry actor, opaque
+  login serial, room, membership epoch and generation; teardown aborts the
+  active fetch. The controller drains events and installs fresh social before
+  each publication; the caller refreshes membership before rendering.
+- The renderer reconciles ordered resident rows, removes only evicted nodes,
+  retires their media URLs, and rebuilds date and five-minute sender grouping
+  boundaries. It captures the first visible message and viewport-relative
+  offset for directional publication and restores within 2 CSS px. Resident
+  content remains capped at 240, with an explicit “Load newer messages”
+  continuation for a known newer gap. Around, saved-anchor resolution and
+  deliberate latest jumps remain deferred.
+- Follow-up review fixes rebuild the resident map, reply index and last-row
+  pointer from the accepted chronological window after every publication.
+  Hidden-only windows probe older pages automatically for a three-page budget,
+  then expose an older continuation. Scroll paging requires user scroll intent;
+  programmatic positioning cannot trigger edge requests. Anchor intent retains
+  visible neighbor candidates across wake supersession, skips zero-size hidden
+  rows, and is discarded after user movement. Superseded position completion
+  cannot clear a newer turn's `syncing` state.
+- Added real synthetic Chromium coverage for sparse sequence pages, variable
+  row heights, a date boundary, hidden rows, three prepends to 240, reverse
+  continuation, six alternating capped pages, chronological map/DOM/reply-index
+  integrity, hidden-only underflow, delayed hide plus wake anchor fallback,
+  stale-turn ownership, programmatic scroll suppression, and read withholding.
+  The existing probe continues to cover A–B–A, revocation and logout. The
+  corrected synthetic fixture uses natural global-sequence gaps from a separate
+  filler room and preserves all journal rows. Paging seeding occurs after the
+  general-room sequence assertions.
+
+The provisional host rerun passed the middle-gap assertion, then found the new
+paging-room selection running while Contacts remained active. The fixture now
+returns to Messages first, retains the Contacts no-read assertion, and checks
+the one general-tail read with `visible: true` after the viewport gate. Current
+fixture syntax and `git diff --check` pass. Boram owns the immediate host rerun
+below. Independent review follows its exact result.
+
+Validation on this checkout: Node 26 ran 61/61 tests in
+`message-render-index`, `message-window-controller` and
+`message-window-reducer`; `node --check` passed for the changed JavaScript and
+browser probe. No Chromium, real-device, cross-host, REA-equivalence or
+production-readiness result is claimed. Host rerun:
+
+```sh
+node tests/message-window-entry-browser.mjs
+```
+
 ## Remaining backlog before enabling
 
-1. **B2.3 paging and anchors.** Wire edge triggers to controller
-   `before()` and `after()` with one pending position operation per visit.
-   Restore the first visible message and pixel offset across prepend and
-   opposite-edge eviction. Keep the 240-row cap, rebuild date/group boundaries,
-   retire media and selection handles on eviction and retain unseen-tail
-   indication. Resolve nonresident saved anchors via `around(id)` after the
-   initial fence. A deliberate tail jump uses `open('latest')`. Drain events
-   and revalidate social before each publication. Test sparse sequences,
-   hidden edges, scroll stability, stale pages and gap closure before reading.
-2. **B2.4 auxiliary compatibility.** Replace the resident wait in
+1. **Independent B2.3 review and host verification.** Review the candidate
+   implementation against the approved baseline and evidence obligations; run
+   the synthetic Chromium probe on Boram's host and record exact results.
+2. **B2.3c saved anchors and around/jumps/latest.** Resolve nonresident saved
+   anchors via `around(id)` after the initial fence. A deliberate tail jump
+   uses `open('latest')`. Scope and cancel all pending positioning work.
+3. **B2.4 auxiliary compatibility.** Replace the resident wait in
    `panels.js:jumpToMessage` with scoped, permission-checked resolution for
-   room/global search, inbox, links and thread roots. Retain link checks
-   and focus restoration. Resolve nonresident reply drafts and partial quote
+   room/global search, inbox, links and thread roots. Retain link checks and
+   focus restoration. Resolve nonresident reply drafts and partial quote
    revisions without dropping draft text. Audit pins, flags, thread pending
-   operations, forwarding, file previews and outbox confirmation beyond
-   the resident set. A missing row alone cannot establish revocation or
-   delivery. Exercise 403/404/409, revoke/rejoin, logout, dedicated windows,
-   mobile navigation, hidden views and failed/retried sends. Review an
-   explicit server capability and verify all routes before changing defaults.
+   operations, forwarding, file previews and outbox confirmation beyond the
+   resident set. A missing row alone cannot establish revocation or delivery.
+   Exercise 403/404/409, revoke/rejoin, logout, dedicated windows, mobile
+   navigation, hidden views and failed/retried sends. Review an explicit server
+   capability and verify all routes before changing defaults.
 
 ## Follow-up on t4z visibility findings
 

@@ -525,6 +525,13 @@ function clearRenderedState(){
   renderedReplies.clear();
   lastRenderedItem=null;
 }
+function rebuildBoundedResidentIndexes(messages){
+ const ordered=[];
+ for(const message of messages){const item=rendered.get(message.id);if(item){item.m=message;ordered.push([message.id,item])}}
+ rendered.clear();renderedReplies.clear();
+ for(const [id,item] of ordered){rendered.set(id,item);indexRenderedReply(item)}
+ lastRenderedItem=ordered.at(-1)?.[1]??null;
+}
 function lastRenderedMessage(){
   if(!rendered.size){lastRenderedItem=null;renderedReplies.clear();return undefined}
   if(lastRenderedItem&&rendered.get(lastRenderedItem.m.id)===lastRenderedItem)return lastRenderedItem.m;
@@ -630,6 +637,7 @@ function atEnd(){const el=$('timeline');return el.scrollHeight-el.scrollTop-el.c
 // The controller receives an opaque login number, never the bearer.
 const testBoundedEntry=window.__diceTestBoundedEntry===true;
 let loginSerial=0,windowVisit=null,windowSessionClosing=false;
+const BOUNDED_UNDERFLOW_BUDGET=3;
 function boundedEntryEnabled(){return testBoundedEntry&&loginMode==='fixture'}
 function windowIdentity(){
  if(!token||!person||!room)return null;
@@ -644,6 +652,8 @@ function endWindowSession(){
 }
 function closeWindowVisit(){
  if(!windowVisit)return;
+ windowVisit.positionSerial++;windowVisit.positionPending=false;
+ clearTimeout(windowVisit.edgeInputTimer);windowVisit.anchorIntent=null;
  windowVisit.controller?.close();
  clearTimeout(windowVisit.retry);
  windowVisit=null;syncing=false;syncRequested=false;
@@ -660,7 +670,9 @@ function clearWindowDisplay(){
 }
 function startWindowVisit(r){
  windowVisit={identity:windowIdentity(),mode:workflowPrefs.entry==='previous'?'first_unread':'latest',
-  marked:!!r.marked_unread,controller:null,unsupported:false,turn:0};
+  marked:!!r.marked_unread,controller:null,unsupported:false,turn:0,positionSerial:0,positionPending:false,
+  userMoveSerial:0,edgeInputPending:false,underflowAutoPages:0,anchorIntent:null,
+  tailFollowBlocked:false,explicitTailMoveSerial:0};
 }
 function restrictWindowReplies(){
  // Social is room-wide. A reply can outlive its source in the resident window.
@@ -676,7 +688,7 @@ function restrictWindowReplies(){
  }
  if(changed)saveDrafts();
 }
-async function boundedHistory(visit,turn){
+async function boundedHistory(visit,turn,direction=null){
  const {identity,mode}=visit;
  if(!visit.controller){
   const {createMessageWindowController}=await import('/ui/v018/message-window-controller.js');
@@ -706,7 +718,8 @@ async function boundedHistory(visit,turn){
  const controller=visit.controller;
  visit.social=null;
  const status=controller.view().status;
- const ready=await (status==='idle'||status==='resnapshot'?controller.open(mode):controller.sync());
+  const ready=await (direction==='before'?controller.before():direction==='after'?controller.after():
+   status==='idle'||status==='resnapshot'?controller.open(mode):controller.sync());
  if(visit!==windowVisit||visit.turn!==turn)return null;
  visit.socialPending=false;
  if(visit.unsupported)return null;
@@ -723,13 +736,15 @@ async function boundedHistory(visit,turn){
  if(visit!==windowVisit||visit.turn!==turn||syncRequested)return null;
  const view=controller.view();
  if(view.status!=='ready'||!visit.social)throw Error('Window unavailable');
+ if(view.hasNewer)visit.tailFollowBlocked=true;
  const current=rooms.find(item=>item.id===room);
  lastRead=Math.max(lastRead,current.last_read,visit.unread??0);
  if(entryPending)entryReadSeq=lastRead;
  const ids=new Set(view.messages.map(m=>m.id));
- if([...rendered.keys()].some(id=>!ids.has(id))){
-  // The reducer can evict from the head during a large live burst.
-  releaseMedia();clearSelection();clearRenderedState();$('timeline').replaceChildren();
+ const evicted=[...rendered.keys()].filter(id=>!ids.has(id));
+ if(evicted.length){
+  for(const id of evicted){const item=rendered.get(id);if(item){removeMessageMedia(id);item.block.remove();rendered.delete(id)}}
+  clearSelection();
  }
  applySocialView(visit.social,()=>{
   restrictWindowReplies();
@@ -738,9 +753,13 @@ async function boundedHistory(visit,turn){
    // A social-only wake must not replace selected text or an open editor.
    if(old&&old.revision===message.revision&&old.hidden===message.hidden&&old.recalled===message.recalled&&
       old.text===message.text&&old.reply_text===message.reply_text&&old.reply_sender===message.reply_sender){
+    updateRenderedItem(item,message);
     decorateMessage(item);
    }else showMessage(message);
   }
+  rebuildBoundedResidentIndexes(view.messages);
+  orderBoundedTimeline(view.messages);
+  applyBoundedAnchorIntent(visit);
   updateEmptyTimeline();
  });
  visit.social=null;
@@ -750,9 +769,96 @@ async function boundedHistory(visit,turn){
  $('timeline').style.removeProperty('visibility');
  return view;
 }
-function boundedReadSequence(visit,view){
+function boundedItemVisible(item){
+ if(!item?.block?.isConnected)return false;
+ const rect=item.block.getBoundingClientRect(),style=getComputedStyle(item.block);
+ return rect.width>0&&rect.height>0&&style.display!=='none';
+}
+function hasVisibleBoundedResident(){return [...rendered.values()].some(boundedItemVisible)}
+function boundedViewportActive(){
  const el=$('timeline'),app=$('app');
- if(visit!==windowVisit||syncRequested||entryPending||!document.hasFocus()||
+ return app.dataset.nav==='messages'&&!app.classList.contains('rooms-open')&&
+  !$('message-list-panel').classList.contains('hidden')&&el.clientWidth>0&&el.clientHeight>0&&
+  getComputedStyle(el).display!=='none';
+}
+function boundedTimelineScrollable(){const el=$('timeline');return el.clientHeight>0&&el.scrollHeight>el.clientHeight+1}
+function needsBoundedUnderflow(view){return !!view?.hasOlder&&(!hasVisibleBoundedResident()||!boundedTimelineScrollable())}
+function viewVisibleBoundedRows(){
+ const bounds=$('timeline').getBoundingClientRect();
+ return [...rendered.values()].filter(x=>{const rect=x.block.getBoundingClientRect();return boundedItemVisible(x)&&rect.bottom>bounds.top+0.5&&rect.top<bounds.bottom-0.5})
+  .sort((a,b)=>a.block.getBoundingClientRect().top-b.block.getBoundingClientRect().top);
+}
+function captureBoundedAnchorIntent(visit){
+ const top=$('timeline').getBoundingClientRect().top;
+ const candidates=viewVisibleBoundedRows().map(item=>({id:item.m.id,offset:item.block.getBoundingClientRect().top-top}));
+ return candidates.length?{candidates,userMoveSerial:visit.userMoveSerial}:null;
+}
+function applyBoundedAnchorIntent(visit){
+ const intent=visit?.anchorIntent;if(!intent)return;
+ if(visit!==windowVisit||visit.userMoveSerial!==intent.userMoveSerial){visit.anchorIntent=null;return}
+ const el=$('timeline'),top=el.getBoundingClientRect().top;
+ for(const candidate of intent.candidates){
+  const item=rendered.get(candidate.id);if(!boundedItemVisible(item))continue;
+  const delta=item.block.getBoundingClientRect().top-top-candidate.offset;
+  if(Math.abs(delta)>2)el.scrollTop+=delta;
+  visit.anchorIntent=null;return;
+ }
+ // A successful publication can retire every captured candidate. Do not
+ // carry a dead scroll target into a later unrelated update.
+ visit.anchorIntent=null;
+}
+function orderBoundedTimeline(messages){
+ const el=$('timeline'),items=messages.map(m=>rendered.get(m.id)).filter(Boolean);
+ const unread=el.querySelector('.unread-marker'),unreadId=unread?.nextElementSibling?.dataset.messageId;unread?.remove();
+ el.querySelectorAll('.bounded-continuation').forEach(node=>node.remove());
+ el.querySelectorAll('.date-separator').forEach(node=>node.remove());
+ let previous=null,cursor=el.firstElementChild;
+ for(const item of items){
+  const m=item.m,sameDay=previous&&m.created_at&&previous.m.created_at&&dayKey(m.created_at)===dayKey(previous.m.created_at);
+  if(m.created_at&&!sameDay){const date=textNode('div','date-separator',dateLabel(m.created_at));date.dataset.date=m.created_at;el.insertBefore(date,cursor);cursor=date.nextElementSibling}
+  const grouped=!!(sameDay&&previous.m.sender_id===m.sender_id&&!m.reply_to&&Date.parse(m.created_at)-Date.parse(previous.m.created_at)>=0&&Date.parse(m.created_at)-Date.parse(previous.m.created_at)<300000);
+  item.block.classList.toggle('grouped',grouped);
+  if(item.block!==cursor)el.insertBefore(item.block,cursor);
+  cursor=item.block.nextElementSibling;previous=item;
+ }
+ const unreadItem=rendered.get(unreadId);if(unread&&unreadItem)el.insertBefore(unread,unreadItem.block);
+ const view=windowVisit?.controller?.view();
+ if(view?.status==='ready'&&view.hasNewer){
+  const more=textNode('button','bounded-continuation',t('Load newer messages'));more.type='button';
+  more.onclick=()=>void boundedPosition('after');el.append(more);
+ }
+ if(view?.status==='ready'&&view.hasOlder&&boundedViewportActive()&&needsBoundedUnderflow(view)&&windowVisit.underflowAutoPages>=BOUNDED_UNDERFLOW_BUDGET){
+  const more=textNode('button','bounded-continuation',t('Load older messages'));more.type='button';
+  more.onclick=()=>void boundedPosition('before',{continueUnderflow:true});el.append(more);
+ }
+}
+async function boundedPosition(direction,{continueUnderflow=false}={}){
+ const visit=windowVisit;if(!visit||visit.positionPending||!['before','after'].includes(direction))return;
+ if(!boundedViewportActive())return;
+ const view=visit.controller?.view();if(view?.status!=='ready'||!(direction==='before'?view.hasOlder:view.hasNewer))return;
+ if(view.hasNewer)visit.tailFollowBlocked=true;
+ visit.anchorIntent=captureBoundedAnchorIntent(visit);
+ if(continueUnderflow)visit.underflowAutoPages=0;
+ const serial=++visit.positionSerial,turn=++visit.turn;
+ visit.positionPending=true;visit.socialPending=false;clearTimeout(visit.retry);syncing=true;
+ try{
+  let next;
+  if(continueUnderflow){
+   visit.underflowAutoPages=1;next=await boundedHistory(visit,turn,'before');
+   while(next&&visit===windowVisit&&visit.turn===turn&&visit.positionSerial===serial&&boundedViewportActive()&&needsBoundedUnderflow(next)&&visit.underflowAutoPages<BOUNDED_UNDERFLOW_BUDGET){
+    visit.underflowAutoPages++;next=await boundedHistory(visit,turn,'before');
+   }
+  }else next=await boundedHistory(visit,turn,direction);
+  if(visit!==windowVisit||visit.turn!==turn||visit.positionSerial!==serial||!next)return;
+  if(next&&!needsBoundedUnderflow(next))visit.underflowAutoPages=0;
+ }catch{if(visit===windowVisit&&visit.positionSerial===serial)clearWindowDisplay()}
+ finally{
+  if(visit===windowVisit&&visit.turn===turn&&visit.positionSerial===serial){visit.positionPending=false;syncing=false;if(syncRequested){syncRequested=false;queueMicrotask(requestSync)}}
+ }
+}
+function boundedReadSequence(visit,view,allowTailRead){
+ const el=$('timeline'),app=$('app');
+ if(visit!==windowVisit||!allowTailRead||syncRequested||entryPending||!document.hasFocus()||
     document.visibilityState!=='visible'||app.dataset.nav!=='messages'||app.classList.contains('rooms-open')||
     document.querySelector('dialog[open]')||!($('mtg-center')?.hidden??true)||
     !el.clientHeight||!el.clientWidth||getComputedStyle(el).visibility!=='visible'||!atEnd())return null;
@@ -776,18 +882,28 @@ async function sync(){
   // A delayed visibility response cannot hold up a newer update. The controller
   // aborts that request on sync. Coalesce other wakes to avoid duplicate opens.
   if(syncing&&!visit?.socialPending){syncRequested=true;return}
+  if(visit?.positionPending){visit.positionSerial++;visit.positionPending=false}
   const turn=visit?++visit.turn:0;
   if(visit){visit.socialPending=false;clearTimeout(visit.retry)}
   syncing=true;const g=generation,r=room;
   try{
     await refreshRooms();if(g!==generation||visit!==windowVisit)return;
-    const initialEntry=entryPending,follow=!entryPending&&atEnd();
+    const initialEntry=entryPending,movementSerial=visit?.userMoveSerial??0,priorView=visit?.controller?.view();
+    const follow=!entryPending&&atEnd()&&(!visit||!visit.tailFollowBlocked&&priorView?.status==='ready'&&
+      !priorView.hasNewer&&cursor>0&&priorView.messages.at(-1)?.seq===cursor);
     let view;
     if(visit&&!visit.unsupported){
       // Earlier wakes are covered by the event drain and subsequent social fetch.
       syncRequested=false;
       view=await boundedHistory(visit,turn);
       if(visit!==windowVisit||!view&&!visit.unsupported)return;
+      if(view){
+       if(!needsBoundedUnderflow(view))visit.underflowAutoPages=0;
+       while(visit===windowVisit&&visit.turn===turn&&!syncRequested&&boundedViewportActive()&&needsBoundedUnderflow(view)&&visit.underflowAutoPages<BOUNDED_UNDERFLOW_BUDGET){
+        visit.underflowAutoPages++;view=await boundedHistory(visit,turn,'before');
+        if(visit!==windowVisit||visit.turn!==turn||!view)return;
+       }
+      }
     }
     if(!visit||visit.unsupported){
       if(visit)$('timeline').style.removeProperty('visibility');
@@ -808,7 +924,8 @@ async function sync(){
       if(!positionInitialHistory()&&follow)$('timeline').scrollTop=$('timeline').scrollHeight;
     }
     if(g!==generation)return;
-    const target=visit?boundedReadSequence(visit,view):
+    const allowTailRead=!!visit&&(visit.unsupported||initialEntry||follow||visit.explicitTailMoveSerial>movementSerial);
+    const target=visit?boundedReadSequence(visit,view,allowTailRead):
       document.visibilityState==='visible'&&!$('app').classList.contains('rooms-open')&&(document.documentElement.dataset.diceMobile!=='true'||($('app').dataset.nav==='messages'&&($('mtg-center')?.hidden??true)))&&atEnd()&&cursor>lastRead?cursor:null;
     if(target){
       const read=await api('/api/rooms/'+r+'/read','POST',{seq:target});if(g!==generation)return;lastRead=read.last_seq;

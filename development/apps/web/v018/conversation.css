@@ -2,6 +2,7 @@
 .chat>.composer{grid-column:1;grid-row:3}
 .timeline{min-height:0;min-width:0;overflow:auto;display:flex;flex-direction:column;gap:0;padding:18px 20px 14px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .timeline-welcome{padding:2px 14px 20px;text-align:center;color:var(--muted);font-size:12px}
+.bounded-continuation{align-self:center;margin:10px auto 14px;padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--soft);color:var(--ink);font-size:12px}
 .timeline-welcome strong{display:block;color:var(--ink);font-size:15px;margin-bottom:5px}
 .date-separator{display:flex;align-items:center;gap:12px;color:var(--faint);font-size:11px;justify-content:center;margin:10px 0 17px;white-space:nowrap;flex:none}
 .date-separator::before,.date-separator::after{content:"";height:1px;background:var(--line);flex:1;max-width:80px}

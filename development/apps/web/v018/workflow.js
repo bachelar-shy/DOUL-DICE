@@ -253,7 +253,43 @@ function initWorkflow(){
    e.preventDefault();showNavigation('messages');const step=e.key==='ArrowDown'?1:-1;if(e.shiftKey)jumpUnread(step);else changeFilterIndex(step)
   }
  });
- $('timeline').addEventListener('scroll',()=>{clearTimeout(anchorTimer);anchorTimer=setTimeout(saveRoomAnchor,180)});
+ const timeline=$('timeline');
+ const noteTimelineInput=(e,scrollIntent=false,increment=true)=>{
+  const visit=windowVisit;if(!visit)return;
+  if(increment)visit.userMoveSerial++;
+  if(!scrollIntent)return;
+  visit.edgeInputPending=true;clearTimeout(visit.edgeInputTimer);
+  visit.edgeInputTimer=setTimeout(()=>{if(visit===windowVisit)visit.edgeInputPending=false},350);
+ };
+ document.addEventListener('wheel',e=>{
+  const bounds=timeline.getBoundingClientRect(),inside=e.target===timeline||timeline.contains(e.target);
+  const over=e.clientX>=bounds.left&&e.clientX<=bounds.right&&e.clientY>=bounds.top&&e.clientY<=bounds.bottom;
+  if(inside||over)noteTimelineInput(e,true);
+ },{capture:true,passive:true});
+ timeline.addEventListener('touchstart',e=>noteTimelineInput(e),{passive:true});
+ timeline.addEventListener('touchmove',e=>noteTimelineInput(e,true),{passive:true});
+ timeline.addEventListener('pointerdown',e=>{
+  noteTimelineInput(e);
+  const bounds=timeline.getBoundingClientRect();
+  if(e.target===timeline&&e.clientX>=bounds.right-18)noteTimelineInput(e,true,false);
+ },{passive:true});
+ timeline.addEventListener('keydown',e=>noteTimelineInput(e,['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(e.key)),{passive:true});
+ timeline.addEventListener('scroll',()=>{
+  clearTimeout(anchorTimer);anchorTimer=setTimeout(saveRoomAnchor,180);
+  const visit=windowVisit;
+  if(visit?.positionPending&&visit.anchorIntent?.userMoveSerial!==visit.userMoveSerial)
+   visit.anchorIntent=captureBoundedAnchorIntent(visit);
+  if(!visit?.edgeInputPending)return;
+  visit.edgeInputPending=false;clearTimeout(visit.edgeInputTimer);
+  if(!visit.positionPending){
+   const view=visit.controller?.view();
+   if(view?.status==='ready'&&!view.hasNewer&&atEnd()){
+    visit.tailFollowBlocked=false;visit.explicitTailMoveSerial=visit.userMoveSerial;
+   }
+   const edge=timeline.scrollTop<140?'before':timeline.scrollHeight-timeline.scrollTop-timeline.clientHeight<140?'after':null;
+   if(edge)void boundedPosition(edge);
+  }
+ });
  window.addEventListener('pagehide',saveRoomAnchor);window.addEventListener('resize',()=>{hideFilterPopup();applyWorkflowPreferences()});
  applyWorkflowPreferences()
 }
