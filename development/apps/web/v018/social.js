@@ -88,17 +88,24 @@ function decorateMessage(item){
  renderFileCard(item);renderActionControls(item);renderFlag(item);renderTranslation(item);
 }
 async function refreshSocial(g=generation,r=room){
- if(!r)return;
+ if(!r||g!==generation||r!==room)return;
+ // Local actions must use the same visibility barrier as update wakes.
+ if(typeof windowVisit!=='undefined'&&windowVisit&&!windowVisit.unsupported)return sync();
  const data=await api('/api/rooms/'+r+'/social');if(g!==generation||r!==room)return;
+ applySocialView(data);
+ if(sidePanel==='thread')await refreshThread();
+}
+function applySocialView(data,publish){
  const before=socialFingerprint;const oldHidden=socialView.hidden.join(','),oldRecall=socialView.recalled.join(',');
  socialView=data;socialIndexCache=null;socialFingerprint=JSON.stringify(data);
- for(const item of rendered.values())decorateMessage(item);updatePinUI();updateFlags();
+ if(publish)publish();
+ else for(const item of rendered.values())decorateMessage(item);
+ updatePinUI();updateFlags();
  if(before&&(oldHidden!==data.hidden.join(',')||oldRecall!==data.recalled.join(','))){
   $('search-results').replaceChildren();roomSearchRequest++;
   if(sidePanel==='search'&&$('search-query').value.trim())roomSearch();
   if($('global-dialog').open)performGlobal(false)
  }
- if(sidePanel==='thread')await refreshThread();
 }
 function attachSocialControls(item){
  item.translationBox=textNode('div','translation-box hidden','');item.bubble.after(item.translationBox);

@@ -19,6 +19,7 @@ function startUpdates(){
  loop()
 }
 function initUpdatesUI(){
+ window.addEventListener('focus',()=>{if(windowVisit&&person&&room)requestSync()});
  window.addEventListener('online',()=>{if(person){requestSync();startUpdates()}});
  window.addEventListener('pagehide',()=>updateController?.abort());
  window.addEventListener('pageshow',e=>{if(e.persisted&&person)startUpdates()});

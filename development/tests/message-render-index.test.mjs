@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {performance} from 'node:perf_hooks';
-import {runInNewContext} from 'node:vm';
+import {constants,runInNewContext} from 'node:vm';
+import {buildWindowResponse} from '../services/message-window.mjs';
 import {parseHTML} from 'linkedom';
 
 const v018Dir = new URL('../apps/web/v018/', import.meta.url);
@@ -52,7 +53,7 @@ class CountingMap extends Map {
   }
 }
 
-function createHarness(apiHandler = async () => ({})) {
+function createHarness(apiHandler = async () => ({}), bounded = false) {
   const {window, document} = parseHTML(`<!doctype html><html><body>
     <div id="app" class="">
       <div id="message-list-panel"></div>
@@ -102,7 +103,7 @@ function createHarness(apiHandler = async () => ({})) {
   let reloaded = false;
   let logoutBroadcasts = 0;
   const ctx = {
-    window,
+    window: bounded ? {__diceTestBoundedEntry:true} : window,
     document,
     $: byId,
     t: (s, vars) => vars ? s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? '')) : s,
@@ -234,10 +235,22 @@ function createHarness(apiHandler = async () => ({})) {
     .replace('rendered=new Map()', 'rendered=__renderedMap')
     .replace('renderedReplies=new Map()', 'renderedReplies=__repliesMap');
 
+  // Resolve the browser's absolute lazy import to the same on-disk module.
+  const composer = bounded ? [
+    extractSlice(coreSrc, 'function updateComposer(', 'function setReply(', 'composer'),
+    extractSlice(readFileSync(new URL('draft-ui.js', v018Dir),'utf8'),
+      'const quoteDrafts=', 'function parseMessageLink(', 'draft persistence'),
+    extractSlice(coreSrc, "$('cancel-reply').onclick=", '// Observed Lark desktop behavior', 'cancel reply'),
+    'globalThis.__drafts=drafts;'
+  ].join('\n') : '';
+  const hot = bounded ? coreHotSlice.replace('/ui/v018/message-window-controller.js',
+    new URL('message-window-controller.js', v018Dir).href) + '\n' + extractSlice(
+      readFileSync(new URL('workflow.js', v018Dir), 'utf8'), 'function prepareRoomEntry(', 'function initWorkflow(', 'workflow entry'
+    ) : coreHotSlice;
   runInNewContext(
-    patchedDecl + '\n' + invalidateFn + '\n' + coreHotSlice + '\n' + logoutHandlerLine + '\n' + socialSrc + '\n' + timelineSrc +
+    patchedDecl + '\n' + invalidateFn + '\n' + hot + '\n' + logoutHandlerLine + '\n' + socialSrc + '\n' + timelineSrc + '\n' + composer +
     '\n;globalThis.__getLastRenderedItem = () => lastRenderedItem;',
-    ctx
+    ctx, {importModuleDynamically: constants.USE_MAIN_CONTEXT_DEFAULT_LOADER}
   );
 
   return {
@@ -622,3 +635,259 @@ test('recordRenderedItem duplicate-id invariant, updateRenderedItem retargeting,
   assert.equal(ctx.lastRenderedMessage().id, 'ext-2');
   assert.equal(renderedMap.valuesCalls, callsAfterHeal, 'subsequent lastRenderedMessage calls must be O(1)');
 });
+
+// Synthetic DOM geometry exercises the active choose/sync hooks independently of
+// the real layout and authenticated HTTP tests in message-window-entry-browser.
+function entryFixture(intercept = () => {}, entry = 'latest', sender = 'u2') {
+  const calls = [], writes = [];
+  const selected = {id:'r2', name:'Ops', kind:'group', last_read:0, membership_epoch:'a'.repeat(32)};
+  const message = seq => makeMsg('row'+seq,seq,{room_id:'r2',sender_id:sender,hidden:false,recalled:false});
+  const social = {hidden:[],recalled:[],reactions:[],mentions:[],threads:[],pins:[],flags:[]};
+  const harness = createHarness(async (path,method,data,options) => {
+    calls.push(path);
+    const custom = await intercept(path,options);
+    if (custom !== undefined) return custom;
+    if (path === '/api/rooms') return {rooms:[{...selected}]};
+    if (path.includes('/messages/window?')) return buildWindowResponse({
+      roomId:'r2', mode:'latest', positionedBy:'latest', limit:80, membershipEpoch:selected.membership_epoch,
+      messages:[message(1)], hasOlder:false, hasNewer:false, eventWatermark:21, eventCursorEligible:true
+    });
+    if (path.includes('/events?')) return {events:[],next:Number(path.split('=').at(-1)),more:false};
+    if (path.endsWith('/social')) return social;
+    if (method === 'POST') writes.push([path,data.seq]);
+    return {last_seq:data?.seq,readers:[]};
+  },true);
+  const {ctx,document,timeline} = harness;
+  Object.assign(ctx,{
+    crypto, sessionStorage:{setItem:(k,v)=>ctx.storage.set(k,v)}, storage:new Map(),
+    showFileDraft(){},showFormat(){},growComposer(){},syncComposeToolState(){},renderScheduled(){},
+    draftTranslation:null,queueSyncedDraft(){},
+    loginMode:'fixture', workflowPrefs:{entry}, entryReadSeq:0, roomAnchors:{},
+    getComputedStyle:()=>({visibility:timeline.style.visibility||'visible'})
+  });
+  ctx.rooms=[{...selected}];
+  document.hasFocus=()=>true;
+  document.getElementById('app').dataset.nav='messages';
+  Object.defineProperty(timeline,'clientWidth',{value:400});
+  const rect=()=>({width:400,height:40,top:0,bottom:40});
+  timeline.getBoundingClientRect=rect;
+  const create=document.createElement.bind(document);
+  document.createElement=tag=>Object.assign(create(tag),{getBoundingClientRect:rect});
+  ctx.choose(selected);
+  async function settle() {
+    for(let n=0;n<200&&ctx.syncing;n++)await new Promise(resolve=>setTimeout(resolve,5));
+    assert.equal(ctx.syncing,false);
+  }
+  return {...harness,settle,calls,writes,selected,social,message};
+}
+
+test('B2.2 holds stale social across a wake, redacts before render and never reads the hidden tail', async () => {
+  const paused=Promise.withResolvers(), release=Promise.withResolvers();
+  let first=true;
+  const f=entryFixture(async (path,options)=>{
+    if(first&&path.endsWith('/social')){
+      first=false;
+      paused.resolve(options.signal);
+      await release.promise;
+      return {...f.social,hidden:[]};
+    }
+  });
+  const signal=await paused.promise;
+  assert.equal(f.renderedMap.size,0);
+  f.social.hidden=['row1'];
+  await f.ctx.sync();
+  assert.ok(signal.aborted);
+  assert.equal(f.renderedMap.get('row1')?.m.hidden,true);
+  release.resolve();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.doesNotMatch(f.timeline.textContent,/Message row1/);
+  assert.deepEqual(f.writes,[]);
+  assert.equal(f.calls.filter(p=>p.includes('/messages/window?')).length,1);
+  assert.deepEqual(f.calls.filter(p=>p.includes('/events?')),Array(2).fill('/api/rooms/r2/events?after=21'));
+});
+
+test('B2.2 resumes catch-up after three event pages without publishing a partial drain', async () => {
+  const afterBudget=Promise.withResolvers(), release=Promise.withResolvers();
+  const f=entryFixture(async path=>{
+    if(!path.includes('/events?'))return;
+    const after=Number(path.split('=').at(-1));
+    if(after===321){
+      afterBudget.resolve();await release.promise;
+      return {events:[{seq:322,type:'message.created',revision:0,message:f.message(322)}],next:322,more:false};
+    }
+    const events=Array.from({length:100},(_,i)=>({seq:after+i+1,type:'message.created',revision:0,message:f.message(after+i+1)}));
+    return {events,next:after+100,more:true};
+  });
+  await afterBudget.promise;
+  assert.equal(f.renderedMap.size,0);
+  assert.ok(!f.calls.some(p=>p.endsWith('/social')));
+  assert.deepEqual(f.writes,[]);
+  release.resolve();
+  await f.settle();
+  assert.equal(f.renderedMap.size,240);
+  assert.equal(f.ctx.eventCursor,322);
+  assert.deepEqual(f.writes,[['/api/rooms/r2/read',322]]);
+});
+
+test('B2.2 epoch rotation at publication invalidates the visit without a replay or read', async () => {
+  const f=entryFixture(path=>{
+    if(path.endsWith('/social'))f.selected.membership_epoch='b'.repeat(32);
+  });
+  await f.settle();
+  assert.equal(f.ctx.room,'');
+  assert.equal(f.renderedMap.size,0);
+  assert.deepEqual(f.writes,[]);
+  assert.ok(!f.calls.some(p=>p.includes('after=0')));
+});
+
+test('B2.2 reserves replay for the documented hybrid first_unread failure', async () => {
+  for(const [status,message,replay] of [
+    [403,'Denied',false],[404,'Not found',false],[501,'Denied',false],
+    [501,'first_unread window requires unified room read storage',true]
+  ]){
+    const f=entryFixture(path=>{
+      if(path.includes('/messages/window?'))throw Object.assign(Error(message),{status});
+    },'previous');
+    await f.settle();
+    assert.equal(f.calls.some(p=>p.endsWith('events?after=0')),replay);
+    assert.deepEqual(f.writes,[]);
+  }
+});
+
+test('B2.2 previous positions from the snapshot read fence and cannot read through a gap', async () => {
+  const f=entryFixture(path=>{
+    if(!path.includes('/messages/window?'))return;
+    const messages=Array.from({length:80},(_,i)=>f.message(4962+i));
+    return buildWindowResponse({
+      roomId:'r2',mode:'first_unread',positionedBy:'first_unread',limit:80,membershipEpoch:f.selected.membership_epoch,
+      messages,hasOlder:true,hasNewer:true,anchor:messages[39],firstUnread:{last_read:5000,id:'row5001',seq:5001},
+      eventWatermark:10000,eventCursorEligible:true
+    });
+  },'previous');
+  await f.settle();
+  assert.equal(f.renderedMap.size,80);
+  assert.equal(f.timeline.querySelector('.unread-marker').nextElementSibling.dataset.messageId,'row5001');
+  f.timeline.scrollTop=f.timeline.scrollHeight;
+  await f.ctx.sync();
+  assert.equal(f.calls.filter(p=>p.includes('mode=first_unread&limit=80')).length,1);
+  assert.equal(f.ctx.eventCursor,10000);
+  assert.deepEqual(f.writes,[]);
+});
+
+test('B2.2 waits for focus and visible layout, then a fresh publication can mark the tail once', async () => {
+  const f=entryFixture();
+  f.document.hasFocus=()=>false;
+  await f.settle();
+  assert.equal(f.renderedMap.size,1);
+  assert.deepEqual(f.writes,[]);
+  f.document.hasFocus=()=>true;
+  f.document.getElementById('app').dataset.nav='contacts';
+  await f.ctx.sync();
+  assert.deepEqual(f.writes,[]);
+  f.document.getElementById('app').dataset.nav='messages';
+  await f.ctx.sync();
+  await f.ctx.sync();
+  assert.deepEqual(f.writes,[['/api/rooms/r2/read',1]]);
+});
+
+test('t4z: revoked visit rejects an edit completion while block-room is suspended', async () => {
+  const edit=Promise.withResolvers(), blocked=Promise.withResolvers(), cleanup=Promise.withResolvers();
+  let revoked=false;
+  const f=entryFixture(path=>{
+    if(path.endsWith('/edit'))return edit.promise;
+    if(revoked&&path==='/api/rooms')return {rooms:[]};
+  },'latest','u1');
+  await f.settle();
+  const {ctx,timeline,renderedMap}=f;
+  const generation=ctx.generation;
+  ctx.openEditor('row1');
+  const form=timeline.querySelector('.message-editor');
+  form.querySelector('textarea').value='restricted edit';
+  const save=form.onsubmit({preventDefault(){}});
+  assert.ok(f.calls.at(-1).endsWith('/row1/edit'));
+  ctx.queueOp=async (action,kind,target,roots)=>{
+    blocked.resolve({action,kind,target,roots:[...roots]});
+    await cleanup.promise;
+    return [];
+  };
+  revoked=true;
+  const refresh=ctx.refreshRooms();
+  assert.deepEqual(await blocked.promise,{action:'block-room',kind:'room',target:'r2',roots:['row1']});
+  assert.equal(ctx.rooms.length,0);
+  edit.resolve({message:{...f.message(1),revision:1,text:'restricted edit'}});
+  await save;
+  assert.equal(renderedMap.size,0);
+  assert.equal(timeline.textContent,'');
+  assert.ok(ctx.generation>generation);
+  cleanup.resolve();
+  await refresh;
+  assert.equal(ctx.room,'');
+});
+
+test('t4z: delayed logout clears withheld history and rejects stale social and re-entry', async () => {
+  const logout=Promise.withResolvers(), social=Promise.withResolvers(), waiting=Promise.withResolvers();
+  let delay=false;
+  const f=entryFixture(path=>{
+    if(path==='/api/auth/logout')return logout.promise;
+    if(delay&&path.endsWith('/social')){waiting.resolve();return social.promise}
+  });
+  await f.settle();
+  assert.match(f.timeline.textContent,/Message row1/);
+  delay=true;
+  const refresh=f.ctx.sync();
+  await waiting.promise;
+  assert.equal(f.timeline.style.visibility,'hidden');
+  const leaving=f.ctx.$('logout').onclick();
+  assert.equal(f.calls.at(-1),'/api/auth/logout');
+  assert.equal(f.timeline.textContent,'');
+  assert.equal(f.renderedMap.size,0);
+  social.resolve(f.social);
+  await refresh;
+  const count=f.calls.length;
+  f.ctx.$('app').classList.add('rooms-open');
+  f.ctx.choose(f.selected);
+  await f.ctx.sync();
+  assert.equal(f.calls.length,count);
+  assert.equal(f.timeline.textContent,'');
+  logout.resolve({});
+  await leaving;
+  assert.equal(f.ctx.token,'');
+});
+
+for(const restriction of ['hidden','recalled']){
+  test('t4z: '+restriction+' reply source outside 240 residents loses its body and preserves typed text', async () => {
+    let burst=false;
+    const f=entryFixture(path=>{
+      if(!burst||!path.includes('/events?'))return;
+      const after=Number(path.split('=').at(-1));
+      const events=Array.from({length:Math.min(100,261-after)},(_,i)=>({
+        seq:after+i+1,type:'message.created',revision:0,message:f.message(after+i-19)
+      }));
+      return {events,next:after+events.length,more:after+events.length<261};
+    });
+    await f.settle();
+    const {ctx,renderedMap}=f;
+    ctx.setReply(renderedMap.get('row1').m);
+    ctx.$('text').value='draft I typed';
+    ctx.saveDrafts();
+    burst=true;
+    await ctx.sync();
+    assert.equal(renderedMap.size,240);
+    assert.equal(renderedMap.has('row1'),false);
+    assert.match(ctx.$('reply-label').textContent,/Message row1/);
+    const saved=()=>JSON.parse(ctx.storage.get('dice.drafts.v012.u1')).find(([id])=>id==='r2')[1];
+    assert.equal(saved().reply.id,'row1');
+    f.social[restriction].push('row1');
+    await ctx.sync();
+    assert.doesNotMatch(ctx.$('reply-label').textContent,/Message row1/);
+    assert.equal(ctx.reply?.id,undefined);
+    assert.equal(ctx.$('send').disabled,true);
+    assert.doesNotMatch(JSON.stringify([ctx.reply,ctx.__drafts.get('r2'),...ctx.storage.values()]),/row1/);
+    assert.equal(ctx.__drafts.get('r2').text,'draft I typed');
+    assert.equal(saved().reply,null);
+    assert.equal(saved().text,'draft I typed');
+    ctx.$('cancel-reply').onclick();
+    assert.equal(ctx.$('text').value,'draft I typed');
+    assert.equal(ctx.$('send').disabled,false);
+  });
+}

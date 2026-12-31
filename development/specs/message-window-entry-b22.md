@@ -1,0 +1,166 @@
+# M01 B2.2 provisional v018 entry | 2027-01-01
+
+Baseline `14990f6` includes Phase A, B1, B2.1, M03 and M04. Codex owns
+`apps/web/v018`, the render and immutable asset checks, and this handoff.
+Independent browser QA owns `tests/message-window-entry-browser.mjs`.
+The independent review agent reviewed the working changes against that baseline.
+Boram owns host verification. LD-03/04 in
+`architecture/rea-handoffs/lark-desktop-20261211.md` establish packaging only.
+ADR-007 and `specs/message-window-api-m01.md` describe the DICE API.
+Original Lark runtime evidence and authenticated comparison remain open.
+Compare matched synthetic conversations on original and candidate, including
+scroll, unread position, focus, revocation and wake races before UX acceptance.
+
+## B2.2 implemented for fixture research
+
+The default path continues to use legacy sync. The host probe sets
+`window.__diceTestBoundedEntry = true` before scripts load. Activation also
+requires fixture mode from `/api/info`. No query-string opt-in, persistent
+flag or server capability was added. Do not enable for users yet.
+
+- `core.js` binds each visit to actor, opaque login serial, room, membership
+  epoch and generation. It lazy-loads the registered controller. Latest requests
+  `latest`. Previous requests `first_unread`, including the server's
+  `latest_fallback` when caught up. The initial limit is 80.
+- Only the documented hybrid 501 for unsupported first-unread storage can
+  enter legacy replay during an opted-in visit. Other failures withhold the
+  display. Retry uses the controller's resnapshot state. A closed controller
+  requires a new visit. A zero watermark is valid for an empty room.
+- Reuse the controller's three-page event budget, yield between turns and
+  publish only after draining from the snapshot watermark. The journal
+  projects creates and edits. Hides and recalls come through social.
+  `updates-ui.js` already wakes sync from authenticated long polling.
+  New wakes supersede a delayed social response. Local social changes go
+  through the same barrier. A post-social room refresh checks membership
+  again because events, social and read do not accept an epoch.
+- `social.js` installs that same social response for M04 decoration.
+  `timeline.js` can render restricted placeholders without author or time.
+  The controller owns quote redaction. Keep resident draft replies and
+  reconcile confirmed operations through the existing queue. An off-window
+  reply stays pending with an explicit cancel action and its draft text.
+- Use workflow positioning and the exact controller publication for a read.
+  Require active messages navigation, focus, visibility, usable geometry,
+  no open dialog or meeting center, and a visible tail at the end without
+  a newer gap. Preserve manual unread until the viewport gate.
+  Snapshot and DOM sizes are bounded. Room lists and social remain room-wide.
+
+## Verification
+
+The independent review supported the fixture-only approach and identified
+hidden-tail reads, delayed social supersession, reply cleanup and return-to-chat
+wake issues. Those paths were revised. Browser review of the revisions is open.
+
+- Node 26.11.0 ran 78/78 focused cases in `message-render-index`,
+  `message-window-controller`, `message-window-reducer`, `social-index-v018`,
+  `communication-reply-draft` and `communication-mail-revalidation` test files.
+  The render harness runs actual choose, sync, workflow, controller and timeline
+  code with synthetic geometry. Six B2.2 cases include a fourth journal page,
+  a 240-row resident cap, epoch rotation, a stale visibility response, hidden
+  tail, gap, focus, navigation and restricted fallback.
+- Adding `web-ui-cache` and `windows-hybrid-bundle` gave 88 passes in 98
+  checks. All ten failures stopped at loopback listen EPERM.
+  Phase A `message-window.test.mjs` passed 7/7 with an ephemeral listener
+  stub for in-process HTTP dispatch. No actual socket or PG17 host was used.
+- An additional local in-process probe combined the render harness with
+  `createDice().dispatch`, synthetic SQLite data and the same listener stub.
+  Each visit requested one window, one events page after 10,000 and one
+  social response. The other room and receipt calls are excluded from those
+  counts. Geometry was simulated.
+
+| 10,000 rows, read through 5,000 | Rendered sequences | Read POST |
+| --- | --- | --- |
+| Previous | 4,962–5,041 | None |
+| Latest | 9,921–10,000 | 10,000 after positioning |
+
+### Boram host verification pending
+
+The browser probe passed syntax checking. Sandbox loopback binding returned
+EPERM and a separate Chromium launch was denied by macOS. Run from
+`development/` on the authorized host with the existing Playwright setup.
+
+```sh
+node tests/message-window-entry-browser.mjs
+node tests/room-list-v018-rendering-browser.mjs
+node --test tests/web-ui-cache.test.mjs tests/windows-hybrid-bundle.test.mjs
+npm test
+```
+
+The first command exercises the immutable shell and synthetic SQLite service,
+10k counts, gap arrival, contacts return, reply and outbox acknowledgement,
+A–B–A, malformed and denied windows, private hide during a delayed response and
+membership removal. Record host results separately. Real devices, cross-host
+behavior, equivalence and production readiness remain unverified.
+
+## Remaining backlog before enabling
+
+1. **B2.3 paging and anchors.** Wire edge triggers to controller
+   `before()` and `after()` with one pending position operation per visit.
+   Restore the first visible message and pixel offset across prepend and
+   opposite-edge eviction. Keep the 240-row cap, rebuild date/group boundaries,
+   retire media and selection handles on eviction and retain unseen-tail
+   indication. Resolve nonresident saved anchors via `around(id)` after the
+   initial fence. A deliberate tail jump uses `open('latest')`. Drain events
+   and revalidate social before each publication. Test sparse sequences,
+   hidden edges, scroll stability, stale pages and gap closure before reading.
+2. **B2.4 auxiliary compatibility.** Replace the resident wait in
+   `panels.js:jumpToMessage` with scoped, permission-checked resolution for
+   room/global search, inbox, links and thread roots. Retain link checks
+   and focus restoration. Resolve nonresident reply drafts and partial quote
+   revisions without dropping draft text. Audit pins, flags, thread pending
+   operations, forwarding, file previews and outbox confirmation beyond
+   the resident set. A missing row alone cannot establish revocation or
+   delivery. Exercise 403/404/409, revoke/rejoin, logout, dedicated windows,
+   mobile navigation, hidden views and failed/retried sends. Review an
+   explicit server capability and verify all routes before changing defaults.
+
+## Follow-up on t4z visibility findings
+
+Codex owns the fixture-only v018 fixes and Node regressions. Browser QA owns
+the Playwright cases. Boram owns the host rerun. The owner supplied the t4z
+sequences for the candidate with core SHA-256
+`7b2ec5959ac6da797b90b5a8cbe017099c7ae2e17f45fcb6bbb575f00a56d571`.
+Prior 653/653 and browser results predate these checks.
+
+- Retire the active generation before any revoked-room queue wait. Release
+  an earlier edit during the wait and check for any new message body.
+- Delay social and logout. Check clearing before visibility restoration and
+  prevent a new visit or late publication throughout logout.
+- Evict the active reply source with 240 creates, then hide or recall it.
+  Remove the source from composer and saved replies while retaining typed text.
+
+### Results on the corrected fixture candidate
+
+The same final regression file ran against both source versions. The original
+passed six existing entry cases and failed the four new cases. The corrected
+version passed all ten. The four new assertions cover edit completion during
+revocation, logout during withheld social, and both hide and recall after
+eviction. These are actual source slices in the Node DOM harness with simulated
+layout. The focused six-file suite passed 82/82. The in-process 10k probe
+retained both sequence ranges and read counts above.
+
+```sh
+node --test --test-name-pattern 't4z|B2.2' tests/message-render-index.test.mjs
+node --test tests/{message-render-index,message-window-controller,message-window-reducer,social-index-v018,communication-reply-draft,communication-mail-revalidation}.test.mjs
+```
+
+The active edit captures its original rendering path. Membership loss retires
+the generation before queue cleanup, retaining root IDs for the outbox.
+Logout removes protected rows before restoring timeline visibility and blocks
+new visits until authentication. Accepted social lists now invalidate reply
+sources independently of resident rows. A pending reply without a source
+blocks Send until cancellation. Session storage retains the authored draft
+text with a null reply.
+
+Boram's rerun of `node tests/message-window-entry-browser.mjs` and `npm test`
+is outstanding for these bytes. The amended probe passed syntax checks and
+its host launch here stopped at loopback listen EPERM. The local web release
+build identity is `108e0c89d1bb16b0f30ebc7b919725921c2beadbb3fef066f4bb0e78c32d0b9a`.
+
+Follow-up SHA-256 values relative to `development/` follow.
+
+```
+08c61b0c06d35458dcb159fc6c00627541c814e907ad08e4c072cc11aa1f3004  apps/web/v018/core.js
+88523e898087c42d038c61135ed23609bd4321dc377bf6acc6cab183dc06947b  apps/web/v018/draft-ui.js
+c200b9ebf93fafdf4e00dc8f5257605892d26c9a7266e7c2d5c225219118206e  tests/message-render-index.test.mjs
+c9e751d88f1794b5eecbcafcb97139c2ea27eed96c0524eead67773b2ff72cd7  tests/message-window-entry-browser.mjs
+```

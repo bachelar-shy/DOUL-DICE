@@ -70,7 +70,7 @@ function saveDrafts(){
   if(room&&!queued[room]&&!sending){const text=$('text').value;drafts.set(room,{text,reply});}
   const allowed=new Set(rooms.map(r=>r.id));
   const rows=[...drafts].filter(([r,d])=>allowed.has(r)&&(d.text.trim()||d.reply)&&!queued[r]).slice(-50).map(([r,d])=>[r,{
-   text:d.text,reply:d.reply&&{id:d.reply.id,quoteRange:d.reply.quoteRange},format:formatDrafts.get(r),mentions:mentionDrafts.get(r)
+   text:d.text,reply:d.reply&&(d.reply.id?{id:d.reply.id,quoteRange:d.reply.quoteRange}:null),format:formatDrafts.get(r),mentions:mentionDrafts.get(r)
   }]);
   const quotes=[...quoteDrafts].filter(([,d])=>allowed.has(d.room)).slice(-50);
   sessionStorage.setItem(draftStorageKey(),JSON.stringify(rows));

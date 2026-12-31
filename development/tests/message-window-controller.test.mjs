@@ -1,5 +1,5 @@
 // B2.0/2.1 at aede7bd. Codex owns the isolated modules and probes, Boram
-// owns host QA. M01 service evidence only. B2.2 entry wiring remains deferred.
+// owns host QA. M01 service evidence only. B2.2 entry is fixture-only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
@@ -317,7 +317,7 @@ test('strict room and epoch paths, fresh scope before dispatch, 401 session inva
   assert.equal(denied.view().status, 'closed');
 });
 
-test('real web release contains the exact dormant controller graph with fingerprinted imports', () => {
+test('real web release contains the exact lazy controller graph with fingerprinted imports', () => {
   const registry = loadDesktopUiRoutes();
   const release = createWebUiRelease(registry);
   // Simulate an older pinned shell with no window graph. Its unversioned
@@ -329,7 +329,10 @@ test('real web release contains the exact dormant controller graph with fingerpr
   assert.equal(release.build, cache.build);
   assert.notEqual(previous.build, cache.build);
   assert.doesNotMatch(release.sourceHtml, /message-window-/);
-  for (const name of ['core', 'init', 'workflow', 'social', 'updates-ui']) {
+  const core = readFileSync(registry.resolve('/ui/v018/core.js').path, 'utf8');
+  assert.match(core, /await import\('\/ui\/v018\/message-window-controller\.js'\)/);
+  assert.match(core, /testBoundedEntry&&loginMode==='fixture'/);
+  for (const name of ['init', 'workflow', 'social', 'updates-ui']) {
     assert.doesNotMatch(readFileSync(registry.resolve('/ui/v018/' + name + '.js').path, 'utf8'), /message-window-/);
   }
   for (const name of ['controller', 'reducer', 'transport']) {

@@ -88,7 +88,7 @@ function broadcastLogout(id){
 function invalidateWebSession(requestToken,{reload=true,broadcast=false}={}){
  if(!requestToken||requestToken!==token)return;
  const activeId=person?.id;
- generation++;
+ generation++;endWindowSession();
  destroyAppShortcuts();
  clearSavedWebSession();clearAttendanceSession();clearRenderedState();$('timeline')?.replaceChildren();token='';
  if(broadcast&&activeId)broadcastLogout(activeId);
@@ -468,8 +468,9 @@ function updateComposer(){
   $('text').readOnly=!!pending||sending;
   if(pending){$('text').value=pending.text;$('pending').textContent=t('Not confirmed. Press Send to retry the same message.')}
   else if(!sending){$('pending').textContent=!outboxReady?t('Local outbox unavailable. Reload before sending.'):t(outboxErrors.get(room)||'')}
-  $('send').disabled=!outboxReady||sending||!room||!!reply?.pending;renderScheduled();
-  $('reply-context').classList.toggle('hidden',!reply||!!reply.pending);
+  $('send').disabled=!outboxReady||sending||!room||!!reply?.pending||!!windowVisit?.failed;renderScheduled();
+  $('reply-context').classList.toggle('hidden',!reply||!!reply.pending&&!windowVisit);
+  if(windowVisit&&(!reply||reply.pending))$('reply-label').textContent=reply?t('Message unavailable'):'';
   if(reply&&!reply.pending)$('reply-label').textContent=t('Reply to {name}: {text}',{name:reply.sender_name,text:reply.quoteRange?reply.text.slice(reply.quoteRange.start,reply.quoteRange.end):reply.text});
   $('draft-translate').disabled=!translationEnabled||!!pending||sending||!room;
   $('cancel-reply').disabled=!!pending||sending;showFileDraft();showFormat();$('mention-toggle').disabled=!!pending||sending||!room;growComposer();syncComposeToolState();if(draftTranslation){if(!pending&&!sending&&!$('text').value.trim())invalidateDraftTranslation();updateDraftTranslationAction();}
@@ -536,6 +537,9 @@ function renderedRepliesFor(id){
 }
 function showMessage(m){renderMessageUI(m)}
 function refreshQuotes(m){
+  // The bounded reducer already projects complete and partial quotes. Never
+  // repopulate an unavailable quote from another row in the rendered map.
+  if(windowVisit&&!windowVisit.unsupported)return;
   const entries=renderedReplies.get(m.id);
   if(!entries)return;
   for(const entry of entries){
@@ -551,6 +555,7 @@ function refreshQuotes(m){
 function openEditor(id){
   const item=rendered.get(id);if(!item||item.m.forwarded||item.m.typed_card_kind||item.m.hidden||item.m.recalled||item.m.sender_id!==person.id||item.contents.querySelector('.message-editor'))return;
   const r=room,g=generation,revision=item.m.revision||0,original=item.m.text;
+  const editVisit=windowVisit,directRender=!editVisit||editVisit.unsupported;
   const form=document.createElement('form');form.className='message-editor';
   const input=document.createElement('textarea');input.setAttribute('aria-label',t('Edit message'));input.maxLength=4000;input.value=original;
   const save=document.createElement('button');save.type='submit';save.textContent=t('Save edit');
@@ -567,8 +572,9 @@ function openEditor(id){
     locked=true;save.disabled=true;cancel.disabled=true;input.readOnly=true;error.textContent='';
     try{
       const result=await api('/api/rooms/'+r+'/messages/'+id+'/edit','POST',payload);
-      if(g!==generation)return;
-      showMessage(result.message);close();
+      if(g!==generation||editVisit!==windowVisit)return;
+      if(directRender)showMessage(result.message);
+      close();
       if(!$('search-panel').classList.contains('hidden'))$('search-form').requestSubmit();
       sync();
     }catch(e){error.textContent=t(e.message);save.disabled=false;cancel.disabled=false;input.readOnly=false;}
@@ -578,15 +584,26 @@ function openEditor(id){
 function renderReceipts(){renderReceiptsUI()}
 function renderRooms(){renderRoomsUI()}
 async function refreshRooms(){
- const data=await api('/api/rooms'),changed=JSON.stringify(rooms)!==JSON.stringify(data.rooms);
+ const session=token,g=generation;
+ const data=await api('/api/rooms');
+ if(session!==token||boundedEntryEnabled()&&g!==generation)return;
+ const changed=JSON.stringify(rooms)!==JSON.stringify(data.rooms);
  if(!changed)return;
  const visible=new Set(data.rooms.map(item=>item.id));
+ // Treat rejoin as loss of the old epoch, including its pending operations.
+ if(windowVisit&&data.rooms.find(item=>item.id===room)?.membership_epoch!==windowVisit.identity.epoch)visible.delete(room);
  const revoked=rooms.filter(item=>!visible.has(item.id));
  rooms=data.rooms;
+ // Retire the active visit before even the first revoked room's outbox await.
+ // Keep its root IDs for blocking durable thread operations.
+ const lostRoom=windowVisit&&!visible.has(room)?room:null;
+ const lostRoots=lostRoom?new Set(rendered.keys()):null;
+ if(lostRoom){generation++;clearWindowDisplay();closeWindowVisit()}
+ const cleanupGeneration=generation;
  if(rooms.find(item=>item.id===room)?.restrict_sharing)closePdfPreviewForRestriction();
  for(const item of revoked){
   forgetTranslationRoom(item.id);
-  const roots=new Set(item.id===room?rendered.keys():[]);
+  const roots=item.id===lostRoom?lostRoots:new Set(item.id===room?rendered.keys():[]);
   if(outboxReady){
    try{for(const root of await queueOp('block-room','room',item.id,roots))roots.add(root)}
    catch{outboxReady=false}
@@ -594,8 +611,9 @@ async function refreshRooms(){
   for(const root of roots){threadPending.delete(root);threadDrafts.delete(root)}
   delete queued[item.id];outboxErrors.delete(item.id);void updateOutboxReview().catch(()=>{});
  }
+ if(session!==token||boundedEntryEnabled()&&cleanupGeneration!==generation)return;
  if(room&&!visible.has(room)){
-  const lost=room;generation++;room='';cursor=eventCursor=lastRead=0;readers=[];reply=null;entryPending=false;
+  const lost=room;if(!lostRoom)generation++;room='';cursor=eventCursor=lastRead=0;readers=[];reply=null;entryPending=false;
   closeReactionProfile();closeFileInformation();closeComposerMenus();closeTextPreview();resetScheduled();clearActivity();releaseMedia();resetTranslations();closeSidePanel();clearSelection();hideMessageMenu();clearSocial();clearRenderedState();$('timeline').replaceChildren();$('text').value='';$('roomname').textContent=t(dedicatedChatId?'Message unavailable':'Create a chat to start');
   if(synced.has(lost)){clearTimeout(synced.get(lost).timer);synced.delete(lost)}drafts.delete(lost);fileDrafts.delete(lost);formatDrafts.delete(lost);mentionDrafts.delete(lost);saveQueue();saveDrafts();
   for(const dlg of document.querySelectorAll('dialog[open]'))dlg.close();
@@ -608,44 +626,236 @@ async function refreshRooms(){
  if(current){$('roomname').textContent=current.name;if(sidePanel==='details')loadGroupInfo()}
 }
 function atEnd(){const el=$('timeline');return el.scrollHeight-el.scrollTop-el.clientHeight<35}
+// Fixture-only research switch. Every normal session keeps the existing sync path.
+// The controller receives an opaque login number, never the bearer.
+const testBoundedEntry=window.__diceTestBoundedEntry===true;
+let loginSerial=0,windowVisit=null,windowSessionClosing=false;
+function boundedEntryEnabled(){return testBoundedEntry&&loginMode==='fixture'}
+function windowIdentity(){
+ if(!token||!person||!room)return null;
+ return {actorId:person.id,sessionId:String(loginSerial),roomId:room,generation,
+  epoch:rooms.find(item=>item.id===room)?.membership_epoch};
+}
+function endWindowSession(){
+ if(!boundedEntryEnabled())return;
+ windowSessionClosing=true;
+ // closeWindowVisit restores visibility. Remove protected content first.
+ if(windowVisit){clearWindowDisplay();closeWindowVisit()}
+}
+function closeWindowVisit(){
+ if(!windowVisit)return;
+ windowVisit.controller?.close();
+ clearTimeout(windowVisit.retry);
+ windowVisit=null;syncing=false;syncRequested=false;
+ $('timeline').style.removeProperty('visibility');
+}
+function clearWindowDisplay(){
+ cursor=eventCursor=0;entryPending=true;
+ windowVisit.failed=true;
+ if(reply)reply={id:reply.id,quoteRange:reply.quoteRange,pending:true};
+ $('reply-label').textContent='';updateComposer();
+ closeReactionProfile();closeFileInformation();closeTextPreview();
+ hideMessageMenu();closeSidePanel();releaseMedia();resetTranslations();clearSelection();
+ clearRenderedState();clearSocial();$('timeline').replaceChildren();
+}
+function startWindowVisit(r){
+ windowVisit={identity:windowIdentity(),mode:workflowPrefs.entry==='previous'?'first_unread':'latest',
+  marked:!!r.marked_unread,controller:null,unsupported:false,turn:0};
+}
+function restrictWindowReplies(){
+ // Social is room-wide. A reply can outlive its source in the resident window.
+ const {hidden,recalled}=socialIndex();
+ const restricted=source=>source?.id&&(hidden.has(source.id)||recalled.has(source.id));
+ let changed=false;
+ for(const draft of drafts.values()){
+  if(restricted(draft.reply)){draft.reply=null;changed=true}
+ }
+ if(restricted(reply)){
+  // An unbound pending reply keeps the typed text and requires explicit cancel.
+  reply={pending:true};changed=true;updateComposer();
+ }
+ if(changed)saveDrafts();
+}
+async function boundedHistory(visit,turn){
+ const {identity,mode}=visit;
+ if(!visit.controller){
+  const {createMessageWindowController}=await import('/ui/v018/message-window-controller.js');
+  if(visit!==windowVisit)return null;
+  // Keep decoration metadata only for this turn. The reducer owns all bodies,
+  // visibility checks, gap tracking and the event cursor.
+  async function request(path,method,data,options){
+   const snapshot=path.includes('/messages/window?');
+   let result;
+   if(path.endsWith('/social'))visit.socialPending=true;
+   try{result=await api(path,method,data,options)}
+   catch(error){
+    if(snapshot&&mode==='first_unread'&&error.status===501&&
+       error.message==='first_unread window requires unified room read storage')visit.unsupported=true;
+    throw error;
+   }
+   if(options.signal.aborted||visit!==windowVisit)throw Error('Expired room visit');
+   if(snapshot)visit.unread=result.first_unread?.last_read;
+   if(path.endsWith('/social')){
+    if(!['reactions','mentions','threads','pins','flags'].every(key=>Array.isArray(result[key])))throw Error('Invalid social response');
+    visit.social=result;
+   }
+   return result;
+  }
+  visit.controller=createMessageWindowController({enabled:true,identity,currentIdentity:windowIdentity,api:request,pageSize:80});
+ }
+ const controller=visit.controller;
+ visit.social=null;
+ const status=controller.view().status;
+ const ready=await (status==='idle'||status==='resnapshot'?controller.open(mode):controller.sync());
+ if(visit!==windowVisit||visit.turn!==turn)return null;
+ visit.socialPending=false;
+ if(visit.unsupported)return null;
+ if(!ready){
+  if(controller.view().status==='catching_up'){
+   visit.retry=setTimeout(()=>{if(visit===windowVisit)sync()},0);
+   return null;
+  }
+  throw Error('Window unavailable');
+ }
+ // Neither events nor social echoes an epoch. Recheck membership after both.
+ // A wake during this turn withholds even a successful but now stale result.
+ await refreshRooms();
+ if(visit!==windowVisit||visit.turn!==turn||syncRequested)return null;
+ const view=controller.view();
+ if(view.status!=='ready'||!visit.social)throw Error('Window unavailable');
+ const current=rooms.find(item=>item.id===room);
+ lastRead=Math.max(lastRead,current.last_read,visit.unread??0);
+ if(entryPending)entryReadSeq=lastRead;
+ const ids=new Set(view.messages.map(m=>m.id));
+ if([...rendered.keys()].some(id=>!ids.has(id))){
+  // The reducer can evict from the head during a large live burst.
+  releaseMedia();clearSelection();clearRenderedState();$('timeline').replaceChildren();
+ }
+ applySocialView(visit.social,()=>{
+  restrictWindowReplies();
+  for(const message of view.messages){
+   const item=rendered.get(message.id),old=item?.m;
+   // A social-only wake must not replace selected text or an open editor.
+   if(old&&old.revision===message.revision&&old.hidden===message.hidden&&old.recalled===message.recalled&&
+      old.text===message.text&&old.reply_text===message.reply_text&&old.reply_sender===message.reply_sender){
+    decorateMessage(item);
+   }else showMessage(message);
+  }
+  updateEmptyTimeline();
+ });
+ visit.social=null;
+ if(visit.failed){visit.failed=false;updateComposer()}
+ eventCursor=view.eventCursor;
+ cursor=view.hasNewer?0:view.messages.at(-1)?.seq??0;
+ $('timeline').style.removeProperty('visibility');
+ return view;
+}
+function boundedReadSequence(visit,view){
+ const el=$('timeline'),app=$('app');
+ if(visit!==windowVisit||syncRequested||entryPending||!document.hasFocus()||
+    document.visibilityState!=='visible'||app.dataset.nav!=='messages'||app.classList.contains('rooms-open')||
+    document.querySelector('dialog[open]')||!($('mtg-center')?.hidden??true)||
+    !el.clientHeight||!el.clientWidth||getComputedStyle(el).visibility!=='visible'||!atEnd())return null;
+ const tail=view?view.messages.at(-1):lastRenderedMessage();
+ if(!tail||tail.hidden||tail.seq!==cursor)return null;
+ const rect=rendered.get(tail.id)?.block.getBoundingClientRect(),bounds=el.getBoundingClientRect();
+ if(!rect||rect.width<=0||rect.height<=0||rect.bottom<=Math.max(0,bounds.top)||rect.top>=Math.min(innerHeight,bounds.bottom))return null;
+ const seq=view?visit.controller.readTarget({publication:view.publication,visible:true,positioned:true,atEnd:true,lastRead}):
+  cursor>lastRead?cursor:null;
+ if(visit.marked&&!view?.hasNewer){
+  visit.marked=false;
+  void api('/api/rooms/'+room+'/marked-unread','POST',{active:false}).catch(()=>{});
+ }
+ return seq;
+}
 async function sync(){
-  if(!room)return;if(syncing){syncRequested=true;return}syncing=true;const g=generation,r=room;
+  if(!room||!token)return;
+  const visit=windowVisit;
+  if(boundedEntryEnabled()&&!visit)return;
+  if(visit&&!visit.unsupported)$('timeline').style.visibility='hidden';
+  // A delayed visibility response cannot hold up a newer update. The controller
+  // aborts that request on sync. Coalesce other wakes to avoid duplicate opens.
+  if(syncing&&!visit?.socialPending){syncRequested=true;return}
+  const turn=visit?++visit.turn:0;
+  if(visit){visit.socialPending=false;clearTimeout(visit.retry)}
+  syncing=true;const g=generation,r=room;
   try{
-    await refreshRooms();if(g!==generation)return;
-    const initialEntry=entryPending;
-    let data;const follow=!entryPending&&atEnd();
-    do{data=await api('/api/rooms/'+r+'/events?after='+eventCursor);if(g!==generation)return;for(const e of data.events){if(e.message){showMessage(e.message);cursor=Math.max(cursor,e.message.seq)}}eventCursor=data.next;}while(data.more);
+    await refreshRooms();if(g!==generation||visit!==windowVisit)return;
+    const initialEntry=entryPending,follow=!entryPending&&atEnd();
+    let view;
+    if(visit&&!visit.unsupported){
+      // Earlier wakes are covered by the event drain and subsequent social fetch.
+      syncRequested=false;
+      view=await boundedHistory(visit,turn);
+      if(visit!==windowVisit||!view&&!visit.unsupported)return;
+    }
+    if(!visit||visit.unsupported){
+      if(visit)$('timeline').style.removeProperty('visibility');
+      let data;
+      do{data=await api('/api/rooms/'+r+'/events?after='+eventCursor);if(g!==generation)return;for(const e of data.events){if(e.message){showMessage(e.message);cursor=Math.max(cursor,e.message.seq)}}eventCursor=data.next;}while(data.more);
+    }
     if(queued[r]&&!sending){
      const accepted=[...rendered.values()].find(x=>x.m.client_id===queued[r].client_id&&x.m.sender_id===person.id)?.m;
      if(accepted)await reconcileConfirmedOperation('room',r,accepted).catch(()=>{});
      if(g!==generation)return;
     }
-    await refreshSocial(g,r);if(g!==generation)return;
+    if(!view)await refreshSocial(g,r);
+    else if(sidePanel==='thread')await refreshThread();
+    if(g!==generation||visit!==windowVisit||view&&syncRequested)return;
     void window.diceRefreshMailCards?.({force:true});
-    if(initialEntry&&reply?.pending&&!rendered.has(reply.id)){reply=null;updateComposer();saveDrafts()}
-    if(!positionInitialHistory()&&follow)$('timeline').scrollTop=$('timeline').scrollHeight;
+    if(!view&&initialEntry&&reply?.pending&&!rendered.has(reply.id)){reply=null;updateComposer();saveDrafts()}
+    if(!visit||$('app').dataset.nav==='messages'&&$('timeline').clientHeight){
+      if(!positionInitialHistory()&&follow)$('timeline').scrollTop=$('timeline').scrollHeight;
+    }
     if(g!==generation)return;
-    if(document.visibilityState==='visible'&&!$('app').classList.contains('rooms-open')&&(document.documentElement.dataset.diceMobile!=='true'||($('app').dataset.nav==='messages'&&($('mtg-center')?.hidden??true)))&&atEnd()&&cursor>lastRead){
-      const read=await api('/api/rooms/'+r+'/read','POST',{seq:cursor});if(g!==generation)return;lastRead=read.last_seq;
+    const target=visit?boundedReadSequence(visit,view):
+      document.visibilityState==='visible'&&!$('app').classList.contains('rooms-open')&&(document.documentElement.dataset.diceMobile!=='true'||($('app').dataset.nav==='messages'&&($('mtg-center')?.hidden??true)))&&atEnd()&&cursor>lastRead?cursor:null;
+    if(target){
+      const read=await api('/api/rooms/'+r+'/read','POST',{seq:target});if(g!==generation)return;lastRead=read.last_seq;
     }
     const state=await api('/api/rooms/'+r+'/read');if(g!==generation)return;const changed=JSON.stringify(readers)!==JSON.stringify(state.readers);readers=state.readers;if(mentionSession&&changed)renderMentionPicker();renderReceipts();if(changed){if(sidePanel==='search')renderSenderFilter();if(sidePanel==='details')loadGroupInfo();}
-    await refreshLabels();await refreshRooms();if(g===generation){refreshScheduled();pullSyncedDraft(r);if($('inbox-dialog').open)refreshInbox(true);queueFlaggedView()}if(sidePanel==='details'&&g===generation)loadGroupInfo();if(g===generation)setStatus('Connected · local test');
-  }catch(e){if(g===generation){setStatus('Offline / retrying');void window.diceRefreshMailCards?.({offline:true})}}finally{syncing=false;if(syncRequested){syncRequested=false;queueMicrotask(requestSync)}}
+    await refreshLabels();
+    if(g!==generation||visit!==windowVisit)return;
+    // Bounded publication already refreshed the room list before rendering.
+    if(!view||target)await refreshRooms();
+    if(g!==generation||visit!==windowVisit)return;
+    refreshScheduled();pullSyncedDraft(r);if($('inbox-dialog').open)refreshInbox(true);queueFlaggedView();
+    if(sidePanel==='details')loadGroupInfo();
+    setStatus('Connected · local test');
+  }catch(e){
+    if(g===generation&&visit===windowVisit&&(!visit||visit.turn===turn)){
+      if(visit&&!visit.unsupported){
+        clearWindowDisplay();
+        if(e.status===403||visit.controller?.view().status==='closed')await refreshRooms().catch(()=>{});
+      }
+      if(g===generation){setStatus('Offline / retrying');void window.diceRefreshMailCards?.({offline:true})}
+    }
+  }finally{
+    if(visit===windowVisit&&(!visit||visit.turn===turn)){
+      syncing=false;
+      if(syncRequested){syncRequested=false;queueMicrotask(requestSync)}
+    }
+  }
 }
 function choose(r){
-  if(sending||dedicatedChatId&&r.id!==dedicatedChatId)return;
+  if(windowSessionClosing||sending||dedicatedChatId&&r.id!==dedicatedChatId)return;
   if(room===r.id&&!$('app').classList.contains('rooms-open')&&!$('message-list-panel').classList.contains('hidden'))return;
   saveDrafts();closeReactionProfile();closeFileInformation();closeComposerMenus();closeTextPreview();resetScheduled();clearActivity();releaseMedia();resetTranslations();saveRoomAnchor();clearSelection();hideMessageMenu();closeSidePanel();clearSocial();
   if(room&&!queued[room])drafts.set(room,{text:$('text').value,reply});
+  closeWindowVisit();
   room=r.id;document.dispatchEvent(new Event('dice-room-changed'));generation++;cursor=0;eventCursor=0;lastRead=r.last_read||0;prepareRoomEntry(r);readers=[];reply=drafts.get(room)?.reply||null;clearRenderedState();
+  if(boundedEntryEnabled()){
+    startWindowVisit(r);
+    if(reply)reply={id:reply.id,quoteRange:reply.quoteRange,pending:true};
+  }
   $('roomname').textContent=r.name;if(dedicatedChatId)document.title=r.name+' · DICE';$('timeline').replaceChildren();updateEmptyTimeline();$('text').value=drafts.get(room)?.text||'';$('text').placeholder=t('Message {room}',{room:r.name});$('search-results').replaceChildren();$('search-query').value='';$('search-from').value='';$('search-to').value='';$('search-sender').value='';
-  $('app').classList.remove('rooms-open');showNavigation('messages');renderRooms();renderGroupBanner();updateComposer();if(r.marked_unread)api('/api/rooms/'+r.id+'/marked-unread','POST',{active:false}).then(refreshRooms).catch(()=>{});enterSyncedWorkspace();sync();void resumeDurableQueues().catch(()=>{})
+  $('app').classList.remove('rooms-open');showNavigation('messages');renderRooms();renderGroupBanner();updateComposer();if(!windowVisit&&r.marked_unread)api('/api/rooms/'+r.id+'/marked-unread','POST',{active:false}).then(refreshRooms).catch(()=>{});enterSyncedWorkspace();sync();void resumeDurableQueues().catch(()=>{})
 }
 async function activateSession(accessToken,authenticatedUser=null){
   const info=await appInfo;
   if(!info||!validAccessToken(accessToken))throw Error('Login required');
   destroyAppShortcuts();
-  token=accessToken;
+  closeWindowVisit();windowSessionClosing=false;loginSerial++;token=accessToken;
   const me=await api('/api/me');
   const profile=authenticatedUser??(await api('/api/me/profile')).profile;
   if(!profile?.id)throw Error('Message unavailable');
@@ -725,7 +935,7 @@ async function restoreWebSession(){
  finally{loginBusy=false;finishWebStartup(!person)}
 }
 document.addEventListener('DOMContentLoaded',()=>void restoreWebSession(),{once:true});
-$('logout').onclick=$('mobile-exit').onclick=async()=>{const activeId=person?.id;generation++;destroyAppShortcuts();clearSavedWebSession();clearAttendanceSession();broadcastLogout(activeId);try{await api('/api/auth/logout','POST',{})}catch{}finally{destroyAppShortcuts();clearRenderedState();$('timeline')?.replaceChildren();token='';person=null;location.reload()}};
+$('logout').onclick=$('mobile-exit').onclick=async()=>{const activeId=person?.id;generation++;endWindowSession();destroyAppShortcuts();clearSavedWebSession();clearAttendanceSession();broadcastLogout(activeId);try{await api('/api/auth/logout','POST',{})}catch{}finally{destroyAppShortcuts();clearRenderedState();$('timeline')?.replaceChildren();token='';person=null;location.reload()}};
 $('back').onclick=()=>{saveRoomAnchor();clearSelection();closeSidePanel();hideMessageMenu();$('app').classList.add('rooms-open')};
 $('room-filter').oninput=renderRooms;$('room-mode').onchange=renderRooms;
 function renderPeople(){
@@ -739,6 +949,7 @@ $('new-chat').onclick=async()=>{
 function showNavigation(view){
   const isTasks=view==='tasks'&&typeof tasksPreviewEnabled!=='undefined'&&tasksPreviewEnabled,isContacts=view==='contacts',isWorkplace=view==='workplace'&&$('nav-workplace')&&!$('nav-workplace').classList.contains('hidden'),isPhase2=['calendar','mail','projects'].includes(view)&&window.dicePhase2Capabilities?.[view]===true;
   const wasWorkplace=$('app').dataset.nav==='workplace';
+  const returningToMessages=windowVisit?.controller&&$('app').dataset.nav!=='messages';
   $('app').dataset.nav=isWorkplace?'workplace':isPhase2?view:isTasks?'tasks':isContacts?'contacts':'messages';
   if(isWorkplace)$('app').classList.remove('rooms-open');else if(wasWorkplace&&!isContacts&&!isTasks&&!isPhase2&&workplaceReturnRoomsOpen&&(innerWidth<=680||document.documentElement.dataset.diceMobile==='true'))$('app').classList.add('rooms-open');
   applyWorkflowPreferences();
@@ -751,6 +962,7 @@ function showNavigation(view){
   const active='nav-'+$('app').dataset.nav;
   for(const id of ['nav-messages','nav-contacts','nav-tasks','nav-calendar','nav-mail','nav-projects','nav-workplace']){const el=$(id);if(!el)continue;if(id===active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')}
   document.dispatchEvent(new Event('dice-navigation-change'));
+  if(returningToMessages&&$('app').dataset.nav==='messages')requestSync();
 }
 function renderDirectory(){renderDirectoryUI()}
 $('nav-messages').onclick=$('contacts-back').onclick=()=>{showNavigation('messages');selectRoomFilter('all')};
@@ -778,7 +990,7 @@ $('text').addEventListener('keydown',e=>{
   if(room&&!sending)$('form').requestSubmit();
 });
 $('form').onsubmit=async e=>{
-  e.preventDefault();if(!outboxReady||!room||sending||reply?.pending)return;
+  e.preventDefault();if(!outboxReady||!room||sending||reply?.pending||windowVisit?.failed)return;
   outboxErrors.delete(room);
   if(!queued[room]){
    const r=room;
@@ -786,7 +998,7 @@ $('form').onsubmit=async e=>{
    const deadline=Date.now()+1500;
    while(synced.get(r)?.busy&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,30));
    sending=false;updateComposer();
-   if(r!==room)return;
+   if(r!==room||windowVisit&&reply?.pending)return;
    const files=fileDrafts.get(room)||[];const text=$('text').value.trim()?$('text').value:files.map(a=>a.filename).join(', ');if(!text.trim()||fileReading)return;const format=$('text').value.trim()?formatPayload():[];queued[room]={client_id:crypto.randomUUID(),...draftSendVersion(room),text,reply_to:reply?.id||null,...(reply?.quoteRange?{reply_range:reply.quoteRange}:{}),mentions:mentionIds(text,room),mention_spans:mentionSpans(text,room),format,...(files.length===1?{attachment:files[0]}:files.length?{attachments:files}:{})};localRoomOperations.set(room,queued[room].client_id);drafts.delete(room);saveQueue();saveDrafts()}
   const r=room,pending=queued[r];sending=true;updateComposer();$('pending').textContent=t('Sending…');
   try{const sent=await sendPending('room',r,pending,'/api/rooms/'+r+'/messages');if(localRoomOperations.get(r)===pending.client_id)localRoomOperations.delete(r);afterDraftSend(r,sent.draft);delete queued[r];drafts.delete(r);fileDrafts.delete(r);formatDrafts.delete(r);mentionDrafts.delete(r);saveQueue();reply=null;$('text').value='';$('pending').textContent='';const following=await nextPending('room',r);if(following)queued[r]=following;sync()}

@@ -25,16 +25,17 @@ function renderMessageUI(m){
  if(welcome?.classList.contains('timeline-welcome'))welcome.remove();
  const previous=lastRenderedMessage();
  const sameDay=previous&&dayKey(previous.created_at)===dayKey(m.created_at);
- if(!sameDay){const date=textNode('div','date-separator',dateLabel(m.created_at));date.dataset.date=m.created_at;$('timeline').append(date)}
+ if(!sameDay&&m.created_at){const date=textNode('div','date-separator',dateLabel(m.created_at));date.dataset.date=m.created_at;$('timeline').append(date)}
  const grouped=sameDay&&previous.sender_id===m.sender_id&&!m.reply_to&&Date.parse(m.created_at)-Date.parse(previous.created_at)>=0&&Date.parse(m.created_at)-Date.parse(previous.created_at)<300000;
  const block=document.createElement('article');block.className='message'+(m.sender_id===person.id?' own':'')+(grouped?' grouped':'');block.dataset.messageId=m.id;block.tabIndex=0;
  const avatar=makeAvatar(m.sender_id,m.sender_name);
  const contents=document.createElement('div');contents.className='message-content';
- const meta=textNode('p','meta',m.sender_name+' · '+messageTime(m.created_at));contents.append(meta);
+ // The bounded reducer strips author and timestamp from restricted placeholders.
+ const meta=textNode('p','meta',m.created_at?m.sender_name+' · '+messageTime(m.created_at):'');contents.append(meta);
  let quote=null;
  if(m.reply_to){quote=textNode('div','reply-quote',replyQuoteLabel(m));contents.append(quote)}
  const surface=document.createElement('div');surface.className='message-surface';contents.append(surface);
- const bubble=textNode('div','bubble',m.text);bubble.title=new Date(m.created_at).toLocaleString(uiLanguage(),{dateStyle:'medium',timeStyle:'medium'});renderFormatted(bubble,m.text,m.format||[],m.mention_spans||[]);surface.append(bubble);
+ const bubble=textNode('div','bubble',m.text);if(m.created_at)bubble.title=new Date(m.created_at).toLocaleString(uiLanguage(),{dateStyle:'medium',timeStyle:'medium'});renderFormatted(bubble,m.text,m.format||[],m.mention_spans||[]);surface.append(bubble);
  const edited=textNode('div','edited-label',m.revision?t('Edited'):'');contents.append(edited);
  const actions=document.createElement('div');actions.className='msg-actions';actions.setAttribute('role','group');actions.setAttribute('aria-label',t('More actions'));
  const btn=document.createElement('button');btn.className='reply-button';btn.type='button';iconButton(btn,'reply','Reply');btn.onclick=()=>{hideMessageMenu();setReply(rendered.get(m.id).m)};actions.append(btn);
