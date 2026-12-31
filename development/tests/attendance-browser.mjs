@@ -287,7 +287,12 @@ try {
   await page.getByRole('status').filter({ hasText: 'Setting saved.' }).waitFor();
   assert.equal(fixture.db.prepare("SELECT count(*) AS n FROM attendance_settings WHERE target='visit'").get().n, 1);
 
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  const [logoutResponse] = await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === '/api/auth/logout' && response.request().method() === 'POST'),
+    page.getByRole('button', { name: 'Sign out', exact: true }).click()
+  ]);
+  assert.equal(logoutResponse.status(), 200, 'server must revoke the prior session');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
   await page.goto(fixture.origin + '/workplace');
   await signIn('night');
   fixture.advance(await page.evaluate(() => new Date().toISOString()));
