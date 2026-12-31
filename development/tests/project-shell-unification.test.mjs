@@ -38,10 +38,17 @@ test('project-execution/workspace.css uses shared DICE semantic theme tokens, ac
  assert.match(css, /\.execution-monograph\s+\.mono-nav-group\{[^}]*color:var\(--muted\)[^}]*border-top:1px solid var\(--line\)/);
 });
 
-test('DICE-REA-P01 architecture handoff passes preflight and stays proposed pending independent review', async () => {
+test('DICE-REA-P01 handoff records accepted independent architecture review while release remains pending', async () => {
  const record = JSON.parse(await readFile(new URL('../architecture/rea-handoffs/project-common-shell-unification.json', import.meta.url), 'utf8'));
  assert.deepEqual(evaluate(record, 'preflight'), []);
- assert.equal(record.decision.status, 'proposed');
- assert.equal(record.decision.review.status, 'pending');
+ assert.deepEqual(evaluate(record, 'architecture'), []);
+ assert.equal(record.decision.status, 'accepted');
+ assert.equal(record.decision.review.status, 'approved');
+ assert.notEqual(record.decision.review.reviewer, record.owner);
+ assert.match(record.decision.review.evidence, /2027-01-01 independent read-only architecture\/code approval of corrected P01 candidate 0adaacd0bed4752cbe6088e7f57aa1f8ece043b8/);
+ assert.ok(record.checks.filter(c => c.phase === 'architecture').length >= 2);
+ assert.ok(record.checks.filter(c => c.phase === 'architecture').every(c => c.status === 'passed' && c.evidence));
+ assert.equal(record.checks.find(c => c.id === 'REL-01')?.status, 'pending');
  assert.ok(record.reference.limitations.some(s => /No exact Lark parity/i.test(s)));
+ assert.ok(record.reference.limitations.some(s => /Live authenticated Lark desktop\/Projects runtime comparison remains unverified/i.test(s)));
 });
