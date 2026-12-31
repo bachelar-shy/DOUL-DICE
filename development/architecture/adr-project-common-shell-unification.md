@@ -1,11 +1,11 @@
 # ADR: Project Common Shell and UI Unification (DICE-REA-P01)
 
-- **Status**: Proposed (pending independent architecture and QA review)
+- **Status**: Accepted for isolated test rollout (independent architecture and code QA approved)
 - **Date**: 2027-01-01
 - **Task**: `DICE-REA-P01`
 - **Baseline**: `a3c3a8b78e2baee65bc3dd392bce24dd71fd3ac2`
 - **Owner**: Project Shell Unification Implementer
-- **Reviewer**: Pending (must be distinct from implementer)
+- **Reviewer**: Independent Neon High reviewer (distinct from implementer; 2027-01-01 review of 0adaacd0bed4752cbe6088e7f57aa1f8ece043b8)
 
 ## Context and Verified Source Evidence
 
@@ -49,3 +49,7 @@
 2. **Theme and interaction consistency**: `.mono-area-rail`, `.execution-sidebar`, `.mono-nav-group`, and `.execution-main` respond to `:root` (light) and `:root[data-theme=dark]` (dark) semantic tokens, with no fixed dark `#172333`/`#374352`/`#344254`/`#566374` nav overrides, distinct `[aria-pressed=true]` active state, and visible `:focus-visible` keyboard focus rings (`outline-offset:-2px`).
 3. **Preserved functionality**: All 60 baseline unit tests (`navigation-v018`, `project-rea-workflows`, `project-reconciliation`, `project-staffing-sticky-geometry`, `project-remaining-nonpolicy`) plus new targeted regression tests pass; browser verification across `1363x936`, wide (`1600x1000`), narrow desktop (`900x800`), mobile (`390x844`), light/dark themes, and KO/VI/EN locales confirms zero horizontal document overflow and intact navigation/focus.
 4. **Rollback**: Revert the CSS rules in `phase2-host.css`, `navigation.css`, and `project-execution/workspace.css` cleanly in a single commit without schema, data, or API migration.
+
+## Independent review and integrated verification
+
+Independent Neon High code/architecture review approved the corrected candidate on 2027-01-01: 71/71 focused tests, eight browser cases, independent eight-state divider hit test; prior divider occlusion resolved. Host integration of P01 and M02 passed 578/578 tests and eight actual synthetic browser suites. Review sandbox could not read outer Git metadata or bind loopback; host verified exact commit and actual local browser tests. This is not deployment approval or original Lark equivalence. Test server deployment/runtime checks and original real-device comparisons remain outstanding.

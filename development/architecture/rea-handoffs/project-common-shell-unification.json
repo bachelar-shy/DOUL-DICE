@@ -22,16 +22,16 @@
   },
   "decision": {
     "adr": "development/architecture/adr-project-common-shell-unification.md",
-    "status": "proposed",
+    "status": "accepted",
     "alternatives": [
       "Retain two-level project-specific internal navigation inside #phase2-main while restoring DICE common vertical global rail and semantic theme tokens",
       "Collapse secondary project navigation into a single project sidebar or top tabs"
     ],
     "candidate": "Retain two-level project-specific internal navigation inside #phase2-main while restoring DICE common vertical global rail and semantic theme tokens",
     "review": {
-      "status": "pending",
-      "reviewer": "",
-      "evidence": ""
+      "status": "approved",
+      "reviewer": "Independent Neon High reviewer",
+      "evidence": "2027-01-01 independent read-only architecture/code approval of corrected P01 candidate 0adaacd0bed4752cbe6088e7f57aa1f8ece043b8; 71/71 focus tests and 8 browser states plus separate 8-state hit test. Actual files reviewed; host verified commit."
     }
   },
   "plan": "development/architecture/adr-project-common-shell-unification.md",
@@ -40,16 +40,16 @@
       "id": "ARCH-01",
       "phase": "architecture",
       "description": "Independent architecture review of shell unification alternatives, width budgets, and evidence boundaries",
-      "status": "pending",
-      "evidence": "",
+      "status": "passed",
+      "evidence": "Independent architecture/code approval 2027-01-01; 71/71 focused and eight actual browser cases, eight-state hit test. Host integrated 578/578 plus 8 browser suites; synthetic evidence, not original runtime equivalence.",
       "mandatory": true
     },
     {
       "id": "ARCH-02",
       "phase": "architecture",
       "description": "Independent QA verification of synthetic fixture browser screenshots, theme tokens, keyboard focus, and KO/VI/EN responsive layouts",
-      "status": "pending",
-      "evidence": "",
+      "status": "passed",
+      "evidence": "Independent architecture/code approval 2027-01-01; 71/71 focused and eight actual browser cases, eight-state hit test. Host integrated 578/578 plus 8 browser suites; synthetic evidence, not original runtime equivalence.",
       "mandatory": true
     },
     {
@@ -62,7 +62,7 @@
     }
   ],
   "blockers": [
-    "Independent architecture and QA review pending (distinct from implementer)",
-    "Live authenticated Lark desktop/Projects original comparison unverified (lark-desktop-20261211.md is Windows x64/macOS ARM64 only; Boram cloud Linux 8.4.26 is an independent static observation, not live equivalence)"
+    "Live authenticated Lark desktop/Projects original comparison unverified (lark-desktop-20261211.md is Windows x64/macOS ARM64 only; Boram cloud Linux 8.4.26 is an independent static observation, not live equivalence)",
+    "Test server deployment and actual runtime verification pending; original real-device comparison remains unverified."
   ]
 }
