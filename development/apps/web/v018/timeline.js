@@ -16,13 +16,14 @@ function renderMessageUI(m){
  if(existing){
    if((existing.m.revision||0)>(m.revision||0))return;
    if(existing.m.revision!==m.revision)clearMessageTranslation(existing);
-   existing.m=m;renderFormatted(existing.bubble,m.recalled?t('Message recalled'):m.text,m.recalled||m.hidden?[]:m.format||[],m.recalled||m.hidden?[]:m.mention_spans||[]);existing.edited.textContent=m.revision?t('Edited'):'';
+   updateRenderedItem(existing,m);renderFormatted(existing.bubble,m.recalled?t('Message recalled'):m.text,m.recalled||m.hidden?[]:m.format||[],m.recalled||m.hidden?[]:m.mention_spans||[]);existing.edited.textContent=m.revision?t('Edited'):'';
    if(existing.quote)existing.quote.textContent=replyQuoteLabel(m);
    decorateMessage(existing);refreshQuotes(m);refreshReplySource(m);refreshQuoteDraftMarker(existing);if(typeof renderTaskSourceCards==='function')renderTaskSourceCards(existing);window.diceRenderMailCard?.(existing);
    return;
  }
- $('timeline').querySelector('.timeline-welcome')?.remove();
- const previous=Array.from(rendered.values()).at(-1)?.m;
+ const timeline=$('timeline'),welcome=timeline.firstElementChild;
+ if(welcome?.classList.contains('timeline-welcome'))welcome.remove();
+ const previous=lastRenderedMessage();
  const sameDay=previous&&dayKey(previous.created_at)===dayKey(m.created_at);
  if(!sameDay){const date=textNode('div','date-separator',dateLabel(m.created_at));date.dataset.date=m.created_at;$('timeline').append(date)}
  const grouped=sameDay&&previous.sender_id===m.sender_id&&!m.reply_to&&Date.parse(m.created_at)-Date.parse(previous.created_at)>=0&&Date.parse(m.created_at)-Date.parse(previous.created_at)<300000;
@@ -107,7 +108,7 @@ function renderMessageUI(m){
  for(const event of ['pointerup','pointercancel','pointerleave'])block.addEventListener(event,cancelTouch);
  block.addEventListener('contextmenu',e=>{if(selectionMode||e.target.closest('.message-editor'))return;e.preventDefault();showMessageMenu(m.id,e.clientX,e.clientY)});
  block.addEventListener('keydown',e=>{if(!selectionMode&&(e.key==='ContextMenu'||e.shiftKey&&e.key==='F10')){e.preventDefault();const r=block.getBoundingClientRect();showMessageMenu(m.id,r.left+50,r.top+20)}});
- $('timeline').append(block);const item={m,block,receipt,bubble,surface,quote,edited,contents,meta,quoteDraftMarker};rendered.set(m.id,item);attachSocialControls(item);attachActionControls(item);item.flagMarker=textNode('div','flag-marker hidden','');item.contents.append(item.flagMarker);decorateMessage(item);refreshQuotes(m);refreshReplySource(m);refreshQuoteDraftMarker(item);if(typeof renderTaskSourceCards==='function')renderTaskSourceCards(item);window.diceRenderMailCard?.(item);
+ $('timeline').append(block);const item={m,block,receipt,bubble,surface,quote,edited,contents,meta,quoteDraftMarker};recordRenderedItem(item);attachSocialControls(item);attachActionControls(item);item.flagMarker=textNode('div','flag-marker hidden','');item.contents.append(item.flagMarker);decorateMessage(item);refreshQuotes(m);refreshReplySource(m);refreshQuoteDraftMarker(item);if(typeof renderTaskSourceCards==='function')renderTaskSourceCards(item);window.diceRenderMailCard?.(item);
 }
 // The live room endpoint returns each current member once. A changed membership
 // intentionally changes the denominator for older messages on this client.

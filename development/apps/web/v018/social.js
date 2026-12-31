@@ -43,7 +43,7 @@ function wipeUnavailable(item,hidden,recalled){
  item.reactionBox?.replaceChildren();item.threadLink?.classList.add('hidden');item.mentionFlag?.classList.add('hidden');item.fileBox?.replaceChildren();
  if(reply?.id===m.id){reply=null;updateComposer()}
  for(const draft of drafts.values())if(draft.reply?.id===m.id)draft.reply=null;
- for(const child of rendered.values())if(child.m.reply_to===m.id){child.m.reply_text=null;child.m.reply_sender=null;if(child.quote)child.quote.textContent=t('Unavailable')}
+ for(const child of renderedRepliesFor(m.id))if(rendered.get(child.m.id)===child&&child.m.reply_to===m.id){child.m.reply_text=null;child.m.reply_sender=null;if(child.quote)child.quote.textContent=t('Unavailable')}
  if(menuTarget===m.id)hideMessageMenu();if(reactionTarget===m.id)hideReactionPicker();
  if(readTarget===m.id&&$('read-dialog').open)$('read-dialog').close();
  if(recalled&&threadPending.has(m.id))queueOp('block','thread',m.id).catch(()=>notify('Could not preserve pending reply status'));

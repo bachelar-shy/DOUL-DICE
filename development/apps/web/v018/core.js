@@ -51,7 +51,8 @@ window.addEventListener('resize',applyPanels);
 let token='',person,room='',cursor=0,eventCursor=0,generation=0,syncing=false,sending=false;
 let rooms=[],reply=null,readers=[],lastRead=0,people=[],loginBusy=false,loginMode="fixture";
 let queued={},outboxReady=true;
-const drafts=new Map(),rendered=new Map(),admittedOperations=new Set(),outboxErrors=new Map(),localRoomOperations=new Map();
+const drafts=new Map(),rendered=new Map(),renderedReplies=new Map(),admittedOperations=new Set(),outboxErrors=new Map(),localRoomOperations=new Map();
+let lastRenderedItem=null;
 // Keep the existing bearer session only for this origin/tab. Never retain a
 // password or extend the server's expiry; every restoration is reauthorized.
 const webSessionKey='dice.web.session.v1';
@@ -87,8 +88,9 @@ function broadcastLogout(id){
 function invalidateWebSession(requestToken,{reload=true,broadcast=false}={}){
  if(!requestToken||requestToken!==token)return;
  const activeId=person?.id;
+ generation++;
  destroyAppShortcuts();
- clearSavedWebSession();clearAttendanceSession();token='';
+ clearSavedWebSession();clearAttendanceSession();clearRenderedState();$('timeline')?.replaceChildren();token='';
  if(broadcast&&activeId)broadcastLogout(activeId);
  if(reload&&person&&!$('app').classList.contains('hidden'))location.reload()
 }
@@ -491,10 +493,53 @@ function refreshReplySource(m){
 function replyQuoteLabel(m){
   return m.reply_sender&&typeof m.reply_text==='string'?m.reply_sender+': '+m.reply_text:t('Unavailable');
 }
+function indexRenderedReply(item,previousReplyTo=null){
+  if(previousReplyTo&&previousReplyTo!==item.m.reply_to){
+    const prevSet=renderedReplies.get(previousReplyTo);
+    if(prevSet){prevSet.delete(item);if(!prevSet.size)renderedReplies.delete(previousReplyTo)}
+  }
+  const target=item.m.reply_to;
+  if(!target)return;
+  let set=renderedReplies.get(target);
+  if(!set){set=new Set();renderedReplies.set(target,set)}
+  set.add(item);
+}
+function recordRenderedItem(item){
+  const prev=rendered.get(item.m.id);
+  if(prev&&prev!==item&&prev.m.reply_to){
+    const prevSet=renderedReplies.get(prev.m.reply_to);
+    if(prevSet){prevSet.delete(prev);if(!prevSet.size)renderedReplies.delete(prev.m.reply_to)}
+  }
+  rendered.set(item.m.id,item);
+  if(!prev||lastRenderedItem===prev)lastRenderedItem=item;
+  indexRenderedReply(item);
+}
+function updateRenderedItem(item,m){
+  const prevReplyTo=item.m.reply_to;
+  item.m=m;
+  indexRenderedReply(item,prevReplyTo);
+}
+function clearRenderedState(){
+  rendered.clear();
+  renderedReplies.clear();
+  lastRenderedItem=null;
+}
+function lastRenderedMessage(){
+  if(!rendered.size){lastRenderedItem=null;renderedReplies.clear();return undefined}
+  if(lastRenderedItem&&rendered.get(lastRenderedItem.m.id)===lastRenderedItem)return lastRenderedItem.m;
+  lastRenderedItem=null;
+  for(const entry of rendered.values())lastRenderedItem=entry;
+  return lastRenderedItem?.m;
+}
+function renderedRepliesFor(id){
+  return renderedReplies.get(id)||[];
+}
 function showMessage(m){renderMessageUI(m)}
 function refreshQuotes(m){
-  for(const entry of rendered.values()){
-    if(entry.m.reply_to!==m.id||!entry.quote||entry.m.hidden||entry.m.recalled)continue;
+  const entries=renderedReplies.get(m.id);
+  if(!entries)return;
+  for(const entry of entries){
+    if(rendered.get(entry.m.id)!==entry||entry.m.reply_to!==m.id||!entry.quote||entry.m.hidden||entry.m.recalled)continue;
     const range=entry.m.reply_range;
     const validPartial=range&&range.revision===(m.revision||0);
     const available=!m.hidden&&!m.recalled&&(!entry.m.reply_partial||validPartial);
@@ -551,7 +596,7 @@ async function refreshRooms(){
  }
  if(room&&!visible.has(room)){
   const lost=room;generation++;room='';cursor=eventCursor=lastRead=0;readers=[];reply=null;entryPending=false;
-  closeReactionProfile();closeFileInformation();closeComposerMenus();closeTextPreview();resetScheduled();clearActivity();releaseMedia();resetTranslations();closeSidePanel();clearSelection();hideMessageMenu();clearSocial();rendered.clear();$('timeline').replaceChildren();$('text').value='';$('roomname').textContent=t(dedicatedChatId?'Message unavailable':'Create a chat to start');
+  closeReactionProfile();closeFileInformation();closeComposerMenus();closeTextPreview();resetScheduled();clearActivity();releaseMedia();resetTranslations();closeSidePanel();clearSelection();hideMessageMenu();clearSocial();clearRenderedState();$('timeline').replaceChildren();$('text').value='';$('roomname').textContent=t(dedicatedChatId?'Message unavailable':'Create a chat to start');
   if(synced.has(lost)){clearTimeout(synced.get(lost).timer);synced.delete(lost)}drafts.delete(lost);fileDrafts.delete(lost);formatDrafts.delete(lost);mentionDrafts.delete(lost);saveQueue();saveDrafts();
   for(const dlg of document.querySelectorAll('dialog[open]'))dlg.close();
   $('global-results').replaceChildren();$('search-results').replaceChildren();$('forward-preview').replaceChildren();$('forwarded-body').replaceChildren();
@@ -592,7 +637,7 @@ function choose(r){
   if(room===r.id&&!$('app').classList.contains('rooms-open')&&!$('message-list-panel').classList.contains('hidden'))return;
   saveDrafts();closeReactionProfile();closeFileInformation();closeComposerMenus();closeTextPreview();resetScheduled();clearActivity();releaseMedia();resetTranslations();saveRoomAnchor();clearSelection();hideMessageMenu();closeSidePanel();clearSocial();
   if(room&&!queued[room])drafts.set(room,{text:$('text').value,reply});
-  room=r.id;document.dispatchEvent(new Event('dice-room-changed'));generation++;cursor=0;eventCursor=0;lastRead=r.last_read||0;prepareRoomEntry(r);readers=[];reply=drafts.get(room)?.reply||null;rendered.clear();
+  room=r.id;document.dispatchEvent(new Event('dice-room-changed'));generation++;cursor=0;eventCursor=0;lastRead=r.last_read||0;prepareRoomEntry(r);readers=[];reply=drafts.get(room)?.reply||null;clearRenderedState();
   $('roomname').textContent=r.name;if(dedicatedChatId)document.title=r.name+' · DICE';$('timeline').replaceChildren();updateEmptyTimeline();$('text').value=drafts.get(room)?.text||'';$('text').placeholder=t('Message {room}',{room:r.name});$('search-results').replaceChildren();$('search-query').value='';$('search-from').value='';$('search-to').value='';$('search-sender').value='';
   $('app').classList.remove('rooms-open');showNavigation('messages');renderRooms();renderGroupBanner();updateComposer();if(r.marked_unread)api('/api/rooms/'+r.id+'/marked-unread','POST',{active:false}).then(refreshRooms).catch(()=>{});enterSyncedWorkspace();sync();void resumeDurableQueues().catch(()=>{})
 }
@@ -680,7 +725,7 @@ async function restoreWebSession(){
  finally{loginBusy=false;finishWebStartup(!person)}
 }
 document.addEventListener('DOMContentLoaded',()=>void restoreWebSession(),{once:true});
-$('logout').onclick=$('mobile-exit').onclick=async()=>{const activeId=person?.id;destroyAppShortcuts();clearSavedWebSession();clearAttendanceSession();broadcastLogout(activeId);try{await api('/api/auth/logout','POST',{})}catch{}finally{destroyAppShortcuts();token='';person=null;location.reload()}};
+$('logout').onclick=$('mobile-exit').onclick=async()=>{const activeId=person?.id;generation++;destroyAppShortcuts();clearSavedWebSession();clearAttendanceSession();broadcastLogout(activeId);try{await api('/api/auth/logout','POST',{})}catch{}finally{destroyAppShortcuts();clearRenderedState();$('timeline')?.replaceChildren();token='';person=null;location.reload()}};
 $('back').onclick=()=>{saveRoomAnchor();clearSelection();closeSidePanel();hideMessageMenu();$('app').classList.add('rooms-open')};
 $('room-filter').oninput=renderRooms;$('room-mode').onchange=renderRooms;
 function renderPeople(){
