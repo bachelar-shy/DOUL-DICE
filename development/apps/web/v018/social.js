@@ -1,10 +1,20 @@
 let socialView={hidden:[],recalled:[],reactions:[],mentions:[],threads:[],pins:[],flags:[]},socialFingerprint='',reactionTarget=null;
+let socialIndexCache=null;
+function buildSocialIndex(v){
+ const idx={source:v,hidden:new Set(v.hidden||[]),recalled:new Set(v.recalled||[]),reactions:new Map(),mentions:new Map(),threads:new Map()};
+ for(const r of v.reactions||[]){const l=idx.reactions.get(r.message_id);if(l)l.push(r);else idx.reactions.set(r.message_id,[r])}
+ for(const a of v.mentions||[]){const l=idx.mentions.get(a.message_id);if(l)l.add(a.user_id);else idx.mentions.set(a.message_id,new Set([a.user_id]))}
+ for(const th of v.threads||[])if(!idx.threads.has(th.root_id))idx.threads.set(th.root_id,th);
+ return idx
+}
+function socialIndex(){if(!socialIndexCache||socialIndexCache.source!==socialView)socialIndexCache=buildSocialIndex(socialView);return socialIndexCache}
+function reactionsFor(id){return socialIndex().reactions.get(id)||[]}
 let reactionOpenTimer=null,reactionCloseTimer=null;
 const reactionEmojis=["👍","❤️","😂","😮","😢","🎉","🙏","✅","😀","😁","😄","🤣","😊","😍","🥰","😎","🤔","😅","😐","😕","😡","😭","😴","🙄","🤝","👏","🙌","💪","✌️","👌","👀","🔥","💯","⭐","💡","📌","🚀","💙","💚","💛","❌","⚠️","🎯","📅","☕","🎂","🎁","🌟"];
 function messagePath(id,action,r=room){return '/api/rooms/'+r+'/messages/'+id+'/'+action}
 function availableItem(id){const item=rendered.get(id);return item&&!item.m.hidden&&!item.m.recalled?item:null}
 function clearSocial(){
- socialView={hidden:[],recalled:[],reactions:[],mentions:[],threads:[],pins:[],flags:[]};socialFingerprint='';hideReactionPicker();closeMentionPicker();updatePinUI();updateFlags()
+ socialView={hidden:[],recalled:[],reactions:[],mentions:[],threads:[],pins:[],flags:[]};socialFingerprint='';socialIndexCache=null;hideReactionPicker();closeMentionPicker();updatePinUI();updateFlags()
 }
 function hideReactionPicker(){clearTimeout(reactionOpenTimer);clearTimeout(reactionCloseTimer);if(reactionTarget)rendered.get(reactionTarget)?.block.classList.remove('reaction-open');reactionTarget=null;$('reaction-picker').classList.add('hidden')}
 function scheduleReactionPicker(id,anchor){
@@ -22,7 +32,7 @@ function showReactionPicker(id,x,y){
  const picker=$('reaction-picker');picker.replaceChildren();
  let recent=[];try{recent=JSON.parse(localStorage.getItem('dice.reactions.'+person.id)||'[]').filter(x=>reactionEmojis.includes(x)).slice(0,8)}catch{}
  const quick=document.createElement('div');quick.className='reaction-quick';const grid=document.createElement('div');grid.className='reaction-catalog';
- function addEmoji(container,emoji){const active=socialView.reactions.some(a=>a.message_id===id&&a.emoji===emoji&&a.user_id===person.id);const b=textNode('button','',emoji);b.type='button';b.setAttribute('aria-label',emoji);b.setAttribute('aria-pressed',String(active));
+ function addEmoji(container,emoji){const active=reactionsFor(id).some(a=>a.emoji===emoji&&a.user_id===person.id);const b=textNode('button','',emoji);b.type='button';b.setAttribute('aria-label',emoji);b.setAttribute('aria-pressed',String(active));
  b.onclick=()=>{try{localStorage.setItem('dice.reactions.'+person.id,JSON.stringify([emoji,...recent.filter(x=>x!==emoji)].slice(0,8)))}catch{}hideReactionPicker();changeReaction(id,emoji,!active)};container.append(b)}
  for(const emoji of [...new Set([...recent,...reactionEmojis.slice(0,8)])].slice(0,8))addEmoji(quick,emoji);
  const more=textNode('button','reaction-more','−');more.type='button';more.setAttribute('aria-expanded','true');more.setAttribute('aria-label',t('Show fewer reactions'));more.onclick=()=>{const collapsed=grid.classList.toggle('hidden');more.textContent=collapsed?'+':'−';more.setAttribute('aria-expanded',String(!collapsed));more.setAttribute('aria-label',t(collapsed?'More reactions':'Show fewer reactions'));const rect=picker.getBoundingClientRect();picker.style.left=Math.max(4,Math.min(x,innerWidth-rect.width-4))+'px';picker.style.top=Math.max(4,Math.min(y,innerHeight-rect.height-4))+'px'};quick.append(more);
@@ -50,10 +60,10 @@ function wipeUnavailable(item,hidden,recalled){
  if(threadRoot===m.id)closeSidePanel();threadDrafts.delete(m.id);threadPending.delete(m.id);
 }
 function decorateMessage(item){
- const m=item.m,hidden=m.hidden||socialView.hidden.includes(m.id),recalled=m.recalled||socialView.recalled.includes(m.id);
+ const m=item.m,ix=socialIndex(),hidden=m.hidden||ix.hidden.has(m.id),recalled=m.recalled||ix.recalled.has(m.id);
  if(hidden||recalled){wipeUnavailable(item,!!hidden,!!recalled);return}
  const groups=new Map();
- for(const r of socialView.reactions.filter(r=>r.message_id===m.id)){
+ for(const r of ix.reactions.get(m.id)||[]){
   const list=groups.get(r.emoji)||[];list.push(r);groups.set(r.emoji,list)
  }
  const fingerprint=JSON.stringify([...groups]);
@@ -70,9 +80,9 @@ function decorateMessage(item){
    item.reactionBox.append(chip);
   }
  }
- const mentioned=socialView.mentions.some(a=>a.message_id===m.id&&a.user_id===person.id)&&m.sender_id!==person.id;
+ const mentioned=ix.mentions.get(m.id)?.has(person.id)&&m.sender_id!==person.id;
  item.mentionFlag.textContent=mentioned?t('Mentioned you'):'';item.mentionFlag.classList.toggle('hidden',!mentioned);
- const thread=socialView.threads.find(a=>a.root_id===m.id);const count=thread?.count??0;
+ const thread=ix.threads.get(m.id);const count=thread?.count??0;
  item.threadLink.classList.toggle('hidden',!count);
  if(count){item.threadLink.replaceChildren(icon('messages'),textNode('span','',t('{count} thread replies',{count})));if(thread.unread)item.threadLink.append(textNode('span','thread-unread',' · '+thread.unread+' '+t('Unread')))}
  renderFileCard(item);renderActionControls(item);renderFlag(item);renderTranslation(item);
@@ -81,7 +91,7 @@ async function refreshSocial(g=generation,r=room){
  if(!r)return;
  const data=await api('/api/rooms/'+r+'/social');if(g!==generation||r!==room)return;
  const before=socialFingerprint;const oldHidden=socialView.hidden.join(','),oldRecall=socialView.recalled.join(',');
- socialView=data;socialFingerprint=JSON.stringify(data);
+ socialView=data;socialIndexCache=null;socialFingerprint=JSON.stringify(data);
  for(const item of rendered.values())decorateMessage(item);updatePinUI();updateFlags();
  if(before&&(oldHidden!==data.hidden.join(',')||oldRecall!==data.recalled.join(','))){
   $('search-results').replaceChildren();roomSearchRequest++;
@@ -125,7 +135,7 @@ function initSocialUI(){
 let reactionProfileMessage=null;
 function closeReactionProfile(id=null){if(id&&id!==reactionProfileMessage)return;reactionProfileMessage=null;if($('reaction-profile-dialog').open)$('reaction-profile-dialog').close();$('reaction-profile-body').replaceChildren()}
 function openReactionProfile(id,userId,name){
- if(!availableItem(id)||!socialView.reactions.some(r=>r.message_id===id&&r.user_id===userId))return;
+ if(!availableItem(id)||!reactionsFor(id).some(r=>r.user_id===userId))return;
  reactionProfileMessage=id;const body=$('reaction-profile-body');body.replaceChildren(makeAvatar(userId,name),textNode('strong','',name));
  // Only show identity already returned to this room member. No additional private data.
  if(!$('reaction-profile-dialog').open)$('reaction-profile-dialog').showModal()
@@ -133,7 +143,7 @@ function openReactionProfile(id,userId,name){
 function openReactionMembers(id,emoji){
  if(!availableItem(id))return;
  const dlg=$('reaction-members-dialog'),body=$('reaction-members-list');body.replaceChildren();
- for(const entry of socialView.reactions.filter(x=>x.message_id===id&&x.emoji===emoji)){
+ for(const entry of reactionsFor(id).filter(x=>x.emoji===emoji)){
   const b=document.createElement('button');b.type='button';b.className='member-row reaction-member';
   b.append(makeAvatar(entry.user_id,entry.name),textNode('span','',entry.name));b.onclick=()=>{dlg.close();openReactionProfile(id,entry.user_id,entry.name)};body.append(b)
  }
