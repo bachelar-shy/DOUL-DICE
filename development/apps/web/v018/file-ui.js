@@ -75,41 +75,65 @@ function initFileUI(){
 }
 
 
-let fileInformationId=null,filePdfRequest=0,filePdfTask=null,filePdfAbort=null;
+let fileInformationId=null,filePdfRequest=0,filePdfTask=null,filePdfAbort=null,filePdfBytes=null,filePdfRenderTask=null;
 let filePdfPreviewActive=false;
-function clearPdfPreview(){filePdfRequest++;filePdfAbort?.abort();filePdfAbort=null;filePdfPreviewActive=false;try{Promise.resolve(filePdfTask?.destroy()).catch(()=>{})}catch{}filePdfTask=null;const body=$('file-information-body');delete body.dataset.pdfPainted;for(const canvas of body.querySelectorAll?.('canvas')||[]){canvas.width=0;canvas.height=0}body.replaceChildren()}
+let filePdfPreviewScope=null;
+function filePreviewVisit(){return typeof boundedEntryEnabled==='function'&&boundedEntryEnabled()&&typeof windowVisit!=='undefined'?windowVisit:null}
+function pdfPreviewCurrent(id,scope,n){
+ if(n!==filePdfRequest||fileInformationId!==id||!$('file-information-dialog').open||scope.generation!==generation||scope.room!==room)return false;
+ if(scope.visit){const now=windowIdentity();if(scope.visit!==windowVisit||!now||['actorId','sessionId','roomId','epoch','generation'].some(k=>now[k]!==scope.visit.identity[k])||scope.visit.identity.generation!==generation)return false}
+ return !socialIndex().hidden.has(id)&&!socialIndex().recalled.has(id)
+}
+function closePdfIfOwner(id,scope,n){if(n===filePdfRequest&&fileInformationId===id&&scope?.room===room&&scope?.generation===generation)closeFileInformation(id)}
+async function pdfSourceAuthorized(id,scope,n){
+ if(!pdfPreviewCurrent(id,scope,n))return false;
+ if(availableItem(id))return true;
+ if(!scope.visit)return false;
+ const q=new URLSearchParams({mode:'around',limit:'1',anchor_id:id,membership_epoch:scope.visit.identity.epoch});let data;
+ try{data=await api('/api/rooms/'+scope.visit.identity.roomId+'/messages/window?'+q)}catch{return false}
+ if(!pdfPreviewCurrent(id,scope,n)||!validPreviewAround(data,id,scope.visit)||socialIndex().hidden.has(id)||socialIndex().recalled.has(id))return false;
+ return 'fresh'
+}
+async function pdfSourceCurrent(id,scope,n){
+ const checked=await pdfSourceAuthorized(id,scope,n);if(!checked||!pdfPreviewCurrent(id,scope,n))return false;
+ return checked==='fresh'||!!availableItem(id)||await pdfSourceAuthorized(id,scope,n)
+}
+function clearPdfPreview(){filePdfRequest++;filePdfAbort?.abort();filePdfAbort=null;filePdfPreviewActive=false;try{filePdfRenderTask?.cancel()}catch{}filePdfRenderTask=null;try{Promise.resolve(filePdfTask?.destroy()).catch(()=>{})}catch{}filePdfTask=null;try{filePdfBytes?.fill(0)}catch{}filePdfBytes=null;const body=$('file-information-body');delete body.dataset.pdfPainted;for(const canvas of body.querySelectorAll?.('canvas')||[]){canvas.width=0;canvas.height=0}body.replaceChildren()}
 function closePdfPreviewForRestriction(){if(filePdfPreviewActive)closeFileInformation()}
 function closeFileInformation(id=null){if(id&&id!==fileInformationId)return;fileInformationId=null;clearPdfPreview();if($('file-information-dialog').open)$('file-information-dialog').close()}
 async function renderPdfPreview(item,a){
- const id=item.m.id,part=a.part||0,r=room,g=generation,n=++filePdfRequest,body=$('file-information-body');body.replaceChildren(textNode('p','note','Loading PDF…'));
+ const id=item.m.id,part=a.part||0,r=room,g=generation,n=++filePdfRequest,body=$('file-information-body'),scope=filePdfPreviewScope;body.replaceChildren(textNode('p','note','Loading PDF…'));
  try{
-  if(!availableItem(id)||sharingRestricted())throw Error('PDF preview unavailable');
+  if(sharingRestricted()||!await pdfSourceCurrent(id,scope,n)){closePdfIfOwner(id,scope,n);return}
   filePdfAbort=new AbortController();const res=await fetch(messagePath(id,'attachment',r)+'?part='+part,{headers:{Authorization:'Bearer '+token},signal:filePdfAbort.signal});
   if(!res.ok||res.headers.get('content-type')!=='application/octet-stream')throw Error('PDF preview unavailable');
-  const bytes=new Uint8Array(await res.arrayBuffer());if(bytes.length>5*1024*1024||g!==generation||!availableItem(id)||sharingRestricted()||n!==filePdfRequest)throw Error('PDF preview unavailable');
-  const pdfjs=await import('/ui/v018/vendor/pdfjs-6.5.438/build/pdf.min.mjs');if(n!==filePdfRequest||!availableItem(id)||sharingRestricted())return;
+  const bytes=new Uint8Array(await res.arrayBuffer());if(!pdfPreviewCurrent(id,scope,n)){bytes.fill(0);return}filePdfBytes=bytes;if(bytes.length>5*1024*1024)throw Error('PDF preview unavailable');if(g!==generation||sharingRestricted()||!await pdfSourceCurrent(id,scope,n)){closePdfIfOwner(id,scope,n);return}
+  const pdfjs=await import('/ui/v018/vendor/pdfjs-6.5.438/build/pdf.min.mjs');if(!await pdfSourceCurrent(id,scope,n)||sharingRestricted()){closePdfIfOwner(id,scope,n);return}
   pdfjs.GlobalWorkerOptions.workerSrc='/ui/v018/vendor/pdfjs-6.5.438/build/pdf.worker.min.mjs';
   const loading=pdfjs.getDocument({data:bytes,cMapUrl:'/ui/v018/vendor/pdfjs-6.5.438/cmaps/',cMapPacked:true,standardFontDataUrl:'/ui/v018/vendor/pdfjs-6.5.438/standard_fonts/',wasmUrl:'/ui/v018/vendor/pdfjs-6.5.438/wasm/',isEvalSupported:false,enableXfa:false,stopAtErrors:true});filePdfTask=loading;
-  const doc=await loading.promise;if(n!==filePdfRequest||g!==generation||!availableItem(id)||sharingRestricted())throw Error('PDF preview unavailable');
+  const doc=await loading.promise;if(g!==generation||sharingRestricted()||!await pdfSourceCurrent(id,scope,n)){closePdfIfOwner(id,scope,n);return}
   if(doc.numPages<1||doc.numPages>20)throw Error('PDF exceeds preview page limit');body.replaceChildren();let pixels=0;
   for(let pageNumber=1;pageNumber<=doc.numPages;pageNumber++){
-   const page=await doc.getPage(pageNumber),base=page.getViewport({scale:1}),scale=Math.min(1.5,1000/base.width,1400/base.height),viewport=page.getViewport({scale}),area=Math.ceil(viewport.width)*Math.ceil(viewport.height);
+   const page=await doc.getPage(pageNumber);if(!pdfPreviewCurrent(id,scope,n)){closePdfIfOwner(id,scope,n);return}if(!await pdfSourceCurrent(id,scope,n)){closePdfIfOwner(id,scope,n);return}if(!pdfPreviewCurrent(id,scope,n)){closePdfIfOwner(id,scope,n);return}
+   const base=page.getViewport({scale:1}),scale=Math.min(1.5,1000/base.width,1400/base.height),viewport=page.getViewport({scale}),area=Math.ceil(viewport.width)*Math.ceil(viewport.height);
    if(area>2_000_000||pixels+area>12_000_000)throw Error('PDF exceeds preview size limit');pixels+=area;
+   if(!pdfPreviewCurrent(id,scope,n)){closePdfIfOwner(id,scope,n);return}
    const canvas=document.createElement('canvas');canvas.className='pdf-preview-page';canvas.setAttribute('aria-label','Page '+pageNumber);canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);body.append(canvas);
-   const task=page.render({canvasContext:canvas.getContext('2d',{alpha:false}),viewport,annotationMode:pdfjs.AnnotationMode.DISABLE});await task.promise;
-   if(n!==filePdfRequest||g!==generation||!availableItem(id)||sharingRestricted())throw Error('PDF preview unavailable');
+   if(!pdfPreviewCurrent(id,scope,n)){canvas.width=0;canvas.height=0;closePdfIfOwner(id,scope,n);return}
+   const task=page.render({canvasContext:canvas.getContext('2d',{alpha:false}),viewport,annotationMode:pdfjs.AnnotationMode.DISABLE});filePdfRenderTask=task;await task.promise;if(filePdfRenderTask===task)filePdfRenderTask=null;
+   if(g!==generation||sharingRestricted()||!await pdfSourceCurrent(id,scope,n)){closePdfIfOwner(id,scope,n);return}
   }
-  if(n!==filePdfRequest||g!==generation||!availableItem(id)||sharingRestricted())throw Error('PDF preview unavailable');body.dataset.pdfPainted='true';
+  if(g!==generation||sharingRestricted()||!await pdfSourceCurrent(id,scope,n)){closePdfIfOwner(id,scope,n);return}body.dataset.pdfPainted='true';
  }catch(e){if(n===filePdfRequest&&$('file-information-dialog').open){clearPdfPreview();const [label,type]=filePresentation(a.filename),mark=textNode('span','file-type-mark',label);mark.dataset.fileType=type;const detail=document.createElement('div');detail.className='file-information-meta';detail.append(textNode('strong','',a.filename),textNode('span','note',fileSize(a.size)));body.append(mark,detail,textNode('p','note file-information-note',e.message==='PDF exceeds preview page limit'||e.message==='PDF exceeds preview size limit'?e.message:'PDF preview is unavailable. Download the file to view it.'))}}
 }
 function openFileInformation(item,a,pdfSupported=false){
  if(!availableItem(item.m.id))return;
  clearPdfPreview();
- fileInformationId=item.m.id;const body=$('file-information-body');body.replaceChildren();
+ fileInformationId=item.m.id;filePdfPreviewScope={room,generation,visit:filePreviewVisit()};const body=$('file-information-body');body.replaceChildren();
  const [label,type]=filePresentation(a.filename),mark=textNode('span','file-type-mark',label);mark.dataset.fileType=type;
  const detail=document.createElement('div');detail.className='file-information-meta';detail.append(textNode('strong','',a.filename),textNode('span','note',fileSize(a.size)));
  body.append(mark,detail,textNode('p','note file-information-note',pdfSupported?'Preparing secure PDF preview…':t('Preview is not available for this file type.')));
  const button=$('file-information-download');button.disabled=sharingRestricted();button.onclick=()=>{if(!availableItem(item.m.id)||sharingRestricted())return;const card=Array.from(item.fileBox.querySelectorAll('.file-card')).find(c=>c.querySelector('.file-name')?.textContent===a.filename&&Number(c.dataset.part)===Number(a.part||0));card?.querySelector('.file-download')?.click()};
  if(!$('file-information-dialog').open)$('file-information-dialog').showModal();if(pdfSupported){filePdfPreviewActive=true;renderPdfPreview(item,a)}
 }
-function initFileInformation(){$('file-information-close').onclick=()=>closeFileInformation();$('file-information-dialog').addEventListener('close',()=>{fileInformationId=null;clearPdfPreview()})}
+function initFileInformation(){$('file-information-close').onclick=()=>closeFileInformation();$('file-information-dialog').addEventListener('close',()=>{if($('file-information-dialog').open)return;fileInformationId=null;clearPdfPreview()})}
