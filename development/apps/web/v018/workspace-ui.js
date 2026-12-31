@@ -63,16 +63,16 @@ function renderLabelEditor(){
  }
 }
 function isFlagged(id){return (socialView.flags||[]).some(x=>x.message_id===id)}
-async function toggleFlag(id,active){const r=room,g=generation;if(!availableItem(id))return;try{await api(messagePath(id,'flag',r),'POST',{active});if(g===generation)await refreshSocial(g,r)}catch(e){notify(e.message)}}
+async function toggleFlag(id,active){const r=room,g=generation,listed=(socialView.flags||[]).some(x=>x.message_id===id);if(!availableItem(id)&&!(active===false&&boundedEntryEnabled()&&windowVisit&&listed&&!socialIndex().hidden.has(id)&&!socialIndex().recalled.has(id)))return;try{await api(messagePath(id,'flag',r),'POST',{active});if(g===generation)await refreshSocial(g,r)}catch(e){notify(e.message)}}
 function renderFlag(item){
  if(!item.flagMarker)return;item.flagMarker.classList.toggle('hidden',!isFlagged(item.m.id));if(isFlagged(item.m.id))item.flagMarker.replaceChildren(icon('flag'),textNode('span','',t('Important messages')))
 }
 function updateFlags(){
  $('flags-toggle').classList.toggle('has-pins',(socialView.flags||[]).length>0);if(sidePanel!=='flags')return;
  const el=$('flags-list'),flags=socialView.flags||[];
- const fingerprint=JSON.stringify([uiLanguage(),flags,flags.map(x=>availableItem(x.message_id)?.m.revision??-1)]);if(el.dataset.fingerprint===fingerprint)return;el.dataset.fingerprint=fingerprint;el.replaceChildren();
+ const index=socialIndex();const fingerprint=JSON.stringify([uiLanguage(),flags,flags.map(x=>[availableItem(x.message_id)?.m.revision??-1,index.hidden.has(x.message_id),index.recalled.has(x.message_id)]),boundedEntryEnabled()&&!!windowVisit]);if(el.dataset.fingerprint===fingerprint)return;el.dataset.fingerprint=fingerprint;el.replaceChildren();
  if(!flags.length)el.append(textNode('div','empty-list',t('No important messages')));
- for(const f of flags){const item=availableItem(f.message_id);if(!item)continue;const row=document.createElement('div');row.className='pin-entry';const content=document.createElement('button');content.type='button';content.className='pin-content';content.append(textNode('span','note',item.m.sender_name+' · '+dateLabel(item.m.created_at)),textNode('span','pin-text',item.m.text));content.onclick=()=>jumpToMessage(room,f.message_id);
+ for(const f of flags){const item=availableItem(f.message_id);if(!item&&(!boundedEntryEnabled()||!windowVisit||index.hidden.has(f.message_id)||index.recalled.has(f.message_id)))continue;const row=document.createElement('div');row.className='pin-entry';const content=document.createElement('button');content.type='button';content.className='pin-content';if(item)content.append(textNode('span','note',item.m.sender_name+' · '+dateLabel(item.m.created_at)),textNode('span','pin-text',item.m.text));else{content.classList.add('pin-nonresident');content.append(textNode('span','pin-text',t('Message is outside the loaded window')))}content.onclick=()=>jumpToMessage(room,f.message_id);
   const remove=document.createElement('button');remove.type='button';iconButton(remove,'close','Unflag message');remove.onclick=()=>toggleFlag(f.message_id,false);row.append(content,remove);el.append(row)
  }
 }

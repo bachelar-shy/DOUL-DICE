@@ -5,21 +5,24 @@ function updatePinUI(){
  $('pins-toggle').classList.toggle('has-pins',pins.length>0);
  if(sidePanel!=='pins')return;
  const el=$('pins-list');
- const fingerprint=JSON.stringify([uiLanguage(),pins,pins.map(p=>availableItem(p.message_id)?.m.revision??-1)]);
+ const index=socialIndex();
+ const fingerprint=JSON.stringify([uiLanguage(),pins,pins.map(p=>[availableItem(p.message_id)?.m.revision??-1,index.hidden.has(p.message_id),index.recalled.has(p.message_id)]),boundedEntryEnabled()&&!!windowVisit]);
  if(el.dataset.fingerprint===fingerprint)return;el.dataset.fingerprint=fingerprint;el.replaceChildren();
  if(!pins.length)el.append(textNode('div','empty-list',t('No pinned messages')));
  for(const p of pins){
-  const item=availableItem(p.message_id);if(!item)continue;
+  const item=availableItem(p.message_id);
+  if(!item&&(!boundedEntryEnabled()||!windowVisit||index.hidden.has(p.message_id)||index.recalled.has(p.message_id)))continue;
   const row=document.createElement('div');row.className='pin-entry';
   const content=document.createElement('button');content.type='button';content.className='pin-content';
-  content.append(textNode('span','note',item.m.sender_name+' · '+dateLabel(item.m.created_at)),textNode('span','pin-text',item.m.text),textNode('span','note',t('Pinned by {name}',{name:p.pinned_by})));
+  if(item)content.append(textNode('span','note',item.m.sender_name+' · '+dateLabel(item.m.created_at)),textNode('span','pin-text',item.m.text),textNode('span','note',t('Pinned by {name}',{name:p.pinned_by})));
+  else{content.classList.add('pin-nonresident');content.append(textNode('span','pin-text',t('Message is outside the loaded window')),textNode('span','note',t('Pinned by {name}',{name:p.pinned_by})));}
   content.onclick=()=>jumpToMessage(room,p.message_id);
   const unpin=document.createElement('button');unpin.type='button';unpin.className='icon-button';iconButton(unpin,'close','Unpin message');unpin.onclick=()=>toggleMessagePin(p.message_id,false);
   row.append(content,unpin);el.append(row);
  }
 }
 async function toggleMessagePin(id,active){
- const r=room,g=generation;if(!availableItem(id))return;
+ const r=room,g=generation,listed=(socialView.pins||[]).some(p=>p.message_id===id);if(!availableItem(id)&&!(active===false&&boundedEntryEnabled()&&windowVisit&&listed&&!socialIndex().hidden.has(id)&&!socialIndex().recalled.has(id)))return;
  try{await api(messagePath(id,'pin',r),'POST',{active});if(g===generation)await refreshSocial(g,r)}catch(e){notify(e.message)}
 }
 function openPins(){
