@@ -24,6 +24,21 @@ function roomDate(value){
  return d.toLocaleDateString(uiLanguage(),{month:'numeric',day:'numeric'});
 }
 function unreadBadge(n){const c=textNode('span','count',n>99?'99+':n);c.setAttribute('aria-hidden','true');return c}
+function reconcileRoomItems(container,items){
+ const existing=new Map(Array.from(container.children).map(node=>[node.dataset.roomItem,node]));
+ const wanted=new Set(items.map(item=>item.key)),focused=document.activeElement?.closest?.('[data-room-item]');
+ const focusedKey=focused&&container.contains(focused)?focused.dataset.roomItem:null,scrollTop=container.scrollTop;
+ for(const [key,node] of existing)if(!wanted.has(key))node.remove();
+ items.forEach((item,index)=>{
+  let node=existing.get(item.key);
+  if(!node){node=item.create();node.dataset.roomItem=item.key}
+  if(node.dataset.renderKey!==item.renderKey){item.update(node);node.dataset.renderKey=item.renderKey}
+  item.bind(node);
+  const at=container.children[index];if(at!==node)container.insertBefore(node,at||null);
+ });
+ container.scrollTop=scrollTop;
+ if(focusedKey){const target=Array.from(container.children).find(node=>node.dataset.roomItem===focusedKey);if(target?.isConnected&&document.activeElement!==target)target.focus({preventScroll:true})}
+}
 function selectRoomFilter(mode){
  if(!Object.hasOwn(filterLabels,mode)&&!labelFilter(mode))return;
  if(labelFilter(mode)&&!workflowPrefs.labelsOpen){workflowPrefs.labelsOpen=true;saveWorkflowPreferences()}
@@ -40,26 +55,29 @@ function renderRoomsUI(){
  $('list-title').textContent=mode==='all'?t('Chats'):labelName(mode);
  if(labelFilter(mode))delete $('list-title').dataset.i18n;else $('list-title').dataset.i18n=mode==='all'?'Chats':filterLabels[mode]||'Chats';
  const filtered=rooms.filter(r=>matchRoomFilter(r,mode)&&(!q||r.name.toLocaleLowerCase().includes(q)));
- list.replaceChildren();
- for(const r of filtered){
-  const b=document.createElement('button');b.type='button';b.className='room'+(room===r.id?' active':'')+(r.unread||r.marked_unread?' unread':'');b.dataset.room=r.id;if(room===r.id)b.setAttribute('aria-current','true');if(r.unread||r.marked_unread)b.setAttribute('aria-description',r.unread?String(r.unread)+' '+t('Unread'):t('Unread'));
-  const avatar=roomAvatarWithBadges(r);
-  const main=document.createElement('div');main.className='room-main';
-  const top=document.createElement('div');top.className='room-top';top.append(textNode('span','room-name',r.name),textNode('span','room-time',roomDate(r.last_message_at)));
-  const bottom=document.createElement('div');bottom.className='room-bottom';
-  if(r.muted)bottom.append(icon('mute'));else if(r.pinned)bottom.append(icon('pin'));
-  const prefix=r.last_message_sender?r.last_message_sender+': ':'';
-  bottom.append(textNode('span','room-preview',r.last_message_at?prefix+(r.last_message_recalled?t('Message recalled'):r.last_message_text.replace(/\s+/g,' ')):t('No messages yet')));
-  if(r.has_draft)bottom.append(textNode('span','draft-tag',t('Draft')));if(r.mentions)bottom.append(textNode('span','room-mention','@'+r.mentions));// Native button name contains the visible chat name, time and preview; no duplicate summary.
-  main.append(top,bottom);b.append(avatar,main);b.onclick=()=>choose(r);attachRoomMenu(b,r);list.append(b);
- }
- if(!filtered.length)list.append(textNode('div','empty-list',t('No chats match this filter')));
+ const rows=filtered.map(r=>{
+  const date=roomDate(r.last_message_at),preview=r.last_message_at?(r.last_message_sender?r.last_message_sender+': ':'')+(r.last_message_recalled?t('Message recalled'):r.last_message_text.replace(/\s+/g,' ')):t('No messages yet');
+  const active=room===r.id,unread=!!(r.unread||r.marked_unread),ariaDescription=r.unread?String(r.unread)+' '+t('Unread'):t('Unread');
+  const renderKey=JSON.stringify([r.id,r.name,date,preview,r.unread,!!r.marked_unread,!!r.flagged_at,r.direct_user_id,!!r.muted,!!r.pinned,!!r.archived,!!r.has_draft,r.mentions,active,ariaDescription,t('Draft'),t('Flagged'),t('Mark as unread')]);
+  return {key:'room:'+r.id,renderKey,create:()=>document.createElement('button'),update:b=>{
+   b.type='button';b.className='room'+(active?' active':'')+(unread?' unread':'');b.dataset.room=r.id;if(active)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');
+   if(unread)b.setAttribute('aria-description',ariaDescription);else b.removeAttribute('aria-description');
+   const avatar=roomAvatarWithBadges(r),main=document.createElement('div');main.className='room-main';
+   const top=document.createElement('div');top.className='room-top';top.append(textNode('span','room-name',r.name),textNode('span','room-time',date));
+   const bottom=document.createElement('div');bottom.className='room-bottom';if(r.muted)bottom.append(icon('mute'));else if(r.pinned)bottom.append(icon('pin'));
+   bottom.append(textNode('span','room-preview',preview));if(r.has_draft)bottom.append(textNode('span','draft-tag',t('Draft')));if(r.mentions)bottom.append(textNode('span','room-mention','@'+r.mentions));
+   main.append(top,bottom);b.replaceChildren(avatar,main)
+  },bind:b=>{b.onclick=()=>choose(r);attachRoomMenu(b,r)}}
+ });
+ if(!rows.length){const label=t('No chats match this filter');rows.push({key:'empty-list',renderKey:label,create:()=>textNode('div','empty-list',label),update:node=>{node.className='empty-list';node.textContent=label},bind:()=>{}})}
+ if(roomMenuId&&!rooms.some(r=>r.id===roomMenuId))hideRoomMenu();
+ reconcileRoomItems(list,rows);
  const pinned=rooms.filter(r=>r.pinned&&!r.archived);
- favorites.replaceChildren();$('favorite-section').classList.toggle('hidden',!pinned.length||mode!=='all'||!!q);
- for(const r of pinned){
-   const b=document.createElement('button');b.type='button';b.className='favorite';b.setAttribute('aria-label',t('Pinned chat {name}',{name:r.name}));b.title=r.name;
-   b.dataset.favorite=r.id;b.append(roomAvatarWithBadges(r),textNode('span','fav-name',r.name));b.onclick=()=>choose(r);attachRoomMenu(b,r);favorites.append(b);
- }
+ $('favorite-section').classList.toggle('hidden',!pinned.length||mode!=='all'||!!q);
+ reconcileRoomItems(favorites,pinned.map(r=>{const label=t('Pinned chat {name}',{name:r.name}),key=JSON.stringify([r.id,r.name,r.unread,!!r.marked_unread,!!r.flagged_at,r.direct_user_id,label,t('Flagged'),t('Mark as unread')]);return {key:'favorite:'+r.id,renderKey:key,create:()=>document.createElement('button'),update:b=>{
+  b.type='button';b.className='favorite';b.setAttribute('aria-label',label);b.title=r.name;b.dataset.favorite=r.id;
+  b.replaceChildren(roomAvatarWithBadges(r),textNode('span','fav-name',r.name));
+ },bind:b=>{b.onclick=()=>choose(r);attachRoomMenu(b,r)}}}));
  updateFavoritesOverflow();
  for(const [key,field] of [['pin','pinned'],['mute','muted']]){const b=$(key);b.disabled=!current;b.setAttribute('aria-pressed',String(!!current?.[field]));}
  $('filter-toggle').setAttribute('aria-pressed',String(mode!=='all'));

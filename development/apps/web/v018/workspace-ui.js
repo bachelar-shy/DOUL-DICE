@@ -16,28 +16,37 @@ function hideRoomMenu(restoreFocus=false){
 }
 function showRoomMenu(r,x,y,anchor=null){
  hideRoomMenu();roomMenuId=r.id;roomMenuAnchor=anchor;const menu=$('room-context-menu');menu.replaceChildren();
+ const current=()=>rooms.find(x=>x.id===r.id);
  const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');iconButton(b,'messages',r.marked_unread?'Clear unread mark':'Mark as unread',true);b.dataset.roomAction='unread';
- b.onclick=async()=>{hideRoomMenu();try{await api('/api/rooms/'+r.id+'/marked-unread','POST',{active:!r.marked_unread});await refreshRooms()}catch(e){notify(e.message)}};menu.append(b);
+ b.onclick=async()=>{const c=current();hideRoomMenu();if(!c)return;try{await api('/api/rooms/'+r.id+'/marked-unread','POST',{active:!c.marked_unread});await refreshRooms()}catch(e){notify(e.message)}};menu.append(b);
  if(extendedProfiles&&!dedicatedChatId){
   const openWindow=document.createElement('button');
   openWindow.type='button';openWindow.setAttribute('role','menuitem');
   iconButton(openWindow,'messages','Open in new window',true);
-  openWindow.onclick=()=>{hideRoomMenu();openDedicatedChatWindow(r.id)};
+  openWindow.dataset.roomAction='window';openWindow.onclick=()=>{hideRoomMenu();openDedicatedChatWindow(r.id)};
   menu.append(openWindow)
  }
- const current=()=>rooms.find(x=>x.id===r.id);
  for(const [field,on,off,symbol] of [['pinned','Pin to top','Unpin from top','pin'],['muted','Mute notifications','Unmute notifications','mute']]){
   const button=document.createElement('button');button.type='button';button.setAttribute('role','menuitem');iconButton(button,symbol,r[field]?off:on,true);button.dataset.roomAction=field;
   button.onclick=async()=>{hideRoomMenu();const c=current();if(!c)return;try{await api('/api/rooms/'+r.id+'/preferences','POST',{pinned:field==='pinned'?!c.pinned:!!c.pinned,muted:field==='muted'?!c.muted:!!c.muted});await refreshRooms();requestSync()}catch(e){notify(e.message)}};
   menu.append(button)
  }
- const flag=document.createElement('button');flag.type='button';flag.setAttribute('role','menuitem');iconButton(flag,'flag',r.flagged_at?'Unflag chat':'Flag chat',true);flag.dataset.roomAction='flag';flag.onclick=async()=>{hideRoomMenu();await setChatFlag(r.id,!r.flagged_at)};menu.append(flag);
- const labels=document.createElement('button');labels.type='button';labels.setAttribute('role','menuitem');iconButton(labels,'flag','Manage labels',true);labels.onclick=()=>{hideRoomMenu();openLabelEditor(r.id)};menu.append(labels);const archive=document.createElement('button');archive.type='button';archive.setAttribute('role','menuitem');iconButton(archive,'messages',r.archived?'Unarchive chat':'Archive chat',true);archive.onclick=()=>{hideRoomMenu();setArchive(r,!r.archived)};menu.append(archive);
+ const flag=document.createElement('button');flag.type='button';flag.setAttribute('role','menuitem');iconButton(flag,'flag',r.flagged_at?'Unflag chat':'Flag chat',true);flag.dataset.roomAction='flag';flag.onclick=async()=>{const c=current();hideRoomMenu();if(c)await setChatFlag(r.id,!c.flagged_at)};menu.append(flag);
+ const labels=document.createElement('button');labels.type='button';labels.setAttribute('role','menuitem');labels.dataset.roomAction='labels';iconButton(labels,'flag','Manage labels',true);labels.onclick=()=>{hideRoomMenu();openLabelEditor(r.id)};menu.append(labels);const archive=document.createElement('button');archive.type='button';archive.setAttribute('role','menuitem');iconButton(archive,'messages',r.archived?'Unarchive chat':'Archive chat',true);archive.dataset.roomAction='archive';archive.onclick=()=>{const c=current();hideRoomMenu();if(c)setArchive(c,!c.archived)};menu.append(archive);
  menu.classList.remove('hidden');const bnd=menu.getBoundingClientRect();menu.style.left=Math.max(4,Math.min(x,innerWidth-bnd.width-4))+'px';menu.style.top=Math.max(4,Math.min(y,innerHeight-bnd.height-4))+'px';b.focus()
 }
+function refreshOpenRoomMenu(r){
+ const menu=$('room-context-menu');if(roomMenuId!==r.id||menu.classList.contains('hidden'))return;
+ const action=document.activeElement?.closest?.('[data-room-action]')?.dataset.roomAction,left=parseFloat(menu.style.left)||4,top=parseFloat(menu.style.top)||4,anchor=roomMenuAnchor;
+ showRoomMenu(r,left,top,anchor);
+ if(action)menu.querySelector('[data-room-action="'+action+'"]')?.focus({preventScroll:true});
+}
 function attachRoomMenu(b,r){
- b.addEventListener('contextmenu',e=>{e.preventDefault();showRoomMenu(r,e.clientX,e.clientY,b)});
- b.addEventListener('keydown',e=>{if(e.key==='ContextMenu'||e.shiftKey&&e.key==='F10'){e.preventDefault();const box=b.getBoundingClientRect();showRoomMenu(r,box.left+12,box.bottom,b)}})
+ const previousKey=b.__diceRoomMenuKey;b.__diceRoomData=r;b.__diceRoomMenuKey=JSON.stringify([!!r.marked_unread,!!r.pinned,!!r.muted,!!r.flagged_at,!!r.archived,!!extendedProfiles,!!dedicatedChatId]);
+ if(previousKey&&previousKey!==b.__diceRoomMenuKey&&roomMenuId===r.id)refreshOpenRoomMenu(r);
+ if(b.dataset.roomMenuAttached==='true')return;b.dataset.roomMenuAttached='true';
+ b.addEventListener('contextmenu',e=>{e.preventDefault();showRoomMenu(b.__diceRoomData,e.clientX,e.clientY,b)});
+ b.addEventListener('keydown',e=>{if(e.key==='ContextMenu'||e.shiftKey&&e.key==='F10'){e.preventDefault();const box=b.getBoundingClientRect();showRoomMenu(b.__diceRoomData,box.left+12,box.bottom,b)}})
 }
 function openLabelEditor(r=room){
  labelsRoom=r;hideRoomMenu();$('labels-error').textContent='';$('label-name').value='';renderLabelEditor();$('labels-dialog').showModal();
