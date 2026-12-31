@@ -125,13 +125,12 @@ try{
  assert.ok(rect.x>=0&&rect.y>=0&&rect.x+rect.width<=1440&&rect.y+rect.height<=900);
  await page.mouse.click(600,300);assert.equal(await menu.count(),0);
  await right(find('.sidebar'));assert.equal(await menu.count(),0);
- // Simulate only the existing horizontal project's CSS state.
+ // Projects mode now retains the common vertical DICE rail, so pinned shortcuts remain visible.
  await page.evaluate(()=>{
   document.querySelector('#app').dataset.nav='projects';
   document.querySelector('#phase2-workspace').classList.add('execution-monograph');
  });
- assert.ok(await box.isHidden());
- await right(find('#nav-contacts'));assert.equal(await menu.count(),0);
+ assert.ok(await box.isVisible());
  await page.evaluate(()=>{
   document.querySelector('#app').dataset.nav='messages';
   document.querySelector('#phase2-workspace').classList.remove('execution-monograph');

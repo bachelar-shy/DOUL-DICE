@@ -168,7 +168,6 @@
 #app[data-rail-compact=true] .app-shortcuts button{justify-content:center;padding:4px}
 #app[data-rail-compact=true] .app-shortcuts :is(span,.shortcut-group){display:none}
 @media(max-width:680px){.app-shortcuts{display:none}}
-#app[data-nav=projects]:has(#phase2-workspace.execution-monograph) .app-shortcuts{display:none}
 .shortcut-menu{position:fixed;z-index:10000;box-sizing:border-box;width:236px;max-width:calc(100vw - 12px);max-height:calc(100dvh - 12px);overflow:auto;padding:5px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
 .shortcut-menu button{height:auto;min-height:32px;white-space:normal;overflow-wrap:anywhere}
 .shortcut-menu button[aria-haspopup]::after{content:"";flex:none;width:7px;height:7px;margin-left:auto;border:solid currentColor;border-width:1px 1px 0 0;transform:rotate(45deg)}

@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "task": "DICE-REA-P01",
+  "scope": "Project common shell/UI unification (DICE vertical global rail consistency and semantic light/dark theme tokens for project two-level internal navigation)",
+  "baseline": "a3c3a8b78e2baee65bc3dd392bce24dd71fd3ac2",
+  "owner": "DICE-REA-P01 implementer",
+  "reference": {
+    "summary": "development/specs/project-execution/MONOGRAPH_AUTHENTICATED_REA_20261206.md",
+    "source": "Verified local source (development/apps/web/v018/phase2-host.css:70-96, development/apps/web/v018/navigation.css:171, development/apps/web/project-execution/workspace.css:249-260,349), Monograph REA contract (MONOGRAPH_AUTHENTICATED_REA_20261206.md), and static Lark desktop package handoff (development/architecture/rea-handoffs/lark-desktop-20261211.md)",
+    "findings": [
+      "phase2-host.css:70-96 moved DICE global vertical rail to a 48px horizontal top bar exclusively in Projects mode",
+      "navigation.css:171 hid .app-shortcuts exclusively in Projects mode due to the horizontal top bar override",
+      "project-execution/workspace.css:249-260 and 349 hardcoded dark Monograph-derived colors (--mono-nav:#172333, --mono-side:#374352, #344254, #566374, #c2cde0) that ignored DICE light/dark semantic tokens",
+      "Retaining the two-level project internal navigation inside #phase2-main alongside the 180px vertical DICE rail preserves 952px usable main width at 1363x936 and gains 48px vertical height without JS DOM refactoring"
+    ],
+    "limitations": [
+      "No exact Lark parity is claimed; Lark reference material is limited to web observations and static Linux/desktop package metadata only",
+      "Live authenticated Lark desktop/Projects runtime comparison remains unverified",
+      "Browser verification uses local synthetic loopback fixtures, not production deployment or real multi-host devices"
+    ]
+  },
+  "decision": {
+    "adr": "development/architecture/adr-project-common-shell-unification.md",
+    "status": "proposed",
+    "alternatives": [
+      "Retain two-level project-specific internal navigation inside #phase2-main while restoring DICE common vertical global rail and semantic theme tokens",
+      "Collapse secondary project navigation into a single project sidebar or top tabs"
+    ],
+    "candidate": "Retain two-level project-specific internal navigation inside #phase2-main while restoring DICE common vertical global rail and semantic theme tokens",
+    "review": {
+      "status": "pending",
+      "reviewer": "",
+      "evidence": ""
+    }
+  },
+  "plan": "development/architecture/adr-project-common-shell-unification.md",
+  "checks": [
+    {
+      "id": "ARCH-01",
+      "phase": "architecture",
+      "description": "Independent architecture review of shell unification alternatives, width budgets, and evidence boundaries",
+      "status": "pending",
+      "evidence": "",
+      "mandatory": true
+    },
+    {
+      "id": "ARCH-02",
+      "phase": "architecture",
+      "description": "Independent QA verification of synthetic fixture browser screenshots, theme tokens, keyboard focus, and KO/VI/EN responsive layouts",
+      "status": "pending",
+      "evidence": "",
+      "mandatory": true
+    },
+    {
+      "id": "REL-01",
+      "phase": "release",
+      "description": "Boram merge/CI/deployment verification and real-device check before any non-local rollout",
+      "status": "pending",
+      "evidence": "",
+      "mandatory": true
+    }
+  ],
+  "blockers": [
+    "Independent architecture and QA review pending (distinct from implementer)",
+    "Live authenticated Lark desktop/Projects original comparison unverified (web observations and static Linux package only)"
+  ]
+}
