@@ -653,12 +653,17 @@ async function refreshRooms(){
  if(current){$('roomname').textContent=current.name;if(sidePanel==='details')loadGroupInfo()}
 }
 function atEnd(){const el=$('timeline');return el.scrollHeight-el.scrollTop-el.clientHeight<35}
-// Fixture-only research switch. Every normal session keeps the existing sync path.
-// The controller receives an opaque login number, never the bearer.
+// The fixture-only research switch cannot enable this in password pilot mode.
+// Only /api/info from the reviewed dedicated test runtime advertises the pilot
+// capability; ordinary pilots remain off. Authentication and ACLs stay intact.
 const testBoundedEntry=window.__diceTestBoundedEntry===true;
+let serverBoundedEntry=false;
+function applyBoundedMessageCapability(info){
+ serverBoundedEntry=info?.mode==='pilot'&&info?.backend==='postgres-password-pilot'&&info?.message_window_test===true;
+}
 let loginSerial=0,windowVisit=null,windowSessionClosing=false,positionIntentSerial=0,activePositionIntent=null;
 const BOUNDED_UNDERFLOW_BUDGET=3;
-function boundedEntryEnabled(){return testBoundedEntry&&loginMode==='fixture'}
+function boundedEntryEnabled(){return (testBoundedEntry&&loginMode==='fixture')||(serverBoundedEntry&&loginMode==='pilot')}
 function windowIdentity(){
  if(!token||!person||!room)return null;
  return {actorId:person.id,sessionId:String(loginSerial),roomId:room,generation,
@@ -1186,7 +1191,7 @@ async function login(id,password){
 }
 document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>login(b.dataset.user));
 $('pilot-login').onsubmit=e=>{e.preventDefault();login($('login-user').value,$('login-password').value)};
-const appInfo=api('/api/info').then(info=>{window.diceFeedbackInfo={enabled:info.feedback===true,version:info.version};autoRetryEnabled=['0.0.23','0.0.24','0.0.25'].includes(info.version);loginMode=info.mode;workflowSyncEnabled=!!info.chat_list_sync;extendedProfiles=!!info.profile_directory;$('my-profile-open').classList.toggle('hidden',!extendedProfiles);$('fixture-note').classList.toggle('hidden',loginMode!=='fixture');$('fixture-login').classList.toggle('hidden',loginMode!=='fixture');$('pilot-login').classList.toggle('hidden',!info.password_login);return info}).catch(e=>{$('loginerr').textContent=t(e.message)});
+const appInfo=api('/api/info').then(info=>{window.diceFeedbackInfo={enabled:info.feedback===true,version:info.version};autoRetryEnabled=['0.0.23','0.0.24','0.0.25'].includes(info.version);loginMode=info.mode;applyBoundedMessageCapability(info);workflowSyncEnabled=!!info.chat_list_sync;extendedProfiles=!!info.profile_directory;$('my-profile-open').classList.toggle('hidden',!extendedProfiles);$('fixture-note').classList.toggle('hidden',loginMode!=='fixture');$('fixture-login').classList.toggle('hidden',loginMode!=='fixture');$('pilot-login').classList.toggle('hidden',!info.password_login);return info}).catch(e=>{$('loginerr').textContent=t(e.message)});
 async function restoreWebSession(){
  const info=await appInfo;
  if(nativeSearchMode||dedicatedMailWindow||dedicatedCalendarWindow){finishWebStartup();return}

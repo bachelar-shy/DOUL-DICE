@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {readPilotConfiguration,configuredWebReleaseOptions} from '../infra/pilot-runtime-config.mjs';
+import {readPilotConfiguration,configuredWebReleaseOptions,configuredMessageWindowTest} from '../infra/pilot-runtime-config.mjs';
 import {loadDesktopUiRoutes} from '../services/desktop-ui-routes.mjs';
 import {createWebUiRelease} from '../services/web-ui-cache.mjs';
 import {initializeLeaveCheckpoint} from '../leave/src/checkpoint-store.mjs';
@@ -38,6 +38,15 @@ test('configured release cannot opt in unless existing authenticated Phase 2 fla
  for(const k of ['phase2','nativeTasks','domainAdmin','projectLinks'])assert.throws(()=>configuredWebReleaseOptions({...cfg,[k]:false,webUiRelease:opt}));
  assert.throws(()=>configuredWebReleaseOptions({...cfg,webUiRelease:null}));
 });
+test('bounded messages are authorized only by a dedicated test profile and configured release',t=>{
+ const {cfg}=fixture(t);
+ const enabled={...cfg,webUiRelease:{schema:1},attendance:{enabled:true,publicOrigin:'https://dice-attendance.test',accounts:['synthetic-worker']},workplaceTest:{},testPasswordPolicy:'test-eight-character'};
+ assert.equal(configuredMessageWindowTest(enabled),true);
+ for(const key of ['testPasswordPolicy','webUiRelease','attendance','workplaceTest','domainAdmin','phase2','nativeTasks','projectLinks','mode']){
+  const copy={...enabled};delete copy[key];assert.equal(configuredMessageWindowTest(copy),false,key);
+ }
+ assert.equal(configuredMessageWindowTest({...enabled,attendance:{...enabled.attendance,enabled:false}}),false);
+});
 test('actual pilot runner config-only entrypoint validates active bytes without starting a service',t=>{
  const {dir,file,cfg,write}=fixture(t);
  const entry=fileURLToPath(new URL('../infra/run-pg-password-pilot.mjs',import.meta.url));
@@ -65,7 +74,7 @@ test('actual pilot runner config-only entrypoint validates active bytes without 
  write({...cfg,webUiRelease,attendance,workplaceTest,testPasswordPolicy:'unexpected'});
  r=run();assert.notEqual(r.status,0);assert.match(r.stderr,/dedicated test-host configuration/);
  write({...cfg,webUiRelease,attendance,workplaceTest,testPasswordPolicy:'test-eight-character'});
- r=run();assert.equal(r.status,0,r.stderr);
+ r=run();assert.equal(r.status,0,r.stderr);assert.equal(JSON.parse(r.stdout).messageWindowTest,true);
  write({...cfg,webUiRelease,attendance,workplaceTest:{...workplaceTest,alternate:'other'}});
  r=run();assert.notEqual(r.status,0);assert.match(r.stderr,/Invalid Workplace test configuration/);
  write({...cfg,webUiRelease,workplaceTest});

@@ -28,3 +28,13 @@ export function configuredAttendancePilot(cfg){
  if(pilot&&cfg.domainAdmin!==true)throw Error('Attendance requires authenticated PostgreSQL domain administration');
  return pilot;
 }
+
+// This experimental messenger capability is confined to the already reviewed
+// immutable dedicated test runtime profile. Ordinary pilots and formal service
+// retain the existing event-sync path. No authentication policy is changed here.
+export function configuredMessageWindowTest(cfg){
+ if(cfg.testPasswordPolicy!=='test-eight-character'||cfg.mode!=='existing-password-pilot'||
+    !cfg.workplaceTest||cfg.domainAdmin!==true||!cfg.attendance?.enabled||
+    cfg.phase2!==true||cfg.nativeTasks!==true||cfg.projectLinks!==true||cfg.webUiRelease===undefined)return false;
+ return configuredWebReleaseOptions(cfg).standardWebCache==='configured-release'&&!!configuredAttendancePilot(cfg);
+}
