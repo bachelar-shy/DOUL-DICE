@@ -24,7 +24,7 @@ function fields(list,submit,title){
  $('edit-title').textContent=title;$('edit-error').textContent='';const el=$('edit-fields');el.replaceChildren();
  for(const f of list){const l=make('label',f.label);let i;
   if(f.options){i=make('select');for(const [v,n] of f.options)i.append(new Option(n,v))}
-  else{i=make('input');i.type=f.type||'text';i.required=f.required??true;i.maxLength=f.max||100;if(i.type==='password')i.minLength=12}
+  else{i=make('input');i.type=f.type||'text';i.required=f.required??true;i.maxLength=f.max||100;if(i.type==='password')i.minLength=8}
   i.name=f.name;i.value=f.value??'';l.append(i);el.append(l)
  }
  $('edit-form').onsubmit=async e=>{e.preventDefault();const b=$('edit-form').querySelector('button[type=submit]');if(b.disabled)return;b.disabled=true;try{await submit(Object.fromEntries(new FormData($('edit-form'))));$('edit').close();await openPage(page)}catch(e){$('edit-error').textContent=e.message}finally{b.disabled=false}};

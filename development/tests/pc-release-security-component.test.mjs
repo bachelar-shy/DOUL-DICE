@@ -93,11 +93,23 @@ await fixture(5,2,async({db,database,accounts})=>{
   for(const x of admitted)assert.throws(()=>identity.user(bearer(x.value.token)),{status:401});
   assert.equal(identity.user(req[0]),superAdmin.id)
  });
+
+ await test('local pilot account reset accepts eight characters and preserves user role',async()=>{
+  const password='R8m!Q2tZ';
+  await assert.rejects(identity.resetEmployeePassword(req[0],superAdmin.id,{id:member.id,name:member.id,enabled:true},password.slice(0,7)),{status:400});
+  const result=await identity.resetEmployeePassword(req[0],superAdmin.id,{id:member.id,name:member.id,enabled:true},password);
+  assert.equal(result.password_set,true);
+  await assert.rejects(identity.login({user:member.id,password:member.password}),{status:401});
+  const session=await identity.login({user:member.id,password});
+  assert.equal(identity.user(bearer(session.token)),member.id);
+  assert.equal(admin.me(member.id).role,roles[4]);
+ });
 });
 
 test('password, Calendar, Mail and revision boundaries accept the edge and reject outside it',()=>{
  assert.equal(validLegacyPassword('x'.repeat(12)),true);
- assert.equal(validLegacyPassword('x'.repeat(11)),false);
+ assert.equal(validLegacyPassword('x'.repeat(8)),true);
+ assert.equal(validLegacyPassword('x'.repeat(7)),false);
  assert.equal(validLegacyPassword('é'.repeat(128)),true);
  assert.equal(validLegacyPassword('é'.repeat(129)),false);
  assert.equal(rev(Number.MAX_SAFE_INTEGER),Number.MAX_SAFE_INTEGER);

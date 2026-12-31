@@ -572,9 +572,9 @@ const adminTranslations=Object.freeze({
   "영문 소문자로 시작하는 3~40자: 소문자, 숫자, 밑줄, 하이픈 사용 가능.",
   "3–40 ký tự: chữ thường, chữ số, dấu gạch dưới hoặc gạch nối; bắt đầu bằng chữ cái."
  ],
- "At least 12 characters. Share securely with the employee.": [
-  "12자 이상으로 설정하고 직원에게 안전하게 전달하세요.",
-  "Tối thiểu 12 ký tự. Chia sẻ an toàn với nhân viên."
+ "At least 8 characters. Share securely with the employee.": [
+  "8자 이상으로 설정하고 직원에게 안전하게 전달하세요.",
+  "Tối thiểu 8 ký tự. Chia sẻ an toàn với nhân viên."
  ],
  "Add employee": [
   "직원 추가",
@@ -588,9 +588,9 @@ const adminTranslations=Object.freeze({
   "직원 일괄 추가",
   "Thêm nhiều nhân viên"
  ],
- "Add up to 10 employees together. Each account needs its own initial password (minimum 12 characters).": [
-  "최대 10명을 한 번에 추가합니다. 각 계정에 초기 비밀번호(12자 이상)를 설정하세요.",
-  "Thêm tối đa 10 nhân viên cùng lúc. Mỗi tài khoản cần mật khẩu ban đầu riêng (ít nhất 12 ký tự)."
+ "Add up to 10 employees together. Each account needs its own initial password (minimum 8 characters).": [
+  "최대 10명을 한 번에 추가합니다. 각 계정에 초기 비밀번호(8자 이상)를 설정하세요.",
+  "Thêm tối đa 10 nhân viên cùng lúc. Mỗi tài khoản cần mật khẩu ban đầu riêng (ít nhất 8 ký tự)."
  ],
  "+ Add another employee": [
   "+ 직원 한 명 더 추가",
@@ -796,9 +796,9 @@ const adminTranslations=Object.freeze({
   "새 비밀번호",
   "Mật khẩu mới"
  ],
- "At least 12 characters. All existing sign-ins will be revoked.": [
-  "12자 이상으로 설정하세요. 기존 로그인 세션은 모두 종료됩니다.",
-  "Tối thiểu 12 ký tự. Tất cả phiên đăng nhập hiện tại sẽ bị thu hồi."
+ "At least 8 characters. All existing sign-ins will be revoked.": [
+  "8자 이상으로 설정하세요. 기존 로그인 세션은 모두 종료됩니다.",
+  "Tối thiểu 8 ký tự. Tất cả phiên đăng nhập hiện tại sẽ bị thu hồi."
  ],
  "Set password · {name}": [
   "비밀번호 설정 · {name}",
@@ -1206,9 +1206,9 @@ const adminTranslations=Object.freeze({
   "요청한 항목을 찾을 수 없습니다.",
   "Không tìm thấy mục yêu cầu."
  ],
- "Password must be at least 12 characters": [
-  "비밀번호는 12자 이상이어야 합니다.",
-  "Mật khẩu phải có ít nhất 12 ký tự."
+ "Password must be at least 8 characters": [
+  "비밀번호는 8자 이상이어야 합니다.",
+  "Mật khẩu phải có ít nhất 8 ký tự."
  ],
  "Registration requires review": [
   "등록 상태를 확인해야 합니다.",
@@ -1438,7 +1438,7 @@ function fields(list,submit,title){
  $('edit-title').textContent=tr(title);showError('edit-error','');const el=$('edit-fields');el.replaceChildren();
  for(const f of list){const l=make('label',f.literalLabel?f.label:tr(f.label));let i;
   if(f.options){i=make('select');i.multiple=!!f.multiple;if(i.multiple)i.size=Math.min(7,Math.max(3,f.options.length));if(f.required===true)i.required=true;for(const [v,n] of f.options)i.append(new Option(n,v))}
-  else{i=make('input');i.type=f.type||'text';i.required=f.required??true;i.maxLength=f.max||100;if(i.type==='password'){i.minLength=12;i.autocomplete='new-password'}}
+  else{i=make('input');i.type=f.type||'text';i.required=f.required??true;i.maxLength=f.max||100;if(i.type==='password'){i.minLength=8;i.autocomplete='new-password'}}
   i.name=f.name;if(f.multiple){for(const o of i.options)o.selected=(f.value||[]).includes(o.value)}else i.value=f.value??'';if(f.min!==undefined)i.min=f.min;if(f.maxValue!==undefined)i.max=f.maxValue;if(i.type==='number')i.step='any';i.setAttribute('aria-label',f.literalLabel?f.label:tr(f.label));if(f.pattern)i.pattern=f.pattern;if(f.hint){l.append(i,make('span',tr(f.hint),'field-hint'))}else l.append(i);el.append(l)
  }
  $('edit-form').onsubmit=async e=>{e.preventDefault();const b=$('edit-form').querySelector('button[type=submit]');if(b.disabled)return;b.disabled=true;try{const formData=new FormData($('edit-form')),values=Object.fromEntries(formData);for(const f of list)if(f.multiple)values[f.name]=formData.getAll(f.name);const result=await submit(values);if(result?.registration_status)notice=result.registration_status==='ready'?tr('Employee registration completed.'):tr('Account created. Review password status before sign-in.');else if(result?.password_set)notice=tr('Password reset. Previous sign-ins have been revoked.');else notice=tr('Changes saved.');$('edit').close();await openPage(page)}catch(e){showError('edit-error',e)}finally{b.disabled=false}};
@@ -1485,7 +1485,7 @@ const registrationFields=(id='',name='')=>[
  {name:'name',label:'Display name',max:80,value:name},
  {name:'department_id',label:'Department',options:depOptions(),value:''},
  {name:'job_title',label:'Job title',required:false,max:100},
- {name:'password',label:'Initial password',type:'password',max:128,hint:'At least 12 characters. Share securely with the employee.'}
+ {name:'password',label:'Initial password',type:'password',max:128,hint:'At least 8 characters. Share securely with the employee.'}
 ];
 function addEmployee(id='',name=''){
  fields(registrationFields(id,name),v=>api('/api/admin/employees',{action:'create',...v,department_id:v.department_id||null}),'Add employee')
@@ -1494,7 +1494,7 @@ function batchRow(){
  const wrap=make('fieldset',null,'batch-row');wrap.append(make('legend',tr('Employee')));
  for(const f of registrationFields().filter(x=>['id','name','password'].includes(x.name))){
   const l=make('label',tr(f.label)),i=make('input');i.name=f.name;i.required=true;i.maxLength=f.max;i.type=f.type||'text';i.setAttribute('aria-label',tr(f.label));
-  if(f.pattern)i.pattern=f.pattern;if(i.type==='password'){i.minLength=12;i.autocomplete='new-password'}
+  if(f.pattern)i.pattern=f.pattern;if(i.type==='password'){i.minLength=8;i.autocomplete='new-password'}
   l.append(i);wrap.append(l)
  }
  wrap.append(btn('Remove',()=>{if($('batch-rows').children.length>1)wrap.remove();updateBatchRows()}));$('batch-rows').append(wrap);updateBatchRows()
@@ -1535,7 +1535,7 @@ function employeeActionButtons(p){
    const edit=(has('accounts')||has('profiles'))&&manageable?btn('Edit profile',()=>fields([{name:'name',label:'Display name',value:p.name,max:80},{name:'department_id',label:'Department',options:depOptions(),value:p.department_id||''},{name:'job_title',label:'Job title',value:p.job_title,required:false}],v=>api('/api/admin/employees',{action:'profile',id:p.id,name:v.name,department_id:v.department_id||null,job_title:v.job_title}),'Edit employee')):null;
    const role=has('roles')&&other&&p.enabled?btn('Role',()=>fields([{name:'role',label:'Role',options:['member','org_admin','it_admin','auditor','super_admin'].map(r=>[r,roleName(r)]),value:p.role}],v=>api('/api/admin/employees',{action:'role',id:p.id,role:v.role}),'Change role')):null;
    const enabled=(p.can_manage_account??(has('accounts')&&other&&manageable))?btn(p.enabled?'Suspend':'Enable',()=>change('/api/admin/employees',{action:'enabled',id:p.id,enabled:!p.enabled},p.enabled?tr('Suspend {name}? This revokes existing sign-ins without deleting messages.',{name:p.name}):tr('Enable {name}? A registered password is required.',{name:p.name})),p.enabled?'danger-text':null):null;
-   const reset=p.can_reset_password?btn(p.credential_state==='missing'||p.credential_state==='pending'?'Set password':'Reset password',()=>fields([{name:'password',label:'New password',type:'password',max:128,hint:'At least 12 characters. All existing sign-ins will be revoked.'}],v=>api('/api/admin/employees',{action:'password',id:p.id,password:v.password}),tr('Set password · {name}',{name:p.name}))):null;
+   const reset=p.can_reset_password?btn(p.credential_state==='missing'||p.credential_state==='pending'?'Set password':'Reset password',()=>fields([{name:'password',label:'New password',type:'password',max:128,hint:'At least 8 characters. All existing sign-ins will be revoked.'}],v=>api('/api/admin/employees',{action:'password',id:p.id,password:v.password}),tr('Set password · {name}',{name:p.name}))):null;
  return [edit,role,reset,enabled].filter(Boolean)
 }
 
@@ -1711,7 +1711,7 @@ $('csv-file').onchange=async()=>{
   if(epoch!==importEpoch||!$('csv-import').open)return;
   importRows=parseEmployeeCsv(text,importPeople,departments);
   const tableRows=importRows.map(r=>{
-   const pw=make('input');pw.type='password';pw.required=true;pw.minLength=12;pw.maxLength=128;pw.autocomplete='new-password';pw.dataset.importId=r.id;pw.setAttribute('aria-label',tr('Initial password')+' · '+r.id);
+   const pw=make('input');pw.type='password';pw.required=true;pw.minLength=8;pw.maxLength=128;pw.autocomplete='new-password';pw.dataset.importId=r.id;pw.setAttribute('aria-label',tr('Initial password')+' · '+r.id);
    return [r.id,r.name,deptName(r.department_id),r.job_title,pw]
   });
   const summary=make('p',tr('Selected {n} employees',{n:importRows.length}),'note csv-import-summary');summary.setAttribute('role','status');$('csv-preview').append(summary,table(['Account ID','Display name','Department','Job title','Initial password'],tableRows));$('csv-submit').disabled=false

@@ -19,7 +19,8 @@ test('long passphrases and Unicode are allowed, no length truncation',async()=>{
 });
 test('legacy credentials are compatible and future single-factor minimum is 15',async()=>{
  assert.equal(validLegacyPassword('a'.repeat(12)),true);
- assert.equal(validLegacyPassword('a'.repeat(8)),false);
+ assert.equal(validLegacyPassword('a'.repeat(8)),true);
+ assert.equal(validLegacyPassword('a'.repeat(7)),false);
  assert.equal((await checkNewPassword('a'.repeat(14),{profile:'passwordOnly',isBlocked:screen})).reason,'length');
  assert.equal((await checkNewPassword('a'.repeat(15),{profile:'passwordOnly',isBlocked:screen})).ok,true);
 });
