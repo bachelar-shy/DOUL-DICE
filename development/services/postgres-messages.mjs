@@ -5,6 +5,7 @@ import {validateAttachmentList} from './attachments.mjs';
 import {validateMessageFormat} from './message-format.mjs';
 import {withPgTransaction,createPostgresWorkspace,defaultChatListPreferences} from './postgres-workspace.mjs';
 import {projectReplyQuote} from './message-state.mjs';
+import {parseWindowQuery,sliceAroundAnchor,buildWindowResponse} from './message-window.mjs';
 import {imageInfo} from './image-preview.mjs';
 import {createPostgresSocial} from './postgres-social.mjs';
 import {createPostgresQueryDraft} from './postgres-query-draft.mjs';
@@ -147,6 +148,33 @@ const selectMessage=`SELECT m.seq,m.id,m.room_id,m.sender_id,m.client_id,COALESC
  LEFT JOIN users pu ON pu.id=p.sender_id
  LEFT JOIN message_edits pe ON pe.message_id=p.id AND pe.revision=(SELECT MAX(revision) FROM message_edits WHERE message_id=p.id)
  LEFT JOIN message_reply_quotes mq ON mq.message_id=m.id`;
+// Limit the covering (room_id,seq) scan before any projection joins. seq is
+// globally unique. Repeat ORDER BY because joins need not preserve CTE order.
+function windowPage(predicate,direction,limit){
+ return `WITH room_keys AS MATERIALIZED (
+  SELECT k.seq FROM messages k WHERE k.room_id=$2 ${predicate}
+  ORDER BY k.seq ${direction} LIMIT ${limit}
+ )
+ ${selectMessage}
+ JOIN room_keys rk ON rk.seq=m.seq
+ ORDER BY rk.seq ${direction}`;
+}
+
+// The PG17 EXPLAIN fixture executes these same statements.
+export const windowSql=Object.freeze({
+ latest:windowPage('','DESC','$3'),
+ before:windowPage('AND k.seq<$3','DESC','$4'),
+ after:windowPage('AND k.seq>$3','ASC','$4'),
+ watermark:'SELECT COALESCE(MAX(event_seq),0) AS watermark FROM room_events WHERE room_id=$1',
+ // Keep the ordered scan on room keys even when every remaining message
+ // is ineligible. Check eligibility by unique seq before applying LIMIT.
+ firstUnread:`SELECT k.seq FROM messages k WHERE k.room_id=$1 AND k.seq>$2
+  AND (SELECT m.sender_id<>$3
+    AND NOT EXISTS(SELECT 1 FROM message_visibility v WHERE v.message_id=m.id AND v.user_id=$3)
+    AND NOT EXISTS(SELECT 1 FROM message_recalls r WHERE r.message_id=m.id)
+   FROM messages m WHERE m.seq=k.seq)
+  ORDER BY k.seq ASC LIMIT 1`
+});
 async function typedMailCardKind(c,id){
  const {rows:[v]}=await c.query("SELECT CASE WHEN to_regclass('dice_mail.chat_card_refs') IS NULL THEN false ELSE has_column_privilege(current_user,to_regclass('dice_mail.chat_card_refs'),'kind','SELECT') AND has_column_privilege(current_user,to_regclass('dice_mail.chat_card_refs'),'chat_message_id','SELECT') END AS ok");
  if(!v?.ok)return null;
@@ -259,6 +287,123 @@ export function createPostgresMessages(pool,{translationProvider=null,translatio
    const messages=[];for(const row of rows.slice(0,100))messages.push(await project(c,row));
    return {messages,next:messages.at(-1)?.seq??after,more:rows.length>100};
   })},
+  async window(room,actor,searchParams){
+   const q=parseWindowQuery(searchParams);
+   return tx(async c=>{
+    const assertActorEnabled=async()=>{
+     if(!(await c.query('SELECT 1 FROM users u LEFT JOIN employee_profiles e ON e.user_id=u.id WHERE u.id=$1 AND COALESCE(e.enabled,1)=1',[actor])).rowCount)throw fail(403,'Account unavailable');
+    };
+    // Fail closed before room lock if already disabled, then recheck immediately
+    // after acquiring rooms FOR SHARE to close the wait-on-room-lock race while
+    // strictly preserving rooms -> members/member_epochs lock order.
+    await assertActorEnabled();
+    // access() acquires rooms FOR SHARE and members/member_epochs FOR SHARE,
+    // serializing against every room write (rooms FOR UPDATE) before watermark
+    // and message reads so no post-snapshot room_events can be missed.
+    const membershipEpoch=await access(c,room,actor,false,q.membershipEpoch);
+    await assertActorEnabled();
+    async function verifySnapshotCoverage(rows,watermark){
+     if(!rows.length)return;
+     const ids=rows.map(r=>r.id);
+     const {rows:evRows}=await c.query('SELECT message_id,revision FROM room_events WHERE room_id=$1 AND event_seq<=$2 AND message_id=ANY($3::text[])',[room,watermark,ids]);
+     const covered=new Set(evRows.map(e=>e.message_id+':'+integer(e.revision)));
+     for(const r of rows){
+      if(!covered.has(r.id+':'+integer(r.revision)))throw fail(500,'Event watermark consistency check failed');
+     }
+    }
+    async function projectAll(rows){
+     const out=[];for(const row of rows)out.push(await project(c,row));return out;
+    }
+    if(q.mode==='latest'){
+     const {rows:[wm]}=await c.query(windowSql.watermark,[room]);
+     const watermark=integer(wm.watermark);
+     const {rows:fetched}=await c.query(windowSql.latest,[actor,room,q.limit+1]);
+     const hasOlder=fetched.length>q.limit;
+     const rows=fetched.slice(0,q.limit).reverse();
+     await verifySnapshotCoverage(rows,watermark);
+     const messages=await projectAll(rows);
+     return buildWindowResponse({
+      roomId:room,mode:q.mode,positionedBy:'latest',limit:q.limit,membershipEpoch,
+      messages,hasOlder,hasNewer:false,anchor:null,firstUnread:null,
+      eventWatermark:watermark,eventCursorEligible:true
+     });
+    }
+    if(q.mode==='first_unread'){
+     const {rows:[wm]}=await c.query(windowSql.watermark,[room]);
+     const watermark=integer(wm.watermark);
+     const {rows:[readRow]}=await c.query('SELECT last_seq FROM room_reads WHERE room_id=$1 AND user_id=$2',[room,actor]);
+     const lastRead=integer(readRow?.last_seq??0);
+     const {rows:[unread]}=await c.query(windowSql.firstUnread,[room,lastRead,actor]);
+     if(!unread){
+      const {rows:fetched}=await c.query(windowSql.latest,[actor,room,q.limit+1]);
+      const hasOlder=fetched.length>q.limit;
+      const rows=fetched.slice(0,q.limit).reverse();
+      await verifySnapshotCoverage(rows,watermark);
+      const messages=await projectAll(rows);
+      return buildWindowResponse({
+       roomId:room,mode:q.mode,positionedBy:'latest_fallback',limit:q.limit,membershipEpoch,
+       messages,hasOlder,hasNewer:false,anchor:null,
+       firstUnread:{last_read:lastRead,seq:null,id:null},
+       eventWatermark:watermark,eventCursorEligible:true
+      });
+     }
+     const unreadSeq=integer(unread.seq);
+     const {rows:[anchorRow]}=await c.query(selectMessage+' WHERE m.room_id=$2 AND m.seq=$3',[actor,room,unreadSeq]);
+     if(!anchorRow)throw fail(500,'Window anchor consistency check failed');
+     const {rows:beforeDesc}=await c.query(windowSql.before,[actor,room,unreadSeq,q.limit]);
+     const {rows:afterAsc}=await c.query(windowSql.after,[actor,room,unreadSeq,q.limit]);
+     const sliced=sliceAroundAnchor(beforeDesc,anchorRow,afterAsc,q.limit);
+     await verifySnapshotCoverage(sliced.rows,watermark);
+     const messages=await projectAll(sliced.rows);
+     return buildWindowResponse({
+      roomId:room,mode:q.mode,positionedBy:'first_unread',limit:q.limit,membershipEpoch,
+      messages,hasOlder:sliced.hasOlder,hasNewer:sliced.hasNewer,
+      anchor:{seq:unreadSeq,id:anchorRow.id},
+      firstUnread:{last_read:lastRead,seq:unreadSeq,id:anchorRow.id},
+      eventWatermark:watermark,eventCursorEligible:true
+     });
+    }
+    const anchorQuery=q.anchorSeq!==null
+     ?c.query(selectMessage+' WHERE m.room_id=$2 AND m.seq=$3',[actor,room,q.anchorSeq])
+     :c.query(selectMessage+' WHERE m.room_id=$2 AND m.id=$3',[actor,room,q.anchorId]);
+    const {rows:[anchorRow]}=await anchorQuery;
+    if(!anchorRow)throw fail(404,'Anchor message not found');
+    const anchorSeq=integer(anchorRow.seq);
+    if(q.mode==='before'){
+     const {rows:fetched}=await c.query(windowSql.before,[actor,room,anchorSeq,q.limit+1]);
+     const hasOlder=fetched.length>q.limit;
+     const rows=fetched.slice(0,q.limit).reverse();
+     const messages=await projectAll(rows);
+     return buildWindowResponse({
+      roomId:room,mode:q.mode,positionedBy:'before',limit:q.limit,membershipEpoch,
+      messages,hasOlder,hasNewer:true,anchor:{seq:anchorSeq,id:anchorRow.id},
+      firstUnread:null,eventWatermark:null,eventCursorEligible:false
+     });
+    }
+    if(q.mode==='after'){
+     const {rows:fetched}=await c.query(windowSql.after,[actor,room,anchorSeq,q.limit+1]);
+     const hasNewer=fetched.length>q.limit;
+     const rows=fetched.slice(0,q.limit);
+     const messages=await projectAll(rows);
+     return buildWindowResponse({
+      roomId:room,mode:q.mode,positionedBy:'after',limit:q.limit,membershipEpoch,
+      messages,hasOlder:true,hasNewer,anchor:{seq:anchorSeq,id:anchorRow.id},
+      firstUnread:null,eventWatermark:null,eventCursorEligible:false
+     });
+    }
+    if(anchorRow.hidden||anchorRow.recalled)throw fail(409,'Message unavailable');
+    const {rows:beforeDesc}=await c.query(windowSql.before,[actor,room,anchorSeq,q.limit]);
+    const {rows:afterAsc}=await c.query(windowSql.after,[actor,room,anchorSeq,q.limit]);
+    const sliced=sliceAroundAnchor(beforeDesc,anchorRow,afterAsc,q.limit);
+    const messages=await projectAll(sliced.rows);
+    return buildWindowResponse({
+     roomId:room,mode:q.mode,positionedBy:'around',limit:q.limit,membershipEpoch,
+     messages,hasOlder:sliced.hasOlder,hasNewer:sliced.hasNewer,
+     anchor:{seq:anchorSeq,id:anchorRow.id},
+     firstUnread:null,eventWatermark:null,eventCursorEligible:false
+    });
+   });
+  },
   async events(room,actor,raw){const after=cursor(raw);return tx(async c=>{
    await access(c,room,actor);
    const {rows}=await c.query('SELECT event_seq,event_type,revision,message_id FROM room_events WHERE room_id=$1 AND event_seq>$2 ORDER BY event_seq LIMIT 101',[room,after]);

@@ -38,6 +38,7 @@ import {createTextPreview} from './text-preview.mjs';
 import {createTranslation,localTranslationProvider} from './translation.mjs';
 import {createEvents} from './events.mjs';
 import {createMessageState,messageFields,messageJoins,projectReplyQuote} from './message-state.mjs';
+import {createSqliteMessageWindow} from './message-window.mjs';
 import { readFileSync, mkdirSync, createReadStream, constants as fsConstants } from 'node:fs';
 import {pipeline} from 'node:stream/promises';
 import { dirname, resolve } from 'node:path';
@@ -224,6 +225,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
    }catch(e){db.close();throw e}
   }
   const member=rooms.member;
+  const messageWindow=createSqliteMessageWindow({db,rooms,project});
   const row = (sender,client) => db.prepare('SELECT * FROM messages WHERE sender_id=? AND client_id=?').get(sender,client);
   function json(res,status,data){
     res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
@@ -740,6 +742,11 @@ export function createDice({database, port=0, mode='fixture',translationProvider
         if(action==='search'&&method==='GET'){json(res,200,queries.room(room,id,url.searchParams));return;}
         throw fail(405,'Method not allowed');
       }
+      const windowPath=url.pathname.match(/^\/api\/rooms\/([a-z0-9-]+)\/messages\/window$/);
+      if(windowPath){
+        if(method!=='GET')throw fail(405,'Method not allowed');
+        json(res,200,messageWindow.query(windowPath[1],id,url.searchParams,{hybridWorkspace:!!postgresWorkspace}));return;
+      }
       const match=url.pathname.match(/^\/api\/rooms\/([a-z0-9-]+)\/messages$/);
       if(!match)throw fail(404,'Not found');
       const room=match[1];if(!member(room,id))throw fail(403,'Not a room member');
@@ -793,6 +800,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
     async start(){if(attendanceHost&&!await attendanceHost.ready())throw Error('Attendance schema or grants not ready');if(feedbackHost&&!await feedbackHost.ready())throw Error('Feedback schema not ready');if(projectExecution&&!await projectExecution.ready())throw Error('Project execution schema not ready');if(phase2&&!await phase2.ready())throw Error('Phase 2 schema not ready');if(coreRoutes&&!await postgresCore.health())throw Error('PostgreSQL core schema not ready');if(nativeTasks&&!await nativeTasks.ready())throw Error('Native Tasks schema not ready');if(meetingService&&!await meetingService.schemaReady())throw Error('Meeting schema not ready');await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,'127.0.0.1',resolve);});if(coreRoutes)postgresCore.start?.();else schedules.start();meetingService?.start();nativeTasks?.start?.();taskPreview?.start(ids=>updates.users(ids));return 'http://127.0.0.1:'+server.address().port;},
     async close(){schedules.close();testLeave?.close();if(nativeTasks)await nativeTasks.close?.();if(taskPreview)await taskPreview.close();if(meetingService)await meetingService.close();if(coreRoutes)await postgresCore.close?.();updates.close();await new Promise(resolve=>server.close(resolve));db.close();},
     snapshot(path){db.prepare('VACUUM INTO ?').run(path);},
+    dispatch(req,res){server.emit('request',req,res);},
     provision:identity.provision,
     provisionBatch:identity.provisionBatch,
     bootstrapAdmin:id=>transaction(()=>admin.bootstrap(id))

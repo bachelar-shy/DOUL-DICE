@@ -12,3 +12,6 @@ Stable domain and identity namespaces, versioned schemas, encrypted offsite back
 
 ## ADR-006 (proposed): desktop client architecture
 See adr-006-desktop-client.md and rea-handoffs/windows-desktop.json. Shared UI/native shell is preferred for experiment only; comparative measured evidence and independent review required before acceptance.
+
+## ADR-007 (proposed): additive read-only bounded message window API
+See adr-007-bounded-message-window-api.md and specs/message-window-api-m01.md. Phase A defines and implements only the additive server endpoint (`GET /api/rooms/:room/messages/window`) symmetrically across SQLite and PostgreSQL without altering legacy `/messages`, `/events`, or frontend files; Phase B frontend integration awaits M02 review and host PostgreSQL validation.
