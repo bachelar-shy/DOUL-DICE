@@ -111,8 +111,8 @@ review remain open, so this is fixture implementation only.
   boundaries. It captures the first visible message and viewport-relative
   offset for directional publication and restores within 2 CSS px. Resident
   content remains capped at 240, with an explicit “Load newer messages”
-  continuation for a known newer gap. Around, saved-anchor resolution and
-  deliberate latest jumps remain deferred.
+  continuation for a known newer gap. Around resolution, saved anchors and
+  deliberate latest jumps were deferred to the B2.3c slice below.
 - Follow-up review fixes rebuild the resident map, reply index and last-row
   pointer from the accepted chronological window after every publication.
   Hidden-only windows probe older pages automatically for a three-page budget,
@@ -148,15 +148,41 @@ production-readiness result is claimed. Host rerun:
 node tests/message-window-entry-browser.mjs
 ```
 
+## B2.3c bounded entry positioning candidate
+
+This work starts from the committed B2.3a+b host pass. The fixture switch
+remains required. `jumpToMessage` keeps its existing room and focus callers but
+uses one shared position intent in the opted-in path. Each intent binds actor,
+login serial, room, membership epoch, generation, visit turn, position serial
+and user-movement serial before room selection or any awaited work. ID-only `around` is permitted only after the visit
+snapshot is ready; every accepted page still drains events, fetches fresh social
+and passes the post-social membership refresh before publishing. Denied,
+malformed, missing and restricted targets never enter legacy event replay.
+
+On a previous entry with no unread target, a nonresident saved room anchor uses
+`around(id)` and restores its stored timeline-relative CSS offset. A first unread
+row keeps precedence. The explicit “Jump to latest messages” control opens a
+real `latest` snapshot and may read only its accepted visible tail after the
+normal viewport gate. Historical around positioning does not read. Superseded
+jumps and user movement invalidate late scroll and focus effects. Highlight
+expiry is tied to the exact resident node and its own serial, so ordinary sync
+turns cannot strand a highlight. An unavailable saved anchor is attempted once
+per visit; authoritative denial or a fresh hidden/recalled projection removes it
+and returns through the normal initial mode. Transient or malformed responses
+preserve the anchor and fail closed without a retry loop.
+
+The browser probe adds a nonresident search jump, hidden and denied targets,
+delayed A–B–A visit supersession, saved-anchor offset, explicit latest tail/read,
+and a second session without the fixture switch. Boram owns the real Chromium
+rerun. The controller/reducer Node suite passes 44/44; syntax and diff checks
+pass. This candidate is not host-verified yet.
+
 ## Remaining backlog before enabling
 
 1. **Independent B2.3 review and host verification.** Review the candidate
    implementation against the approved baseline and evidence obligations; run
    the synthetic Chromium probe on Boram's host and record exact results.
-2. **B2.3c saved anchors and around/jumps/latest.** Resolve nonresident saved
-   anchors via `around(id)` after the initial fence. A deliberate tail jump
-   uses `open('latest')`. Scope and cancel all pending positioning work.
-3. **B2.4 auxiliary compatibility.** Replace the resident wait in
+2. **B2.4 auxiliary compatibility.** Replace the resident wait in
    `panels.js:jumpToMessage` with scoped, permission-checked resolution for
    room/global search, inbox, links and thread roots. Retain link checks and
    focus restoration. Resolve nonresident reply drafts and partial quote

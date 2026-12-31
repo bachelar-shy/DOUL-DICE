@@ -18,6 +18,7 @@ export function createMessageWindowController({
   const transport = state && createMessageWindowTransport({ identity: state.identity, currentIdentity, api });
   let active = null;
   let publication = null;
+  let failureStatus = null;
 
   function close() {
     const previous = active;
@@ -48,6 +49,7 @@ export function createMessageWindowController({
 
   async function run(mode, anchorId) {
     if (!current()) return false;
+    failureStatus = null;
     const input = { direction: mode };
     if (mode === 'before' || mode === 'after') {
       const before = mode === 'before';
@@ -56,7 +58,9 @@ export function createMessageWindowController({
       input.anchorId = edge.id;
       input.anchorSeq = edge.seq;
     } else if (mode === 'around') {
-      if (status !== 'ready') return false;
+      // A fresh jump may supersede an older position request while its transport
+      // is still settling. The ready reducer state remains authoritative.
+      if (state.needsSnapshot) return false;
       input.anchorId = anchorId;
     } else if (mode === 'sync' && state.needsSnapshot) {
       // A wake can supersede the initial snapshot before its response arrives.
@@ -109,6 +113,7 @@ export function createMessageWindowController({
       return true;
     } catch (error) {
       if (!live()) return false;
+      failureStatus = Number.isInteger(error?.status) ? error.status : null;
       if (error?.status === 401 || error?.status === 403) {
         close();
       } else {
@@ -131,6 +136,6 @@ export function createMessageWindowController({
       return run(mode);
     },
     before: () => run('before'), after: () => run('after'), around: id => run('around', id),
-    sync: () => run('sync'), view, readTarget, close
+    sync: () => run('sync'), view, readTarget, failureStatus: () => failureStatus, close
   });
 }

@@ -401,6 +401,7 @@ const translations={
  'Send with':['메시지 전송 키','Phím gửi tin nhắn'],'New messages':['새 메시지','Tin nhắn mới'],
  'Load newer messages':['더 새로운 메시지 불러오기','Tải tin nhắn mới hơn'],
  'Load older messages':['이전 메시지 불러오기','Tải tin nhắn cũ hơn'],
+ 'Jump to latest messages':['최신 메시지로 이동','Đến tin nhắn mới nhất'],
  'Move up':['위로 이동','Di chuyển lên'],'Move down':['아래로 이동','Di chuyển xuống'],
  'Reset filters':['분류 초기화','Đặt lại bộ lọc'],'Save':['저장','Lưu'],
 

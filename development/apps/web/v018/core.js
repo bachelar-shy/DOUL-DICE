@@ -656,7 +656,7 @@ function atEnd(){const el=$('timeline');return el.scrollHeight-el.scrollTop-el.c
 // Fixture-only research switch. Every normal session keeps the existing sync path.
 // The controller receives an opaque login number, never the bearer.
 const testBoundedEntry=window.__diceTestBoundedEntry===true;
-let loginSerial=0,windowVisit=null,windowSessionClosing=false;
+let loginSerial=0,windowVisit=null,windowSessionClosing=false,positionIntentSerial=0,activePositionIntent=null;
 const BOUNDED_UNDERFLOW_BUDGET=3;
 function boundedEntryEnabled(){return testBoundedEntry&&loginMode==='fixture'}
 function windowIdentity(){
@@ -675,6 +675,7 @@ function closeWindowVisit(){
  if(!windowVisit)return;
  windowVisit.positionSerial++;windowVisit.positionPending=false;
  clearTimeout(windowVisit.edgeInputTimer);windowVisit.anchorIntent=null;
+ clearTimeout(windowVisit.highlightTimer);windowVisit.highlightSerial++;
  windowVisit.controller?.close();
  clearTimeout(windowVisit.retry);
  windowVisit=null;syncing=false;syncRequested=false;
@@ -694,8 +695,12 @@ function startWindowVisit(r){
  windowVisit={identity:windowIdentity(),mode:workflowPrefs.entry==='previous'?'first_unread':'latest',
   marked:!!r.marked_unread,controller:null,unsupported:false,turn:0,positionSerial:0,positionPending:false,
   userMoveSerial:0,edgeInputPending:false,underflowAutoPages:0,anchorIntent:null,
-  tailFollowBlocked:false,explicitTailMoveSerial:0};
+  tailFollowBlocked:false,explicitTailMoveSerial:0,syncPromise:null,highlightTimer:null,highlightSerial:0,
+  savedAnchorAttempted:false,
+  jumpPending:activePositionIntent?.roomId===r.id&&activePositionIntent?.actorId===person?.id&&
+   activePositionIntent?.sessionId===String(loginSerial)};
 }
+function discardSavedRoomAnchor(r){delete roomAnchors[r];try{localStorage.setItem(workflowKey('anchors'),JSON.stringify(roomAnchors))}catch{}}
 function restrictWindowReplies(){
  // Social is room-wide. A reply can outlive its source in the resident window.
  const {hidden,recalled}=socialIndex();
@@ -710,7 +715,7 @@ function restrictWindowReplies(){
  }
  if(changed)saveDrafts();
 }
-async function boundedHistory(visit,turn,direction=null){
+async function boundedHistory(visit,turn,direction=null,anchorId=null){
  const {identity,mode}=visit;
  if(!visit.controller){
   const {createMessageWindowController}=await import('/ui/v018/message-window-controller.js');
@@ -741,7 +746,8 @@ async function boundedHistory(visit,turn,direction=null){
  visit.social=null;
  const status=controller.view().status;
   const ready=await (direction==='before'?controller.before():direction==='after'?controller.after():
-   status==='idle'||status==='resnapshot'?controller.open(mode):controller.sync());
+   direction==='around'?controller.around(anchorId):direction==='latest'?controller.open('latest'):
+   direction==='sync'?controller.sync():status==='idle'||status==='resnapshot'?controller.open(mode):controller.sync());
  if(visit!==windowVisit||visit.turn!==turn)return null;
  visit.socialPending=false;
  if(visit.unsupported)return null;
@@ -750,7 +756,7 @@ async function boundedHistory(visit,turn,direction=null){
    visit.retry=setTimeout(()=>{if(visit===windowVisit)sync()},0);
    return null;
   }
-  throw Error('Window unavailable');
+  const error=Error('Window unavailable');error.status=controller.failureStatus?.()??undefined;throw error;
  }
  // Neither events nor social echoes an epoch. Recheck membership after both.
  // A wake during this turn withholds even a successful but now stale result.
@@ -849,11 +855,90 @@ function orderBoundedTimeline(messages){
  if(view?.status==='ready'&&view.hasNewer){
   const more=textNode('button','bounded-continuation',t('Load newer messages'));more.type='button';
   more.onclick=()=>void boundedPosition('after');el.append(more);
+  const latest=textNode('button','bounded-continuation',t('Jump to latest messages'));latest.type='button';
+  latest.onclick=()=>void jumpToLatestMessages();el.append(latest);
  }
  if(view?.status==='ready'&&view.hasOlder&&boundedViewportActive()&&needsBoundedUnderflow(view)&&windowVisit.underflowAutoPages>=BOUNDED_UNDERFLOW_BUDGET){
   const more=textNode('button','bounded-continuation',t('Load older messages'));more.type='button';
   more.onclick=()=>void boundedPosition('before',{continueUnderflow:true});el.append(more);
  }
+}
+function reservePositionIntent(roomId,kind,targetId=null){
+ const intent={globalSerial:++positionIntentSerial,actorId:person?.id,sessionId:String(loginSerial),roomId,kind,targetId,visit:null};
+ activePositionIntent=intent;
+ return intent;
+}
+function claimPositionIntent(visit,intent){
+ if(activePositionIntent!==intent||intent.actorId!==person?.id||intent.sessionId!==String(loginSerial)||intent.roomId!==room)return false;
+ intent.visit=visit;intent.identity=visit.identity;intent.turn=++visit.turn;intent.serial=++visit.positionSerial;intent.userMoveSerial=visit.userMoveSerial;
+ visit.positionPending=true;visit.socialPending=false;syncing=true;clearTimeout(visit.retry);
+ visit.jumpPending=true;visit.tailFollowBlocked=true;
+ clearTimeout(visit.highlightTimer);visit.highlightSerial++;$('timeline').querySelectorAll('.message.highlight').forEach(node=>node.classList.remove('highlight'));
+ visit.anchorIntent=captureBoundedAnchorIntent(visit);
+ return true;
+}
+function positionIntentOwned(intent){
+ const visit=intent?.visit,current=windowIdentity();
+ return !!visit&&activePositionIntent===intent&&visit===windowVisit&&visit.turn===intent.turn&&visit.positionSerial===intent.serial&&
+  intent.globalSerial===positionIntentSerial&&intent.actorId===person?.id&&intent.sessionId===String(loginSerial)&&
+  intent.roomId===room&&
+  current?.actorId===intent.identity.actorId&&
+  current?.sessionId===intent.identity.sessionId&&current?.roomId===intent.identity.roomId&&
+  current?.epoch===intent.identity.epoch&&current?.generation===intent.identity.generation;
+}
+function positionIntentCurrent(intent){return positionIntentOwned(intent)&&intent.visit.userMoveSerial===intent.userMoveSerial}
+function finishPositionIntent(intent){
+ if(positionIntentOwned(intent)){
+  intent.visit.positionPending=false;intent.visit.jumpPending=false;syncing=false;activePositionIntent=null;
+  if(syncRequested){syncRequested=false;queueMicrotask(requestSync)}
+ }
+}
+async function positionMessageInWindow(roomId,messageId){
+ if(typeof roomId!=='string'||typeof messageId!=='string'||!/^[a-f0-9-]{36}$/i.test(messageId)||sending)return false;
+ messageId=messageId.toLowerCase();
+ const selected=rooms.find(item=>item.id===roomId);if(!selected)return false;
+ const intent=reservePositionIntent(roomId,'message',messageId);
+ if(room!==roomId||$('app').dataset.nav!=='messages'||$('app').classList.contains('rooms-open'))choose(selected,intent);
+ const visit=windowVisit;if(!visit||visit.identity.roomId!==roomId){if(activePositionIntent===intent)activePositionIntent=null;return false}
+ if(intent.visit!==visit&&!claimPositionIntent(visit,intent)){if(activePositionIntent===intent)activePositionIntent=null;return false}
+ try{
+  const entry=visit.syncPromise;if(entry)await entry;
+  if(!positionIntentCurrent(intent)||visit.controller?.view().status==='closed')return false;
+  // Coalesced wakes before the current intent's fresh history/social pass
+  // are covered by that pass. A newer wake during the pass still withholds it.
+  syncRequested=false;
+  const status=visit.controller?.view().status;
+  let view=await boundedHistory(visit,intent.turn,status==='idle'||status==='resnapshot'||!status?null:'sync');
+  if(!positionIntentCurrent(intent)||!view)return false;
+  if(!view.messages.some(item=>item.id===messageId))view=await boundedHistory(visit,intent.turn,'around',messageId);
+  if(!positionIntentCurrent(intent)||!view)return false;
+  const item=rendered.get(messageId);
+  if(!item||item.m.hidden||item.m.recalled)return false;
+  if($('app').dataset.nav!=='messages'||!boundedViewportActive()||visit.userMoveSerial!==intent.userMoveSerial)return false;
+  item.block.scrollIntoView({block:'center'});
+  entryPending=false;item.block.classList.add('highlight');
+  const highlightSerial=++visit.highlightSerial;
+  visit.highlightTimer=setTimeout(()=>{if(visit===windowVisit&&visit.highlightSerial===highlightSerial&&rendered.get(messageId)?.block===item.block)item.block.classList.remove('highlight')},1600);
+  return true;
+ }catch{if(positionIntentOwned(intent))clearWindowDisplay();return false}
+ finally{finishPositionIntent(intent)}
+}
+async function jumpToLatestMessages(){
+ const visit=windowVisit;if(!visit||!boundedViewportActive())return false;
+ const intent=reservePositionIntent(room,'latest');
+ if(!claimPositionIntent(visit,intent))return false;
+ try{
+  const entry=visit.syncPromise;if(entry)await entry;
+  if(!positionIntentCurrent(intent))return false;
+  syncRequested=false;
+  const view=await boundedHistory(visit,intent.turn,'latest');
+  if(!positionIntentCurrent(intent)||!view||$('app').dataset.nav!=='messages'||!boundedViewportActive())return false;
+  $('timeline').scrollTop=$('timeline').scrollHeight;visit.tailFollowBlocked=false;
+  const target=boundedReadSequence(visit,view,true);
+  if(target){const result=await api('/api/rooms/'+room+'/read','POST',{seq:target});if(!positionIntentCurrent(intent))return false;lastRead=result.last_seq;await refreshRooms()}
+  return positionIntentCurrent(intent);
+ }catch{if(positionIntentOwned(intent))clearWindowDisplay();return false}
+ finally{finishPositionIntent(intent)}
 }
 async function boundedPosition(direction,{continueUnderflow=false}={}){
  const visit=windowVisit;if(!visit||visit.positionPending||!['before','after'].includes(direction))return;
@@ -897,7 +982,7 @@ function boundedReadSequence(visit,view,allowTailRead){
  }
  return seq;
 }
-async function sync(){
+async function syncTurn(){
   if(!room||!token)return;
   const visit=windowVisit;
   if(boundedEntryEnabled()&&!visit)return;
@@ -905,14 +990,17 @@ async function sync(){
   // A delayed visibility response cannot hold up a newer update. The controller
   // aborts that request on sync. Coalesce other wakes to avoid duplicate opens.
   if(syncing&&!visit?.socialPending){syncRequested=true;return}
-  if(visit?.positionPending){visit.positionSerial++;visit.positionPending=false}
+  if(visit?.positionPending){
+    visit.positionSerial++;visit.positionPending=false;
+    if(activePositionIntent?.visit===visit){activePositionIntent=null;visit.jumpPending=false}
+  }
   const turn=visit?++visit.turn:0;
   if(visit){visit.socialPending=false;clearTimeout(visit.retry)}
   syncing=true;const g=generation,r=room;
   try{
     await refreshRooms();if(g!==generation||visit!==windowVisit)return;
     const initialEntry=entryPending,movementSerial=visit?.userMoveSerial??0,priorView=visit?.controller?.view();
-    const follow=!entryPending&&atEnd()&&(!visit||!visit.tailFollowBlocked&&priorView?.status==='ready'&&
+    const follow=!entryPending&&!visit?.jumpPending&&atEnd()&&(!visit||!visit.tailFollowBlocked&&priorView?.status==='ready'&&
       !priorView.hasNewer&&cursor>0&&priorView.messages.at(-1)?.seq===cursor);
     let view;
     if(visit&&!visit.unsupported){
@@ -925,6 +1013,38 @@ async function sync(){
        while(visit===windowVisit&&visit.turn===turn&&!syncRequested&&boundedViewportActive()&&needsBoundedUnderflow(view)&&visit.underflowAutoPages<BOUNDED_UNDERFLOW_BUDGET){
         visit.underflowAutoPages++;view=await boundedHistory(visit,turn,'before');
         if(visit!==windowVisit||visit.turn!==turn||!view)return;
+       }
+       const saved=initialEntry&&!visit.jumpPending&&!visit.savedAnchorAttempted&&workflowPrefs.entry==='previous'?roomAnchors[room]:null;
+       const unread=view.messages.some(m=>!m.hidden&&!m.recalled&&m.sender_id!==person.id&&m.seq>entryReadSeq);
+       if(saved&&!saved.bottom&&!unread&&typeof saved.id==='string'&&!rendered.has(saved.id)&&visit.userMoveSerial===movementSerial){
+        const intent={identity:visit.identity,turn,serial:++visit.positionSerial,userMoveSerial:movementSerial};
+        visit.positionPending=true;visit.savedAnchorAttempted=true;
+        try{
+         let around,recovered=false;
+         try{around=await boundedHistory(visit,turn,'around',saved.id)}
+         catch(error){
+          if(![403,404,409].includes(error.status))throw error;
+          await refreshRooms();
+          if(visit!==windowVisit||visit.turn!==intent.turn||visit.positionSerial!==intent.serial)return;
+          const current=rooms.find(item=>item.id===room);
+          if(!current||current.membership_epoch!==intent.identity.epoch)throw error;
+          discardSavedRoomAnchor(room);visit.controller?.close();visit.controller=null;visit.social=null;
+          around=await boundedHistory(visit,turn);recovered=true;
+         }
+         if(visit!==windowVisit||visit.turn!==intent.turn||visit.positionSerial!==intent.serial||visit.userMoveSerial!==intent.userMoveSerial||!around)return;
+         // After an authoritative rejection, around now holds a fresh normal
+         // entry snapshot; it cannot and must not contain the rejected anchor.
+         if(!recovered){
+          const anchor=around.messages.find(item=>item.id===saved.id);
+          if(!anchor)throw Error('Saved anchor projection unavailable');
+          if(anchor.hidden||anchor.recalled){
+           discardSavedRoomAnchor(room);visit.controller?.close();visit.controller=null;visit.social=null;
+           around=await boundedHistory(visit,turn);
+           if(visit!==windowVisit||visit.turn!==intent.turn||visit.positionSerial!==intent.serial||visit.userMoveSerial!==intent.userMoveSerial||!around)return;
+          }
+         }
+         view=around;
+        }finally{if(visit===windowVisit&&visit.turn===intent.turn&&visit.positionSerial===intent.serial)visit.positionPending=false}
        }
       }
     }
@@ -943,11 +1063,11 @@ async function sync(){
     if(g!==generation||visit!==windowVisit||view&&syncRequested)return;
     void window.diceRefreshMailCards?.({force:true});
     if(!view&&initialEntry&&reply?.pending&&!rendered.has(reply.id)){reply=null;updateComposer();saveDrafts()}
-    if(!visit||$('app').dataset.nav==='messages'&&$('timeline').clientHeight){
+    if((!visit||$('app').dataset.nav==='messages'&&$('timeline').clientHeight)&&(!visit||!visit.jumpPending&&visit.userMoveSerial===movementSerial)){
       if(!positionInitialHistory()&&follow)$('timeline').scrollTop=$('timeline').scrollHeight;
     }
     if(g!==generation)return;
-    const allowTailRead=!!visit&&(visit.unsupported||initialEntry||follow||visit.explicitTailMoveSerial>movementSerial);
+    const allowTailRead=!!visit&&(visit.unsupported||initialEntry&&!visit.jumpPending||follow||visit.explicitTailMoveSerial>movementSerial);
     const target=visit?boundedReadSequence(visit,view,allowTailRead):
       document.visibilityState==='visible'&&!$('app').classList.contains('rooms-open')&&(document.documentElement.dataset.diceMobile!=='true'||($('app').dataset.nav==='messages'&&($('mtg-center')?.hidden??true)))&&atEnd()&&cursor>lastRead?cursor:null;
     if(target){
@@ -977,8 +1097,21 @@ async function sync(){
     }
   }
 }
-function choose(r){
+function sync(){
+ const visit=windowVisit;
+ const coalesced=syncing&&!visit?.socialPending,prior=visit?.syncPromise;
+ const pending=syncTurn();
+ if(coalesced&&prior)return prior;
+ if(visit&&visit===windowVisit){
+  visit.syncPromise=pending;
+  void pending.finally(()=>{if(visit===windowVisit&&visit.syncPromise===pending)visit.syncPromise=null}).catch(()=>{});
+ }
+ return pending;
+}
+function choose(r,positionIntent=null){
   if(windowSessionClosing||sending||dedicatedChatId&&r.id!==dedicatedChatId)return;
+  if(activePositionIntent&&activePositionIntent!==positionIntent)activePositionIntent=null;
+  const delegatedPosition=!!positionIntent&&activePositionIntent===positionIntent;
   if(room===r.id&&!$('app').classList.contains('rooms-open')&&!$('message-list-panel').classList.contains('hidden'))return;
   saveDrafts();closeReactionProfile();closeFileInformation();closeComposerMenus();closeTextPreview();resetScheduled();clearActivity();releaseMedia();resetTranslations();saveRoomAnchor();clearSelection();hideMessageMenu();closeSidePanel();clearSocial();
   if(room&&!queued[room])drafts.set(room,{text:$('text').value,reply});
@@ -986,10 +1119,11 @@ function choose(r){
   room=r.id;document.dispatchEvent(new Event('dice-room-changed'));generation++;cursor=0;eventCursor=0;lastRead=r.last_read||0;prepareRoomEntry(r);readers=[];reply=drafts.get(room)?.reply||null;clearRenderedState();
   if(boundedEntryEnabled()){
     startWindowVisit(r);
+    if(delegatedPosition)claimPositionIntent(windowVisit,positionIntent);
     if(reply)reply={id:reply.id,seq:reply.seq,quoteRange:reply.quoteRange,preexistingText:reply.preexistingText,pending:true};
   }
   $('roomname').textContent=r.name;if(dedicatedChatId)document.title=r.name+' · DICE';$('timeline').replaceChildren();updateEmptyTimeline();$('text').value=drafts.get(room)?.text||'';$('text').placeholder=t('Message {room}',{room:r.name});$('search-results').replaceChildren();$('search-query').value='';$('search-from').value='';$('search-to').value='';$('search-sender').value='';
-  $('app').classList.remove('rooms-open');showNavigation('messages');renderRooms();renderGroupBanner();updateComposer();if(!windowVisit&&r.marked_unread)api('/api/rooms/'+r.id+'/marked-unread','POST',{active:false}).then(refreshRooms).catch(()=>{});enterSyncedWorkspace();sync();void resumeDurableQueues().catch(()=>{})
+  $('app').classList.remove('rooms-open');showNavigation('messages');renderRooms();renderGroupBanner();updateComposer();if(!windowVisit&&r.marked_unread)api('/api/rooms/'+r.id+'/marked-unread','POST',{active:false}).then(refreshRooms).catch(()=>{});enterSyncedWorkspace();if(!delegatedPosition)sync();void resumeDurableQueues().catch(()=>{})
 }
 async function activateSession(accessToken,authenticatedUser=null){
   const info=await appInfo;

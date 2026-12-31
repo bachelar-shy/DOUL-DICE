@@ -44,6 +44,14 @@ function renderDetailsPanel(){
 async function jumpToMessage(roomId,messageId,{focusTarget=false}={}){
  if(sending){notify('Sending…');return}
  const selected=rooms.find(r=>r.id===roomId);if(!selected){notify('Not a room member');return}
+ if(boundedEntryEnabled()){
+  closeSidePanel();const focusBeforeJump=document.activeElement;
+  const positioned=await positionMessageInWindow(roomId,messageId);
+  if(!positioned){notify('Unavailable');return false}
+  const item=rendered.get(messageId);
+  if(focusTarget&&item&&document.activeElement===focusBeforeJump)item.block.focus({preventScroll:true});
+  return true;
+ }
  if(room!==roomId){if($('room-mode').value!=='flagged')$('room-mode').value='all';$('room-filter').value='';choose(selected)}
  closeSidePanel();
  const focusBeforeJump=document.activeElement;
