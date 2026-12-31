@@ -328,6 +328,27 @@
       "capability": "base"
     },
     {
+      "route": "/ui/v018/message-window-controller.js",
+      "source": "v018/message-window-controller.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/message-window-reducer.js",
+      "source": "v018/message-window-reducer.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
+      "route": "/ui/v018/message-window-transport.js",
+      "source": "v018/message-window-transport.js",
+      "mime": "text/javascript; charset=utf-8",
+      "aliases": [],
+      "capability": "base"
+    },
+    {
       "route": "/ui/v018/navigation-ui.js",
       "source": "v018/navigation-ui.js",
       "mime": "text/javascript; charset=utf-8",
