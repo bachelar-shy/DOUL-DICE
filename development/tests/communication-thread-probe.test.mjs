@@ -17,10 +17,11 @@ test('self thread handler and SQLite round trip currently have a thread-only del
   const element=()=>({value:'',dataset:{},children:[],classList:{add(){},remove(){}},replaceChildren(...nodes){this.children=nodes},append(...nodes){this.children.push(...nodes)},addEventListener(){},setAttribute(){}});
   for(const [,id] of panel.matchAll(/id="([^"]+)"/g))controls.set(id,{...element(),focus:()=>focused.push(id)});
   const $=name=>{assert.ok(controls.has(name),name);return controls.get(name)};
-  const env={document:{querySelector:element,createElement:element,visibilityState:'hidden'},$,room:'self',person:{id:'a'},sidePanel:null,generation:1,
+  const epoch='0123456789abcdef0123456789abcdef';
+  const env={document:{querySelector:element,createElement:element,visibilityState:'hidden'},URLSearchParams,AbortController,$,room:'self',person:{id:'a'},token:'login-a',rooms:[{id:'self',membership_epoch:epoch}],sidePanel:null,generation:1,
    availableItem:()=>({m:{text:'Root',sender_name:'A'}}),closeSidePanel(){},renderFormatted(){},messageTime(){},textNode:element,makeAvatar:element,
    blockedOperation:async()=>false,sharingRestricted:()=>true,resumeActiveQueue(){},outboxReady:true,t:x=>x,crypto:{randomUUID},messagePath:()=>'/thread',
-   api:async()=>service.list('self','a','root'),refreshSocial:async()=>{},nextPending:async()=>null,
+   api:async path=>path.includes('/messages/window?')?{room_id:'self',mode:'around',positioned_by:'around',limit:1,max_limit:100,membership_epoch:epoch,messages:[{id:'root',room_id:'self',seq:1,text:'Root',sender_name:'A',created_at:'2027-01-01T00:00:00Z'}],bounds:{oldest_seq:1,newest_seq:1,count:1},has_older:false,has_newer:false,anchor:{id:'root',seq:1},first_unread:null,event_watermark:null,event_cursor_eligible:false}:service.list('self','a','root'),refreshSocial:async()=>{},nextPending:async()=>null,
    sendPending:async(kind,root,payload)=>{requests.push({kind,root,payload});return service.send('self','a',root,payload)}};
   runInNewContext(asset('v018/thread-ui.js')+"\ninitThreadUI();openThread('root');",env);
   await new Promise(resolve=>setImmediate(resolve));

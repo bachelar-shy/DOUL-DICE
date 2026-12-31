@@ -218,3 +218,87 @@ Follow-up SHA-256 values relative to `development/` follow.
 c200b9ebf93fafdf4e00dc8f5257605892d26c9a7266e7c2d5c225219118206e  tests/message-render-index.test.mjs
 c9e751d88f1794b5eecbcafcb97139c2ea27eed96c0524eead67773b2ff72cd7  tests/message-window-entry-browser.mjs
 ```
+
+## B2.4 thread panel and active durable outbox — bounded fixture, 2027-01-01
+
+Baseline is exact source commit `f8892db693bc84b2aead8d181f9a39538b0dbe70`.
+Owner: Codex. Host verification: Boram. Independent reviewer: pending. Work is
+limited to `apps/web/v018/thread-ui.js`, the `applySocialView` hook in
+`apps/web/v018/social.js`, the `resumeActiveQueue` function in
+`apps/web/v018/core.js`, and focused tests. Legacy UI is unchanged.
+
+### Contract verified before implementation
+
+- `services/server.mjs` exposes thread GET, POST and thread-read POST under the
+  room/message route. `services/threads.mjs` calls `social.active` for all
+  three; thread POST additionally checks the submitted membership epoch inside
+  its transaction. The durable sender persists before POST and blocks actual
+  403/404 (and thread 409) rejections through the existing outbox review path.
+- `services/message-window.mjs` `around` accepts `anchor_id`, `limit` and
+  `membership_epoch`. A valid response identifies room, mode and membership
+  epoch, has exact count/bounds/anchor and contains ordered projected messages.
+  Recalled and actor-hidden anchors return 409. This is the authoritative
+  room-scoped root check; its row is never sent to the timeline controller.
+- B2.4 uses limit 1 and checks the envelope, actor/login/room/epoch/generation
+  scope and request serial. It checks again after thread GET before any body is
+  published. Hide/recall denial clears root and replies to a neutral message.
+  A reply read is sent only after accepted visibility, active thread scope and
+  visible tail checks. Existing typed draft text survives a denial.
+- Active queue retry no longer depends on timeline residency. It still requires
+  current actor/login/room/epoch/generation, the same open thread, an unblocked
+  durable operation matching that epoch, and the thread submit authorization
+  path. It cannot promote an unsaved draft to a send.
+
+### Verification and limits
+
+The initial B2.4 focused suite passed 29/29. A follow-up review then found that
+accepted room-wide hide/recall metadata could leave a nonresident open thread
+visible. The accepted snapshot hook and follow-up checks are recorded below.
+
+```sh
+node --test tests/communication-remaining-races.test.mjs tests/communication-thread-probe.test.mjs tests/message-window-thread-b24.test.mjs tests/message-render-index.test.mjs
+```
+
+Coverage includes nonresident open, exact one-row around query, malformed
+envelope no-body/no-read, A–B–A late response, hide during thread GET, server
+denial with retained typed text, active durable retry without a resident root,
+the existing thread service/idempotency probe, and the B2.2 render/logout
+regressions. These are Node synthetic fixtures and DOM harnesses. Boram must run
+the host browser probe and broader regression suite. No original Lark runtime
+observation, independent review, physical-device or cross-host test was done;
+equivalence and production readiness remain open.
+
+### Accepted-social thread fence follow-up
+
+At `social.js:applySocialView`, the B2.4 thread hook now runs at the accepted
+social snapshot boundary (alongside the attachment preview fence introduced by
+`4f449b3`). If the current thread root is in the accepted hidden or recalled
+index, it synchronously invalidates the request serial, aborts its active
+request, clears root and reply DOM, and shows the neutral unavailable state.
+It preserves the typed composer and pending operation for review. Subsequent
+thread refresh or submit checks the accepted index and makes no network request.
+This handles roots outside the resident timeline, which `wipeUnavailable` does
+not visit.
+
+Focused Node verification passed **41/41 checks** after this correction:
+
+```sh
+node --test tests/communication-remaining-races.test.mjs tests/communication-thread-probe.test.mjs tests/message-window-thread-b24.test.mjs tests/message-render-index.test.mjs tests/social-index-v018.test.mjs
+```
+
+The new race cases cover accepted hide and recall while a thread GET is in
+flight, no follow-up request after the accepted denial, draft and pending
+operation retention with the existing outbox review block, and an in-flight
+read aborted with root/reply DOM kept clear after its late response.
+Syntax checks and `git diff --check` also passed. The reported 664/664 host
+suite was run before this correction; Boram must rerun the host suite for these
+bytes. Independent review remains pending.
+
+SHA-256 values relative to `development/` after the follow-up:
+
+```
+d9027a8ab82dc977823cabd7d7184e983786c01f455ace7983c382b0c0e6334c  apps/web/v018/thread-ui.js
+8c864258e1d23e2a3d58c48b68665ed872888780619630c0a16852e2a013e998  apps/web/v018/social.js
+91e926fcfc07228bcf2a5d464d6210fea7141a1a6f781a8b20c3969c31637634  apps/web/v018/core.js
+bdd69dfd32bac41172c345b0cf42b527004beb5b463282299c88dea94378d357  tests/message-window-thread-b24.test.mjs
+```

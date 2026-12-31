@@ -19,10 +19,10 @@ test('Thread Escape and explicit Close keep the local draft and restore the orig
  const opener=$('message-thread-button'),block=$('message');
  block.contains=e=>e===opener;
  const env={document:{activeElement:opener,querySelector:s=>s==='dialog[open]'?modal?{}:null:$('chat'),
-  createElement:el,visibilityState:'hidden'},$,sidePanel:null,room:'fixture',generation:1,
+  createElement:el,visibilityState:'hidden'},$,sidePanel:null,room:'fixture',generation:1,person:{id:'actor'},token:'login',rooms:[{id:'fixture',membership_epoch:'0123456789abcdef0123456789abcdef'}],
   availableItem:id=>id?{block,m:{text:'Fixture root'}}:null,outboxReady:true,t:x=>x,
   renderFormatted(){},textNode:()=>el('text'),messageTime(){},sharingRestricted:()=>true,messagePath:()=>'/thread',
-  api:async()=>({replies:[],last_read:0}),resumeActiveQueue(){}};
+  api:async path=>path.includes('/messages/window?')?{room_id:'fixture',mode:'around',positioned_by:'around',limit:1,max_limit:100,membership_epoch:'0123456789abcdef0123456789abcdef',messages:[{id:'root',room_id:'fixture',seq:1,text:'Fixture root',sender_name:'A',created_at:'2027-01-01T00:00:00Z'}],bounds:{oldest_seq:1,newest_seq:1,count:1},anchor:{id:'root',seq:1},first_unread:null,event_watermark:null,event_cursor_eligible:false}:{replies:[],last_read:0},resumeActiveQueue(){}};
  const ui=runInNewContext(asset('v018/thread-ui.js')+`
  function closeSidePanel(){clearThread();sidePanel=null}
  initThreadUI();

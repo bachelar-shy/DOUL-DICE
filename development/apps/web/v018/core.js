@@ -321,11 +321,11 @@ async function sendPending(kind,target,payload,path){
 let autoRetryEnabled=false,autoRetryRunning=false;
 async function resumeActiveQueue(){
  if(!autoRetryEnabled||!outboxReady||autoRetryRunning||!person||!room||!navigator.onLine)return;
- const account=person.id,session=token,r=room,root=threadRoot;
+ const account=person.id,session=token,r=room,root=threadRoot,epoch=rooms.find(item=>item.id===room)?.membership_epoch,visitGeneration=generation;
  autoRetryRunning=true;
  try{
   for(let n=0;n<8;n++){
-   if(person?.id!==account||token!==session||room!==r||!navigator.onLine)break;
+   if(person?.id!==account||token!==session||room!==r||generation!==visitGeneration||rooms.find(item=>item.id===r)?.membership_epoch!==epoch||!navigator.onLine)break;
    const pending=queued[r];
    if(pending&&!sending){
     const durable=(await queueOp('load')).some(x=>x.kind==='room'&&x.target===r&&x.operation===pending.client_id);
@@ -336,8 +336,8 @@ async function resumeActiveQueue(){
    }
    if(root&&root===threadRoot&&!threadSending&&threadPending.has(root)){
     const p=threadPending.get(root);
-    const durable=(await queueOp('load')).some(x=>x.kind==='thread'&&x.target===root&&x.operation===p.client_id);
-    if(!durable||!availableItem(root))break;
+    const durable=(await queueOp('load')).some(x=>x.kind==='thread'&&x.target===root&&x.room===r&&x.operation===p.client_id&&x.payload?.membership_epoch===epoch);
+    if(person?.id!==account||token!==session||room!==r||generation!==visitGeneration||threadRoot!==root||rooms.find(item=>item.id===r)?.membership_epoch!==epoch||!durable)break;
     await $('thread-form').onsubmit({preventDefault(){}});
     if(threadPending.get(root)?.client_id===p.client_id)break;
     continue;
