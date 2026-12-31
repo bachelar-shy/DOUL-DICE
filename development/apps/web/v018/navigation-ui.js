@@ -158,7 +158,7 @@ function initDedicatedMailWindow(){
     const {accessToken,mailboxId,draftId,locale}=e.data??{},valid=id=>typeof id==='string'&&/^[a-f0-9-]{36}$/i.test(id);
     if(!validAccessToken(accessToken)||!valid(mailboxId)||draftId!==null&&!valid(draftId))throw Error('Unavailable');
     window.opener=null;await appInfo;token=accessToken;await api('/api/me');
-    const link=document.createElement('link');link.rel='stylesheet';link.href='/ui/phase2/mail/mail.css';document.head.append(link);
+    const link=document.createElement('link');link.rel='stylesheet';link.href=versionedStaticUiPath('/ui/phase2/mail/mail.css');document.head.append(link);
     const m=await import('/ui/phase2/mail/mail-ui.js');document.title='DICE Mail';
     mounted=m.mountMail(host,{api:(method,path,data,options={})=>api('/api/phase2/v1'+path,method,data,method==='GET'?{}:{idempotencyKey:options.idempotencyKey??crypto.randomUUID()}),locale:['ko','vi','en'].includes(locale)?locale:'en',onOpenSettings:()=>{},composeOnly:true,initialMailboxId:mailboxId,initialDraftId:draftId,onDraftSaved:()=>channel.port1.postMessage({type:'saved'}),onDraftClosed:()=>window.close()});
     interval=setInterval(()=>{if(!token){mounted?.dispose?.();fail();clearInterval(interval);return}void mounted?.refresh?.()},15000)
@@ -200,7 +200,7 @@ function initDedicatedCalendarWindow(){
    try{
     const {accessToken,actor,locale}=e.data??{};if(!validAccessToken(accessToken)||typeof actor!=='string'||!actor)throw Error('Unavailable');
     window.opener=null;await appInfo;token=accessToken;await api('/api/me');const profile=(await api('/api/me/profile')).profile;if(profile.id!==actor)throw Error('Unavailable');
-    const link=document.createElement('link');link.rel='stylesheet';link.href='/ui/phase2/calendar/calendar.css';document.head.append(link);
+    const link=document.createElement('link');link.rel='stylesheet';link.href=versionedStaticUiPath('/ui/phase2/calendar/calendar.css');document.head.append(link);
     const m=await import('/ui/phase2/calendar/calendar-ui.js');document.title='DICE Calendar';
     mounted=m.mountCalendar(host,{api:(method,path,data,options={})=>api('/api/phase2/v1'+path,method,data,method==='GET'?{}:{idempotencyKey:options.idempotencyKey??crypto.randomUUID()}),locale:['ko','vi','en'].includes(locale)?locale:'en',actorId:actor,loadDirectory:()=>api('/api/directory','GET'),onOpenSettings:()=>{},editorOnly:true,onEditorSaved:()=>channel.port1.postMessage({type:'saved'}),onEditorClosed:()=>window.close()});
     interval=setInterval(async()=>{try{if(!token)throw Error('Unavailable');await api('/api/me')}catch{mounted?.dispose?.();fail();clearInterval(interval)}},15000)

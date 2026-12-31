@@ -4,6 +4,8 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 
 const source=readFileSync(new URL('../apps/web/v018/phase2-host.js',import.meta.url),'utf8');
+const helper=readFileSync(new URL('../apps/web/v018/core.js',import.meta.url),'utf8').match(/function versionedStaticUiPath\(path\)\{[\s\S]*?\n\}/)?.[0];
+assert.ok(helper,'The shared static path helper must be present');
 function fixture(){
  let mounted=0,cleared=0,revoked=false,phase;
  const host={
@@ -23,8 +25,8 @@ function fixture(){
   clearChatMailCard(){host.dialogOpen=false;cleared++}
  };
  const env={appInfo:new Promise(()=>{}),uiLanguage:()=> 'en',fixtureModule:module,window:{diceSettingsUi:{},diceRegisterSettingsSection(){}},
-  rendered:new Map([[item.m.id,item]]),document:{addEventListener(){},getElementById:()=>timeline,querySelector:()=>({})}};
- runInNewContext(source.replace(/\}\)\(\);\s*$/, "capabilities.mail=true;mailModule=fixtureModule;})();"),env);
+  rendered:new Map([[item.m.id,item]]),document:{addEventListener(){},getElementById:id=>id==='dice-ui-assets'?null:timeline,querySelector:()=>({})}};
+ runInNewContext(helper+'\n'+source.replace(/\}\)\(\);\s*$/, "capabilities.mail=true;mailModule=fixtureModule;})();"),env);
  return {host,window:env.window,block(){let release;phase=new Promise(r=>{release=r});return release},revoke(){revoked=true},counts:()=>({mounted,cleared})};
 }
 

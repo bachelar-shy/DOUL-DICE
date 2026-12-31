@@ -1330,7 +1330,7 @@ function changeLanguage(value,save=false){
 }
 function flushLanguage(){if(pendingLanguage!==null&&!busy&&!document.querySelector('dialog[open]'))changeLanguage(pendingLanguage)}
 const $=id=>document.getElementById(id);
-let registrationEnabled=false,projectManagementEnabled=false,projectIntakeEnabled=false;let token='',identity=null,auth=null,mode='fixture',page='',departments=[],busy=false,pageEpoch=0,employeeFilters={query:'',status:'all',department:'all',activity:'all',role:'all'},notice='';
+let registrationEnabled=false,projectManagementEnabled=false,projectIntakeEnabled=false,attendanceFixtureEnabled=false;let token='',identity=null,auth=null,mode='fixture',page='',departments=[],busy=false,pageEpoch=0,employeeFilters={query:'',status:'all',department:'all',activity:'all',role:'all'},notice='';
 const titles={system:'Overview',employees:'Employees & roles',departments:'Departments',sessions:'Sessions',audit:'Audit log',messenger:'Messenger policies',orggroups:'User groups',orgunits:'Units',orgfields:'Field settings',capacity:'Group capacity exceptions',invitations:'Invitations',roles:'Administrator roles',scoped:'Scoped employees',governance:'Security policies',roomrules:'Room message rules',meetings:'Meeting management',resources:'Resources and reports',taskprojects:'Projects',feedback:'Feedback Center'};
 const required={system:'system',employees:'directory',departments:'org',sessions:'sessions',audit:'audit',messenger:'messenger_policy',orggroups:'org_extension',orgunits:'org_extension',orgfields:'org_extension',capacity:'org_group_policy',invitations:'invitations',roles:'role_admin',scoped:'scoped_directory',governance:'governance',roomrules:'governance',meetings:'meeting_admin',resources:'resource_admin',taskprojects:'tasks_admin',feedback:'feedback_admin'};
 const has=cap=>auth?.capabilities.includes(cap);
@@ -1384,6 +1384,25 @@ async function api(path,data){
  if(r.status===401&&requestToken&&token===requestToken){clearSavedAdminSession();token='';if(!$('console').hidden)location.reload()}
  const j=await r.json();if(!r.ok)throw Object.assign(Error(j.error||'Request failed'),{status:r.status});return j
 }
+async function refreshAttendanceAdminEntry(){
+ const b=$('attendance-admin-entry'),currentToken=token;
+ b.hidden=true;
+ if(!identity||(auth?.workplace_attendance!==true&&!attendanceFixtureEnabled))return;
+ try{
+  const a=await api('/api/workplace/attendance/today');
+  if(token!==currentToken||!a.canConfigure||a.employee?.id!==identity?.id)return;
+  b.textContent=({ko:'근태 설정',vi:'Cài đặt chấm công',en:'Attendance settings'})[uiLanguage()];
+  b.hidden=false;
+  b.onclick=async()=>{
+   try{
+    const latest=await api('/api/workplace/attendance/today');
+    if(!latest.canConfigure||latest.employee?.id!==identity?.id){b.hidden=true;return}
+    sessionStorage.setItem('dice.attendance.handoff',JSON.stringify({id:identity.id,token}));
+    location.assign('/workplace?view=settings&from=admin')
+   }catch(e){showError('error',e)}
+  }
+ }catch{}
+}
 async function activateAdminSession(accessToken,authenticatedUser=null){
  if(!/^[a-f0-9]{64}$/.test(accessToken||''))throw Error('Login required');
  token=accessToken;auth=await api('/api/me');
@@ -1392,7 +1411,7 @@ async function activateAdminSession(accessToken,authenticatedUser=null){
  if(!identity?.id)throw Error('Login required');
  saveAdminSession(accessToken);
  $('account').textContent=identity.name+' · '+roleName(auth.role);$('signout').hidden=false;$('login').hidden=true;$('console').hidden=false;finishAdminStartup();
- $('admin-modes').hidden=false;refreshAdminNavigation();
+ $('admin-modes').hidden=false;refreshAdminNavigation();void refreshAttendanceAdminEntry();
  const requested=new URLSearchParams(location.search).get('page');await openPage(Object.hasOwn(required,requested||'')&&has(required[requested])?requested:Object.keys(required).find(k=>has(required[k])))
 }
 async function login(user,password){
@@ -2293,4 +2312,4 @@ window.addEventListener('storage',e=>{if(e.key===languageKey||e.key===null)chang
 window.addEventListener('languagechange',()=>{if(adminLanguage==='system')changeLanguage('system')});
 for(const d of document.querySelectorAll('dialog'))d.addEventListener('close',flushLanguage);
 applyAdminLabels();
-api('/api/info').then(info=>{mode=info.mode;registrationEnabled=info.project_execution===true;projectManagementEnabled=info.project_execution_capabilities?.management===true;projectIntakeEnabled=info.project_execution_capabilities?.intake===true;$('fixture').hidden=mode!=='fixture';$('pilot').hidden=mode!=='pilot';applyAdminLabels();return restoreAdminSession()}).catch(e=>showError('login-error',e)).finally(finishAdminStartup)
+api('/api/info').then(info=>{mode=info.mode;attendanceFixtureEnabled=mode==='fixture'&&info.workplace_attendance===true;registrationEnabled=info.project_execution===true;projectManagementEnabled=info.project_execution_capabilities?.management===true;projectIntakeEnabled=info.project_execution_capabilities?.intake===true;$('fixture').hidden=mode!=='fixture';$('pilot').hidden=mode!=='pilot';applyAdminLabels();return restoreAdminSession()}).catch(e=>showError('login-error',e)).finally(finishAdminStartup)

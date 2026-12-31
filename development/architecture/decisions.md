@@ -9,3 +9,6 @@ Decide organization retention, E2EE/key recovery policy, account identity and au
 Separate fake dev identity from production login; all prototypes restricted to loopback. No real conversation ingestion. Only enable public HTTPS after security and operations gates. Store secrets/data outside Git; no unapproved production changes.
 ## ADR-005 (open): migration
 Stable domain and identity namespaces, versioned schemas, encrypted offsite backup, media and key consistency, restore tests and cutover/rollback runbook. Initial prototype verifies SQLite restart/restore only, not cross-host production migration.
+
+## ADR-006 (proposed): desktop client architecture
+See adr-006-desktop-client.md and rea-handoffs/windows-desktop.json. Shared UI/native shell is preferred for experiment only; comparative measured evidence and independent review required before acceptance.

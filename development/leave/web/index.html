@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DICE Workplace · 휴가</title>
+<link rel="stylesheet" href="/workplace/leave/style.css">
+<script type="module" src="/workplace/leave/ui.mjs"></script>
+</head>
+<body>
+<header><span>DICE Workplace</span><nav><a href="/workplace">근태 (Attendance)</a><a href="/">DICE 홈</a></nav><label><span data-i18n="language">언어</span>
+<select id="language"><option value="ko">한국어</option><option value="en">English</option><option value="vi">Tiếng Việt</option></select>
+</label></header>
+<main>
+<p id="status" role="status" aria-live="polite"></p>
+<section class="panel">
+<h1 data-i18n="heading">내 휴가</h1>
+<ul id="balances" class="balances"></ul>
+</section>
+<div class="workspace">
+<section class="panel">
+<h2 data-i18n="apply">휴가 신청</h2>
+<form id="application">
+<input type="hidden" name="parentId">
+<p id="amend" hidden></p>
+<label><span data-i18n="type">휴가 유형</span><select name="type" required></select></label>
+<div class="pair">
+<label><span data-i18n="from">시작일</span><input type="date" name="from" required></label>
+<label><span data-i18n="to">종료일</span><input type="date" name="to" required></label>
+</div>
+<label><span data-i18n="unit">신청 단위</span><select name="unit" required></select></label>
+<div class="pair" id="hours" hidden>
+<label><span data-i18n="start">시작 시각</span><input type="time" name="startTime" disabled></label>
+<label><span data-i18n="end">종료 시각</span><input type="time" name="endTime" disabled></label>
+</div>
+<div class="buttons"><button type="button" id="preview" data-i18n="preview">차감 미리보기</button><button data-i18n="draft">초안 저장</button></div>
+<output id="estimate" aria-live="polite"></output>
+</form>
+</section>
+<section class="panel"><h2 data-i18n="requests">내 신청</h2><ul id="requests" class="list"></ul></section>
+</div>
+<div class="workspace">
+<section class="panel"><h2 data-i18n="review">결재 대기</h2><ul id="review" class="list"></ul></section>
+<section class="panel"><h2 data-i18n="team">팀 부재</h2>
+<form id="team" class="pair">
+<label><span data-i18n="from">시작일</span><input type="date" name="from" required></label>
+<label><span data-i18n="to">종료일</span><input type="date" name="to" required></label>
+<button data-i18n="lookup">조회</button>
+</form><ul id="team-list" class="list"></ul></section>
+</div>
+<section class="panel" id="administration" hidden>
+<h2 data-i18n="admin">휴가 관리</h2>
+<form id="admin">
+<label><span data-i18n="employee">직원 ID</span><input name="employee" required></label>
+<button data-i18n="lookup">조회</button>
+</form><ul id="admin-list" class="list"></ul>
+</section>
+</main>
+</body>
+</html>

@@ -13,3 +13,4 @@
 .message-surface .file-info .file-download .icon{width:14px;height:14px}
 .message-surface .image-file-meta{min-height:0;width:fit-content;max-width:100%;padding:3px 4px;border:0;background:transparent}
 .message-surface .image-file-meta .file-name{font-size:11px;color:var(--muted)}
+#file-information-body .pdf-preview-page{display:block;max-width:100%;height:auto;margin:12px auto;background:#fff;box-shadow:0 1px 5px #0003}
