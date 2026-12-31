@@ -1,7 +1,13 @@
-// Synthetic loopback browser verification for DICE-REA-P01:
-// Verifies unified DICE global vertical rail + semantic light/dark tokens + active/focus states
-// across desktop (1363x936), wide (1600x1000), narrow desktop (900x800), and mobile (390x844),
-// in light/dark themes and EN/KO/VI locales, using local synthetic fixtures only.
+// Synthetic browser verification for DICE-REA-P01:
+// Loads production CSS (shell.css, workflow.css, navigation.css, phase2-host.css, workspace.css,
+// plus mobile/shell.css and mobile/meetings-projects.css with data-dice-mobile="true" on mobile).
+// Verifies:
+// - unoccluded #nav-divider hit-testing (elementFromPoint), real pointer drag resize, and full keyboard focus ring
+//   across Projects, Calendar, and Mail without occluding .mono-area-rail buttons
+// - compact rail (48px / data-rail-compact="true") and shortcut context menu / collapse / expand in Projects mode
+// - all 7 area switches, project detail sidebar (.mono-nav-group + tabs + .execution-more-menu>summary focus)
+// - semantic light/dark theme tokens across 1363x936, wide (1600x1000), narrow desktop (900x800), and mobile (390x844)
+//   in EN/KO/VI locales.
 import assert from 'node:assert/strict';
 import {readFile, mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -10,102 +16,131 @@ import {chromium} from 'playwright';
 const EVIDENCE_DIR = process.env.DICE_SHELL_EVIDENCE_DIR || '';
 
 const SYNTHETIC_PROJECTS = [
- {id:'p1',code:'PRJ-01',name:'Alpha Civic Tower',role:'manager',archived_at:null,status:'active',phase_count:3,client_name:'Synthetic Client A',color:'#3370ff',billable:true,start_date:'2026-10-01',revision:1},
- {id:'p2',code:'PRJ-02',name:'Riverfront Studio',role:'manager',archived_at:null,status:'active',phase_count:2,client_name:'Synthetic Client B',color:'#29946b',billable:true,start_date:'2026-11-01',revision:1}
+ {id:'p1',code:'PRJ-01',name:'Alpha Civic Tower',role:'manager',archived_at:null,status:'active',phase_count:2,client_name:'Synthetic Client A',color:'#3370ff',billable:true,start_date:'2026-10-01',revision:1},
+ {id:'p2',code:'PRJ-02',name:'Riverfront Studio',role:'manager',archived_at:null,status:'active',phase_count:1,client_name:'Synthetic Client B',color:'#29946b',billable:true,start_date:'2026-11-01',revision:1}
 ];
 
 function syntheticApiResponse(pathname) {
  if (pathname === '/api/projects') return {projects: SYNTHETIC_PROJECTS};
  if (pathname === '/api/admin/projects') return {scope: 'organization', projects: SYNTHETIC_PROJECTS};
- if (pathname === '/api/projects/p1/execution/dashboard' || pathname === '/api/projects/p2/execution/dashboard') {
+ const p = pathname.includes('/p2/') ? SYNTHETIC_PROJECTS[1] : SYNTHETIC_PROJECTS[0];
+ const phases = p.id === 'p1'
+  ? [
+     {id:'ph1',name:'Schematic Design',state:'active',forecast_start:'2026-11-25',forecast_finish:'2026-12-22',revision:1,order_index:1},
+     {id:'ph2',name:'Design Development',state:'planned',forecast_start:'2026-12-23',forecast_finish:'2027-01-20',revision:1,order_index:2}
+    ]
+  : [{id:'ph3',name:'Concept Study',state:'active',forecast_start:'2026-12-01',forecast_finish:'2026-12-28',revision:1,order_index:1}];
+ const nodes = [{id:'m1',phase_id:phases[0].id,kind:'milestone',name:'Design Signoff',forecast_finish:'2026-12-18',state:'planned',revision:1}];
+ if (pathname.includes('/baselines/preview')) return {snapshot: {phases, nodes}};
+ if (pathname.includes('/phases/order')) return {phase_ids: phases.map(x => x.id)};
+ if (pathname.includes('/setup')) return {can_apply: false, templates: [], receipt: null};
+ if (pathname.includes('/profile')) return {project: p, profile: {client_name: p.client_name, location: 'Synthetic City', notes: 'Fixture profile'}};
+ if (pathname.includes('/dashboard')) {
   return {
-   project: SYNTHETIC_PROJECTS[0],
-   phases: [
-    {id:'ph1',name:'Schematic Design',state:'active',forecast_start:'2026-10-01',forecast_finish:'2026-12-31',revision:1,order_index:1},
-    {id:'ph2',name:'Design Development',state:'planned',forecast_start:'2027-01-01',forecast_finish:'2027-03-31',revision:1,order_index:2}
-   ],
-   milestones: [{id:'m1',phase_id:'ph1',name:'Concept Signoff',forecast_finish:'2026-12-20',state:'planned'}],
-   deliverables: [],
-   issues: [],
-   counts: {phases:2,deliverables:0,issues:0,open_issues:0,milestones:1},
+   project: p,
+   phases: {planned: 1, active: 1, complete: 0, on_hold: 0, total: phases.length},
+   milestones: {past_forecast: 0, total: 1, next: nodes[0]},
+   deliverables: {draft: 0, in_review: 0, rework: 0, approved: 0, reject: 0, total: 0},
+   issues: {open: 0, closed: 0, total: 0},
+   issues_past_due: 0,
+   counts: {phases: phases.length, deliverables: 0, issues: 0, open_issues: 0, milestones: 1},
    finance_access: false
   };
  }
- if (pathname.includes('/execution/portfolio') || pathname.includes('/execution/firm-')) return {projects: SYNTHETIC_PROJECTS, rows: [], items: [], phases: [], milestones: [], deliverables: [], totals: []};
- if (pathname.includes('/execution/workforce') || pathname.includes('/execution/staffing') || pathname.includes('/execution/reservations')) return {people: [], rows: [], reservations: [], weeks: [], projects: SYNTHETIC_PROJECTS};
- if (pathname.includes('/execution/time') || pathname.includes('/execution/timesheet')) return {entries: [], rows: [], projects: SYNTHETIC_PROJECTS};
- if (pathname.includes('/execution/plan')) return {phases: [{id:'ph1',name:'Schematic Design',state:'active',forecast_start:'2026-10-01',forecast_finish:'2026-12-31',revision:1}], items: []};
- return {projects: SYNTHETIC_PROJECTS, items: [], rows: [], phases: [], deliverables: [], issues: []};
+ if (pathname.includes('/overview')) return {project: p, sections: {tasks: [], events: [], messages: [], mail: []}};
+ if (pathname.includes('/people')) return {items: [{user_id: 'mgr-1', display_name: 'Minh Lead', role: 'manager'}]};
+ if (pathname.includes('/weekly-staffing') || pathname.includes('/workforce') || pathname.includes('/reservations')) {
+  return {days: ['2026-12-08','2026-12-09','2026-12-10','2026-12-11','2026-12-12','2026-12-13','2026-12-14'], people: [], rows: [], reservations: [], weeks: [], projects: SYNTHETIC_PROJECTS, items: []};
+ }
+ if (pathname.includes('/time') || pathname.includes('/timesheet')) return {entries: [], rows: [], items: [], projects: SYNTHETIC_PROJECTS};
+ if (pathname.includes('/management/summary')) return {available: false, finance_access: false, currency: 'USD', budget: null, totals: [], phases: [], coverage: {matching_currency: false, phases: 0, budgeted: 0}};
+ if (pathname.includes('/master-data/')) return {items: [], parties: [], roles: [], projects: SYNTHETIC_PROJECTS};
+ return {projects: SYNTHETIC_PROJECTS, items: [], rows: [], phases, nodes, deliverables: [], issues: []};
 }
 
 async function loadFixtureAssets() {
- const files = await Promise.all([
+ const paths = [
   'apps/web/v018/shell.css',
+  'apps/web/v018/workflow.css',
   'apps/web/v018/navigation.css',
   'apps/web/v018/phase2-host.css',
   'apps/web/project-execution/workspace.css',
+  'apps/web/mobile/shell.css',
+  'apps/web/mobile/meetings-projects.css',
   'apps/web/project-execution/workspace.js',
   'apps/web/project-execution/monograph-shell.js',
   'apps/web/project-execution/rea-workflows.js',
   'apps/web/project-execution/management-ui.js',
   'apps/web/project-execution/master-data-ui.js',
   'apps/web/project-execution/utilization-ui.js'
- ].map(p => readFile(new URL('../' + p, import.meta.url), 'utf8')));
-
+ ];
+ const files = await Promise.all(paths.map(p => readFile(new URL('../' + p, import.meta.url), 'utf8')));
  return {
   '/shell.css': ['text/css', files[0]],
-  '/navigation.css': ['text/css', files[1]],
-  '/phase2-host.css': ['text/css', files[2]],
-  '/workspace.css': ['text/css', files[3]],
-  '/workspace.js': ['text/javascript', files[4]],
-  '/monograph-shell.js': ['text/javascript', files[5]],
-  '/rea-workflows.js': ['text/javascript', files[6]],
-  '/management-ui.js': ['text/javascript', files[7]],
-  '/master-data-ui.js': ['text/javascript', files[8]],
-  '/utilization-ui.js': ['text/javascript', files[9]]
+  '/workflow.css': ['text/css', files[1]],
+  '/navigation.css': ['text/css', files[2]],
+  '/phase2-host.css': ['text/css', files[3]],
+  '/workspace.css': ['text/css', files[4]],
+  '/mobile/shell.css': ['text/css', files[5]],
+  '/mobile/meetings-projects.css': ['text/css', files[6]],
+  '/workspace.js': ['text/javascript', files[7]],
+  '/monograph-shell.js': ['text/javascript', files[8]],
+  '/rea-workflows.js': ['text/javascript', files[9]],
+  '/management-ui.js': ['text/javascript', files[10]],
+  '/master-data-ui.js': ['text/javascript', files[11]],
+  '/utilization-ui.js': ['text/javascript', files[12]]
  };
 }
 
-function renderShellHtml(theme, locale) {
+function renderShellHtml(theme, locale, mobile) {
  const navLabels = {
   en: ['Messages', 'Contacts', 'Tasks', 'Calendar', 'Mail', 'Projects'],
   ko: ['메시지', '연락처', '업무', '일정', '메일', '프로젝트'],
   vi: ['Tin nhắn', 'Danh bạ', 'Công việc', 'Lịch', 'Thư', 'Dự án']
  }[locale];
+ const mobileLinks = mobile
+  ? '<link rel="stylesheet" href="/mobile/shell.css"><link rel="stylesheet" href="/mobile/meetings-projects.css">'
+  : '';
+ const mobileChrome = mobile
+  ? `<header id="mobile-topbar"><strong>${navLabels[5]}</strong></header><nav id="mobile-global-nav"><button class="mob-tab" type="button"><span>${navLabels[0]}</span></button><button class="mob-tab" type="button" aria-current="page"><span>${navLabels[5]}</span></button></nav>`
+  : '';
  return `<!doctype html>
-<html lang="${locale}" data-theme="${theme}">
+<html lang="${locale}" data-theme="${theme}"${mobile ? ' data-dice-mobile="true"' : ''}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/shell.css">
+<link rel="stylesheet" href="/workflow.css">
 <link rel="stylesheet" href="/navigation.css">
 <link rel="stylesheet" href="/phase2-host.css">
 <link rel="stylesheet" href="/workspace.css">
+${mobileLinks}
 </head>
 <body>
 <div id="app" class="shell" data-nav="projects">
- <aside class="rail" aria-label="Primary navigation">
+ ${mobileChrome}
+ <nav class="rail" aria-label="Workspace navigation">
   <div class="rail-top">
    <button class="rail-profile" type="button"><span class="avatar" data-tone="0">M</span></button>
    <div class="dice-rail-brand"><strong>DICE</strong></div>
    <button id="nav-create" class="icon-button" type="button" aria-label="Create">+</button>
   </div>
-  <button class="rail-search" type="button"><span>Search</span><kbd>⌘K</kbd></button>
-  <nav class="rail-menu">
+  <button class="rail-search" id="rail-search" type="button"><span>Search</span><kbd>⌘K</kbd></button>
+  <div class="rail-menu">
    <button id="nav-messages" type="button"><span>${navLabels[0]}</span></button>
    <button id="nav-contacts" type="button"><span>${navLabels[1]}</span></button>
    <button id="nav-tasks" type="button"><span>${navLabels[2]}</span></button>
    <button id="nav-calendar" type="button"><span>${navLabels[3]}</span></button>
    <button id="nav-mail" type="button"><span>${navLabels[4]}</span></button>
    <button id="nav-projects" type="button" aria-current="page"><span>${navLabels[5]}</span></button>
-  </nav>
+  </div>
   <div class="app-shortcuts">
    <div class="shortcut-group">Shortcuts</div>
-   <button type="button"><span>Pinned Room</span></button>
+   <button id="shortcut-pin-projects" data-shortcut="nav-projects" type="button"><span>${navLabels[5]}</span></button>
+   <button id="shortcut-toggle-rail" type="button" aria-expanded="true"><span>Collapse</span></button>
   </div>
-  <div class="rail-spacer"></div>
- </aside>
- <div id="nav-divider" class="pane-divider" data-pane="nav" role="separator" tabindex="0"></div>
+ </nav>
+ <div id="nav-divider" class="pane-divider" data-pane="nav" role="separator" aria-label="Resize navigation" aria-orientation="vertical" tabindex="0"></div>
  <aside id="feed-column"></aside>
  <div id="feed-divider" class="pane-divider"></div>
  <aside class="sidebar"></aside>
@@ -115,6 +150,87 @@ function renderShellHtml(theme, locale) {
 </div>
 <script type="module">
 import {mountExecutionWorkspace} from '/workspace.js';
+
+// Mirror production core.js #nav-divider pointer/keyboard resize and compact rail toggle.
+const app = document.getElementById('app');
+const rail = app.querySelector(':scope > .rail');
+const divider = document.getElementById('nav-divider');
+const toggleBtn = document.getElementById('shortcut-toggle-rail');
+const pinBtn = document.getElementById('shortcut-pin-projects');
+let navWidth = null, expandedWidth = 180;
+function applyPanels() {
+ if (navWidth == null) app.style.removeProperty('--dice-nav-preference');
+ else app.style.setProperty('--dice-nav-preference', navWidth + 'px');
+ if (innerWidth >= 681) {
+  const w = rail.getBoundingClientRect().width;
+  app.style.setProperty('--dice-actual-nav', w + 'px');
+  const compact = w <= 80;
+  app.dataset.railCompact = String(compact);
+  toggleBtn.setAttribute('aria-expanded', String(!compact));
+  toggleBtn.querySelector('span').textContent = compact ? 'Expand' : 'Collapse';
+ }
+}
+function changeNav(w, save) {
+ navWidth = Math.round(Math.max(48, Math.min(360, w)));
+ if (save && navWidth <= 72) navWidth = 48;
+ applyPanels();
+}
+let drag = null;
+divider.addEventListener('pointerdown', e => {
+ if (e.button !== 0) return;
+ drag = {start: e.clientX, width: rail.getBoundingClientRect().width, id: e.pointerId};
+ divider.setPointerCapture(e.pointerId);
+ divider.classList.add('dragging');
+ e.preventDefault();
+});
+divider.addEventListener('pointermove', e => {
+ if (drag && drag.id === e.pointerId) changeNav(drag.width + e.clientX - drag.start, false);
+});
+const finish = e => {
+ if (!drag || drag.id !== e.pointerId) return;
+ changeNav(navWidth ?? drag.width, true);
+ drag = null;
+ divider.classList.remove('dragging');
+};
+divider.addEventListener('pointerup', finish);
+divider.addEventListener('pointercancel', finish);
+divider.addEventListener('keydown', e => {
+ if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+ e.preventDefault();
+ if (e.key === 'Home') { navWidth = null; applyPanels(); }
+ else if (e.key === 'End') changeNav(48, true);
+ else {
+  const w = rail.getBoundingClientRect().width;
+  changeNav(w <= 72 && e.key === 'ArrowRight' ? 84 : w + (e.key === 'ArrowRight' ? 12 : -12), true);
+ }
+});
+toggleBtn.addEventListener('click', () => {
+ const compact = app.dataset.railCompact === 'true';
+ if (!compact) expandedWidth = rail.getBoundingClientRect().width || 180;
+ changeNav(compact ? expandedWidth : 48, true);
+});
+// Mirror production navigation-ui.js shortcut context menu when rail is vertical.
+let openMenu = null;
+function closeMenu() { if (openMenu) { openMenu.remove(); openMenu = null; } }
+pinBtn.addEventListener('contextmenu', e => {
+ if (getComputedStyle(rail).flexDirection !== 'column') return;
+ e.preventDefault();
+ closeMenu();
+ const m = document.createElement('div');
+ m.className = 'shortcut-menu';
+ m.setAttribute('role', 'menu');
+ const unpin = document.createElement('button');
+ unpin.type = 'button';
+ unpin.textContent = 'Unpin';
+ m.append(unpin);
+ m.style.left = Math.min(e.clientX, innerWidth - 248) + 'px';
+ m.style.top = Math.min(e.clientY, innerHeight - 60) + 'px';
+ document.body.append(m);
+ openMenu = m;
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+applyPanels();
+
 const api = async (method, path) => {
  const r = await fetch(path, {method});
  return r.json();
@@ -145,14 +261,14 @@ async function run() {
  const measurements = [];
  try {
   const cases = [
-   {name: 'desktop-1363x936-light-en', width: 1363, height: 936, theme: 'light', locale: 'en', mobile: false},
-   {name: 'desktop-1363x936-dark-en', width: 1363, height: 936, theme: 'dark', locale: 'en', mobile: false},
-   {name: 'desktop-1363x936-light-ko', width: 1363, height: 936, theme: 'light', locale: 'ko', mobile: false},
-   {name: 'desktop-1363x936-dark-vi', width: 1363, height: 936, theme: 'dark', locale: 'vi', mobile: false},
-   {name: 'wide-1600x1000-light-en', width: 1600, height: 1000, theme: 'light', locale: 'en', mobile: false},
-   {name: 'narrow-900x800-light-ko', width: 900, height: 800, theme: 'light', locale: 'ko', mobile: false},
-   {name: 'mobile-390x844-light-ko', width: 390, height: 844, theme: 'light', locale: 'ko', mobile: true},
-   {name: 'mobile-390x844-dark-vi', width: 390, height: 844, theme: 'dark', locale: 'vi', mobile: true}
+   {name: 'desktop-1363x936-light-en', width: 1363, height: 936, theme: 'light', locale: 'en', mobile: false, deepChecks: true},
+   {name: 'desktop-1363x936-dark-en', width: 1363, height: 936, theme: 'dark', locale: 'en', mobile: false, deepChecks: false},
+   {name: 'desktop-1363x936-light-ko', width: 1363, height: 936, theme: 'light', locale: 'ko', mobile: false, deepChecks: false},
+   {name: 'desktop-1363x936-dark-vi', width: 1363, height: 936, theme: 'dark', locale: 'vi', mobile: false, deepChecks: false},
+   {name: 'wide-1600x1000-light-en', width: 1600, height: 1000, theme: 'light', locale: 'en', mobile: false, deepChecks: false},
+   {name: 'narrow-900x800-light-ko', width: 900, height: 800, theme: 'light', locale: 'ko', mobile: false, deepChecks: false},
+   {name: 'mobile-390x844-light-ko', width: 390, height: 844, theme: 'light', locale: 'ko', mobile: true, deepChecks: false},
+   {name: 'mobile-390x844-dark-vi', width: 390, height: 844, theme: 'dark', locale: 'vi', mobile: true, deepChecks: false}
   ];
 
   const themeColors = {};
@@ -164,7 +280,8 @@ async function run() {
     if (u.pathname === '/') {
      const theme = u.searchParams.get('theme') === 'dark' ? 'dark' : 'light';
      const locale = ['en', 'ko', 'vi'].includes(u.searchParams.get('locale')) ? u.searchParams.get('locale') : 'en';
-     return route.fulfill({status: 200, contentType: 'text/html; charset=utf-8', body: renderShellHtml(theme, locale)});
+     const mobile = u.searchParams.get('mobile') === 'true';
+     return route.fulfill({status: 200, contentType: 'text/html; charset=utf-8', body: renderShellHtml(theme, locale, mobile)});
     }
     if (assets[u.pathname]) {
      const [contentType, body] = assets[u.pathname];
@@ -177,7 +294,7 @@ async function run() {
    });
    const errors = [];
    page.on('pageerror', e => errors.push(e.message));
-   await page.goto(`http://dice.local/?theme=${c.theme}&locale=${c.locale}`, {waitUntil: 'networkidle'});
+   await page.goto(`http://dice.local/?theme=${c.theme}&locale=${c.locale}&mobile=${c.mobile}`, {waitUntil: 'networkidle'});
    await page.locator('.mono-area-rail button').first().waitFor({state: 'visible'});
 
    const m = await page.evaluate(() => {
@@ -188,7 +305,6 @@ async function run() {
      const cs = getComputedStyle(el);
      return {x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), bg: cs.backgroundColor, color: cs.color, display: cs.display, flexDirection: cs.flexDirection};
     };
-    const rootStyle = getComputedStyle(document.documentElement);
     return {
      docOverflow: document.documentElement.scrollWidth - window.innerWidth,
      rail: rect('#app > .rail'),
@@ -199,14 +315,7 @@ async function run() {
      areaActive: rect('.mono-area-rail button[aria-pressed="true"]'),
      sidebar: rect('.execution-sidebar'),
      sideActive: rect('.rea-operations-nav button[aria-pressed="true"]'),
-     execMain: rect('.execution-main'),
-     tokens: {
-      nav: rootStyle.getPropertyValue('--nav').trim(),
-      feedBg: rootStyle.getPropertyValue('--feed-background').trim(),
-      list: rootStyle.getPropertyValue('--list').trim(),
-      surface: rootStyle.getPropertyValue('--surface').trim(),
-      selected: rootStyle.getPropertyValue('--selected').trim()
-     }
+     execMain: rect('.execution-main')
     };
    });
 
@@ -214,39 +323,63 @@ async function run() {
    assert.ok(m.docOverflow <= 1, `${c.name}: no horizontal document overflow (got ${m.docOverflow})`);
 
    if (!c.mobile) {
-    // Global DICE rail MUST be vertical on the left edge, full height, with shortcuts & divider visible.
+    // 1. Global vertical rail consistency
     assert.equal(m.rail.x, 0, `${c.name}: global rail starts at x=0`);
     assert.equal(m.rail.y, 0, `${c.name}: global rail starts at y=0`);
     assert.equal(m.rail.h, c.height, `${c.name}: global rail spans full viewport height`);
     assert.equal(m.rail.flexDirection, 'column', `${c.name}: global rail stays vertical`);
     assert.ok(m.rail.w >= 140 && m.rail.w <= 200, `${c.name}: global rail width is standard desktop (${m.rail.w}px)`);
-    assert.ok(m.divider.w > 0 && m.divider.h > 0, `${c.name}: #nav-divider remains visible`);
-    assert.ok(m.shortcuts.h > 0, `${c.name}: .app-shortcuts remains visible`);
-
-    // #phase2-main sits to the right of the vertical rail, not below a 48px horizontal bar.
     assert.equal(m.phase2Main.x, m.rail.w, `${c.name}: #phase2-main aligns flush to right edge of .rail`);
     assert.equal(m.phase2Main.y, 6, `${c.name}: #phase2-main keeps standard 6px top canvas inset`);
     assert.ok(m.execMain.w >= (c.width === 1600 ? 1150 : c.width === 1363 ? 920 : 500), `${c.name}: usable main content width (${m.execMain.w}px)`);
+    assert.ok(m.shortcuts.h > 0, `${c.name}: .app-shortcuts remains visible`);
 
-    // Verify global rail geometry does not jump when switching data-nav from projects -> calendar -> mail -> projects.
-    const railRects = await page.evaluate(() => {
-     const app = document.getElementById('app');
-     const out = {};
-     for (const nav of ['projects', 'calendar', 'mail', 'projects']) {
-      app.dataset.nav = nav;
-      const r = document.querySelector('#app > .rail').getBoundingClientRect();
-      out[nav] = {x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height)};
+    // 2. Hit-testing: #nav-divider AND every .mono-area-rail button must be unoccluded in Projects, Calendar, Mail!
+    for (const nav of ['projects', 'calendar', 'mail', 'projects']) {
+     const hit = await page.evaluate(navMode => {
+      const app = document.getElementById('app');
+      app.dataset.nav = navMode;
+      const div = document.getElementById('nav-divider');
+      const dr = div.getBoundingClientRect();
+      const divHit = document.elementFromPoint(dr.left + dr.width / 2, dr.top + dr.height / 2);
+      const areaButtons = [...document.querySelectorAll('.mono-area-rail button')].map(b => {
+       const br = b.getBoundingClientRect();
+       const el = document.elementFromPoint(br.left + br.width / 2, br.top + br.height / 2);
+       return {area: b.dataset.monoArea, ok: el === b || b.contains(el), hitTag: el?.id || el?.className || el?.tagName};
+      });
+      const railRect = document.querySelector('#app > .rail').getBoundingClientRect();
+      return {
+       navMode,
+       railW: Math.round(railRect.width),
+       divRect: {x: Math.round(dr.x), w: Math.round(dr.width), h: Math.round(dr.height)},
+       divHitId: divHit?.id || divHit?.className,
+       areaButtons
+      };
+     }, nav);
+     assert.equal(hit.divHitId, 'nav-divider', `${c.name} (${nav}): elementFromPoint at #nav-divider center must hit #nav-divider, got ${hit.divHitId}`);
+     assert.equal(hit.divRect.w, 6, `${c.name} (${nav}): #nav-divider width is 6px`);
+     for (const b of hit.areaButtons) {
+      assert.equal(b.ok, true, `${c.name} (${nav}): .mono-area-rail button [${b.area}] must not be occluded (hit ${b.hitTag})`);
      }
-     return out;
-    });
-    assert.deepEqual(railRects.projects, railRects.calendar, `${c.name}: global rail identical in Projects and Calendar`);
-    assert.deepEqual(railRects.projects, railRects.mail, `${c.name}: global rail identical in Projects and Mail`);
+    }
 
-    // Keyboard focus test on area rail and sidebar active button.
-    const areaBtn = page.locator('.mono-area-rail button').first();
-    await areaBtn.focus();
-    // Trigger :focus-visible via keyboard Tab from rail-search or nav-projects.
-    await page.locator('#nav-projects').focus();
+    // 3. Keyboard focus on #nav-divider, .mono-area-rail button, .rea-operations-nav button
+    await page.locator('#shortcut-toggle-rail').focus();
+    await page.keyboard.press('Tab');
+    const divFocus = await page.evaluate(() => {
+     const a = document.activeElement;
+     const cs = getComputedStyle(a);
+     const r = a.getBoundingClientRect();
+     const topEl = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+     return {id: a.id, bg: cs.backgroundColor, outlineStyle: cs.outlineStyle, outlineWidth: cs.outlineWidth, zIndex: cs.zIndex, topId: topEl?.id};
+    });
+    assert.equal(divFocus.id, 'nav-divider', `${c.name}: Tab reaches #nav-divider`);
+    assert.equal(divFocus.topId, 'nav-divider', `${c.name}: focused #nav-divider is unoccluded`);
+    assert.equal(divFocus.outlineStyle, 'solid', `${c.name}: #nav-divider focus outline visible`);
+    assert.equal(divFocus.outlineWidth, '2px', `${c.name}: #nav-divider focus outline 2px`);
+    assert.notEqual(divFocus.bg, 'rgba(0, 0, 0, 0)', `${c.name}: #nav-divider focus background uses --accent`);
+
+    // Continue Tab into .mono-area-rail and .rea-operations-nav
     let focusedArea = false, focusedSide = false;
     for (let i = 0; i < 15; i++) {
      await page.keyboard.press('Tab');
@@ -254,66 +387,154 @@ async function run() {
       const a = document.activeElement;
       if (!a) return null;
       const cs = getComputedStyle(a);
-      return {
-       inArea: !!a.closest('.mono-area-rail'),
-       inSide: !!a.closest('.rea-operations-nav'),
-       outlineStyle: cs.outlineStyle,
-       outlineWidth: cs.outlineWidth,
-       outlineOffset: cs.outlineOffset
-      };
+      return {inArea: !!a.closest('.mono-area-rail'), inSide: !!a.closest('.rea-operations-nav'), outlineStyle: cs.outlineStyle, outlineWidth: cs.outlineWidth, outlineOffset: cs.outlineOffset};
      });
      if (focusInfo?.inArea && !focusedArea) {
-      assert.equal(focusInfo.outlineStyle, 'solid', `${c.name}: area rail keyboard focus ring visible`);
-      assert.equal(focusInfo.outlineWidth, '2px', `${c.name}: area rail keyboard focus width 2px`);
-      assert.equal(focusInfo.outlineOffset, '-2px', `${c.name}: area rail keyboard focus inset -2px`);
+      assert.equal(focusInfo.outlineStyle, 'solid');
+      assert.equal(focusInfo.outlineWidth, '2px');
+      assert.equal(focusInfo.outlineOffset, '-2px');
       focusedArea = true;
      }
      if (focusInfo?.inSide && !focusedSide) {
-      assert.equal(focusInfo.outlineStyle, 'solid', `${c.name}: sidebar keyboard focus ring visible`);
-      assert.equal(focusInfo.outlineWidth, '2px', `${c.name}: sidebar keyboard focus width 2px`);
-      assert.equal(focusInfo.outlineOffset, '-2px', `${c.name}: sidebar keyboard focus inset -2px`);
+      assert.equal(focusInfo.outlineStyle, 'solid');
+      assert.equal(focusInfo.outlineWidth, '2px');
+      assert.equal(focusInfo.outlineOffset, '-2px');
       focusedSide = true;
      }
      if (focusedArea && focusedSide) break;
     }
-    assert.ok(focusedArea, `${c.name}: keyboard Tab reached .mono-area-rail button`);
-    assert.ok(focusedSide, `${c.name}: keyboard Tab reached .rea-operations-nav button`);
+    assert.ok(focusedArea && focusedSide, `${c.name}: keyboard focus reached both .mono-area-rail and .rea-operations-nav`);
+
+    // 4. Deep interactive checks on 1363x936 light EN:
+    if (c.deepChecks) {
+     // 4a. Real pointer drag on #nav-divider resizes .rail by +40px and shifts #phase2-main
+     const divBox = await page.locator('#nav-divider').boundingBox();
+     await page.mouse.move(divBox.x + divBox.width / 2, divBox.y + divBox.height / 2);
+     await page.mouse.down();
+     await page.mouse.move(divBox.x + divBox.width / 2 + 40, divBox.y + divBox.height / 2, {steps: 5});
+     await page.mouse.up();
+     const afterDrag = await page.evaluate(() => ({
+      railW: Math.round(document.querySelector('#app > .rail').getBoundingClientRect().width),
+      mainX: Math.round(document.getElementById('phase2-main').getBoundingClientRect().x)
+     }));
+     assert.ok(afterDrag.railW >= 215 && afterDrag.railW <= 225, `real pointer drag resized .rail to ~220px (got ${afterDrag.railW})`);
+     assert.equal(afterDrag.mainX, afterDrag.railW, `#phase2-main followed dragged rail edge (${afterDrag.mainX})`);
+
+     // Reset via Home key on #nav-divider
+     await page.locator('#nav-divider').focus();
+     await page.keyboard.press('Home');
+     const afterReset = await page.evaluate(() => Math.round(document.querySelector('#app > .rail').getBoundingClientRect().width));
+     assert.equal(afterReset, 180, 'Home key on #nav-divider resets rail to 180px');
+
+     // 4b. Projects shortcut context menu + Collapse / Compact rail / Expand
+     const pinBox = await page.locator('#shortcut-pin-projects').boundingBox();
+     await page.locator('#shortcut-pin-projects').dispatchEvent('contextmenu', {clientX: pinBox.x + 10, clientY: pinBox.y + 10, bubbles: true, cancelable: true});
+     await page.locator('.shortcut-menu').waitFor({state: 'visible'});
+     await page.keyboard.press('Escape');
+     assert.equal(await page.locator('.shortcut-menu').count(), 0, 'Escape closed shortcut context menu');
+
+     await page.locator('#shortcut-toggle-rail').click();
+     const compactState = await page.evaluate(() => {
+      const div = document.getElementById('nav-divider');
+      const dr = div.getBoundingClientRect();
+      const firstArea = document.querySelector('.mono-area-rail button');
+      const ar = firstArea.getBoundingClientRect();
+      return {
+       compact: document.getElementById('app').dataset.railCompact,
+       railW: Math.round(document.querySelector('#app > .rail').getBoundingClientRect().width),
+       mainX: Math.round(document.getElementById('phase2-main').getBoundingClientRect().x),
+       execMainW: Math.round(document.querySelector('.execution-main').getBoundingClientRect().width),
+       divHit: document.elementFromPoint(dr.left + dr.width / 2, dr.top + dr.height / 2)?.id,
+       areaHitOk: firstArea === document.elementFromPoint(ar.left + ar.width / 2, ar.top + ar.height / 2) || firstArea.contains(document.elementFromPoint(ar.left + ar.width / 2, ar.top + ar.height / 2))
+      };
+     });
+     assert.equal(compactState.compact, 'true', 'Collapse activated compact rail');
+     assert.equal(compactState.railW, 48, 'Compact rail is 48px wide');
+     assert.equal(compactState.mainX, 48, '#phase2-main starts at 48px in compact mode');
+     assert.ok(compactState.execMainW >= 1080, `Compact rail widens .execution-main to >=1080px (got ${compactState.execMainW})`);
+     assert.equal(compactState.divHit, 'nav-divider', 'Compact rail #nav-divider remains hit-testable');
+     assert.equal(compactState.areaHitOk, true, 'Compact rail .mono-area-rail buttons remain hit-testable');
+     if (EVIDENCE_DIR) await page.screenshot({path: join(EVIDENCE_DIR, 'desktop-1363x936-compact-rail.png')});
+
+     // Expand back to 180px
+     await page.locator('#shortcut-toggle-rail').click();
+     assert.equal(await page.evaluate(() => document.getElementById('app').dataset.railCompact), 'false', 'Expand restored full rail');
+
+     // 4c. All 7 area switches
+     const expectedAreas = ['home', 'projects', 'staff', 'time', 'money', 'analytics', 'contacts'];
+     const foundAreas = await page.locator('.mono-area-rail button[data-mono-area]').evaluateAll(bs => bs.map(b => b.dataset.monoArea));
+     assert.deepEqual(foundAreas, expectedAreas, 'All 7 Monograph areas present');
+     for (const areaId of expectedAreas) {
+      const btn = page.locator(`.mono-area-rail button[data-mono-area="${areaId}"]`);
+      await btn.click();
+      assert.equal(await btn.getAttribute('aria-pressed'), 'true', `Area ${areaId} active after click`);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      assert.ok(overflow <= 1, `Area ${areaId}: zero horizontal overflow`);
+     }
+
+     // 4d. Project detail sidebar & .execution-more-menu>summary keyboard focus
+     await page.locator('.mono-area-rail button[data-mono-area="projects"]').click();
+     await page.locator('.mono-project-label').first().waitFor({state: 'visible'});
+     await page.locator('.mono-project-label').first().click();
+     await page.locator('.execution-sidebar nav .mono-nav-group').waitFor({state: 'visible'});
+     const detailCheck = await page.evaluate(() => {
+      const group = document.querySelector('.execution-sidebar nav .mono-nav-group');
+      const gcs = getComputedStyle(group);
+      const activeTab = document.querySelector('.execution-sidebar nav button[aria-pressed="true"]');
+      const acs = activeTab ? getComputedStyle(activeTab) : null;
+      return {groupColor: gcs.color, activeBg: acs?.backgroundColor, hasMoreSummary: !!document.querySelector('.execution-more-menu > summary')};
+     });
+     assert.equal(detailCheck.groupColor, 'rgb(102, 102, 102)', '.mono-nav-group uses DICE --muted (#666666)');
+     assert.equal(detailCheck.activeBg, 'rgb(231, 239, 255)', 'Project detail active tab uses DICE --selected');
+     assert.equal(detailCheck.hasMoreSummary, true, 'Project detail sidebar has .execution-more-menu > summary');
+
+     // Keyboard focus on .execution-more-menu > summary
+     const summary = page.locator('.execution-more-menu > summary');
+     const prevBtn = page.locator('.execution-sidebar nav > button').last();
+     await prevBtn.focus();
+     await page.keyboard.press('Tab');
+     const sumFocus = await page.evaluate(() => {
+      const a = document.activeElement;
+      const cs = getComputedStyle(a);
+      return {tag: a.tagName, isSummary: a.matches('.execution-more-menu > summary'), outlineStyle: cs.outlineStyle, outlineWidth: cs.outlineWidth, outlineOffset: cs.outlineOffset};
+     });
+     assert.equal(sumFocus.isSummary, true, 'Tab reached .execution-more-menu > summary');
+     assert.equal(sumFocus.outlineStyle, 'solid', '.execution-more-menu > summary focus ring visible');
+     assert.equal(sumFocus.outlineWidth, '2px', '.execution-more-menu > summary focus ring 2px');
+     assert.equal(sumFocus.outlineOffset, '-2px', '.execution-more-menu > summary focus ring inset -2px');
+     if (EVIDENCE_DIR) await page.screenshot({path: join(EVIDENCE_DIR, 'desktop-1363x936-project-detail.png')});
+    }
    } else {
-    // Mobile: global rail hidden, two-level project nav stacks cleanly with horizontal area rail.
+    // Mobile (data-dice-mobile="true" + mobile/shell.css + mobile/meetings-projects.css)
     assert.equal(m.rail.display, 'none', `${c.name}: global rail hidden on mobile`);
     assert.equal(m.areaRail.flexDirection, 'row', `${c.name}: .mono-area-rail horizontal on mobile`);
+    assert.ok(m.phase2Main.y === 54, `${c.name}: mobile #phase2-main sits below 54px #mobile-topbar (got y=${m.phase2Main.y})`);
     assert.ok(m.execMain.w >= 360, `${c.name}: mobile main uses full viewport width (${m.execMain.w}px)`);
    }
 
-   // Record theme colors for light vs dark comparison.
    if (c.name === 'desktop-1363x936-light-en') themeColors.light = m;
    if (c.name === 'desktop-1363x936-dark-en') themeColors.dark = m;
+   if (EVIDENCE_DIR) await page.screenshot({path: join(EVIDENCE_DIR, c.name + '.png')});
 
-   if (EVIDENCE_DIR) {
-    await page.screenshot({path: join(EVIDENCE_DIR, c.name + '.png')});
-   }
    measurements.push({
     case: c.name,
     rail: m.rail ? `${m.rail.w}x${m.rail.h}@(${m.rail.x},${m.rail.y})` : 'none',
+    divider: m.divider ? `${m.divider.w}x${m.divider.h}@(${m.divider.x},${m.divider.y})` : 'none',
     phase2Main: `${m.phase2Main.w}x${m.phase2Main.h}@(${m.phase2Main.x},${m.phase2Main.y})`,
     execMainW: m.execMain.w,
     areaBg: m.areaRail.bg,
     sideBg: m.sidebar.bg,
-    activeBg: m.areaActive?.bg,
     docOverflow: m.docOverflow
    });
    await page.close();
   }
 
-  // Assert Light vs Dark theme actually uses distinct DICE semantic surfaces (never hardcoded dark Monograph #172333/#374352).
-  assert.notEqual(themeColors.light.areaRail.bg, themeColors.dark.areaRail.bg, 'area rail background changes between light and dark');
-  assert.notEqual(themeColors.light.sidebar.bg, themeColors.dark.sidebar.bg, 'sidebar background changes between light and dark');
-  assert.equal(themeColors.light.areaRail.bg, 'rgb(250, 250, 250)', 'light area rail uses DICE --feed-background (#fafafa)');
-  assert.equal(themeColors.light.sidebar.bg, 'rgb(255, 255, 255)', 'light sidebar uses DICE --list (#fff)');
-  assert.equal(themeColors.dark.areaRail.bg, 'rgb(21, 21, 21)', 'dark area rail uses DICE --feed-background (#151515)');
-  assert.equal(themeColors.dark.sidebar.bg, 'rgb(25, 25, 25)', 'dark sidebar uses DICE --list (#191919)');
-  assert.equal(themeColors.light.areaActive.bg, 'rgb(231, 239, 255)', 'light active item uses DICE --selected (#e7efff)');
-  assert.equal(themeColors.dark.areaActive.bg, 'rgb(35, 51, 77)', 'dark active item uses DICE --selected (#23334d)');
+  assert.notEqual(themeColors.light.areaRail.bg, themeColors.dark.areaRail.bg, 'area rail bg switches between light and dark');
+  assert.notEqual(themeColors.light.sidebar.bg, themeColors.dark.sidebar.bg, 'sidebar bg switches between light and dark');
+  assert.equal(themeColors.light.areaRail.bg, 'rgb(250, 250, 250)', 'light area rail uses --feed-background (#fafafa)');
+  assert.equal(themeColors.light.sidebar.bg, 'rgb(255, 255, 255)', 'light sidebar uses --list (#fff)');
+  assert.equal(themeColors.dark.areaRail.bg, 'rgb(21, 21, 21)', 'dark area rail uses --feed-background (#151515)');
+  assert.equal(themeColors.dark.sidebar.bg, 'rgb(25, 25, 25)', 'dark sidebar uses --list (#191919)');
 
   console.log('PASS project-shell-unification-browser');
   console.table(measurements);

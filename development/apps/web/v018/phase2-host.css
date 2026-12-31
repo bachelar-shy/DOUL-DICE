@@ -68,8 +68,11 @@
 .dice-execution .execution-add-project{color:var(--accent-ink,var(--accent));border-color:var(--line)}
 
 /* Calendar/Mail/Projects content begins at the observed 180px rail edge on desktop,
-   retaining DICE's common vertical global rail across all modules. */
-@media(min-width:681px){#app:is([data-nav=calendar],[data-nav=mail],[data-nav=projects]) #phase2-main{margin-left:-6px}}
+   retaining DICE's common vertical global rail and unoccluded resize divider hit target. */
+@media(min-width:681px){
+ #app:is([data-nav=calendar],[data-nav=mail],[data-nav=projects]){--dice-nav-gap:0px}
+ #app:is([data-nav=calendar],[data-nav=mail],[data-nav=projects])>#nav-divider{width:6px;justify-self:start;transform:translateX(-100%);z-index:3}
+}
 /* Compact feed at the 1000px reference width, without persisting a preference. */
 @media(min-width:1000px) and (max-width:1100px){
  .shell[data-nav=messages]:not([data-feed=hidden]){--dice-feed-span:48px}

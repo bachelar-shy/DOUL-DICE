@@ -14,7 +14,9 @@ test('phase2-host.css and navigation.css keep the global DICE vertical rail cons
  assert.doesNotMatch(phase2Css, /#app\[data-nav=projects\]:has\(#phase2-workspace\.execution-monograph\)[^>]*grid-template-rows:48px/);
  assert.doesNotMatch(phase2Css, /#app\[data-nav=projects\]:has\(#phase2-workspace\.execution-monograph\)>\.rail\{[^}]*flex-direction:row/);
  assert.doesNotMatch(phase2Css, /#app\[data-nav=projects\]:has\(#phase2-workspace\.execution-monograph\)>#nav-divider\{display:none\}/);
- assert.match(phase2Css, /@media\(min-width:681px\)\{#app:is\(\[data-nav=calendar\],\[data-nav=mail\],\[data-nav=projects\]\)\s+#phase2-main\{margin-left:-6px\}\}/);
+ assert.doesNotMatch(phase2Css, /#app:is\(\[data-nav=calendar\],\[data-nav=mail\],\[data-nav=projects\]\)\s+#phase2-main\{[^}]*margin-left:-6px/);
+ assert.match(phase2Css, /#app:is\(\[data-nav=calendar\],\[data-nav=mail\],\[data-nav=projects\]\)\{--dice-nav-gap:0px\}/);
+ assert.match(phase2Css, /#app:is\(\[data-nav=calendar\],\[data-nav=mail\],\[data-nav=projects\]\)>#nav-divider\{width:6px;justify-self:start;transform:translateX\(-100%\);z-index:3\}/);
  assert.doesNotMatch(navCss, /#app\[data-nav=projects\]:has\(#phase2-workspace\.execution-monograph\)\s+\.app-shortcuts\{display:none\}/);
 });
 

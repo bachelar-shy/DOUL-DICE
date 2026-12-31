@@ -18,7 +18,8 @@
    - Preserve Monograph domain workflows, project subnavigation, functional screens, permissions, financial math, data, actions, and mobile behavior.
 3. **Evidence boundaries and limitations (NO Lark parity claim)**:
    - Monograph workflow structure references `development/specs/project-execution/MONOGRAPH_AUTHENTICATED_REA_20261206.md`.
-   - Lark reference context in this repository is limited to web observations and static package metadata (including static Linux/Windows/macOS package records in `development/architecture/rea-handoffs/lark-desktop-20261211.md`).
+   - Repository handoff `development/architecture/rea-handoffs/lark-desktop-20261211.md` covers **Windows x64 and macOS ARM64** packages only.
+   - Boram's separate cloud Linux package `8.4.26` static proof is **not** in `lark-desktop-20261211.md`; it is an independent static observation only, not live runtime equivalence.
    - **Live authenticated Lark desktop/Projects runtime comparison is unverified.** This ADR and implementation do NOT claim exact Lark parity.
 
 ## Alternatives Considered
@@ -26,7 +27,7 @@
 ### Alternative A (Selected): Retain two-level project-specific internal navigation inside `#phase2-main` while restoring DICE's common vertical global rail and semantic theme tokens
 
 - **Structure**:
-  - Keep DICE's common vertical `.rail` (180px default, user-resizable via `#nav-divider`, collapsible via compact rail mode, with `.app-shortcuts` preserved) and `#phase2-main` aligned at the rail edge (`margin-left:-6px`, matching Calendar and Mail).
+  - Keep DICE's common vertical `.rail` (180px default, user-resizable via `#nav-divider`, collapsible via compact rail mode, with `.app-shortcuts` preserved) and `#phase2-main` aligned at the rail edge by mirroring `navigation.css` hidden-feed divider positioning (`--dice-nav-gap:0px` and `#nav-divider{width:6px;justify-self:start;transform:translateX(-100%);z-index:3}`, avoiding negative `margin-left` occlusion of `#nav-divider`).
   - Retain `.mono-area-rail` (64px desktop / 58px at `<=900px`) and `.execution-sidebar` (161px desktop / 145px at `<=900px`) inside `#phase2-workspace.execution-monograph`, styled exclusively with DICE semantic light/dark tokens (`--feed-background`/`--soft`, `--list`/`--surface`, `--line`, `--hover`, `--selected`, `--accent`, `--accent-ink`, `--ink`, `--muted`), DICE 6px radii, 56px header rhythm, and inset keyboard focus outlines (`outline:2px solid var(--accent); outline-offset:-2px`).
 - **Measured width / height trade-offs**:
   - Desktop `1363x936`: `180px` rail + `64px` area rail + `161px` sidebar + `6px` right margin = `952px` usable `.execution-main` width (exceeding Calendar's `907px` and Mail's `603px` reader) and `+48px` additional vertical height (`924px` vs `888px`). In compact rail mode (`48px`), usable main width increases to `1084px`.

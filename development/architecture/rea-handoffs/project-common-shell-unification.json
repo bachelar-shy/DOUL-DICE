@@ -6,7 +6,7 @@
   "owner": "DICE-REA-P01 implementer",
   "reference": {
     "summary": "development/specs/project-execution/MONOGRAPH_AUTHENTICATED_REA_20261206.md",
-    "source": "Verified local source (development/apps/web/v018/phase2-host.css:70-96, development/apps/web/v018/navigation.css:171, development/apps/web/project-execution/workspace.css:249-260,349), Monograph REA contract (MONOGRAPH_AUTHENTICATED_REA_20261206.md), and static Lark desktop package handoff (development/architecture/rea-handoffs/lark-desktop-20261211.md)",
+    "source": "Verified local source (development/apps/web/v018/phase2-host.css:70-96, development/apps/web/v018/navigation.css:171, development/apps/web/project-execution/workspace.css:249-260,349), Monograph REA contract (MONOGRAPH_AUTHENTICATED_REA_20261206.md), repository Windows x64/macOS ARM64 package handoff (development/architecture/rea-handoffs/lark-desktop-20261211.md), and separate Boram cloud Linux package 8.4.26 independent static observation (not in lark-desktop-20261211.md)",
     "findings": [
       "phase2-host.css:70-96 moved DICE global vertical rail to a 48px horizontal top bar exclusively in Projects mode",
       "navigation.css:171 hid .app-shortcuts exclusively in Projects mode due to the horizontal top bar override",
@@ -14,9 +14,10 @@
       "Retaining the two-level project internal navigation inside #phase2-main alongside the 180px vertical DICE rail preserves 952px usable main width at 1363x936 and gains 48px vertical height without JS DOM refactoring"
     ],
     "limitations": [
-      "No exact Lark parity is claimed; Lark reference material is limited to web observations and static Linux/desktop package metadata only",
+      "No exact Lark parity is claimed; repository lark-desktop-20261211.md covers Windows x64 and macOS ARM64 packages only",
+      "Separate Boram cloud Linux package 8.4.26 static proof is not in lark-desktop-20261211.md and is an independent static observation only, not live runtime equivalence",
       "Live authenticated Lark desktop/Projects runtime comparison remains unverified",
-      "Browser verification uses local synthetic loopback fixtures, not production deployment or real multi-host devices"
+      "Browser verification uses local synthetic fixtures, not production deployment or real multi-host devices"
     ]
   },
   "decision": {
@@ -62,6 +63,6 @@
   ],
   "blockers": [
     "Independent architecture and QA review pending (distinct from implementer)",
-    "Live authenticated Lark desktop/Projects original comparison unverified (web observations and static Linux package only)"
+    "Live authenticated Lark desktop/Projects original comparison unverified (lark-desktop-20261211.md is Windows x64/macOS ARM64 only; Boram cloud Linux 8.4.26 is an independent static observation, not live equivalence)"
   ]
 }
