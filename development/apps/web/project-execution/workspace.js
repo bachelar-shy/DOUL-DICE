@@ -57,9 +57,9 @@ const option=(id,label)=>{const o=el('option',label);o.value=id;return o};
 const input=(type,value='',max)=>{const x=el('input');x.type=type;x.value=value;if(max)x.maxLength=max;return x};
 const select=items=>{const x=el('select');for(const [id,label] of items)x.append(option(id,label));return x};
 const nextDate=(date,days)=>{const d=new Date(date+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10)};
-export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',enableFinanceDrafts=false,enableCorrespondence=false,enableFinanceReports=false,enableWorkforce=false,enableMeetingLinks=false,enableManagement=false,enableMaster=false,enableIntake=false,openNativeSource=null,onAddProject=null,addProjectLabel='Add project',guidedWorkspace=false,onCreateTask=null,onViewTasks=null,initialProject=null}={}){
+export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',enableFinanceDrafts=false,enableCorrespondence=false,enableFinanceReports=false,enableWorkforce=false,enableMeetingLinks=false,enableManagement=false,enableMaster=false,enableIntake=false,openNativeSource=null,onAddProject=null,addProjectLabel='Add project',guidedWorkspace=false,onCreateTask=null,onViewTasks=null,initialProject=null,initialState=null}={}){
  if(typeof api!=='function'||typeof actorId!=='string'||!actorId||typeof localDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(localDate))throw TypeError('Authenticated host and local date required');
- const t={...(dictionary[locale]||dictionary.en),...(extra[locale]||extra.en),...(planningLabels[locale]||planningLabels.en),...(extension[locale]||extension.en),...(packetLabels[locale]||packetLabels.en),...(v8Labels[locale]||v8Labels.en),...(meetingV8Labels[locale]||meetingV8Labels.en),...(guidedLabels[locale]||guidedLabels.en),...(wizardLabels[locale]||wizardLabels.en)};let disposed=false,generation=0,project=null,tab=guidedWorkspace?'portfolio':'plan',day=localDate,projects=[],dialog=null,selectedLedger=null,workforceScope='own',masterAdmin=false,requestedProject=initialProject;
+ const t={...(dictionary[locale]||dictionary.en),...(extra[locale]||extra.en),...(planningLabels[locale]||planningLabels.en),...(extension[locale]||extension.en),...(packetLabels[locale]||packetLabels.en),...(v8Labels[locale]||v8Labels.en),...(meetingV8Labels[locale]||meetingV8Labels.en),...(guidedLabels[locale]||guidedLabels.en),...(wizardLabels[locale]||wizardLabels.en)};let disposed=false,generation=0,project=null,tab=guidedWorkspace?'portfolio':'plan',day=localDate,projects=[],dialog=null,selectedLedger=null,workforceScope='own',masterAdmin=false,requestedProject=initialProject,directoryLoaded=false,ready=false,accessRevoked=false,lastValidSnapshot=null,pendingPostRender=null,pendingState=initialState&&initialState.actorId===actorId?initialState:null;
  const txt=v=>t[v]??v??'—',path=(p,s)=>'/api/projects/'+encodeURIComponent(p.id)+'/execution/'+s;
  root.classList.add('dice-execution');const top=el('header'),heading=el('h2',t.title),chooser=select([]),nav=el('nav'),notice=el('p'),panel=el('section');
  chooser.setAttribute('aria-label',t.project);notice.setAttribute('role','status');panel.setAttribute('aria-label',t.title);
@@ -793,9 +793,12 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',
  }
  async function render(portfolioReturn=null,financeState){
   unwatchFinance();
-  const g=++generation;closeDialog();panel.replaceChildren();for(const k of tabs)navButtons[k].setAttribute('aria-pressed',String(tab===k));
+  const g=++generation;
+  lastFocus=null;
+  if(pendingPostRender&&pendingPostRender.generation!==g)pendingPostRender=null;
+  closeDialog();panel.replaceChildren();for(const k of tabs)navButtons[k].setAttribute('aria-pressed',String(tab===k));
   if(guidedWorkspace){const global=reaTabs.includes(tab),canManage=projects.some(p=>p.role==='manager'&&!p.archived_at);drawAreas();for(const [k,b] of Object.entries(reaButtons)){b.setAttribute('aria-pressed',String(tab===k));b.hidden=['reservations','review'].includes(k)&&!canManage}nav.hidden=global;chooser.hidden=global;heading.textContent=global?(monograph?shellText[viewLabel(tab,reaState.portfolioView)]:reaText[tab]):project?.name??t.title;drawProjects();
-   if(global){notice.textContent='';if(enableMaster&&masterAdmin&&['firmClients','firmConsultants','firmRoles'].includes(tab)){const ui=masterUI(g);try{if(tab==='firmRoles')await ui.roles(panel);else await ui.directory(panel,tab==='firmClients'?'client':'consultant')}catch{if(!disposed&&g===generation)panel.replaceChildren(el('p',t.unavailable))}return}if(tab==='firmUtilization'){const anchor=projects.find(x=>!x.archived_at);if(!enableWorkforce||!enableIntake||!anchor){panel.append(el('p',t.unavailable));return}try{await drawMonthlyUtilization(panel,{api,path:path(anchor,'utilization'),locale,localDate,state:reaState,table,isValid:()=>!disposed&&g===generation})}catch{if(!disposed&&g===generation)panel.replaceChildren(el('p',t.unavailable))}return}if(tab==='staffPeople'){if(project?.archived_at)project=projects.find(x=>!x.archived_at)??project;if(!project){panel.append(el('p',shellText.projectRequired));return}panel.append(el('p',shellText.notFirm));try{await workforce()}catch{if(!disposed&&g===generation){panel.replaceChildren(el('p',t.unavailable));if(workforceScope!=='own')panel.append(button(t.ownWorkforce,()=>{workforceScope='own';void render()}))}}return}if(['reservations','review'].includes(tab)&&!canManage){panel.append(el('p',reaText.managerOnly));return}
+   if(global){notice.textContent='';if(enableMaster&&masterAdmin&&['firmClients','firmConsultants','firmRoles'].includes(tab)){const ui=masterUI(g);try{if(tab==='firmRoles')await ui.roles(panel);else await ui.directory(panel,tab==='firmClients'?'client':'consultant');finishRender(g)}catch{if(!disposed&&g===generation)panel.replaceChildren(el('p',t.unavailable))}return}if(tab==='firmUtilization'){const anchor=projects.find(x=>!x.archived_at);if(!enableWorkforce||!enableIntake||!anchor){panel.append(el('p',t.unavailable));finishRender(g);return}try{await drawMonthlyUtilization(panel,{api,path:path(anchor,'utilization'),locale,localDate,state:reaState,table,isValid:()=>!disposed&&g===generation});finishRender(g)}catch{if(!disposed&&g===generation)panel.replaceChildren(el('p',t.unavailable))}return}if(tab==='staffPeople'){if(project?.archived_at)project=projects.find(x=>!x.archived_at)??project;if(!project){panel.append(el('p',shellText.projectRequired));finishRender(g);return}panel.append(el('p',shellText.notFirm));try{await workforce();finishRender(g)}catch{if(!disposed&&g===generation){panel.replaceChildren(el('p',t.unavailable));if(workforceScope!=='own')panel.append(button(t.ownWorkforce,()=>{workforceScope='own';void render()}))}}return}if(['reservations','review'].includes(tab)&&!canManage){panel.append(el('p',reaText.managerOnly));finishRender(g);return}
     const views=createReaWorkflows({api,actorId,locale,localDate,enableManagement,shellNavigation:monograph,state:reaState,openProject:chooseProject,openTemplate:useTemplate,enableMaster,enableIntake,openDetail:switchTab,getProjects:()=>projects,getProject:()=>project,refresh:()=>void render(),openDialog:d=>{closeDialog();dialog=d;root.append(d);d.showModal()},closeDialog,isValid:()=>!disposed&&g===generation});
     const currentViewButton=()=>operations.querySelector('[aria-pressed="true"]');
     try{
@@ -804,7 +807,8 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',
        main.scrollTop=portfolioReturn.mainTop;root.scrollTop=portfolioReturn.rootTop;
        return currentViewButton()
       })
-     }else await views[tab](panel)
+     }else await views[tab](panel);
+     finishRender(g)
     }catch{
      if(!disposed&&g===generation){
       panel.replaceChildren(el('p',t.unavailable));
@@ -815,10 +819,10 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',
      }
     }return}
   }
-  notice.textContent=project?.archived_at?t.archived:'';if(!project){panel.append(el('p',guidedWorkspace?t.noProjects:t.noProject));return}
+  notice.textContent=project?.archived_at?t.archived:'';if(!project){panel.append(el('p',guidedWorkspace?t.noProjects:t.noProject));finishRender(g);return}
   const request=financeTabs.includes(tab)?watchFinance(g,project,financeState):api;
   const managementUI=enableManagement?createManagementUI({locale,localDate,api:request,path,project,formDialog,field,input,select,area,section,table,panel,isValid:()=>!disposed&&g===generation,refresh:()=>void render(),manager,root,openDialog:d=>{closeDialog();dialog=d;root.append(d);d.addEventListener('cancel',e=>{e.preventDefault();closeDialog()});d.showModal()},closeDialog}):null;
-  try{await ({dashboard,work,profile,plan,reference,deliverables,packets,issues,people,weekly,workforce,sources,meetingLinks,financeDrafts:()=>financeDrafts(request),management:async()=>{let configured=false;if(enableMaster){try{configured=await masterUI(g,request).feePlan(panel,project)}catch{if(!disposed&&g===generation)panel.append(el('p',t.unavailable))}}if(!disposed&&g===generation)await managementUI?.financial(monograph?'budget':'all',{readOnlyBudget:configured})},profit:()=>managementUI?.financial('profit'),financials:()=>managementUI?.financial('financials'),parties:async()=>{if(enableMaster){try{await masterUI(g).linked(panel,project)}catch{if(!disposed&&g===generation)panel.append(el('p',t.unavailable))}}if(!disposed&&g===generation)await managementUI?.parties()}}[tab])()}catch(e){if(!disposed&&g===generation){panel.replaceChildren(el('p',t.unavailable));if(tab==='workforce'&&workforceScope!=='own')panel.append(button(t.ownWorkforce,()=>{workforceScope='own';void render()}));if(tab==='financeDrafts'&&selectedLedger)panel.append(button(t.backContracts,()=>{selectedLedger=null;void render()}))}}
+  try{await ({dashboard,work,profile,plan,reference,deliverables,packets,issues,people,weekly,workforce,sources,meetingLinks,financeDrafts:()=>financeDrafts(request),management:async()=>{let configured=false;if(enableMaster){try{configured=await masterUI(g,request).feePlan(panel,project)}catch{if(!disposed&&g===generation)panel.append(el('p',t.unavailable))}}if(!disposed&&g===generation)await managementUI?.financial(monograph?'budget':'all',{readOnlyBudget:configured})},profit:()=>managementUI?.financial('profit'),financials:()=>managementUI?.financial('financials'),parties:async()=>{if(enableMaster){try{await masterUI(g).linked(panel,project)}catch{if(!disposed&&g===generation)panel.append(el('p',t.unavailable))}}if(!disposed&&g===generation)await managementUI?.parties()}}[tab])();finishRender(g)}catch(e){if(!disposed&&g===generation){panel.replaceChildren(el('p',t.unavailable));if(tab==='workforce'&&workforceScope!=='own')panel.append(button(t.ownWorkforce,()=>{workforceScope='own';void render()}));if(tab==='financeDrafts'&&selectedLedger)panel.append(button(t.backContracts,()=>{selectedLedger=null;void render()}))}}
  }
  function retryRegistrationSetup(request){
   if(!request?.registered||disposed)return;
@@ -828,10 +832,200 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',
   });
   notice.replaceChildren(el('span',registrationLabels.saved+' '),retry)
  }
+ const validIsoDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v);
+ const validIsoMonth=v=>typeof v==='string'&&/^\d{4}-\d{2}$/.test(v);
+ const nonNeg=v=>Number.isFinite(v)&&v>=0?v:0;
+ const isInside=(container,node)=>{if(!container||!node)return false;if(typeof container.contains==='function')return container.contains(node);for(let cur=node;cur;cur=cur.parentElement??cur.parent)if(cur===container)return true;return false};
+ const cloneReturn=r=>r&&typeof r==='object'?{view:['gantt','milestones','tasks','templates','archive'].includes(r.view)?r.view:'gantt',id:typeof r.id==='string'?r.id:null,key:typeof r.key==='string'?r.key:null,top:nonNeg(r.top),left:nonNeg(r.left),rootTop:nonNeg(r.rootTop),mainTop:nonNeg(r.mainTop)}:null;
+ let lastFocus=null;
+ const focusDescriptor=node=>{
+  if(!isInside(root,node))return null;
+  if(node.dataset?.projectId)return {kind:'project',id:node.dataset.projectId};
+  if((node.tagName??node.tag??'').toLowerCase()==='input'&&node.type==='search')return {kind:'search',sidebar:node===search};
+  if(node.dataset?.reaView)return {kind:'reaView',view:node.dataset.reaView,portfolioView:node.dataset.portfolioView??null};
+  return null;
+ };
+ const onFocusIn=e=>{if(isInside(root,e?.target))lastFocus=focusDescriptor(e.target)};
+ root.addEventListener?.('focusin',onFocusIn);
+ function finishRender(g){
+  if(disposed||g!==generation||!directoryLoaded)return;
+  ready=true;
+  lastValidSnapshot=null;
+  const post=pendingPostRender&&pendingPostRender.generation===g?pendingPostRender:null;
+  pendingPostRender=null;
+  if(!post)return;
+  if(post.scroll){
+   root.scrollTop=post.scroll.rootTop;
+   sidebar.scrollTop=post.scroll.sidebarTop;
+   main.scrollTop=post.scroll.mainTop;
+   list.scrollTop=post.scroll.listTop;
+   const inner=panel.querySelector?.('.mono-gantt-wrap, .rea-grid-wrap')??null;
+   if(inner){inner.scrollTop=post.scroll.panelTop;inner.scrollLeft=post.scroll.panelLeft}
+  }
+  if(post.focus&&typeof document!=='undefined'){
+   const active=document.activeElement;
+   if(!active||active===document.body||active.id==='nav-projects'){
+    let focusTarget=null;
+    if(post.focus.kind==='project'&&post.focus.id){
+     focusTarget=[...(panel.querySelectorAll?.('[data-project-id]')??[])].find(x=>x.dataset?.projectId===post.focus.id)
+      ??[...(list.querySelectorAll?.('[data-project-id]')??[])].find(x=>x.dataset?.projectId===post.focus.id)
+      ??null;
+    }else if(post.focus.kind==='search'){
+     focusTarget=post.focus.sidebar?search:(panel.querySelector?.('input[type="search"]')??null);
+    }else if(post.focus.kind==='reaView'&&post.focus.view){
+     focusTarget=[...(operations.querySelectorAll?.('[data-rea-view]')??[])].find(x=>x.dataset?.reaView===post.focus.view&&(!post.focus.portfolioView||x.dataset?.portfolioView===post.focus.portfolioView))??null;
+    }
+    if(!focusTarget)focusTarget=operations.querySelector?.('[aria-pressed="true"]')??null;
+    if(focusTarget&&focusTarget.isConnected&&typeof focusTarget.focus==='function')focusTarget.focus({preventScroll:true});
+   }
+  }
+ }
+ function snapshotState(){
+  if(disposed||accessRevoked)return null;
+  if(!ready)return lastValidSnapshot;
+  const inner=panel.querySelector?.('.mono-gantt-wrap, .rea-grid-wrap')??null;
+  const active=typeof document!=='undefined'?document.activeElement:null;
+  const focus=isInside(root,active)?focusDescriptor(active):lastFocus;
+  const cloneStringMap=obj=>{
+   if(!obj||typeof obj!=='object')return {};
+   const out={};
+   for(const [k,v] of Object.entries(obj))if(Array.isArray(v))out[k]=v.filter(x=>typeof x==='string');
+   return out;
+  };
+  return {
+   actorId,
+   tab,
+   projectId:project?.id??null,
+   day,
+   search:guidedWorkspace?search.value:'',
+   scope:guidedWorkspace?scope.value:'active',
+   rea:{
+    portfolioView:reaState.portfolioView??'gantt',
+    timelineQuery:typeof reaState.timelineQuery==='string'?reaState.timelineQuery:'',
+    timelineFilter:reaState.timelineFilter??'active',
+    timelineStart:reaState.timelineStart??null,
+    timelineScale:reaState.timelineScale??null,
+    fitMonths:Number.isInteger(reaState.fitMonths)&&reaState.fitMonths>=0?reaState.fitMonths:0,
+    week:reaState.week??null,
+    timeWeek:reaState.timeWeek??null,
+    month:reaState.month??null,
+    reviewState:reaState.reviewState??'submitted',
+    staffDetailId:typeof reaState.staffDetailId==='string'?reaState.staffDetailId:null,
+    staffQuery:typeof reaState.staffQuery==='string'?reaState.staffQuery:'',
+    staffFilter:reaState.staffFilter??'all',
+    staffExpanded:cloneStringMap(reaState.staffExpanded),
+    timeAdded:cloneStringMap(reaState.timeAdded),
+    timeActivityExpanded:Array.isArray(reaState.timeActivityExpanded)?reaState.timeActivityExpanded.filter(x=>typeof x==='string'):[],
+    utilMonth:reaState.utilMonth??null,
+    utilCount:Number.isInteger(reaState.utilCount)?reaState.utilCount:null,
+    utilPreset:reaState.utilPreset??null,
+    utilScope:reaState.utilScope??null,
+    portfolioReturn:cloneReturn(reaState.portfolioReturn),
+    portfolioSelection:cloneReturn(reaState.portfolioSelection)
+   },
+   scroll:{
+    rootTop:nonNeg(root.scrollTop),
+    sidebarTop:nonNeg(sidebar.scrollTop),
+    mainTop:nonNeg(main.scrollTop),
+    listTop:nonNeg(list.scrollTop),
+    panelTop:nonNeg(inner?.scrollTop),
+    panelLeft:nonNeg(inner?.scrollLeft)
+   },
+   focus
+  };
+ }
+ function applyRestoredState(restore){
+  if(!restore||restore.actorId!==actorId)return {scroll:null,focus:null};
+  const projectIds=new Set(projects.map(x=>x.id));
+  const activeIds=new Set(projects.filter(x=>!x.archived_at).map(x=>x.id));
+  const managedActiveIds=new Set(projects.filter(x=>x.role==='manager'&&!x.archived_at).map(x=>x.id));
+  const canManage=managedActiveIds.size>0;
+  if(validIsoDate(restore.day))day=restore.day;
+  if(guidedWorkspace){
+   if(typeof restore.search==='string')search.value=restore.search;
+   if(['active','all','archived'].includes(restore.scope))scope.value=restore.scope;
+  }
+  const rs=restore.rea&&typeof restore.rea==='object'?restore.rea:{};
+  if(['gantt','milestones','tasks','templates','archive'].includes(rs.portfolioView))reaState.portfolioView=rs.portfolioView;
+  if(typeof rs.timelineQuery==='string')reaState.timelineQuery=rs.timelineQuery;
+  if(['active','all','managed','attention'].includes(rs.timelineFilter))reaState.timelineFilter=rs.timelineFilter;
+  if(validIsoDate(rs.timelineStart))reaState.timelineStart=rs.timelineStart;
+  if(['day','week','month'].includes(rs.timelineScale))reaState.timelineScale=rs.timelineScale;
+  if(Number.isInteger(rs.fitMonths)&&rs.fitMonths>=0)reaState.fitMonths=rs.fitMonths;
+  if(validIsoDate(rs.week))reaState.week=rs.week;
+  if(validIsoDate(rs.timeWeek))reaState.timeWeek=rs.timeWeek;
+  if(validIsoDate(rs.month))reaState.month=rs.month;
+  if(['submitted','approved','returned','all'].includes(rs.reviewState))reaState.reviewState=rs.reviewState;
+  if(typeof rs.staffQuery==='string')reaState.staffQuery=rs.staffQuery;
+  if(['all','active','empty'].includes(rs.staffFilter))reaState.staffFilter=rs.staffFilter;
+  if(validIsoMonth(rs.utilMonth))reaState.utilMonth=rs.utilMonth;
+  if(Number.isInteger(rs.utilCount)&&rs.utilCount>=1&&rs.utilCount<=12)reaState.utilCount=rs.utilCount;
+  if(['custom','3','6','12'].includes(rs.utilPreset))reaState.utilPreset=rs.utilPreset;
+  if(['own','granted','organization'].includes(rs.utilScope))reaState.utilScope=rs.utilScope;
+  reaState.staffDetailId=typeof rs.staffDetailId==='string'&&managedActiveIds.has(rs.staffDetailId)?rs.staffDetailId:null;
+  const expanded={};
+  if(rs.staffExpanded&&typeof rs.staffExpanded==='object'){
+   for(const [id,phases] of Object.entries(rs.staffExpanded))if(managedActiveIds.has(id)&&Array.isArray(phases))expanded[id]=phases.filter(x=>typeof x==='string');
+  }
+  reaState.staffExpanded=expanded;
+  const added={};
+  if(rs.timeAdded&&typeof rs.timeAdded==='object'){
+   for(const [wk,entries] of Object.entries(rs.timeAdded)){
+    if(!validIsoDate(wk)||!Array.isArray(entries))continue;
+    const kept=entries.filter(x=>typeof x==='string'&&activeIds.has(x.split('/')[0]));
+    if(kept.length)added[wk]=kept;
+   }
+  }
+  reaState.timeAdded=added;
+  if(Array.isArray(rs.timeActivityExpanded))reaState.timeActivityExpanded=rs.timeActivityExpanded.filter(x=>typeof x==='string'&&activeIds.has(x.split('/')[0]));
+  const ret=cloneReturn(rs.portfolioReturn);
+  if(ret?.id&&projectIds.has(ret.id))reaState.portfolioReturn=ret;else delete reaState.portfolioReturn;
+  const sel=cloneReturn(rs.portfolioSelection);
+  if(sel?.id&&projectIds.has(sel.id))reaState.portfolioSelection=sel;else delete reaState.portfolioSelection;
+  const restoredTab=typeof restore.tab==='string'?restore.tab:null;
+  const restoredProject=typeof restore.projectId==='string'?projects.find(x=>x.id===restore.projectId)??null:null;
+  let routeValid=false;
+  if(guidedWorkspace&&restoredTab&&reaTabs.includes(restoredTab)){
+   const allowed=
+    (['reservations','review'].includes(restoredTab)?canManage:true)&&
+    (restoredTab==='firmRoles'?enableMaster&&masterAdmin:true)&&
+    (restoredTab==='firmUtilization'?enableWorkforce&&enableIntake&&activeIds.size>0:true)&&
+    (restoredTab==='staffPeople'?enableWorkforce:true);
+   if(allowed){
+    tab=restoredTab;
+    project=restoredTab==='reservations'&&reaState.staffDetailId?(projects.find(x=>x.id===reaState.staffDetailId)??null):(restoredProject??projects.find(x=>!x.archived_at)??projects[0]??null);
+    routeValid=restoredTab!=='reservations'||!rs.staffDetailId||reaState.staffDetailId===rs.staffDetailId;
+    if(restoredTab==='reservations'&&rs.staffDetailId&&!reaState.staffDetailId){reaState.staffQuery='';reaState.staffFilter='all'}
+   }else{
+    tab='portfolio';reaState.portfolioView='gantt';reaState.staffDetailId=null;reaState.staffQuery='';reaState.staffFilter='all';
+    project=restoredProject??projects.find(x=>!x.archived_at)??projects[0]??null;
+   }
+  }else if(restoredTab&&tabs.includes(restoredTab)){
+   if(restoredProject){
+    project=restoredProject;tab=restoredTab;routeValid=true;
+   }else{
+    project=projects.find(x=>!x.archived_at)??projects[0]??null;
+    tab=guidedWorkspace?'portfolio':'plan';
+    if(guidedWorkspace){reaState.portfolioView='gantt';reaState.timelineQuery='';reaState.timelineFilter='active';search.value='';scope.value='active'}
+    reaState.staffDetailId=null;
+    delete reaState.portfolioReturn;delete reaState.portfolioSelection;
+   }
+  }else{
+   project=restoredProject??projects.find(x=>!x.archived_at)??projects[0]??null;
+   tab=guidedWorkspace?'portfolio':'plan';
+  }
+  return {
+   scroll:routeValid&&restore.scroll&&typeof restore.scroll==='object'?{rootTop:nonNeg(restore.scroll.rootTop),sidebarTop:nonNeg(restore.scroll.sidebarTop),mainTop:nonNeg(restore.scroll.mainTop),listTop:nonNeg(restore.scroll.listTop),panelTop:nonNeg(restore.scroll.panelTop),panelLeft:nonNeg(restore.scroll.panelLeft)}:null,
+   focus:routeValid&&restore.focus&&typeof restore.focus==='object'?restore.focus:null
+  };
+ }
  async function loadProjects(){
   unwatchFinance();
+  if(ready&&!accessRevoked&&!disposed)lastValidSnapshot=snapshotState();
+  ready=false;pendingPostRender=null;
   const g=++generation;closeDialog();panel.replaceChildren(el('p',t.loading));
-  try{const [r,registration]=await Promise.all([api('GET','/api/projects'),enableMaster?api('GET','/api/projects/registration').catch(()=>null):Promise.resolve(null)]);if(disposed||g!==generation)return;masterAdmin=enableMaster&&registration?.can_create===true;if(add)add.disabled=false;projects=r.projects;const request=requestedProject;requestedProject=null;const target=request?projects.find(x=>x.id===request.id):null,prior=project?.id;project=target??projects.find(x=>x.id===prior)??projects.find(x=>!x.archived_at)??projects[0]??null;if(target&&guidedWorkspace)tab=request.registered||request.start==='template'||request.start==='manual'&&enableIntake?'dashboard':request.start==='contract_review'&&enableIntake?'management':'plan';chooser.replaceChildren(...projects.map(x=>option(x.id,x.code+' · '+x.name)));chooser.disabled=!project;if(project)chooser.value=project.id;drawProjects();
+  try{const [r,registration]=await Promise.all([api('GET','/api/projects'),enableMaster?api('GET','/api/projects/registration').catch(()=>null):Promise.resolve(null)]);if(disposed||g!==generation)return;accessRevoked=false;directoryLoaded=true;masterAdmin=enableMaster&&registration?.can_create===true;if(add)add.disabled=false;projects=r.projects;const request=requestedProject;requestedProject=null;const restore=request?null:pendingState;pendingState=null;let restored={scroll:null,focus:null};const target=request?projects.find(x=>x.id===request.id):null,prior=project?.id;if(restore){restored=applyRestoredState(restore)}else{project=target??projects.find(x=>x.id===prior)??projects.find(x=>!x.archived_at)??projects[0]??null;if(target&&guidedWorkspace)tab=request.registered||request.start==='template'||request.start==='manual'&&enableIntake?'dashboard':request.start==='contract_review'&&enableIntake?'management':'plan'}chooser.replaceChildren(...projects.map(x=>option(x.id,x.code+' · '+x.name)));chooser.disabled=!project;if(project)chooser.value=project.id;drawProjects();
+   if(restored.scroll||restored.focus)pendingPostRender={...restored,generation:generation+1};
    const rendering=render(),current=generation;await rendering;
    if(disposed||current!==generation)return;
    if(request&&!target){notice.textContent=t.unavailable;retryRegistrationSetup(request);return}
@@ -845,12 +1039,12 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',
     }catch{if(!disposed&&current===generation){notice.textContent=t.unavailable;retryRegistrationSetup(request)}}
    }
   }
-  catch(e){if(!disposed&&g===generation){project=null;projects=[];chooser.replaceChildren();chooser.disabled=true;panel.replaceChildren(el('p',t.unavailable));retryRegistrationSetup(requestedProject)}}
+  catch(e){if(!disposed&&g===generation){directoryLoaded=false;ready=false;pendingPostRender=null;if(e?.status===401||e?.status===403){accessRevoked=true;pendingState=null;lastValidSnapshot=null}project=null;projects=[];chooser.replaceChildren();chooser.disabled=true;panel.replaceChildren(el('p',t.unavailable));retryRegistrationSetup(requestedProject)}}
  }
  chooser.addEventListener('change',()=>{
   const prior=reaState.portfolioReturn;
   if(prior&&prior.id!==chooser.value){prior.id=chooser.value;prior.key=null}
   void chooseProject(chooser.value)
  });
- void loadProjects();return {dispose(){unwatchFinance();disposed=true;generation++;closeDialog();root.replaceChildren();root.classList.remove('dice-execution','execution-guided','execution-monograph')}}
+ void loadProjects();return {snapshotState,isAccessRevoked:()=>accessRevoked,dispose(){root.removeEventListener?.('focusin',onFocusIn);unwatchFinance();disposed=true;generation++;closeDialog();root.replaceChildren();root.classList.remove('dice-execution','execution-guided','execution-monograph')}}
 }

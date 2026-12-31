@@ -1,7 +1,17 @@
 // Activated only by the authenticated PostgreSQL host capability flag.
 // Reuse the existing session and API; never keep a second bearer token.
 (()=>{
- let capabilities={},mounted=null,version=0,mailModule=null;
+ let capabilities={},mounted=null,mountedView=null,mountedActor=null,mountedToken=null,projectsSession=null,tokenRequired=false,version=0,mailModule=null;
+ const currentSession=()=>{
+  const actorId=typeof person?.id==='string'&&person.id?person.id:null;
+  if(typeof token==='undefined')return {actorId,sessionToken:null,valid:Boolean(actorId&&!tokenRequired)};
+  tokenRequired=true;
+  const sessionToken=typeof token==='string'&&token.length>0?token:null;
+  return {actorId,sessionToken,valid:Boolean(actorId&&sessionToken)};
+ };
+ const sessionMatches=(saved,cur)=>Boolean(saved&&cur.valid&&saved.actorId===cur.actorId&&saved.sessionToken===cur.sessionToken);
+ const clearProjectsSession=()=>{projectsSession=null};
+ if(typeof window!=='undefined')window.addEventListener?.('storage',e=>{if(e?.key==='dice.auth.logout.v1')clearProjectsSession()});
  const root=()=>document.getElementById('phase2-workspace');
  const call=(method,path,data,options={})=>api('/api/phase2/v1'+path,method,data,method==='GET'?{}:{idempotencyKey:options.idempotencyKey??crypto.randomUUID()});
  function style(path){const href=versionedStaticUiPath('/ui/phase2/'+path);if(document.querySelector('link[href="'+href+'"]'))return;const l=document.createElement('link');l.rel='stylesheet';l.href=href;document.head.append(l)}
@@ -96,18 +106,35 @@
   else if(ref?.module==='meetings')void appInfo.then(info=>{if(info.meetings)document.dispatchEvent(new CustomEvent('dice-open-related-meeting',{detail:{id:ref.meetingId}}));else notify(txt().error)})
  }
  async function open(view){
-  const seq=++version;mounted?.dispose?.();mounted=null;root().replaceChildren();
+  const seq=++version;
+  const cur=currentSession();
+  if(!cur.valid)clearProjectsSession();
+  else{
+   if(projectsSession&&!sessionMatches(projectsSession,cur))clearProjectsSession();
+   if(mountedView==='projects'&&mountedActor===cur.actorId&&mountedToken===cur.sessionToken){
+    if(mounted?.isAccessRevoked?.())clearProjectsSession();
+    else{
+     const snap=mounted?.snapshotState?.();
+     if(snap&&snap.actorId===cur.actorId)projectsSession={actorId:cur.actorId,sessionToken:cur.sessionToken,state:snap};
+    }
+   }
+  }
+  mounted?.dispose?.();mounted=null;mountedView=null;mountedActor=null;mountedToken=null;root().replaceChildren();
   if(!capabilities[view]||!person)return;
+  const actor=cur.actorId??person.id;
   try{
-   if(view==='calendar'){style('calendar/calendar.css');const m=await import('/ui/phase2/calendar/calendar-ui.js');if(seq!==version)return;
-    mounted=m.mountCalendar(root(),{api:call,locale:uiLanguage(),viewOptions:viewOptions().calendar,actorId:person.id,loadDirectory:()=>api('/api/directory','GET'),onOpenSettings:()=>window.diceOpenSettingsSection?.('calendar'),...(document.documentElement.dataset.diceMobile!=='true'?{onOpenEditorWindow:()=>openDedicatedCalendarWindow()}:{}),...(capabilities.project_links?{loadProjects}:{}),...((capabilities.calendar_related||capabilities.mail_calendar_handoff)?{loadLinkedRecords:linkedRecords,onOpenLinkedRecord:openLinkedRecord,manageRelatedRecords:!!capabilities.calendar_related}:{}),...(capabilities.task_milestones?{loadTaskMilestones:q=>call('GET','/calendar/task-milestones?'+new URLSearchParams(q)),onOpenTask:async id=>{showNavigation('tasks');await loadTaskView();if(taskRows().some(r=>r.id===id)){taskSelected=id;renderTaskView()}}}:{})});
-   }else if(view==='projects'){style('project-execution/workspace.css');const m=await import('/ui/phase2/project-execution/workspace.js');if(seq!==version||!person)return;
+   if(view==='calendar'){style('calendar/calendar.css');const m=await import('/ui/phase2/calendar/calendar-ui.js');if(seq!==version||!person||person.id!==actor)return;
+    mounted=m.mountCalendar(root(),{api:call,locale:uiLanguage(),viewOptions:viewOptions().calendar,actorId:actor,loadDirectory:()=>api('/api/directory','GET'),onOpenSettings:()=>window.diceOpenSettingsSection?.('calendar'),...(document.documentElement.dataset.diceMobile!=='true'?{onOpenEditorWindow:()=>openDedicatedCalendarWindow()}:{}),...(capabilities.project_links?{loadProjects}:{}),...((capabilities.calendar_related||capabilities.mail_calendar_handoff)?{loadLinkedRecords:linkedRecords,onOpenLinkedRecord:openLinkedRecord,manageRelatedRecords:!!capabilities.calendar_related}:{}),...(capabilities.task_milestones?{loadTaskMilestones:q=>call('GET','/calendar/task-milestones?'+new URLSearchParams(q)),onOpenTask:async id=>{showNavigation('tasks');await loadTaskView();if(taskRows().some(r=>r.id===id)){taskSelected=id;renderTaskView()}}}:{})});mountedView='calendar';mountedActor=actor;mountedToken=cur.sessionToken;
+   }else if(view==='projects'){style('project-execution/workspace.css');const m=await import('/ui/phase2/project-execution/workspace.js');const afterImport=currentSession();if(seq!==version||!person||person.id!==actor)return;
     const localDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-    const initialProject=window.diceInitialProject??null;window.diceInitialProject=null;mounted=m.mountExecutionWorkspace(root(),{initialProject,api:(method,path,data,options={})=>api(path,method,data,method==='GET'?{}:{idempotencyKey:options.idempotencyKey??crypto.randomUUID()}),actorId:person.id,locale:uiLanguage(),localDate,enableManagement:capabilities.projectManagement,enableMaster:capabilities.projectMaster,enableIntake:capabilities.projectIntake,enableFinanceDrafts:capabilities.projectFinance,enableFinanceReports:capabilities.projectFinance,enableWorkforce:capabilities.projectWorkforce,onAddProject:window.diceOpenProjectRegistration,addProjectLabel:registrationLabels().add,guidedWorkspace:true,onCreateTask:projectId=>void openTaskCreate(null,{projectId}),onViewTasks:async projectId=>{showNavigation('tasks');await loadTaskView();const category=(taskView?.categories||[]).find(c=>c.project_id===projectId);if(!category){notify(txt().error);return}taskFilter='project:'+category.id;taskSelected=null;taskActivePage=1;$('tasks-search').value='';await loadTaskView()}});
+    const initialProject=window.diceInitialProject??null;window.diceInitialProject=null;
+    if(initialProject||!afterImport.valid)clearProjectsSession();
+    const initialState=!initialProject&&sessionMatches(projectsSession,afterImport)?projectsSession.state:null;
+    mounted=m.mountExecutionWorkspace(root(),{initialProject,initialState,api:(method,path,data,options={})=>api(path,method,data,method==='GET'?{}:{idempotencyKey:options.idempotencyKey??crypto.randomUUID()}),actorId:actor,locale:uiLanguage(),localDate,enableManagement:capabilities.projectManagement,enableMaster:capabilities.projectMaster,enableIntake:capabilities.projectIntake,enableFinanceDrafts:capabilities.projectFinance,enableFinanceReports:capabilities.projectFinance,enableWorkforce:capabilities.projectWorkforce,onAddProject:window.diceOpenProjectRegistration,addProjectLabel:registrationLabels().add,guidedWorkspace:true,onCreateTask:projectId=>void openTaskCreate(null,{projectId}),onViewTasks:async projectId=>{showNavigation('tasks');await loadTaskView();const category=(taskView?.categories||[]).find(c=>c.project_id===projectId);if(!category){notify(txt().error);return}taskFilter='project:'+category.id;taskSelected=null;taskActivePage=1;$('tasks-search').value='';await loadTaskView()}});mountedView='projects';mountedActor=afterImport.valid?afterImport.actorId:null;mountedToken=afterImport.valid?afterImport.sessionToken:null;
    }else if(view==='mail'){style('mail/mail.css');const m=mailModule??=await import('/ui/phase2/mail/mail-ui.js');let targets=[];
     if(capabilities.chat_targets)targets=(await call('GET','/mail/chat-targets')).targets;
-    if(seq!==version)return;
-    const initialMessageId=window.diceOpenMailMessage??null;window.diceOpenMailMessage=null;mounted=m.mountMail(root(),{api:call,locale:uiLanguage(),viewOptions:viewOptions().mail,onOpenSettings:()=>window.diceOpenSettingsSection?.('mail'),...(document.documentElement.dataset.diceMobile!=='true'?{onOpenDraftWindow:(mailbox,id)=>openDedicatedMailDraftWindow(mailbox,id)}:{}),initialMessageId,eligibleChatTargets:targets,...(capabilities.project_links?{loadProjects}:{}),...(capabilities.mail_task_handoff?{onCreateProjectTask:ref=>void handoff(ref,'task')}:{}),...(capabilities.mail_calendar_handoff?{onCreateProjectEvent:ref=>void handoff(ref,'event')}:{}),onShare:capabilities.chat_targets?async message=>{try{const fresh=(await call('GET','/mail/chat-targets')).targets;if(seq===version&&root().isConnected)m.openMailSharePicker(root(),{message,api:call,targets:fresh,locale:uiLanguage()})}catch{notify('Unavailable')}}:null});
+    if(seq!==version||!person||person.id!==actor)return;
+    const initialMessageId=window.diceOpenMailMessage??null;window.diceOpenMailMessage=null;mounted=m.mountMail(root(),{api:call,locale:uiLanguage(),viewOptions:viewOptions().mail,onOpenSettings:()=>window.diceOpenSettingsSection?.('mail'),...(document.documentElement.dataset.diceMobile!=='true'?{onOpenDraftWindow:(mailbox,id)=>openDedicatedMailDraftWindow(mailbox,id)}:{}),initialMessageId,eligibleChatTargets:targets,...(capabilities.project_links?{loadProjects}:{}),...(capabilities.mail_task_handoff?{onCreateProjectTask:ref=>void handoff(ref,'task')}:{}),...(capabilities.mail_calendar_handoff?{onCreateProjectEvent:ref=>void handoff(ref,'event')}:{}),onShare:capabilities.chat_targets?async message=>{try{const fresh=(await call('GET','/mail/chat-targets')).targets;if(seq===version&&root().isConnected)m.openMailSharePicker(root(),{message,api:call,targets:fresh,locale:uiLanguage()})}catch{notify('Unavailable')}}:null});mountedView='mail';mountedActor=actor;mountedToken=cur.sessionToken;
    }
   }catch{if(seq===version)root().textContent=t('Unavailable')}
  }
