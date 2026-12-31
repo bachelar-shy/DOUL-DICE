@@ -120,7 +120,7 @@ function renderForwardRooms(){
 }
 function updateForwardSend(){
  reconcileForwardSources();
- const inScope=forwardContextCurrent(),valid=inScope&&forwardDraft.ids.every(id=>availableItem(id)||forwardDraft.verified?.get(id)?.revision===forwardDraft.revisions[forwardDraft.ids.indexOf(id)]);$('forward-send').disabled=forwardBusy||!inScope||(!forwardPayload&&!valid);
+ const inScope=forwardContextCurrent(forwardDraft,true),valid=inScope&&forwardDraft.ids.every(id=>availableItem(id)||forwardDraft.verified?.get(id)?.revision===forwardDraft.revisions[forwardDraft.ids.indexOf(id)]);$('forward-send').disabled=forwardBusy||!inScope||(!forwardPayload&&!valid);
 }
 async function validateForwardDraft(){
  const draft=forwardDraft;if(!draft||forwardBusy||forwardPayload||!boundedEntryEnabled()||draft.validationState==='pending')return false;

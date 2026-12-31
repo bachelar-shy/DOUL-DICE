@@ -74,3 +74,11 @@ test('retained payload cannot replay after room or session changes; same-context
  await h.$('forward-form').onsubmit({preventDefault(){}});const posts=h.calls.filter(x=>x.method==='POST');
  assert.equal(posts.length,2);assert.equal(posts[1].data.operation_id,first);assert.equal(posts[1].data.comment,'keep my comment');
 });
+
+
+test('deselecting every destination disables send without issuing a request',async()=>{
+ const h=harness();h.start();const input=h.$('forward-rooms').children[1].children[0];
+ assert.equal(h.$('forward-send').disabled,false);input.checked=false;input.onchange();
+ assert.equal(h.$('forward-send').disabled,true);await h.$('forward-form').onsubmit({preventDefault(){}});
+ assert.equal(h.calls.some(x=>x.method==='POST'),false);
+});
