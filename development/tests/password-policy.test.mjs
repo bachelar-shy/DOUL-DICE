@@ -49,6 +49,8 @@ test('served admin password constraints match configured runtime policy',async()
  const app=createDice({database:join(dir,'test.sqlite'),mode:'fixture',uiVersion:'v024'});
  try{
   const origin=await app.start();
+  const login=await (await fetch(origin+'/')).text();
+  assert.match(login,/id="login-password"[^>]*minlength="8"[^>]*maxlength="256"/);
   for(const [profile,min] of [[undefined,12],['test-eight-character',8]]){
    configureTestPasswordPolicy(profile);
    const html=await (await fetch(origin+'/admin')).text();

@@ -31,7 +31,7 @@
   <div class="identity hidden" id="fixture-login"><button data-user="minh" data-test-login="Minh">Continue as Minh</button><button data-user="jiwon" data-test-login="Jiwon">Continue as Jiwon</button></div>
   <form id="pilot-login" class="hidden" aria-labelledby="login-title">
    <div class="dice-login-field"><label for="login-user" data-i18n="User ID">User ID</label><input id="login-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
-   <div class="dice-login-field"><label for="login-password" data-i18n="Password">Password</label><input id="login-password" name="password" type="password" autocomplete="current-password" required></div>
+   <div class="dice-login-field"><label for="login-password" data-i18n="Password">Password</label><input id="login-password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="256" required></div>
    <button class="primary dice-login-submit" type="submit" data-i18n="Sign in">Sign in</button>
   </form>
   <button id="oidc-preview-login" type="button" class="primary dice-login-submit hidden" data-i18n="Sign in with DOUL account">Sign in with DOUL account</button>
