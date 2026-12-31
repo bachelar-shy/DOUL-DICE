@@ -51,7 +51,13 @@ function wipeUnavailable(item,hidden,recalled){
  item.contents.querySelector('.message-editor')?.remove();item.bubble.classList.remove('hidden');
  if(item.quote)item.quote.replaceChildren();
  item.reactionBox?.replaceChildren();item.threadLink?.classList.add('hidden');item.mentionFlag?.classList.add('hidden');item.fileBox?.replaceChildren();
- if(reply?.id===m.id){reply=null;updateComposer()}
+ if(reply?.id===m.id){
+  if(typeof boundedEntryEnabled==='function'&&boundedEntryEnabled()){
+   cancelReplyLookup();reply={id:m.id,seq:m.seq,quoteRange:reply.quoteRange,preexistingText:reply.preexistingText,pending:true};
+   replyLookup={pending:reply,room,epoch:windowVisit?.identity?.epoch,generation,serial:++replyLookupSerial};
+  }else reply=null;
+  updateComposer()
+ }
  for(const draft of drafts.values())if(draft.reply?.id===m.id)draft.reply=null;
  for(const child of renderedRepliesFor(m.id))if(rendered.get(child.m.id)===child&&child.m.reply_to===m.id){child.m.reply_text=null;child.m.reply_sender=null;if(child.quote)child.quote.textContent=t('Unavailable')}
  if(menuTarget===m.id)hideMessageMenu();if(reactionTarget===m.id)hideReactionPicker();

@@ -482,14 +482,34 @@ function setReply(m,quoteRange=null){
   if(reply&&!same)stashQuoteDraft();
   // Cancelling an untouched, pre-existing room draft must leave it in the composer.
   const preexistingText=same?reply.preexistingText:$('text').value;
-  reply={...m,quoteRange,preexistingText};restoreQuoteDraft(m.id,quoteRange);
+  reply={...m,quoteRange,preexistingText};cancelReplyLookup();restoreQuoteDraft(m.id,quoteRange);
   updateComposer();saveDrafts();$('text').focus();
 }
 function refreshReplySource(m){
   if(reply?.id!==m.id)return;
   const {quoteRange,preexistingText}=reply;
-  reply=m.hidden||m.recalled||(quoteRange&&quoteRange.revision!==(m.revision||0))?null:{...m,quoteRange,preexistingText};
+  if(m.hidden||m.recalled||(quoteRange&&quoteRange.revision!==(m.revision||0))){
+    if(boundedEntryEnabled())reply={id:m.id,seq:m.seq,quoteRange,preexistingText,pending:true};else reply=null;
+    cancelReplyLookup();
+    if(boundedEntryEnabled())replyLookup={pending:reply,room,epoch:windowVisit?.identity?.epoch,generation,serial:++replyLookupSerial};
+  }else reply={...m,quoteRange,preexistingText};
   updateComposer();
+}
+let replyLookupSerial=0,replyLookup=null;
+function cancelReplyLookup(){replyLookupSerial++;replyLookup?.controller?.abort();replyLookup=null}
+function resolvePendingReply(){
+  if(!boundedEntryEnabled()||!windowVisit||!reply?.pending||!reply.id)return;
+  const pending=reply,identity=windowIdentity();
+  if(!identity)return;
+  if(replyLookup?.pending===pending&&replyLookup.room===room&&replyLookup.epoch===identity?.epoch&&replyLookup.generation===generation)return;
+  const request={pending,room,epoch:identity.epoch,generation,serial:++replyLookupSerial,controller:new AbortController()};replyLookup=request;
+  const path='/api/rooms/'+encodeURIComponent(room)+'/messages/window?mode=around&limit=1&anchor_id='+encodeURIComponent(pending.id)+'&membership_epoch='+encodeURIComponent(identity.epoch);
+  api(path,'GET',undefined,{signal:request.controller.signal}).then(data=>{
+    if(replyLookup!==request||reply!==pending||room!==request.room||generation!==request.generation||windowVisit?.identity?.epoch!==request.epoch||windowIdentity()?.actorId!==identity.actorId||windowIdentity()?.sessionId!==identity.sessionId)return;
+    const m=data?.messages?.length===1?data.messages[0]:null,social=socialIndex();
+    if(data?.room_id!==room||data?.membership_epoch!==request.epoch||data?.mode!=='around'||data?.limit!==1||data?.anchor?.id!==pending.id||!Number.isSafeInteger(data?.anchor?.seq)||data.anchor.seq<1||data?.event_cursor_eligible!==false||data?.event_watermark!==null||data?.bounds?.count!==1||data.bounds.oldest_seq!==data.anchor.seq||data.bounds.newest_seq!==data.anchor.seq||!Array.isArray(data?.messages)||data.messages.length!==1||m?.room_id!==room||m.id!==pending.id||m.seq!==data.anchor.seq||m.hidden!==false||m.recalled!==false||social.hidden.has(pending.id)||social.recalled.has(pending.id)||(pending.quoteRange&&pending.quoteRange.revision!==(m.revision||0)))return;
+    reply={...m,quoteRange:pending.quoteRange,preexistingText:pending.preexistingText};replyLookup=null;updateComposer();saveDrafts();
+  }).catch(()=>{});
 }
 function replyQuoteLabel(m){
   return m.reply_sender&&typeof m.reply_text==='string'?m.reply_sender+': '+m.reply_text:t('Unavailable');
@@ -646,6 +666,7 @@ function windowIdentity(){
 }
 function endWindowSession(){
  if(!boundedEntryEnabled())return;
+ cancelReplyLookup();
  windowSessionClosing=true;
  // closeWindowVisit restores visibility. Remove protected content first.
  if(windowVisit){clearWindowDisplay();closeWindowVisit()}
@@ -662,7 +683,8 @@ function closeWindowVisit(){
 function clearWindowDisplay(){
  cursor=eventCursor=0;entryPending=true;
  windowVisit.failed=true;
- if(reply)reply={id:reply.id,quoteRange:reply.quoteRange,pending:true};
+ if(reply)reply={id:reply.id,seq:reply.seq,quoteRange:reply.quoteRange,preexistingText:reply.preexistingText,pending:true};
+ cancelReplyLookup();
  $('reply-label').textContent='';updateComposer();
  closeReactionProfile();closeFileInformation();closeTextPreview();
  hideMessageMenu();closeSidePanel();releaseMedia();resetTranslations();clearSelection();
@@ -684,7 +706,7 @@ function restrictWindowReplies(){
  }
  if(restricted(reply)){
   // An unbound pending reply keeps the typed text and requires explicit cancel.
-  reply={pending:true};changed=true;updateComposer();
+  reply={pending:true};cancelReplyLookup();changed=true;updateComposer();
  }
  if(changed)saveDrafts();
 }
@@ -762,6 +784,7 @@ async function boundedHistory(visit,turn,direction=null){
   applyBoundedAnchorIntent(visit);
   updateEmptyTimeline();
  });
+ if(reply?.pending&&!rendered.has(reply.id))resolvePendingReply();
  visit.social=null;
  if(visit.failed){visit.failed=false;updateComposer()}
  eventCursor=view.eventCursor;
@@ -959,11 +982,11 @@ function choose(r){
   if(room===r.id&&!$('app').classList.contains('rooms-open')&&!$('message-list-panel').classList.contains('hidden'))return;
   saveDrafts();closeReactionProfile();closeFileInformation();closeComposerMenus();closeTextPreview();resetScheduled();clearActivity();releaseMedia();resetTranslations();saveRoomAnchor();clearSelection();hideMessageMenu();closeSidePanel();clearSocial();
   if(room&&!queued[room])drafts.set(room,{text:$('text').value,reply});
-  closeWindowVisit();
+  closeWindowVisit();cancelReplyLookup();
   room=r.id;document.dispatchEvent(new Event('dice-room-changed'));generation++;cursor=0;eventCursor=0;lastRead=r.last_read||0;prepareRoomEntry(r);readers=[];reply=drafts.get(room)?.reply||null;clearRenderedState();
   if(boundedEntryEnabled()){
     startWindowVisit(r);
-    if(reply)reply={id:reply.id,quoteRange:reply.quoteRange,pending:true};
+    if(reply)reply={id:reply.id,seq:reply.seq,quoteRange:reply.quoteRange,preexistingText:reply.preexistingText,pending:true};
   }
   $('roomname').textContent=r.name;if(dedicatedChatId)document.title=r.name+' · DICE';$('timeline').replaceChildren();updateEmptyTimeline();$('text').value=drafts.get(room)?.text||'';$('text').placeholder=t('Message {room}',{room:r.name});$('search-results').replaceChildren();$('search-query').value='';$('search-from').value='';$('search-to').value='';$('search-sender').value='';
   $('app').classList.remove('rooms-open');showNavigation('messages');renderRooms();renderGroupBanner();updateComposer();if(!windowVisit&&r.marked_unread)api('/api/rooms/'+r.id+'/marked-unread','POST',{active:false}).then(refreshRooms).catch(()=>{});enterSyncedWorkspace();sync();void resumeDurableQueues().catch(()=>{})
@@ -972,7 +995,7 @@ async function activateSession(accessToken,authenticatedUser=null){
   const info=await appInfo;
   if(!info||!validAccessToken(accessToken))throw Error('Login required');
   destroyAppShortcuts();
-  closeWindowVisit();windowSessionClosing=false;loginSerial++;token=accessToken;
+  closeWindowVisit();cancelReplyLookup();windowSessionClosing=false;loginSerial++;token=accessToken;
   const me=await api('/api/me');
   const profile=authenticatedUser??(await api('/api/me/profile')).profile;
   if(!profile?.id)throw Error('Message unavailable');
@@ -1099,7 +1122,7 @@ $('new-chat-panel').onsubmit=async e=>{
   await refreshRooms();$('room-mode').value='all';$('room-filter').value='';closeNewChat();choose(result.room)}
   catch(e){$('chat-error').textContent=t(e.message)}
 };
-$('cancel-reply').onclick=()=>{stashQuoteDraft();reply=null;updateComposer();saveDrafts()};
+$('cancel-reply').onclick=()=>{cancelReplyLookup();stashQuoteDraft();reply=null;updateComposer();saveDrafts()};
 // Observed Lark desktop behavior: Enter sends, Shift+Enter inserts a line.
 $('text').addEventListener('keydown',e=>{
   if(e.defaultPrevented||!shouldSendKey(e))return;
