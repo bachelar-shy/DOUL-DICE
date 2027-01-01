@@ -3,17 +3,31 @@ import {randomUUID as op} from 'node:crypto';
 import {withPgTransaction} from '../services/postgres-workspace.mjs';
 import {createProjectService} from '../services/projects/overview.mjs';
 import {createExecutionRoutes} from '../services/project-execution/routes.mjs';
+import {createProjectExecutionHost} from '../services/project-execution/host.mjs';
 import {createExecutionFinanceReports} from '../services/project-execution/finance-reports.mjs';
 import {createExecutionWorkforce} from '../services/project-execution/workforce.mjs';
-import {createExecutionMeetingLinks} from '../services/project-execution/meeting-links.mjs';
+import {createExecutionMeetingLinks,meetingLinksReady} from '../services/project-execution/meeting-links.mjs';
 import {createExecutionDecisionContext} from '../services/project-execution/decision-context.mjs';
 const rejects=(p,status)=>assert.rejects(p,{status});
 export async function checkExecutionV8({pool,runtimePool,schema,manager,member,admin,outsider,disabled,P,Q,phase,otherPhase,k3,k4,v7}){
  const reports=createExecutionFinanceReports(runtimePool),workforce=createExecutionWorkforce(runtimePool),meetings=createExecutionMeetingLinks(runtimePool),decision=createExecutionDecisionContext();
+ const offMeetingHost=createProjectExecutionHost(runtimePool),onMeetingHost=createProjectExecutionHost(runtimePool,{meetingLinksMode:'native_typed'});
+ assert.equal(offMeetingHost.capabilities.meeting_links,undefined);assert.equal(onMeetingHost.capabilities.meeting_links,true);
+ assert.equal(await meetings.ready(),false);assert.equal(await onMeetingHost.meetingLinks.ready(),false);
+ const meetingUrl=new URL('http://fixture/api/projects/'+P+'/execution/meeting-links');
+ await rejects(offMeetingHost.handle({actor:manager,method:'GET',url:meetingUrl}),404);
+ await rejects(onMeetingHost.handle({actor:manager,method:'GET',url:meetingUrl}),503);
  await rejects(reports.list(manager,P,v7.commercial.id),503);await rejects(workforce.weekly(manager,P,'2026-12-14'),503);await rejects(meetings.listOwn(manager,P),503);
  await schema('project-execution-schema-v8');await schema('meetings-project-links-k-candidate-v1');
  // Standalone fixture native authority grants match only the required reads.
  await pool.query('GRANT SELECT ON public.dice_meetings,public.dice_meeting_members TO dice_runtime');
+ assert.equal(await meetings.ready(),true);assert.equal(await onMeetingHost.meetingLinks.ready(),true);
+ // Disposable fixture only: prove startup readiness denies each missing dependency grant. Roll back the privilege probe.
+ for(const revoke of ['REVOKE SELECT ON dice_tasks.project_members FROM dice_runtime','REVOKE UPDATE ON public.dice_core_stream FROM dice_runtime']){
+  const check=await pool.connect();try{await check.query('BEGIN');await check.query(revoke);await check.query('SET LOCAL ROLE dice_runtime');assert.equal(await meetingLinksReady(check),false);}
+  finally{await check.query('ROLLBACK');check.release()}
+ }
+ assert.equal(await meetings.ready(),true);
  const q=(s,p=[])=>pool.query(s,p);
  const [financial,staff,source]=await Promise.all([
   (async()=>{
@@ -96,6 +110,11 @@ export async function checkExecutionV8({pool,runtimePool,schema,manager,member,a
    const input={expected_revision:0,active:true,source_version:1,reason:'Explicit synthetic relation'},key=op();
    await rejects(meetings.change(member,P,m,input,op()),404);await rejects(meetings.change(outsider,P,m,input,op()),403);
    const first=await meetings.change(manager,P,m,input,key);assert.deepEqual(await meetings.change(manager,P,m,input,key),first);
+   await rejects(offMeetingHost.handle({actor:member,method:'GET',url:meetingUrl}),404);
+   await rejects(offMeetingHost.handle({actor:manager,method:'GET',url:new URL(meetingUrl.href+'/candidates')}),404);
+   await rejects(offMeetingHost.handle({actor:manager,method:'PATCH',url:new URL(meetingUrl.href+'/'+m),operationId:op(),body:async()=>input}),404);
+   assert.equal((await onMeetingHost.handle({actor:member,method:'GET',url:meetingUrl})).items[0].object_id,m);
+   await rejects(onMeetingHost.handle({actor:outsider,method:'GET',url:meetingUrl}),403);
    const list=await meetings.listOwn(member,P);assert.equal(list.items.length,1);assert.equal(list.items[0].object_id,m);assert.equal(list.items[0].title,title);assert.ok(!JSON.stringify(list).includes(unlinked));
    const common=createProjectService(runtimePool,{adapters:{meetings}});assert.equal((await common.overview(member,P)).sections.meetings.items[0].object_id,m);
    await rejects(common.overview(outsider,P),403);assert.deepEqual(await meetings.listOwn(manager,Q),{items:[],next_cursor:null});
@@ -106,6 +125,7 @@ export async function checkExecutionV8({pool,runtimePool,schema,manager,member,a
    assert.equal(updated.revision,2);
    await q('INSERT INTO public.group_policies(room_id,restrict_sharing) VALUES($1,1) ON CONFLICT(room_id) DO UPDATE SET restrict_sharing=1',[room]);
    assert.deepEqual(await meetings.listOwn(member,P),{items:[],next_cursor:null});
+   assert.deepEqual(await onMeetingHost.handle({actor:member,method:'GET',url:meetingUrl}),{items:[],next_cursor:null});
    await q('UPDATE public.group_policies SET restrict_sharing=0 WHERE room_id=$1',[room]);
    await q("UPDATE public.dice_meeting_members SET state='removed' WHERE meeting_id=$1 AND user_id=$2",[m,member]);
    assert.deepEqual(await meetings.listOwn(member,P),{items:[],next_cursor:null});

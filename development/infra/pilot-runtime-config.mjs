@@ -38,3 +38,10 @@ export function configuredMessageWindowTest(cfg){
     cfg.phase2!==true||cfg.nativeTasks!==true||cfg.projectLinks!==true||cfg.webUiRelease===undefined)return false;
  return configuredWebReleaseOptions(cfg).standardWebCache==='configured-release'&&!!configuredAttendancePilot(cfg);
 }
+export function configuredProjectMeetingLinksMode(cfg){
+ const mode=cfg.projectMeetingLinksMode===undefined?'off':cfg.projectMeetingLinksMode;
+ if(!['off','native_typed'].includes(mode))throw Error('Unsupported project meeting links policy');
+ if(mode==='native_typed'&&(cfg.projectExecution!==true||cfg.phase2!==true||cfg.nativeTasks!==true||cfg.domainAdmin!==true||cfg.projectLinks!==true))
+  throw Error('Project meeting links require authenticated Phase 2 and project execution');
+ return mode;
+}

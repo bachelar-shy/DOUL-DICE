@@ -30,7 +30,7 @@ import {withPgTransaction} from '../services/postgres-workspace.mjs';
 import {createExecutionPeerReview} from '../services/project-execution/peer-review.mjs';
 import {createExecutionFinanceDrafts} from '../services/project-execution/finance-drafts.mjs';
 import {createExecutionCorrespondence} from '../services/project-execution/correspondence.mjs';
-import {createExecutionRoutes} from '../services/project-execution/routes.mjs';
+import {createProjectExecutionHost} from '../services/project-execution/host.mjs';
 import {createProjectService} from '../services/projects/overview.mjs';
 import {createCalendarProjectLinks} from '../services/calendar/project-links.mjs';
 import {assertProjectAccess} from '../services/projects/registry.mjs';
@@ -101,19 +101,22 @@ export async function checkExecutionHandoffs({pool,runtimePool,registry,nativeTa
  const packet=await ds.preparePacket(actor,mailProject,{name:'Synthetic candidate',items:[{deliverable_id:d.id,revision_id:r.id,review_id:review.id}]},op());
  const evidence={event_kind:'reported_sent',event_date:'2026-12-06',message_id:mailMessage,source_version:1,relation_id:live.id,relation_revision:live.revision,manifest_hash:packet.manifest_hash};
  const corr=createExecutionCorrespondence(runtimePool,mailLinks),url=new URL('http://fixture/api/projects/'+mailProject+'/execution/review-packets/'+packet.id+'/correspondence');
- await assert.rejects(createExecutionRoutes(runtimePool)({actor,method:'GET',url}),{status:404});
+ const unmountedHost=createProjectExecutionHost(runtimePool);
+ await assert.rejects(unmountedHost.handle({actor,method:'GET',url}),{status:404});
  await assert.rejects(corr.record(actor,mailProject,packet.id,{...evidence,manifest_hash:'a'.repeat(64)},op()),{status:409});
  await assert.rejects(corr.record(actor,mailProject,packet.id,{...evidence,relation_revision:99},op()),{status:404});
  const key=op(),first=await corr.record(actor,mailProject,packet.id,evidence,key);
  assert.deepEqual(await corr.record(actor,mailProject,packet.id,evidence,key),first);assert.equal(first.external_event_verified,false);assert.equal(first.contract_acceptance_authorized,false);
  await assert.rejects(corr.record(actor,mailProject,packet.id,evidence,op()),{status:409});
  for(const event_kind of ['reported_received','reported_accepted'])await corr.record(actor,mailProject,packet.id,{...evidence,event_kind},op());
- assert.equal((await createExecutionRoutes(runtimePool,{mailEvidence:mailLinks})({actor,method:'GET',url})).items.length,3);
+ const mailHost=createProjectExecutionHost(runtimePool,{mailEvidence:mailLinks});
+ assert.equal((await mailHost.handle({actor,method:'GET',url})).items.length,3);
+ await assert.rejects(mailHost.handle({actor:outsider,method:'GET',url}),{status:403});
  await checkExecutionCorrespondenceBrowser({pool:runtimePool,actor,project:mailProject,packet,mailLinks,calendarLinks:createCalendarProjectLinks(runtimePool,{assertProjectAccess}),mailTitle:'Source for manually reviewed event'});
  assert.equal((await corr.list(actor,mailProject,packet.id)).items.length,4);
- mailPolicyDeny.add(actor);try{assert.deepEqual(await corr.list(actor,mailProject,packet.id),{items:[],next_cursor:null});await assert.rejects(corr.record(actor,mailProject,packet.id,evidence,key),{status:403})}finally{mailPolicyDeny.delete(actor)}
+ mailPolicyDeny.add(actor);try{assert.deepEqual(await corr.list(actor,mailProject,packet.id),{items:[],next_cursor:null});assert.deepEqual(await mailHost.handle({actor,method:'GET',url}),{items:[],next_cursor:null});await assert.rejects(corr.record(actor,mailProject,packet.id,evidence,key),{status:403})}finally{mailPolicyDeny.delete(actor)}
  await mailLinks.setLink(actor,mailMessage,mailProject,{active:false,expected_revision:live.revision,reason:'Fixture source revoked'},op());
- assert.deepEqual(await corr.list(actor,mailProject,packet.id),{items:[],next_cursor:null});await assert.rejects(corr.record(actor,mailProject,packet.id,evidence,key),{status:404});
+ assert.deepEqual(await corr.list(actor,mailProject,packet.id),{items:[],next_cursor:null});assert.deepEqual(await mailHost.handle({actor,method:'GET',url}),{items:[],next_cursor:null});await assert.rejects(corr.record(actor,mailProject,packet.id,evidence,key),{status:404});
  await assert.rejects(runtimePool.query('DELETE FROM dice_project_execution.correspondence_reports'),{code:'42501'});
  console.log('PASS K37 actual common native overview, exact Mail-linked reported correspondence, policy revocation and no release authority');
  const v8=await checkExecutionV8({pool,runtimePool,schema,manager:actor,member,admin:nonmemberAdmin,outsider,disabled,P,Q,phase:pPhase.id,otherPhase:qPhase.id,k3,k4,v7});
