@@ -72,11 +72,15 @@ try {
   const todayMarker = await page.locator('.mono-detail-date-today').evaluate(element => {
     const style = getComputedStyle(element), marker = element.getBoundingClientRect();
     const tick = element.parentElement.querySelector('.axis-tick').getBoundingClientRect();
-    return { markerWidth: marker.width, markerHeight: marker.height, fontSize: style.fontSize,
+    return { text: element.textContent, title: element.title, color: style.color, fontSize: style.fontSize,
+      markerHeight: marker.height,
       overlap: marker.left < tick.right && marker.right > tick.left && marker.top < tick.bottom && marker.bottom > tick.top };
   });
   assert.equal(todayMarker.overlap, false, 'today indicator must not cover the axis date label');
-  assert.equal(todayMarker.markerWidth, 2, 'today remains marked by a visible vertical rule');
+  assert.equal(todayMarker.text, '01-02', 'today keeps its visible date label');
+  assert.equal(todayMarker.title, 'Today 2027-01-02', 'today retains its accessible date title');
+  assert.notEqual(todayMarker.color, 'rgba(0, 0, 0, 0)', 'today label must remain visible');
+  assert.ok(Number.parseFloat(todayMarker.fontSize) >= 11, 'today label must retain readable type');
   const projectStatusFont = await page.locator('.mono-detail-timeline-tools [role=status]').evaluate(element => getComputedStyle(element).fontSize);
   const workplaceSubFont = await page.locator('.wp-kpi-sub').evaluate(element => getComputedStyle(element).fontSize);
   assert.equal(projectStatusFont, '13px');
@@ -88,7 +92,9 @@ try {
     result: 'PASS',
     viewport: '1440x900 synthetic',
     before: { lightBadgeContrast: 3.8, projectTimelineStatusFont: '11px', workplaceKpiSubFont: '11.5px', todayAxisLabelOccluded: beforeDateOverlap },
-    after: { ...results, projectTimelineStatusFont: projectStatusFont, workplaceKpiSubFont: workplaceSubFont, todayAxisLabelOccluded: todayMarker.overlap, todayMarkerWidth: todayMarker.markerWidth }
+    after: { ...results, projectTimelineStatusFont: projectStatusFont, workplaceKpiSubFont: workplaceSubFont,
+      todayAxisLabelOccluded: todayMarker.overlap, todayDateLabelVisible: todayMarker.text,
+      todayMarkerBandHeight: todayMarker.markerHeight }
   }));
 } finally {
   await browser?.close();
