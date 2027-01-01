@@ -9,7 +9,7 @@ transport.restore();
 let browser;
 try {
   fixture.advance('2026-12-18T01:20:00.000Z');
-  await fixture.expect('office', '/punch', fixture.punch('in', 'hq'));
+  const punch = await fixture.expect('office', '/punch', fixture.punch('in', 'hq'));
   browser = await chromium.launch({ headless: true, args: ['--single-process', '--disable-gpu'] });
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
   await context.route(fixture.origin + '/**', async route => {
@@ -38,9 +38,16 @@ try {
   await page.getByRole('button', { name: 'Apply filters', exact: true }).click();
   const dayButton = page.getByRole('button', { name: /office · 2026-12-18/ });
   await dayButton.waitFor();
+  const segmentResponsePromise = page.waitForResponse(response => /\/segments\/[^/?]+$/.test(new URL(response.url()).pathname));
   await dayButton.click();
-  await page.getByRole('heading', { name: 'Attendance details', exact: true }).waitFor();
-  assert.ok(segmentRequests.some(url => url.includes('/segments/')));
+  const segmentResponse = await segmentResponsePromise;
+  assert.equal(segmentResponse.status(), 200, 'selected synthetic office segment loads successfully');
+  const segment = await segmentResponse.json();
+  assert.equal(segment.id, punch.segmentId);
+  assert.equal(segment.name, 'Fixture office');
+  assert.equal(segment.date, '2026-12-18');
+  await page.getByRole('heading', { name: 'Fixture office · 2026-12-18', exact: true }).waitFor();
+  assert.ok(segmentRequests.some(url => url.endsWith('/segments/' + encodeURIComponent(punch.segmentId))));
   const scope = page.getByText(/CSV selection: dates, location, employee, status, anomaly-only, matched rows/);
   await scope.waitFor();
   assert.match(await scope.textContent(), /2026-12-18.*2026-12-18.*hq.*office.*1/);
