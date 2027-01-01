@@ -77,5 +77,10 @@ export function createTestLeave({ config, identity, enforcePilotSession, authori
     res.writeHead(response.status,Object.fromEntries(response.headers));
     res.end(Buffer.from(await response.arrayBuffer()));
   };
-  return {handle, close:store.close};
+  const admitted = id => {
+    if (typeof id !== 'string' || !id) return false;
+    try { return limitedStore.read(tenant, state => state.employees?.[id]?.active === true); }
+    catch { return false; }
+  };
+  return {handle, admitted, close:store.close};
 }

@@ -118,7 +118,10 @@ test('actual server dispatcher preserves legacy Attendance and scopes the test U
     assert.equal(response.status,200,response.text);
     return response.data;
   };
-  assert.match((await get('/',proxy())).text,/id="nav-leave-direct"/);
+  const rootHtml=(await get('/',proxy())).text;
+  assert.match(rootHtml,/id="nav-workplace"/);
+  assert.doesNotMatch(rootHtml,/id="nav-attendance-direct"/);
+  assert.doesNotMatch(rootHtml,/id="nav-leave-direct"/);
   const assets=createWebUiRelease(loadDesktopUiRoutes()).assets;
   const app=assets.find(asset=>asset.route==='/workplace/app.js');
   const pinnedIndex=assets.find(asset=>asset.route==='/workplace/index.html');
@@ -132,14 +135,21 @@ test('actual server dispatcher preserves legacy Attendance and scopes the test U
   assert.doesNotMatch((await get('/',proxy(legacyHost))).text,/id="nav-leave-direct"/);
   for(const host of [tailscale,lan,legacyHost]){
     const page=await get('/workplace',proxy(host));
-    assert.equal(page.status,200);
-    assert.equal(page.text.includes('href="/workplace/leave"'),host!==legacyHost);
-    assert.match(page.text,new RegExp('/workplace/app\\.js\\?sha256='+app.sha256));
+    if(host===legacyHost){
+      assert.equal(page.status,200);
+      assert.equal(page.text.includes('href="/workplace/leave"'),false);
+      assert.match(page.text,new RegExp('/workplace/app\\.js\\?sha256='+app.sha256));
+    }else{
+      assert.equal(page.status,302);
+      assert.equal(page.headers.Location,'/?nav=workplace');
+    }
     const member=await login('pg-member',host);
     const today=await get(attendance+'/today',{...proxy(host),...auth(member)});
     assert.equal(today.status,200,today.text);
     assert.equal(today.data.employee.id,'pg-member');
-    assert.equal((await get('/api/me',{...proxy(host),...auth(member)})).data.workplace_attendance,true);
+    const me=(await get('/api/me',{...proxy(host),...auth(member)})).data;
+    assert.equal(me.workplace_attendance,true);
+    assert.equal(me.workplace_leave,undefined);
     const preview=await post(attendance+'/settings/preview',host,{
       kind:'location',target:'test-site',effectiveFrom:today.data.today,baseRevision:0,
       value:{name:'Test site',active:true},
@@ -156,7 +166,7 @@ test('actual server dispatcher preserves legacy Attendance and scopes the test U
   for(const host of [tailscale,lan]){
     const shell=await get('/workplace/leave',proxy(host));
     assert.equal(shell.status,200);
-    assert.match(shell.text,/href="\/workplace"/);
+    assert.match(shell.text,/href="\/\?nav=workplace"/);
     assert.match(shell.text,/href="\/"/);
     for(const file of ['ui.mjs','i18n.mjs','style.css'])
       assert.equal((await get('/workplace/leave/'+file,proxy(host))).status,200);
@@ -166,6 +176,9 @@ test('actual server dispatcher preserves legacy Attendance and scopes the test U
   assert.equal((await get(leave+'/self',{...proxy(),cookie:'dice_session='+randomUUID()})).status,401);
 
   const [employee, reviewer, other, stranger]=await Promise.all(['qa-01','qa-03','qa-04','pg-member'].map(id=>login(id)));
+  assert.equal((await get('/api/me',{...proxy(tailscale),...auth(employee)})).data.workplace_leave,true);
+  assert.equal((await get('/api/me',{...proxy(lan),...auth(reviewer)})).data.workplace_leave,true);
+  assert.equal((await get('/api/me',{...proxy(legacyHost),...auth(employee)})).data.workplace_leave,undefined);
   const beforeLeave=queries;
   const self=async (session,host=tailscale)=>(await get(leave+'/self',{...proxy(host),...auth(session)})).data;
   const start=await self(employee);

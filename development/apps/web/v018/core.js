@@ -1153,21 +1153,25 @@ async function activateSession(accessToken,authenticatedUser=null){
   try{await loadQueue(dedicatedChatId);outboxReady=true;await updateOutboxReview()}
   catch{outboxReady=false}
   $('login').classList.add('hidden');$('app').classList.remove('hidden');finishWebStartup();applyPanels();
+  let openWorkplace=null;
   if($('nav-workplace')){
     const entry=$('nav-workplace');
-    entry.classList.toggle('hidden',(me.workplace_attendance!==true&&info.workplace_attendance!==true)||
+    const canAttendance=me.workplace_attendance===true||info.workplace_attendance===true;
+    const canLeave=me.workplace_leave===true;
+    entry.classList.toggle('hidden',(!canAttendance&&!canLeave)||
       !!(dedicatedChatId||dedicatedMailWindow||dedicatedCalendarWindow));
-    const openWorkplace=async()=>{
+    openWorkplace=async(initialView)=>{
       if(!person||!token)return;
       if($('app').dataset.nav!=='workplace')workplaceReturnRoomsOpen=$('app').classList.contains('rooms-open');
-      if(window.diceAttendanceResume){showNavigation('workplace');void window.diceAttendanceResume({id:person.id,token});return}
-      try{sessionStorage.setItem('dice.attendance.handoff',JSON.stringify({id:person.id,token}))}catch{}
+      const handoff={id:person.id,token,attendance:canAttendance,leave:canLeave,...(typeof initialView==='string'&&initialView?{initialView}:{})};
+      if(window.diceAttendanceResume){showNavigation('workplace');void window.diceAttendanceResume(handoff);return}
+      try{sessionStorage.setItem('dice.attendance.handoff',JSON.stringify(handoff))}catch{}
       showNavigation('workplace');
       try{await import('/workplace/app.js')}catch{try{sessionStorage.removeItem('dice.attendance.handoff')}catch{}$('workspace')?.removeAttribute('aria-busy');const message=$('message');if(message)message.textContent=t('Attendance is unavailable. Try again.')}
     };
-    entry.onclick=openWorkplace;
+    entry.onclick=()=>void openWorkplace();
     $('mobile-workplace').classList.toggle('hidden',entry.classList.contains('hidden'));
-    $('mobile-workplace').onclick=openWorkplace;
+    $('mobile-workplace').onclick=()=>void openWorkplace();
     if($('workplace-back'))$('workplace-back').onclick=()=>showNavigation('messages');
     if($('workplace-signout'))$('workplace-signout').onclick=()=>$('logout')?.click();
   }
@@ -1176,7 +1180,13 @@ async function activateSession(accessToken,authenticatedUser=null){
   if(target&&document.documentElement.dataset.diceMobile!=='true')choose(target);else{if(document.documentElement.dataset.diceMobile==='true')showNavigation('messages');$('roomname').textContent=t('Create a chat to start');setStatus('Connected');$('app').classList.add('rooms-open');$('send').disabled=true;}
   startUpdates();startActivity();if(!dedicatedChatId){
    const requested=initialSessionQuery.get('dice_project'),start=initialSessionQuery.get('project_start');
-   if(window.dicePhase2Capabilities?.projects===true&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requested??'')){window.diceInitialProject={id:requested.toLowerCase(),start:start==='template'?'template':start==='contract_review'&&window.dicePhase2Capabilities?.projectIntake?'contract_review':'manual'};initialSessionQuery.delete('dice_project');initialSessionQuery.delete('project_start');showNavigation('projects')}
+   const requestedNav=initialSessionQuery.get('nav'),requestedView=initialSessionQuery.get('view');
+   if(requestedNav==='workplace'&&openWorkplace&&!$('nav-workplace').classList.contains('hidden')){
+     initialSessionQuery.delete('nav');initialSessionQuery.delete('view');
+     const clean=initialSessionQuery.toString();
+     try{history.replaceState(null,'',location.pathname+(clean?'?'+clean:''))}catch{}
+     void openWorkplace(requestedView||undefined);
+   }else if(window.dicePhase2Capabilities?.projects===true&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requested??'')){window.diceInitialProject={id:requested.toLowerCase(),start:start==='template'?'template':start==='contract_review'&&window.dicePhase2Capabilities?.projectIntake?'contract_review':'manual'};initialSessionQuery.delete('dice_project');initialSessionQuery.delete('project_start');showNavigation('projects')}
    else followInitialLink()
   }
 }
