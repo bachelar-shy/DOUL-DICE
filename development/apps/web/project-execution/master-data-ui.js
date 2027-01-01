@@ -45,10 +45,11 @@ export function createMasterUI({locale,api,localDate,isValid,refresh,openDialog,
  async function directory(parent,role){
   const data=await api('GET',firm+'parties');if(!isValid())return;
   const g=section(parent,t.parties);g.header.append(button(t.addParty,()=>partyEditor(role)));g.box.append(el('p',t.directoryNotice));
-  const q=input('search');q.placeholder=t.search;q.setAttribute('aria-label',t.search);g.box.append(q);const out=el('div');g.box.append(out);
+  const bar=el('div',null,'st-directory-toolbar'),q=input('search');q.placeholder=t.search;q.setAttribute('aria-label',t.search);bar.append(q);g.box.append(bar);const out=el('div');g.box.append(out);
+  const badgeOf=ok=>{const b=el('span',status(ok),'st-badge');b.dataset.tone=ok?'progress':'planned';return b};
   function draw(){if(!isValid())return;out.replaceChildren();const term=q.value.trim().toLocaleLowerCase(),ps=data.parties.filter(x=>x[role==='client'?'is_client':'is_consultant']&&(!term||(x.code+' '+x.display_name).toLocaleLowerCase().includes(term)));
    if(!ps.length){out.append(el('p',t.empty));return}
-   for(const p of ps){const box=el('section',null,'mono-master-party'),h=el('header');h.append(el('strong',p.code+' / '+p.display_name),el('span',roleOf(p)+' · '+status(p.active)),button(t.editParty,()=>partyEditor(role,p)));if(p.active)h.append(button(t.addContact,()=>contactEditor(p)));box.append(h);const contacts=data.contacts.filter(c=>c.party_id===p.id);if(contacts.length)table(box,[t.contact,t.email,t.phone,t.status,t.edit],contacts.map(c=>[c.display_name,c.email,c.phone,status(c.active),button(t.editContact,()=>contactEditor(p,c))]));else box.append(el('p',t.empty));out.append(box)}
+   for(const p of ps){const box=el('section',null,'mono-master-party'),h=el('header');h.append(el('strong',p.code+' / '+p.display_name),badgeOf(p.active),el('small',roleOf(p)),button(t.editParty,()=>partyEditor(role,p)));if(p.active)h.append(button(t.addContact,()=>contactEditor(p)));box.append(h);const contacts=data.contacts.filter(c=>c.party_id===p.id);if(contacts.length)table(box,[t.contact,t.email,t.phone,t.status,t.edit],contacts.map(c=>[c.display_name,c.email,c.phone,badgeOf(c.active),button(t.editContact,()=>contactEditor(p,c))]));else box.append(el('p',t.empty));out.append(box)}
   }q.oninput=draw;draw()
  }
  function roleEditor(r=null){const id=r?.id??crypto.randomUUID();dialog(r?t.editRole:t.addRole,f=>{const code=fText(f,'code',r?.code,80);if(r)code.readOnly=true;return {code,name:fText(f,'name',r?.display_name,160),active:fActive(f,r?.active),reason:fReason(f)}},(a,op)=>post(firm+'roles/'+id,{expected_revision:r?.revision??0,value:{code:a.code.value,display_name:a.name.value,active:a.active.value==='true',reason:a.reason.value}},op))}
@@ -57,7 +58,8 @@ export function createMasterUI({locale,api,localDate,isValid,refresh,openDialog,
  async function roles(parent){
   parent.append(el('p',t.rateNotice));const date=field(parent,t.asOf,input('date',localDate),true),out=el('div');parent.append(out);let request=0;
   async function load(){const seq=++request;out.replaceChildren(el('p',t.loading));try{const data=await api('GET',firm+'roles?asOf='+encodeURIComponent(date.value));if(!isValid()||seq!==request)return;out.replaceChildren();
-   const g=section(out,t.roles);g.header.append(button(t.addRole,()=>roleEditor()));table(g.box,[t.code,t.role,t.status,t.currentRate,t.date,t.edit],data.roles.map(r=>{const a=el('div',null,'execution-actions');a.append(button(t.editRole,()=>roleEditor(r)));if(r.active)a.append(button(t.addRate,()=>rateEditor(r)));return [r.code,r.display_name,status(r.active),money(r.current_rate?.billing_minor,r.current_rate?.scale,r.current_rate?.currency),r.current_rate?.effective_from,a]}));
+   const badgeOf=ok=>{const b=el('span',status(ok),'st-badge');b.dataset.tone=ok?'progress':'planned';return b};
+   const g=section(out,t.roles);g.header.append(button(t.addRole,()=>roleEditor()));table(g.box,[t.code,t.role,t.status,t.currentRate,t.date,t.edit],data.roles.map(r=>{const a=el('div',null,'execution-actions');a.append(button(t.editRole,()=>roleEditor(r)));if(r.active)a.append(button(t.addRate,()=>rateEditor(r)));return [r.code,r.display_name,badgeOf(r.active),money(r.current_rate?.billing_minor,r.current_rate?.scale,r.current_rate?.currency),r.current_rate?.effective_from,a]}));
    const names=new Map(data.roles.map(r=>[r.id,r.display_name])),people=new Map(data.people.map(p=>[p.id,p.name])),h=section(out,t.history);table(h.box,[t.role,t.date,t.currentRate,t.reason],data.rates.map(r=>[names.get(r.role_id)??r.role_id,r.effective_from,money(r.billing_minor,r.scale,r.currency),r.reason]));
    const staff=section(out,t.employee);table(staff.box,[t.employee,t.role,t.edit],data.people.map(p=>[p.name,names.get(p.role_id)??t.none,button(t.assign,()=>assignEditor(data,p))]));
    const log=section(out,t.assignmentHistory);table(log.box,[t.employee,t.date,t.role,t.reason],data.assignments.map(a=>[people.get(a.person_id)??a.person_id,a.effective_from,names.get(a.role_id)??t.none,a.reason]));
@@ -78,7 +80,29 @@ export function createMasterUI({locale,api,localDate,isValid,refresh,openDialog,
   const data=await api('GET',path(p,'parties'));if(!isValid())return;
   const g=section(parent,t.linked);g.box.append(el('p',t.projectNote));let master=null;
   if(data.can_link){master=await api('GET',firm+'parties').catch(()=>null);if(!isValid())return;if(master?.parties.some(x=>x.active))g.header.append(button(t.link,()=>linkEditor(p,master)))}
-  if(data.items.length)table(g.box,[t.linkedRole,t.party,t.contact,t.email,t.phone,t.status,t.edit],data.items.map(r=>[t[r.party_role],r.code+' / '+r.display_name,r.contact_active===false?t.contactInactive:r.contact_name,r.contact_active===false?null:r.email,r.contact_active===false?null:r.phone,status(r.active&&r.party_active),master?button(t.editLink,()=>linkEditor(p,master,r)):null]));else g.box.append(el('p',t.empty));
+  const badgeOf=ok=>{const b=el('span',status(ok),'st-badge');b.dataset.tone=ok?'progress':'planned';return b};
+  const primaryClient=data.items.find(r=>r.party_role==='client'&&r.active&&r.party_active);
+  if(primaryClient){
+   const hero=el('div',null,'st-client-hero'),info=el('div');
+   info.append(el('small',t.client+' · '+primaryClient.code),el('strong',primaryClient.display_name));
+   if(primaryClient.contact_name&&primaryClient.contact_active!==false)info.append(el('small',[primaryClient.contact_name,primaryClient.email,primaryClient.phone].filter(Boolean).join(' · ')));
+   hero.append(info,badgeOf(true));g.box.append(hero);
+  }
+  if(data.items.length){
+   let roleFilter='all';const filterBar=el('div',null,'st-filter-bar'),tableHost=el('div');g.box.append(filterBar,tableHost);
+   const allLabel=locale==='ko'?'전체':locale==='vi'?'Tất cả':'All';
+   const drawLinked=()=>{
+    filterBar.replaceChildren();tableHost.replaceChildren();
+    const clientN=data.items.filter(r=>r.party_role==='client').length,consN=data.items.filter(r=>r.party_role==='consultant').length;
+    for(const [k,lbl] of [['all',allLabel+' ('+data.items.length+')'],['client',t.client+' ('+clientN+')'],['consultant',t.consultant+' ('+consN+')']]){
+     const b=button(lbl,()=>{roleFilter=k;drawLinked()});b.className='st-pill';b.setAttribute('aria-pressed',String(roleFilter===k));filterBar.append(b);
+    }
+    const shown=roleFilter==='all'?data.items:data.items.filter(r=>r.party_role===roleFilter);
+    if(shown.length)table(tableHost,[t.linkedRole,t.party,t.contact,t.email,t.phone,t.status,t.edit],shown.map(r=>[t[r.party_role],r.code+' / '+r.display_name,r.contact_active===false?t.contactInactive:r.contact_name,r.contact_active===false?null:r.email,r.contact_active===false?null:r.phone,badgeOf(r.active&&r.party_active),master?button(t.editLink,()=>linkEditor(p,master,r)):null]));
+    else tableHost.append(el('p',t.empty));
+   };
+   drawLinked();
+  }else g.box.append(el('p',t.empty));
   g.box.append(el('p',t.legacy))
  }
  function feeEditor(p,x){const plan=x.plan;dialog(t.editFee,f=>{f.append(el('p',t.planNotice));return {type:field(f,t.feeType,select([['fixed',t.fixed],['hourly',t.hourly],['hybrid',t.hybrid]],plan?.fee_type??'fixed'),true),currency:fCurrency(f,plan?.currency),scale:fScale(f,plan?.scale??0),services:fMoney(f,'feeMinor',plan?.services_minor),consultants:fMoney(f,'consultantMinor',plan?.consultants_minor),direct:fMoney(f,'directMinor',plan?.direct_minor),source:fText(f,'source',plan?.source,240),reason:fReason(f)}},(a,op)=>post(path(p,'fee-plan'),{expected_revision:plan?.revision??0,value:{fee_type:a.type.value,currency:a.currency.value,scale:Number(a.scale.value),services_minor:a.services.value,consultants_minor:a.consultants.value,direct_minor:a.direct.value,source:a.source.value,reason:a.reason.value}},op))}
