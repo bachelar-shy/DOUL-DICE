@@ -484,8 +484,8 @@ async function run() {
       const acs = activeTab ? getComputedStyle(activeTab) : null;
       return {groupColor: gcs.color, activeBg: acs?.backgroundColor, hasMoreSummary: !!document.querySelector('.execution-more-menu > summary')};
      });
-     assert.equal(detailCheck.groupColor, 'rgb(102, 102, 102)', '.mono-nav-group uses DICE --muted (#666666)');
-     assert.equal(detailCheck.activeBg, 'rgb(231, 239, 255)', 'Project detail active tab uses DICE --selected');
+     assert.equal(detailCheck.groupColor, 'rgb(68, 71, 75)', '.mono-nav-group uses Architectural Neutral --muted (#44474b)');
+     assert.equal(detailCheck.activeBg, 'rgb(231, 240, 247)', 'Project detail active tab uses Architectural Neutral --selected (#e7f0f7)');
      assert.equal(detailCheck.hasMoreSummary, true, 'Project detail sidebar has .execution-more-menu > summary');
 
      // Keyboard focus on .execution-more-menu > summary
@@ -531,7 +531,7 @@ async function run() {
 
   assert.notEqual(themeColors.light.areaRail.bg, themeColors.dark.areaRail.bg, 'area rail bg switches between light and dark');
   assert.notEqual(themeColors.light.sidebar.bg, themeColors.dark.sidebar.bg, 'sidebar bg switches between light and dark');
-  assert.equal(themeColors.light.areaRail.bg, 'rgb(250, 250, 250)', 'light area rail uses --feed-background (#fafafa)');
+  assert.equal(themeColors.light.areaRail.bg, 'rgb(250, 249, 246)', 'light area rail uses Architectural Neutral --feed-background (#faf9f6)');
   assert.equal(themeColors.light.sidebar.bg, 'rgb(255, 255, 255)', 'light sidebar uses --list (#fff)');
   assert.equal(themeColors.dark.areaRail.bg, 'rgb(21, 21, 21)', 'dark area rail uses --feed-background (#151515)');
   assert.equal(themeColors.dark.sidebar.bg, 'rgb(25, 25, 25)', 'dark sidebar uses --list (#191919)');
