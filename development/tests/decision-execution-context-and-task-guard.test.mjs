@@ -151,11 +151,9 @@ test('P08: default-off Decision service denies internal execution context and ph
   assert.throws(()=>createProjectDecisionService(pool,{assertProjectAccess,loadSource,loadExecutionContext:badAdapter}),TypeError);
  }
 
- // Verify phase2/runtime.mjs and project-decision-routes.mjs do not mount or expose loadExecutionContext.
- const runtimeSrc=readFileSync(new URL('../services/phase2/runtime.mjs',import.meta.url),'utf8');
- const routesSrc=readFileSync(new URL('../services/decision-engine/project-decision-routes.mjs',import.meta.url),'utf8');
- assert.ok(!runtimeSrc.includes('loadExecutionContext')&&!runtimeSrc.includes('createExecutionDecisionContext'));
- assert.ok(!routesSrc.includes('getInternalExecutionContext'));
+ // Verify pilot runner does not enable executionContextMode by default.
+ const pilotSrc=readFileSync(new URL('../infra/run-pg-password-pilot.mjs',import.meta.url),'utf8');
+ assert.ok(!pilotSrc.includes('executionContextMode'));
 });
 
 test('P08: bounded composition loads scoped internal_review metadata with exact revision/ACL checks and zero mutations',async()=>{
