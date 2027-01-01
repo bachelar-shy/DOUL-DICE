@@ -230,7 +230,7 @@
 #workplace-main .wp-kpi-clickable:hover{background:var(--hover);border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
 #workplace-main .wp-kpi-label{font-size:12px;color:var(--muted);font-weight:500}
 #workplace-main .wp-kpi-value{font-size:21px;line-height:1.25;letter-spacing:-.02em;font-weight:650;font-variant-numeric:tabular-nums;color:var(--ink)}
-#workplace-main .wp-kpi-sub{font-size:11.5px;line-height:1.35}
+#workplace-main .wp-kpi-sub{font-size:13px;line-height:1.35}
 
 /* Two-column splits (AN15 / AN16 / AN19 / AN21) */
 #workplace-main .wp-an15-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(270px,.95fr);gap:16px;align-items:start}

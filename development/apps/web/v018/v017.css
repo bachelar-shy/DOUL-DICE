@@ -13,7 +13,7 @@
 .message-surface .file-card .file-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;min-width:0;width:100%;text-align:left;border:0;border-radius:0;padding:0;background:transparent;line-height:17px;font-size:13px;font-weight:500;overflow-wrap:anywhere}
 .message-surface .file-card .file-name:hover{text-decoration:underline}
 .message-surface .file-info{gap:4px}
-.message-surface .file-card .file-preview-button{font-size:10px;padding:1px 3px}
+.message-surface .file-card .file-preview-button{font-size:11px;padding:1px 3px}
 .message-surface .image-file-meta{min-height:0;padding:2px 3px}
 .message-surface .image-file-meta .file-name{font-size:11px;color:var(--muted)}
 #file-information-body{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}

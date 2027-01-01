@@ -35,12 +35,46 @@ try{
  const first=await create(A,room,'Synthetic scheduled meeting A'),second=await create(A,room,'Synthetic scheduled meeting B'),past=await create(A,room,'Synthetic cancelled meeting');await req('/api/meetings/'+past.id,A,{action:'cancel'});
  const hidden=await create(B,other,'Synthetic outside meeting');await req('/api/meetings/'+hidden.id,A,undefined,403);
  browser=await chromium.launch({headless:true,executablePath:process.env.DICE_CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});
- const page=await browser.newPage({viewport:{width:1500,height:900},locale:'en-US'});page.setDefaultTimeout(15000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto(base);await page.locator('[data-user=minh]').click();await page.locator('#app:not(.hidden)').waitFor();await page.locator('#mtg-open').click();
+ const page=await browser.newPage({viewport:{width:1440,height:900},locale:'en-US'});page.setDefaultTimeout(15000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(base);await page.locator('[data-user=minh]').click();await page.locator('#app:not(.hidden)').waitFor();
+ await page.evaluate(()=>{document.querySelector('#feed-column').inert=true;document.querySelector('#phase2-main').inert=true});
+ await page.locator('#mtg-open').click();
  const list=page.locator('#mtg-list'),item=id=>list.locator('.mtg-list-item[data-meeting-id="'+id+'"]');await item(first.id).waitFor();await item(second.id).waitFor();
+ // Focus isolation regression: the meeting center owns keyboard focus while open,
+ // the navigation rail remains available, and every other app child is inert.
+ await page.waitForFunction(()=>document.activeElement?.id==='mtg-history-open');
+ assert.deepEqual(await page.evaluate(()=>({rail:document.querySelector('#app>.rail').inert,center:document.querySelector('#mtg-center').inert,panel:document.querySelector('#mtg-panel').inert,dialog:document.querySelector('#mtg-history-dialog').inert,covered:[...document.querySelector('#app').children].filter(e=>!e.classList.contains('rail')).every(e=>e.inert)})),{rail:false,center:false,panel:false,dialog:false,covered:true});
+ await page.evaluate(()=>{const hidden=document.querySelector('.chat');window.dispatchEvent(Object.assign(new Event('pagehide'),{persisted:true}));hidden.inert=false;window.dispatchEvent(Object.assign(new Event('pageshow'),{persisted:true}))});
+ assert.equal(await page.locator('.chat').evaluate(e=>e.inert),true,'BFCache resume should reassert background inertness');
+ for(let i=0;i<35;i++){await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>{const a=document.activeElement;return !!a?.closest('#mtg-center, #app > .rail')||!a?.closest('#app')}),true,'Tab '+(i+1)+' reached a covered app pane')}
+ await page.locator('#nav-contacts').click();await page.waitForFunction(()=>document.querySelector('#app').dataset.nav==='contacts'&&document.querySelector('#mtg-center').hidden);
+ assert.equal(await page.evaluate(()=>document.activeElement===document.querySelector('#nav-contacts')),true,'app switch should keep focus on the selected rail control');
+ assert.deepEqual(await page.evaluate(()=>({feed:document.querySelector('#feed-column').inert,phase2:document.querySelector('#phase2-main').inert,center:document.querySelector('#mtg-center').hidden})),{feed:true,phase2:true,center:true});
+ await page.evaluate(()=>{document.querySelector('#feed-column').inert=false;document.querySelector('#phase2-main').inert=false});
+ await page.locator('#nav-messages').click();await page.locator('#mtg-open').click();await page.waitForFunction(()=>document.activeElement?.id==='mtg-history-open');await item(first.id).waitFor();
+ // The logout capture path restores pane state before auth teardown; suppress
+ // only the fixture's real logout handler so this assertion cannot reload the page.
+ await page.evaluate(()=>{const b=document.querySelector('#logout'),handler=b.onclick;b.onclick=null;b.dispatchEvent(new MouseEvent('click',{bubbles:true}));b.onclick=handler});
+ await page.waitForFunction(()=>document.querySelector('#mtg-center').hidden);
+ assert.deepEqual(await page.evaluate(()=>({feed:document.querySelector('#feed-column').inert,phase2:document.querySelector('#phase2-main').inert})),{feed:false,phase2:false});
+ await page.locator('#mtg-open').click();await page.waitForFunction(()=>document.activeElement?.id==='mtg-history-open');await item(first.id).waitFor();
  assert.equal(await item(past.id).getAttribute('data-state'),'cancelled');assert.equal(await item(hidden.id).count(),0);assert.equal(await item(first.id).getAttribute('aria-pressed'),'false');
  await item(first.id).focus();const extra=await create(A,room,'Synthetic scheduled meeting C');await item(extra.id).waitFor();assert.equal(await item(first.id).evaluate(e=>e===document.activeElement),true);
  await page.screenshot({path:join(out,'meetings-list.png')});await item(first.id).click();await page.locator('#mtg-panel:not([hidden])').waitFor();await page.waitForFunction(id=>document.querySelector('.mtg-list-item[data-meeting-id="'+id+'"]')?.getAttribute('aria-pressed')==='true',first.id);
  assert.equal(await item(second.id).getAttribute('aria-pressed'),'false');assert.equal(await item(first.id).getAttribute('data-state'),'scheduled');assert.deepEqual(errors,[]);
- await page.screenshot({path:join(out,'meeting-selected.png')});console.log('PASS MEETING_LIST_UI authenticated scheduled/history, selection, focus preservation after actual DB update, inaccessible meeting excluded; media disabled');
+ await page.screenshot({path:join(out,'meeting-selected.png')});
+ // No-media Escape regressions preserve modal and unminimized panel priority.
+ await page.locator('#mtg-history-open').evaluate(e=>e.click());await page.locator('#mtg-history-dialog[open]').waitFor();
+ await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('#mtg-history-dialog').open);
+ assert.equal(await page.locator('#mtg-center').evaluate(e=>!e.hidden),true);assert.equal(await page.locator('#mtg-panel').evaluate(e=>!e.hidden),true);
+ await page.keyboard.press('Escape');await page.waitForFunction(()=>document.querySelector('#mtg-panel').hidden);
+ assert.equal(await page.locator('#mtg-center').evaluate(e=>!e.hidden),true,'unminimized panel keeps its Escape priority');
+ // A minimized details panel must not consume Escape ahead of the center.
+ await item(second.id).click();await page.locator('#mtg-panel:not([hidden])').waitFor();
+ await page.locator('#mtg-minimize').click();assert.equal(await page.locator('#mtg-panel').evaluate(e=>!e.hidden&&e.classList.contains('minimized')),true);
+ await page.keyboard.press('Escape');assert.equal(await page.locator('#mtg-center').evaluate(e=>e.hidden),true);
+ assert.equal(await page.locator('#mtg-panel').evaluate(e=>!e.hidden&&e.classList.contains('minimized')),true);
+ assert.equal(await page.locator('#app>.rail').evaluate(e=>e.inert),false);assert.equal(await page.locator('#app>.chat').evaluate(e=>e.inert),false);
+ assert.equal(await page.locator('#mtg-open').evaluate(e=>e===document.activeElement),true);assert.deepEqual(errors,[]);
+ console.log('PASS MEETING_LIST_UI authenticated scheduled/history, selection and update focus; 35-tab meeting-center isolation, rail app-switch focus, inert-state restore on app switch/logout, dialog and unminimized panel Escape priority, Escape closes center over minimized panel without media; inaccessible meeting excluded; media disabled');
 }finally{await browser?.close();await svc?.close();await pool?.end();if(started)await run('docker',['rm','-f',name],{timeout:20000}).catch(()=>{});await rm(tmp,{recursive:true,force:true})}
