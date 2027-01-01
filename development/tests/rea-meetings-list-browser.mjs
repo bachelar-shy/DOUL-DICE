@@ -62,5 +62,19 @@ try{
  await item(first.id).focus();const extra=await create(A,room,'Synthetic scheduled meeting C');await item(extra.id).waitFor();assert.equal(await item(first.id).evaluate(e=>e===document.activeElement),true);
  await page.screenshot({path:join(out,'meetings-list.png')});await item(first.id).click();await page.locator('#mtg-panel:not([hidden])').waitFor();await page.waitForFunction(id=>document.querySelector('.mtg-list-item[data-meeting-id="'+id+'"]')?.getAttribute('aria-pressed')==='true',first.id);
  assert.equal(await item(second.id).getAttribute('aria-pressed'),'false');assert.equal(await item(first.id).getAttribute('data-state'),'scheduled');assert.deepEqual(errors,[]);
- await page.screenshot({path:join(out,'meeting-selected.png')});console.log('PASS MEETING_LIST_UI authenticated scheduled/history, selection and update focus; 35-tab meeting-center isolation, rail app-switch focus, inert-state restore on app switch/logout; inaccessible meeting excluded; media disabled');
+ await page.screenshot({path:join(out,'meeting-selected.png')});
+ // No-media Escape regressions preserve modal and unminimized panel priority.
+ await page.locator('#mtg-history-open').evaluate(e=>e.click());await page.locator('#mtg-history-dialog[open]').waitFor();
+ await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('#mtg-history-dialog').open);
+ assert.equal(await page.locator('#mtg-center').evaluate(e=>!e.hidden),true);assert.equal(await page.locator('#mtg-panel').evaluate(e=>!e.hidden),true);
+ await page.keyboard.press('Escape');await page.waitForFunction(()=>document.querySelector('#mtg-panel').hidden);
+ assert.equal(await page.locator('#mtg-center').evaluate(e=>!e.hidden),true,'unminimized panel keeps its Escape priority');
+ // A minimized details panel must not consume Escape ahead of the center.
+ await item(second.id).click();await page.locator('#mtg-panel:not([hidden])').waitFor();
+ await page.locator('#mtg-minimize').click();assert.equal(await page.locator('#mtg-panel').evaluate(e=>!e.hidden&&e.classList.contains('minimized')),true);
+ await page.keyboard.press('Escape');assert.equal(await page.locator('#mtg-center').evaluate(e=>e.hidden),true);
+ assert.equal(await page.locator('#mtg-panel').evaluate(e=>!e.hidden&&e.classList.contains('minimized')),true);
+ assert.equal(await page.locator('#app>.rail').evaluate(e=>e.inert),false);assert.equal(await page.locator('#app>.chat').evaluate(e=>e.inert),false);
+ assert.equal(await page.locator('#mtg-open').evaluate(e=>e===document.activeElement),true);assert.deepEqual(errors,[]);
+ console.log('PASS MEETING_LIST_UI authenticated scheduled/history, selection and update focus; 35-tab meeting-center isolation, rail app-switch focus, inert-state restore on app switch/logout, dialog and unminimized panel Escape priority, Escape closes center over minimized panel without media; inaccessible meeting excluded; media disabled');
 }finally{await browser?.close();await svc?.close();await pool?.end();if(started)await run('docker',['rm','-f',name],{timeout:20000}).catch(()=>{});await rm(tmp,{recursive:true,force:true})}
