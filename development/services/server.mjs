@@ -313,7 +313,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
       }
       const testAttendanceEntry=ingress?.test&&!url.search&&['/workplace','/workplace/'].includes(url.pathname);
       if(testAttendanceEntry&&method==='GET'){
-        res.writeHead(302,{Location:'/?nav=workplace','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+        res.writeHead(302,{Location:'/?nav=workplace','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Permissions-Policy':'geolocation=()'});
         res.end();return;
       }
       if(webCache&&attendanceHost&&workplaceAsset&&method==='GET'){
@@ -360,7 +360,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
         const content=url.pathname==='/android'?Buffer.from(mobilePreviewDocument(readFileSync(selectedWeb,'utf8'))):webCache?webCache.html():readFileSync(selectedWeb);
         // Candidate shell uses registered external scripts and one import map.
         const scriptPolicy=webCache?"'self' "+webCache.importMapCspHash:"'self' 'unsafe-inline'";
-        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Length':content.length,'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src "+scriptPolicy+"; style-src 'self' 'unsafe-inline'; connect-src 'self'"+meetingCsp+"; media-src 'self' blob:; img-src 'self' blob:; frame-ancestors 'none'"});res.end(method==='HEAD'?undefined:content);return;
+        res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Length':content.length,'X-Content-Type-Options':'nosniff',...(ingress?.test?{'Referrer-Policy':'no-referrer','Permissions-Policy':'geolocation=()'}:{}),'Content-Security-Policy':"default-src 'self'; script-src "+scriptPolicy+"; style-src 'self' 'unsafe-inline'; connect-src 'self'"+meetingCsp+"; media-src 'self' blob:; img-src 'self' blob:; frame-ancestors 'none'"});res.end(method==='HEAD'?undefined:content);return;
       }
       if(method==='GET'&&['/join','/join.js'].includes(url.pathname)){
         if(!postgresPasswordIdentity||!postgresDomainAdmin)throw fail(404,'Not found');
