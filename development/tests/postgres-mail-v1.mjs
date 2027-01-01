@@ -623,7 +623,7 @@ try{
  const uiDiscard=await nativeMail.createDraft(a,{...draftInput,envelope:{to:['review@example.test'],subject:'Browser discard fixture'}},randomUUID());
  await withModuleBrowser({actor:a,route:x=>mailRoute(nativeMail,x)},async(page,base)=>{
   await page.goto(base+'?reference');
-  await page.getByRole('button',{name:'Advanced search',exact:true}).click();
+  await page.getByRole('button',{name:'Filter',exact:true}).click();
   let dialog=page.locator('dialog[open]');await dialog.getByLabel('Exact sender address',{exact:true}).fill('sender@example.test');
   await dialog.getByLabel('Subject contains',{exact:true}).fill('Fixture attachment mail');
   await dialog.getByLabel('Received from (UTC)',{exact:true}).fill('2026-12-06');
@@ -633,7 +633,7 @@ try{
   await page.waitForFunction(()=>document.querySelectorAll('.dm-row').length===1&&document.querySelector('.dm-row')?.textContent.includes('Fixture attachment mail'));
   assert.equal(await page.locator('.dm-row').count(),1);
   if(process.env.DICE_WORKER2_CAPTURE_DIR)await page.screenshot({path:process.env.DICE_WORKER2_CAPTURE_DIR+'/mail-advanced-search.png'});
-  await page.getByRole('button',{name:'Advanced search (5)',exact:true}).click();await page.locator('dialog[open]').getByRole('button',{name:'Clear filters',exact:true}).click();
+  await page.getByRole('button',{name:'Filter (5)',exact:true}).click();await page.locator('dialog[open]').getByRole('button',{name:'Clear filters',exact:true}).click();
   await page.locator('.dm-folders').getByRole('button',{name:'Drafts',exact:true}).click();await page.getByLabel('Search mail',{exact:true}).fill('Browser discard fixture');
   await page.locator('.dm-row').filter({hasText:'Browser discard fixture'}).click();
   await page.locator('.dm-native-compose[open]').getByRole('button',{name:'Discard draft',exact:true}).click();
