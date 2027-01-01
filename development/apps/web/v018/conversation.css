@@ -62,6 +62,13 @@
 @media(pointer:coarse){.msg-actions{position:static;opacity:1;pointer-events:auto;box-shadow:none;border:0;background:transparent;padding:0;margin-top:2px}}
 @media(max-width:680px){.timeline{padding:12px 11px}.message{gap:7px}.message-content{max-width:calc(100% - 37px)}.bubble{font-size:14px}.composer{padding:8px 9px 12px}.compose-tools .icon-button{width:26px}.emoji-popover{right:22px}.message-editor{min-width:min(230px,100%)}}
 
+/* AN22 proportions on wide screens; retain existing detail and mobile flows. */
+@media(min-width:1101px){
+ :root:not([data-theme=dark]) .shell[data-nav=messages]{--dice-list-preferred-width:290px}
+ :root:not([data-theme=dark]) .timeline{padding:20px 24px 16px}
+ :root:not([data-theme=dark]) .bubble{border-radius:6px;line-height:1.55}
+}
+
 /* Group receipts use a compact count below the message and an anchored list. */
 .timeline .message-surface>.receipt.receipt-group{position:static;display:flex;align-self:flex-end;margin:3px 0 0 auto;width:max-content;min-width:32px;height:20px;gap:4px;padding:0 5px;border-radius:4px;background:var(--soft)}
 .timeline .message-surface>.receipt[data-state=none]{color:var(--muted)}

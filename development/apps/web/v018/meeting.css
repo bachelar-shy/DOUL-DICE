@@ -13,6 +13,7 @@
 .mtg-room-copy{display:flex;flex-direction:column;flex:1;min-width:0}.mtg-room-copy strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--ink);font-weight:550}
 .mtg-room-card>button{white-space:nowrap;flex:none;color:var(--good);border-color:var(--good);min-width:62px}
 .mtg-center{position:fixed;inset:0 0 0 180px;z-index:610;display:grid;grid-template-columns:minmax(280px,36%) minmax(0,1fr);background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden;min-height:0}
+@media(min-width:1101px){:root:not([data-theme=dark]) .mtg-center{left:var(--dice-actual-nav,var(--dice-navigation-width,180px))}}
 .mtg-center-left,.mtg-center-right{min-width:0;min-height:0;overflow:auto;padding:20px 24px}
 .mtg-center-left{background:var(--surface);border-right:1px solid var(--line)}
 .mtg-center-left>header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}

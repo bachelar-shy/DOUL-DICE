@@ -2,11 +2,11 @@
    Pane widths are user preferences, not proportions of a reference screenshot. */
 :root{
   color-scheme:light;
-  --canvas:#f3f4f6;--nav:#e9ebed;--list:#f7f8fa;--surface:#fff;--chat:#f7f8fa;
-  --ink:#20242b;--muted:#747b85;--faint:#969da8;--line:#e1e4e9;--soft:#eff1f4;
-  --hover:#e8ebef;--selected:#e0ebff;--accent:#3370ff;--accent-ink:#2458bb;
-  --accent-solid:#2558d4;--accent-solid-hover:#1d48b3;--accent-on-solid:#ffffff;
-  --bubble:#e9ebed;--bubble-own:#d6e5ff;--danger:#b92626;--good:#0f7660;
+  --canvas:#faf9f6;--nav:#f4f3f0;--list:#fff;--surface:#fff;--chat:#faf9f6;
+  --ink:#1b1c1a;--muted:#44474b;--faint:#686a6e;--line:#dcdad5;--soft:#efeeeb;
+  --hover:#e9e8e5;--selected:#e7f0f7;--accent:#43617c;--accent-ink:#12334b;
+  --accent-solid:#181f27;--accent-solid-hover:#2d343d;--accent-on-solid:#ffffff;
+  --bubble:#efeeeb;--bubble-own:#e7f0f7;--danger:#ba1a1a;--good:#2c7a7b;
   --shadow:0 8px 26px #20283219,0 1px 5px #2028320d;
   font:14px/1.45 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI","Apple SD Gothic Neo","Malgun Gothic","Noto Sans",Arial,sans-serif;
   -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;

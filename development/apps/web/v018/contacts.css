@@ -64,3 +64,7 @@
 .directory-quick-profile-head strong{overflow-wrap:anywhere}
 .directory-quick-profile .directory-meta{margin:8px 0 0}
 .directory-quick-bio{font-size:12px;line-height:1.4;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:6px 0 0}
+@media(min-width:681px){
+ :root:not([data-theme=dark]) .shell[data-organization-directory=true] #contacts-panel{grid-template-columns:minmax(180px,230px) minmax(0,1fr)}
+ :root:not([data-theme=dark]) .directory-header h1{font-size:16px;line-height:1.4;letter-spacing:-.01em}
+}
