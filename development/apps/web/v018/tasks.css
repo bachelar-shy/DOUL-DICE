@@ -1,5 +1,6 @@
 /* DICE-native workspace; no new application shell or independent theme. */
 #app[data-nav=tasks]{--dice-feed-span:0px;--dice-feed-gap:0px}
+@media(min-width:1101px){:root:not([data-theme=dark]) #app[data-nav=tasks]{--dice-list-preferred-width:200px}}
 #app[data-nav=tasks]>#feed-column,#app[data-nav=tasks]>#feed-divider,#app[data-nav=tasks]>main.chat{display:none}
 #tasks-sidebar{min-height:0;overflow:auto;flex:1;padding-bottom:12px}
 #tasks-filters,#tasks-projects{display:grid;gap:2px;padding:4px 8px}
@@ -102,6 +103,7 @@
  :root:not([data-dice-mobile=true]) #tasks-list-tools select{padding-inline-end:1.65em}
  :root:not([data-dice-mobile=true]) #tasks-pager{flex:none;flex-wrap:wrap}
 }
+@media(min-width:1101px){:root:not([data-theme=dark]):not([data-dice-mobile=true]) #tasks-list[data-presentation=board]{grid-template-columns:repeat(4,minmax(260px,1fr))}}
 #tasks-list .task-row[aria-keyshortcuts]{position:relative;cursor:grab}
 #tasks-list .task-order-grip{display:none;position:absolute;left:7px;top:50%;transform:translateY(-50%);font-size:16px;letter-spacing:-4px;color:var(--muted)}
 #tasks-list .task-row:is(:hover,:focus-visible)>.task-order-grip{display:block}

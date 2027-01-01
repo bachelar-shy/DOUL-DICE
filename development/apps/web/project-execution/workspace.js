@@ -56,11 +56,16 @@ const button=(label,fn)=>{const b=el('button',label);b.type='button';b.addEventL
 const option=(id,label)=>{const o=el('option',label);o.value=id;return o};
 const input=(type,value='',max)=>{const x=el('input');x.type=type;x.value=value;if(max)x.maxLength=max;return x};
 const select=items=>{const x=el('select');for(const [id,label] of items)x.append(option(id,label));return x};
+const toneMap={completed:'completed',progress:'progress',planned:'planned',warning:'warning',danger:'danger',complete:'completed',pass:'completed',approved:'completed',verified:'completed',resolved:'completed',active:'progress',in_progress:'progress',open:'progress',linkCurrent:'completed',draft:'planned',not_registered:'planned',notLinked:'planned',on_hold:'warning',pending:'warning',submitted:'warning',rework:'warning',high:'warning',linkStale:'warning',reject:'danger',rejected:'danger',returned:'danger',critical:'danger',cancelled:'danger',void:'danger'};
+const badge=(label,key)=>{const s=el('span',label);s.className='st-badge';s.dataset.tone=toneMap[key]??'planned';return s};
+const kpiGrid=(parent,items,cols=4)=>{const g=el('div');g.className='st-kpi-grid';if(cols!==4)g.dataset.cols=String(cols);for(const [label,value,sub,tone] of items){const c=el('div');c.className='st-kpi-card';if(tone)c.dataset.tone=tone;c.append(el('small',label),el('strong',value));if(sub)c.append(el('span',sub));g.append(c)}parent.append(g);return g};
+const filterPills=(parent,items,current,onPick)=>{const bar=el('div');bar.className='st-filter-bar';for(const [key,label] of items){const b=button(label,()=>onPick(key));b.className='st-pill';b.setAttribute('aria-pressed',String(key===current));bar.append(b)}parent.append(bar);return bar};
+const newOpId=()=>{if(typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function')return crypto.randomUUID();const b=new Uint8Array(16);crypto.getRandomValues(b);b[6]=(b[6]&0x0f)|0x40;b[8]=(b[8]&0x3f)|0x80;const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`};
 const nextDate=(date,days)=>{const d=new Date(date+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10)};
 export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',enableFinanceDrafts=false,enableCorrespondence=false,enableFinanceReports=false,enableWorkforce=false,enableMeetingLinks=false,enableManagement=false,enableMaster=false,enableIntake=false,openNativeSource=null,onAddProject=null,addProjectLabel='Add project',guidedWorkspace=false,onCreateTask=null,onViewTasks=null,initialProject=null,initialState=null}={}){
  if(typeof api!=='function'||typeof actorId!=='string'||!actorId||typeof localDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(localDate))throw TypeError('Authenticated host and local date required');
  const t={...(dictionary[locale]||dictionary.en),...(extra[locale]||extra.en),...(planningLabels[locale]||planningLabels.en),...(extension[locale]||extension.en),...(packetLabels[locale]||packetLabels.en),...(v8Labels[locale]||v8Labels.en),...(meetingV8Labels[locale]||meetingV8Labels.en),...(guidedLabels[locale]||guidedLabels.en),...(wizardLabels[locale]||wizardLabels.en)};let disposed=false,generation=0,project=null,tab=guidedWorkspace?'portfolio':'plan',day=localDate,projects=[],dialog=null,selectedLedger=null,workforceScope='own',masterAdmin=false,requestedProject=initialProject,directoryLoaded=false,ready=false,accessRevoked=false,lastValidSnapshot=null,pendingPostRender=null,pendingState=initialState&&initialState.actorId===actorId?initialState:null;
- const txt=v=>t[v]??v??'—',path=(p,s)=>'/api/projects/'+encodeURIComponent(p.id)+'/execution/'+s;
+ const txt=v=>t[v]??v??'—',allWord=locale==='ko'?'전체':locale==='vi'?'Tất cả':'All',path=(p,s)=>'/api/projects/'+encodeURIComponent(p.id)+'/execution/'+s;
  root.classList.add('dice-execution');const top=el('header'),heading=el('h2',t.title),chooser=select([]),nav=el('nav'),notice=el('p'),panel=el('section');
  chooser.setAttribute('aria-label',t.project);notice.setAttribute('role','status');panel.setAttribute('aria-label',t.title);
  const mText=managementLabels(locale),reaText=reaLabels(locale),reaState={},reaButtons={},shellText=shellLabels(locale),monograph=guidedWorkspace&&enableManagement,reaTabs=monograph?globalViews:['portfolio','timesheet','reservations','review'];
@@ -281,7 +286,18 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',
  async function profile(){
   const p=project,g=generation,x=await api('GET',path(p,'profile'));if(disposed||g!==generation)return;
   const {box,header}=section(panel,t.profile);if(manager())header.append(button(t.editProfile,()=>profileEdit(x)));
-  const values=el('dl');values.className='execution-profile';for(const [key,value] of [[t.code,x.code],[t.name,x.name],[t.projectType,x.profile?.project_type],[t.location,x.profile?.location_label],[t.scope,x.profile?.service_scope],[t.note,x.profile?.note],[t.version,x.profile?.revision]])values.append(el('dt',key),el('dd',value??'—'));box.append(values);if(enableIntake)await intakeDetails(p,g)
+  const pl=({en:{basic:'Basic information',summary:'Project scope & notes',status:'Status'},ko:{basic:'기본 계약 및 개요',summary:'수행 범위 및 메모',status:'상태'},vi:{basic:'Thông tin cơ bản',summary:'Phạm vi và ghi chú',status:'Trạng thái'}})[locale]??{basic:'Basic information',summary:'Project scope & notes',status:'Status'};
+  const grid=el('div');grid.className='st-profile-grid';
+  const left=el('div'),right=el('div');left.className='st-profile-card';right.className='st-profile-card';
+  left.append(el('h4',pl.basic));right.append(el('h4',pl.summary));
+  const basicDl=el('dl');basicDl.className='execution-profile';
+  for(const [key,value] of [[t.code,x.code],[t.name,x.name],[t.projectType,x.profile?.project_type],[t.location,x.profile?.location_label],[pl.status,p.archived_at?badge(t.archived,'planned'):badge(t.active,'progress')],[t.version,x.profile?.revision]]){
+   basicDl.append(el('dt',key));const dd=el('dd');if(value instanceof Node)dd.append(value);else dd.textContent=value??'—';basicDl.append(dd);
+  }
+  const summaryDl=el('dl');summaryDl.className='execution-profile';
+  for(const [key,value] of [[t.scope,x.profile?.service_scope],[t.note,x.profile?.note]])summaryDl.append(el('dt',key),el('dd',value??'—'));
+  left.append(basicDl);right.append(summaryDl);grid.append(left,right);box.append(grid);
+  if(enableIntake)await intakeDetails(p,g)
  }
  function setupEditor(state,preferredTemplate=null){
   if(!manager()||!state?.can_apply)return;closeDialog();const profile=state.profile,p=project,g=generation,d=el('dialog'),form=el('form'),head=el('div'),progress=el('div'),body=el('div'),foot=el('div'),status=el('p');
@@ -382,13 +398,50 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',
  }
  async function projectTasks(target=panel,compact=false){
   const p=project,g=generation,box=section(target,compact?t.recentTasks:t.projectWork);if(writable()&&typeof onCreateTask==='function')box.header.append(button(t.createTask,()=>onCreateTask(p.id)));if(typeof onViewTasks==='function')box.header.append(button(t.viewTasks,()=>onViewTasks(p.id)));
-  box.box.append(el('p',t.workHelp));const r=await api('GET','/api/projects/'+encodeURIComponent(p.id)+'/overview?limit=20');if(disposed||g!==generation||r.project?.id!==p.id)return;
-  const data=r.sections.tasks;if(!data?.available){box.box.append(el('p',t.unavailable));return}
+  box.box.append(el('p',t.workHelp));const r=await api('GET','/api/projects/'+encodeURIComponent(p.id)+'/overview?limit=20');if(disposed||g!==generation||r.project?.id!==p.id)return null;
+  const data=r.sections.tasks;if(!data?.available){box.box.append(el('p',t.unavailable));return null}
   const items=[...data.items].sort((a,b)=>Number(a.status==='done')-Number(b.status==='done')||String(a.due??'9999').localeCompare(String(b.due??'9999')));
-  if(items.length)table(box.box,[t.name,t.taskStatus,t.dueDate],items.slice(0,compact?5:20).map(x=>[x.title,x.status==='done'?t.statusDone:t.statusOpen,x.due?new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Bangkok'}).format(new Date(x.due)):t.notScheduled]));else box.box.append(el('p',t.unlinked),el('p',t.openTaskHelp));
+  const fmtDue=d=>d?new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Bangkok'}).format(new Date(d)):t.notScheduled;
+  if(items.length){
+   const filterHost=el('div'),tableHost=el('div');box.box.append(filterHost,tableHost);
+   let taskFilter='all';
+   const fl=({en:{all:'All',open:'Open',done:'Completed'},ko:{all:'전체',open:'진행/미완료',done:'완료'},vi:{all:'Tất cả',open:'Chưa xong',done:'Hoàn thành'}})[locale]??{all:'All',open:'Open',done:'Completed'};
+   const openCount=items.filter(x=>x.status!=='done').length,doneCount=items.length-openCount;
+   const drawTasks=()=>{
+    filterHost.replaceChildren();tableHost.replaceChildren();
+    filterPills(filterHost,[['all',fl.all+' ('+items.length+')'],['open',fl.open+' ('+openCount+')'],['done',fl.done+' ('+doneCount+')']],taskFilter,k=>{taskFilter=k;drawTasks()});
+    const visible=items.filter(x=>taskFilter==='all'||(taskFilter==='done'?x.status==='done':x.status!=='done')).slice(0,compact?5:20);
+    if(visible.length)table(tableHost,[t.name,t.taskStatus,t.dueDate],visible.map(x=>[x.title,badge(x.status==='done'?t.statusDone:t.statusOpen,x.status==='done'?'completed':'progress'),fmtDue(x.due)]));
+    else tableHost.append(el('p',t.empty));
+   };
+   drawTasks();
+  }else box.box.append(el('p',t.unlinked),el('p',t.openTaskHelp));
   if(data.next_cursor||data.limited||compact&&items.length>5)box.box.append(button(t.sources,()=>switchTab('sources')),el('small',t.sourcePartial));
+  return items;
  }
- async function work(){const p=project,g=generation,data=await api('GET',path(p,'baselines/preview'));if(disposed||g!==generation)return;const group=section(panel,reaText.milestones);group.header.append(button(t.plan,()=>switchTab('plan')));const items=data.snapshot.nodes.filter(n=>n.kind==='milestone');if(items.length)table(group.box,[t.name,t.finish,t.state],items.map(x=>[x.name,x.forecast_finish??t.notScheduled,txt(x.state)]));else group.box.append(el('p',reaText.noMilestone));await projectTasks(panel)}
+ async function work(){
+  const p=project,g=generation,data=await api('GET',path(p,'baselines/preview'));if(disposed||g!==generation)return;
+  const milestones=data.snapshot.nodes.filter(n=>n.kind==='milestone');
+  const pastCount=milestones.filter(n=>n.state!=='complete'&&n.forecast_finish&&n.forecast_finish<localDate).length;
+  const completeCount=milestones.filter(n=>n.state==='complete').length;
+  const wl=({en:{all:'All',milestones:'Milestones',tasks:'Tasks',attention:'Past forecast',msCount:'Milestones',msDone:'Completed milestones',msLate:'Past forecast'},ko:{all:'전체',milestones:'마일스톤',tasks:'업무',attention:'기한 경과',msCount:'전체 마일스톤',msDone:'완료 마일스톤',msLate:'예상일 경과'},vi:{all:'Tất cả',milestones:'Mốc',tasks:'Công việc',attention:'Quá hạn dự kiến',msCount:'Tổng số mốc',msDone:'Mốc hoàn thành',msLate:'Mốc quá hạn'}})[locale]??{all:'All',milestones:'Milestones',tasks:'Tasks',attention:'Past forecast',msCount:'Milestones',msDone:'Completed milestones',msLate:'Past forecast'};
+  const kpiHost=el('div'),filterHost=el('div'),msHost=el('div'),taskHost=el('div');
+  panel.append(kpiHost,filterHost,msHost,taskHost);
+  let mode='all';
+  const drawMode=()=>{
+   filterHost.replaceChildren();
+   filterPills(filterHost,[['all',wl.all],['milestones',wl.milestones+' ('+milestones.length+')'],['tasks',wl.tasks],['attention',wl.attention+' ('+pastCount+')']],mode,k=>{mode=k;drawMode()});
+   msHost.hidden=mode==='tasks';taskHost.hidden=mode==='milestones';
+   msHost.replaceChildren();
+   const group=section(msHost,reaText.milestones);group.header.append(button(t.plan,()=>switchTab('plan')));
+   const shown=mode==='attention'?milestones.filter(n=>n.state!=='complete'&&n.forecast_finish&&n.forecast_finish<localDate):milestones;
+   if(shown.length)table(group.box,[t.name,t.finish,t.state],shown.map(x=>[x.name,x.forecast_finish??t.notScheduled,badge(txt(x.state),x.state)]));else group.box.append(el('p',reaText.noMilestone));
+  };
+  drawMode();
+  const tasks=await projectTasks(taskHost);if(disposed||g!==generation)return;
+  const openTasks=Array.isArray(tasks)?tasks.filter(x=>x.status!=='done').length:null;
+  kpiGrid(kpiHost,[[wl.msCount,String(milestones.length)],[wl.msDone,String(completeCount),null,'completed'],[wl.msLate,String(pastCount),null,pastCount?'danger':'planned'],[wl.tasks,openTasks===null?'—':String(openTasks)+' / '+String(tasks.length),null,'progress']]);
+ }
  function addPhase(){formDialog(t.addPhase,f=>({name:field(f,t.name,input('text','',200),true),state:field(f,t.state,selected(stateOptions(),'planned')),start:field(f,t.start,input('date')),finish:field(f,t.finish,input('date'))}),(v,p,key)=>api('POST',path(p,'phases'),{name:v.name.value,state:v.state.value,forecast_start:v.start.value||null,forecast_finish:v.finish.value||null},{idempotencyKey:key}))}
  function editPhase(x,original=null){
   const owner=project,version=generation,prior=original??x;
@@ -459,10 +512,21 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',
   const p=project,g=generation,{snapshot}=await api('GET',path(p,'baselines/preview'));if(disposed||g!==generation||project.id!==p.id)return;
   if(guidedWorkspace){const [setup,order]=await Promise.all([api('GET',path(p,'setup?locale='+encodeURIComponent(locale))).catch(()=>null),api('GET',path(p,'phases/order')).catch(()=>null)]);if(disposed||g!==generation)return;const view=section(panel,t.forecastTimeline);timeline(view.box,snapshot.phases,order?.phase_ids??setup?.receipt?.result?.phase_order??[],snapshot.nodes);if(manager()&&setup?.can_apply)view.header.append(button(t.setup,()=>void setupEditor(setup)))}
   const phase=section(panel,t.phase);if(manager())phase.header.append(button(t.addPhase,addPhase));
-  if(snapshot.phases.length)table(phase.box,[t.name,t.state,t.finish,t.edit],snapshot.phases.map(x=>[x.name,txt(x.state),x.forecast_finish,manager()?button(t.edit,()=>editPhase(x)):null]));else phase.box.append(el('p',t.empty));
+  if(snapshot.phases.length){
+   let phaseFilter='all';const pFilter=el('div'),pTable=el('div');phase.box.append(pFilter,pTable);
+   const countOf=s=>snapshot.phases.filter(x=>x.state===s).length;
+   const drawPhases=()=>{
+    pFilter.replaceChildren();pTable.replaceChildren();
+    filterPills(pFilter,[['all',allWord+' ('+snapshot.phases.length+')'],['complete',t.complete+' ('+countOf('complete')+')'],['active',t.active+' ('+countOf('active')+')'],['planned',t.planned+' ('+countOf('planned')+')'],['on_hold',t.on_hold+' ('+countOf('on_hold')+')']],phaseFilter,k=>{phaseFilter=k;drawPhases()});
+    const list=phaseFilter==='all'?snapshot.phases:snapshot.phases.filter(x=>x.state===phaseFilter);
+    if(list.length)table(pTable,[t.name,t.state,t.start,t.finish,t.edit],list.map(x=>[x.name,badge(txt(x.state),x.state),x.forecast_start,x.forecast_finish,manager()?button(t.edit,()=>editPhase(x)):null]));
+    else pTable.append(el('p',t.empty));
+   };
+   drawPhases();
+  }else phase.box.append(el('p',t.empty));
   const planSection=section(panel,t.plan);if(manager())planSection.header.append(button(t.addNode,()=>addNode(snapshot)));
   const nodesById=new Map(snapshot.nodes.map(n=>[n.id,n]));
-  if(snapshot.nodes.length)table(planSection.box,[t.name,t.issueType,t.state,t.finish,t.parent,t.predecessors,t.edit],orderedNodes(snapshot.phases,snapshot.nodes).map(({n,depth})=>[('↳ '.repeat(Math.min(depth,4)))+n.name,n.kind==='milestone'?t.milestone:t.workPackage,txt(n.state),n.forecast_finish,n.parent_id?nodesById.get(n.parent_id)?.name:null,n.predecessor_ids.map(id=>nodesById.get(id)?.name??id).join(', ')||null,manager()?button(t.edit,()=>editNode(n,snapshot)):null]));else planSection.box.append(el('p',t.empty))
+  if(snapshot.nodes.length)table(planSection.box,[t.name,t.issueType,t.state,t.finish,t.parent,t.predecessors,t.edit],orderedNodes(snapshot.phases,snapshot.nodes).map(({n,depth})=>[('↳ '.repeat(Math.min(depth,4)))+n.name,n.kind==='milestone'?t.milestone:t.workPackage,badge(txt(n.state),n.state),n.forecast_finish,n.parent_id?nodesById.get(n.parent_id)?.name:null,(n.predecessor_ids??[]).map(id=>nodesById.get(id)?.name??id).join(', ')||null,manager()?button(t.edit,()=>editNode(n,snapshot)):null]));else planSection.box.append(el('p',t.empty))
  }
  async function confirmReference(){
   const p=project,g=generation;try{const data=await api('GET',path(p,'baselines/preview'));if(disposed||g!==generation)return;
@@ -687,13 +751,130 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',
   }catch(e){if(g===generation)notice.textContent=t.unavailable}
  }
  async function deliverables(){
-  const g=generation;panel.append(el('p',t.noRelease));
-  await listSection(panel,t.deliverables,'deliverables',[t.code,t.name,t.discipline,t.revision,t.current,t.source],x=>{const actions=el('div');actions.className='execution-actions';if(x.current_revision)actions.append(button(t.source,()=>void openEvidence(x)),button(t.independentReview,()=>void managePeer(x)));if(manager()){actions.append(button(t.newRevision,()=>addRevision(x)));if(x.current_revision)actions.append(button(t.recordReview,()=>void recordReview(x)))}return [x.code,x.title,x.discipline,x.current_revision?.revision_label,txt(x.review_state),actions]},h=>{if(manager())h.append(button(t.addDeliverable,addDeliverable))});
+  const p=project,g=generation;panel.append(el('p',t.noRelease));
+  const kpiHost=el('div'),sec=section(panel,t.deliverables);if(manager())sec.header.append(button(t.addDeliverable,addDeliverable));
+  panel.insertBefore(kpiHost,sec.box);
+  const filterHost=el('div'),content=el('div'),footer=el('div');sec.box.append(filterHost,content,footer);
+  let loaded=[],cursor=null,docFilter='all';
+  const dl=({en:{total:'Total deliverables',passed:'Passed',pending:'Pending / Not registered',attention:'Rework / Rejected'},ko:{total:'전체 성과품',passed:'검토 통과',pending:'검토 대기·미등록',attention:'재작업·반려'},vi:{total:'Tổng hồ sơ',passed:'Đạt',pending:'Chờ / Chưa đăng ký',attention:'Làm lại / Từ chối'}})[locale]??{total:'Total deliverables',passed:'Passed',pending:'Pending / Not registered',attention:'Rework / Rejected'};
+  const rowOf=x=>{const actions=el('div');actions.className='execution-actions';if(x.current_revision)actions.append(button(t.source,()=>void openEvidence(x)),button(t.independentReview,()=>void managePeer(x)));if(manager()){actions.append(button(t.newRevision,()=>addRevision(x)));if(x.current_revision)actions.append(button(t.recordReview,()=>void recordReview(x)))}return [x.code,x.title,x.discipline,x.current_revision?.revision_label,badge(txt(x.review_state),x.review_state),actions]};
+  const drawDocs=()=>{
+   kpiHost.replaceChildren();filterHost.replaceChildren();content.replaceChildren();footer.replaceChildren();
+   const passN=loaded.filter(x=>x.review_state==='pass').length;
+   const pendN=loaded.filter(x=>['pending','not_registered'].includes(x.review_state)).length;
+   const attnN=loaded.filter(x=>['rework','reject'].includes(x.review_state)).length;
+   kpiGrid(kpiHost,[[dl.total,String(loaded.length)],[dl.passed,String(passN),null,'completed'],[dl.pending,String(pendN),null,'warning'],[dl.attention,String(attnN),null,attnN?'danger':'planned']]);
+   filterPills(filterHost,[['all',allWord+' ('+loaded.length+')'],['pass',t.pass+' ('+passN+')'],['pending',t.pending+' ('+pendN+')'],['attention',dl.attention+' ('+attnN+')']],docFilter,k=>{docFilter=k;drawDocs()});
+   const shown=loaded.filter(x=>docFilter==='all'||(docFilter==='pass'&&x.review_state==='pass')||(docFilter==='pending'&&['pending','not_registered'].includes(x.review_state))||(docFilter==='attention'&&['rework','reject'].includes(x.review_state)));
+   if(shown.length)table(content,[t.code,t.name,t.discipline,t.revision,t.current,t.source],shown.map(rowOf));else content.append(el('p',t.empty));
+   if(cursor){const more=button(t.more,async()=>{more.disabled=true;try{const r=await api('GET',path(p,'deliverables?limit=50&after='+encodeURIComponent(cursor)));if(disposed||g!==generation)return;loaded=[...loaded,...r.items];cursor=r.next_cursor;drawDocs()}catch{if(g===generation)content.replaceChildren(el('p',t.unavailable))}});footer.append(el('small',t.partial),more)}
+  };
+  try{const first=await api('GET',path(p,'deliverables?limit=50'));if(disposed||g!==generation)return;loaded=first.items;cursor=first.next_cursor;drawDocs()}catch{if(g===generation)content.append(el('p',t.unavailable));return}
   if(disposed||g!==generation)return;
   await listSection(panel,t.templates,'qa-templates',[t.name,t.discipline,t.version,t.edit],x=>[x.title,x.discipline,x.revision,manager()?button(t.editTemplate,()=>templateEditor(x)):null],h=>{if(manager())h.append(button(t.addTemplate,()=>templateEditor()))})
  }
  function addIssue(){formDialog(t.addIssue,f=>({name:field(f,t.name,input('text','',240),true),description:field(f,t.description,input('text','',2000)),kind:field(f,t.issueType,select(['issue','risk','rfi','nonconformity'].map(k=>[k,t[k]]))),severity:field(f,t.severity,select(['normal','low','high','critical'].map(k=>[k,t[k]]))),due:field(f,t.due,input('date'))}),(v,p,key)=>api('POST',path(p,'issues'),{title:v.name.value,description:v.description.value,kind:v.kind.value,severity:v.severity.value,owner_id:actorId,due_date:v.due.value||null,deliverable_revision_id:null,node_id:null,reason:v.name.value},{idempotencyKey:key}))}
- async function issues(){await listSection(panel,t.issues,'issues',[t.name,t.issueType,t.severity,t.state,t.due],x=>[x.title,txt(x.kind),txt(x.severity),txt(x.state),x.due_date],h=>{if(writable())h.append(button(t.addIssue,addIssue))})}
+ async function issues(){
+  const p=project,g=generation;
+  const il=({
+   en:{detail:'Detail',close:'Close',total:'Total issues',active:'Open / In progress',high:'High / Critical',done:'Resolved / Verified',history:'Review & change history',update:'Update issue',resolution:'Resolution note',noDesc:'No description recorded.',raisedBy:'Raised by',noHistory:'No history recorded.',readOnly:'Read-only for your role or project state.',saved:'Issue updated.'},
+   ko:{detail:'상세',close:'닫기',total:'전체 이슈',active:'미해결',high:'높음·매우 높음',done:'해결·검증',history:'검토·변경 이력',update:'이슈 상태·메모 갱신',resolution:'조치·해결 메모',noDesc:'등록된 상세 설명이 없습니다.',raisedBy:'등록자',noHistory:'변경 이력이 없습니다.',readOnly:'현재 권한 또는 프로젝트 상태에서 수정할 수 없습니다.',saved:'이슈를 갱신했습니다.'},
+   vi:{detail:'Chi tiết',close:'Đóng',total:'Tổng vấn đề',active:'Đang mở',high:'Cao / Nghiêm trọng',done:'Đã xử lý / Xác minh',history:'Lịch sử xem xét',update:'Cập nhật vấn đề',resolution:'Ghi chú xử lý',noDesc:'Chưa có mô tả chi tiết.',raisedBy:'Người tạo',noHistory:'Chưa có lịch sử.',readOnly:'Chỉ đọc theo quyền hoặc trạng thái dự án.',saved:'Đã cập nhật vấn đề.'}
+  })[locale]??{detail:'Detail',close:'Close',total:'Total issues',active:'Open / In progress',high:'High / Critical',done:'Resolved / Verified',history:'Review & change history',update:'Update issue',resolution:'Resolution note',noDesc:'No description recorded.',raisedBy:'Raised by',noHistory:'No history recorded.',readOnly:'Read-only for your role or project state.',saved:'Issue updated.'};
+  const kpiHost=el('div'),detailHost=el('div'),sec=section(panel,t.issues);
+  if(writable())sec.header.append(button(t.addIssue,addIssue));
+  panel.insertBefore(kpiHost,sec.box);panel.insertBefore(detailHost,sec.box);
+  const filterHost=el('div'),content=el('div'),footer=el('div');sec.box.append(filterHost,content,footer);
+  let loaded=[],cursor=null,issueFilter='all',selectedIssue=null,roster=[];
+  const [first,peopleRes]=await Promise.all([api('GET',path(p,'issues?limit=50')).catch(()=>null),api('GET',path(p,'people')).catch(()=>null)]);
+  if(disposed||g!==generation)return;
+  if(!first){content.append(el('p',t.unavailable));return}
+  loaded=first.items;cursor=first.next_cursor;roster=peopleRes?.items??[];
+  const memberName=id=>roster.find(r=>r.id===id)?.name??id??'—';
+
+  async function renderDetail(issue){
+   selectedIssue=issue;detailHost.replaceChildren();if(!issue)return;
+   const box=el('section');box.className='st-issue-detail';box.dataset.issueDetail=issue.id;
+   const head=el('div'),titleWrap=el('div');head.className='st-issue-detail-head';
+   titleWrap.append(badge(txt(issue.kind),issue.kind),el('h3',issue.title));
+   head.append(titleWrap,button(il.close,()=>{selectedIssue=null;detailHost.replaceChildren()}));
+   const meta=el('div');meta.className='st-issue-meta';
+   for(const [k,v] of [[t.state,badge(txt(issue.state),issue.state)],[t.severity,badge(txt(issue.severity),issue.severity)],[t.owner,memberName(issue.owner_id)],[t.due,issue.due_date??'—'],[il.raisedBy,memberName(issue.raised_by)],[t.version,'v'+issue.revision]]){
+    const cell=el('div');cell.append(el('small',k));const val=el('strong');if(v instanceof Node)val.append(v);else val.textContent=v;cell.append(val);meta.append(cell);
+   }
+   const desc=el('div',issue.description?.trim()?issue.description:il.noDesc);desc.className='st-issue-desc';
+   const split=el('div');split.className='st-issue-grid';
+   const histWrap=el('div'),formWrap=el('div');
+   histWrap.append(el('h4',il.history));
+   const histList=el('ul');histList.className='st-issue-history';histList.append(el('li',t.loading));histWrap.append(histList);
+
+   const isMgr=manager();
+   const canMemberEdit=writable()&&!isMgr&&(actorId===issue.owner_id||actorId===issue.raised_by)&&!['verified','cancelled'].includes(issue.state);
+   const transitions={open:['open','in_progress','resolved','cancelled'],in_progress:['open','in_progress','resolved','cancelled'],resolved:['resolved','in_progress','verified','cancelled'],verified:['in_progress'],cancelled:['open']};
+   const allowedStates=(transitions[issue.state]??[]).filter(s=>isMgr||!['verified','cancelled'].includes(s));
+   if((isMgr||canMemberEdit)&&allowedStates.length){
+    const form=el('form');form.className='st-issue-form';
+    const row1=el('div');row1.className='st-issue-form-row';
+    const stSel=field(row1,t.state,selected(allowedStates.map(s=>[s,txt(s)]),issue.state));
+    const sevSel=field(row1,t.severity,selected(['low','normal','high','critical'].map(s=>[s,txt(s)]),issue.severity));
+    sevSel.disabled=!isMgr;
+    const row2=el('div');row2.className='st-issue-form-row';
+    const ownerOpts=[['',t.none],...roster.map(r=>[r.id,r.name])];
+    if(issue.owner_id&&!ownerOpts.some(([id])=>id===issue.owner_id))ownerOpts.push([issue.owner_id,memberName(issue.owner_id)]);
+    const ownSel=field(row2,t.owner,selected(ownerOpts,issue.owner_id??''));ownSel.disabled=!isMgr;
+    const dueIn=field(row2,t.due,input('date',issue.due_date??''));dueIn.disabled=!isMgr;
+    const resNote=field(form,il.resolution,area(issue.resolution_note??'',1000));
+    const why=field(form,t.reason,input('text','',500),true);
+    const err=el('p');err.setAttribute('role','alert');
+    const save=el('button',t.save);save.type='submit';save.className='st-btn-primary';
+    const syncRes=()=>{const need=['resolved','verified'].includes(stSel.value);resNote.required=need;resNote.parentElement.hidden=!need&&!issue.resolution_note};
+    stSel.addEventListener('change',syncRes);syncRes();
+    let op=newOpId();form.addEventListener('input',()=>{op=newOpId();err.textContent=''});
+    form.addEventListener('submit',async e=>{
+     e.preventDefault();if(save.disabled||disposed||g!==generation)return;
+     const needRes=['resolved','verified'].includes(stSel.value);
+     if(needRes&&!resNote.value.trim()){err.textContent=il.resolution;return}
+     save.disabled=true;err.textContent=t.loading;
+     try{
+      const updated=await api('PATCH',path(p,'issues/'+issue.id),{expected_revision:issue.revision,title:issue.title,description:issue.description??'',severity:isMgr?sevSel.value:issue.severity,owner_id:isMgr?(ownSel.value||null):issue.owner_id,due_date:isMgr?(dueIn.value||null):issue.due_date,state:stSel.value,resolution_note:needRes?resNote.value.trim():null,reason:why.value.trim()},{idempotencyKey:op});
+      if(disposed||g!==generation)return;
+      loaded=loaded.map(x=>x.id===updated.id?updated:x);
+      drawIssues();await renderDetail(updated);notice.textContent=il.saved;
+     }catch{if(!disposed&&g===generation){err.textContent=t.unavailable;save.disabled=false}}
+    });
+    form.prepend(el('h4',il.update),row1,row2);form.append(err,save);formWrap.append(form);
+   }else formWrap.append(el('p',il.readOnly));
+
+   split.append(histWrap,formWrap);box.append(head,meta,desc,split);detailHost.append(box);
+   try{
+    const h=await api('GET',path(p,'issues/'+issue.id+'/history?limit=20'));
+    if(disposed||g!==generation||selectedIssue?.id!==issue.id)return;
+    histList.replaceChildren();
+    if(!h.items?.length){histList.append(el('li',il.noHistory));return}
+    for(const v of h.items){
+     const li=el('li'),topRow=el('div');topRow.className='st-issue-history-head';
+     topRow.append(el('strong','v'+v.revision+' · '+memberName(v.actor_id)),badge(txt(v.state),v.state),el('small',v.recorded_at?new Date(v.recorded_at).toLocaleString(locale):''));
+     li.append(topRow,el('span',v.reason));
+     if(v.resolution_note)li.append(el('small',il.resolution+': '+v.resolution_note));
+     histList.append(li);
+    }
+   }catch{if(!disposed&&g===generation&&selectedIssue?.id===issue.id)histList.replaceChildren(el('li',t.unavailable))}
+  }
+
+  const drawIssues=()=>{
+   kpiHost.replaceChildren();filterHost.replaceChildren();content.replaceChildren();footer.replaceChildren();
+   const openN=loaded.filter(x=>['open','in_progress'].includes(x.state)).length;
+   const highN=loaded.filter(x=>['high','critical'].includes(x.severity)&&!['resolved','verified','cancelled'].includes(x.state)).length;
+   const doneN=loaded.filter(x=>['resolved','verified'].includes(x.state)).length;
+   kpiGrid(kpiHost,[[il.total,String(loaded.length)],[il.active,String(openN),null,'progress'],[il.high,String(highN),null,highN?'danger':'planned'],[il.done,String(doneN),null,'completed']]);
+   filterPills(filterHost,[['all',allWord+' ('+loaded.length+')'],['open',il.active+' ('+openN+')'],['high',il.high+' ('+highN+')'],['done',il.done+' ('+doneN+')']],issueFilter,k=>{issueFilter=k;drawIssues()});
+   const shown=loaded.filter(x=>issueFilter==='all'||(issueFilter==='open'&&['open','in_progress'].includes(x.state))||(issueFilter==='high'&&['high','critical'].includes(x.severity)&&!['resolved','verified','cancelled'].includes(x.state))||(issueFilter==='done'&&['resolved','verified'].includes(x.state)));
+   if(shown.length)table(content,[t.name,t.issueType,t.severity,t.owner,t.due,t.state,il.detail],shown.map(x=>{const titleBtn=button(x.title,()=>void renderDetail(x));titleBtn.className='rea-link';return [titleBtn,txt(x.kind),badge(txt(x.severity),x.severity),memberName(x.owner_id),x.due_date,badge(txt(x.state),x.state),button(il.detail,()=>void renderDetail(x))]}));
+   else content.append(el('p',t.empty));
+   if(cursor){const more=button(t.more,async()=>{more.disabled=true;try{const r=await api('GET',path(p,'issues?limit=50&after='+encodeURIComponent(cursor)));if(disposed||g!==generation)return;loaded=[...loaded,...r.items];cursor=r.next_cursor;drawIssues()}catch{if(g===generation)content.replaceChildren(el('p',t.unavailable))}});footer.append(el('small',t.partial),more)}
+  };
+  drawIssues();
+ }
  function workAction(x,state){formDialog(t.confirm,f=>({reason:field(f,t.reason,input('text','',500),true),minutes:['draft','planned'].includes(state)?field(f,t.minutes,input('number',x.minutes),true):null,note:['draft','planned'].includes(state)?field(f,t.note,input('text',x.note,500)):null}),(v,p,key)=>api('PATCH',path(p,'work-records/'+x.id),{expected_revision:x.revision,minutes:v.minutes?Number(v.minutes.value):x.minutes,note:v.note?v.note.value:x.note,state,reason:v.reason.value},{idempotencyKey:key}))}
  function createWork(phases,roster){
   formDialog(t.addWork,f=>{
@@ -711,7 +892,14 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',
   catch(e){if(g===generation)panel.append(el('p',t.unavailable));return}
   if(disposed||g!==generation||project.id!==p.id)return;
   const phaseNames=new Map(phases.map(x=>[x.id,x.name])),personNames=new Map(roster.map(x=>[x.id,x.name]));
-  await listSection(panel,t.people,'work-records?startDate='+encodeURIComponent(day)+'&endDateExclusive='+encodeURIComponent(nextDate(day,7)),[t.workDate,t.person,t.phase,t.issueType,t.minutes,t.state,t.note],x=>{
+  const kpiHost=el('div'),sec=section(panel,t.people);if(writable()&&phases.length)sec.header.append(button(t.addWork,()=>createWork(phases,roster)));
+  panel.insertBefore(kpiHost,sec.box);
+  const filterHost=el('div'),content=el('div'),footer=el('div');sec.box.append(filterHost,content,footer);
+  const queryPath='work-records?startDate='+encodeURIComponent(day)+'&endDateExclusive='+encodeURIComponent(nextDate(day,7));
+  let loaded=[],cursor=null,workFilter='all';
+  const fmtH=m=>(m/60).toFixed(1)+' h';
+  const pl=({en:{members:'Team / Records',planned:'Planned allocation',approved:'Approved actual',submitted:'Pending approval'},ko:{members:'인원 · 기록',planned:'계획 배치',approved:'승인 실적',submitted:'승인 대기'},vi:{members:'Nhân sự · Bản ghi',planned:'Phân bổ kế hoạch',approved:'Thực tế đã duyệt',submitted:'Chờ duyệt'}})[locale]??{members:'Team / Records',planned:'Planned allocation',approved:'Approved actual',submitted:'Pending approval'};
+  const rowOf=x=>{
    const actions=el('div');actions.className='execution-actions';actions.append(el('span',x.note));
    if(x.kind==='actual'&&x.activity){
     const labels=({ko:['청구 가능','비청구','휴가 제외','간접 공수','미분류'],vi:['Tính phí','Không tính phí','Loại giờ nghỉ','Giờ chung','Chưa phân loại']})[locale]??['Billable','Non-billable','Leave excluded','Overhead','Unclassified'];
@@ -723,8 +911,20 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',
     if(manager()&&x.person_id!==actorId&&x.state==='submitted')actions.append(button(t.approve,()=>workAction(x,'approved')),button(t.return,()=>workAction(x,'returned')));
     if(manager()&&x.person_id!==actorId&&x.state==='approved')actions.append(button(t.return,()=>workAction(x,'returned')))
    }
-   return [x.work_date,personNames.get(x.person_id)??x.person_id,phaseNames.get(x.phase_id)??x.phase_id,txt(x.kind),x.minutes,txt(x.state),actions]
-  },h=>{if(writable()&&phases.length)h.append(button(t.addWork,()=>createWork(phases,roster)))})
+   return [x.work_date,personNames.get(x.person_id)??x.person_id,phaseNames.get(x.phase_id)??x.phase_id,txt(x.kind),x.minutes,badge(txt(x.state),x.state),actions]
+  };
+  const drawWork=()=>{
+   kpiHost.replaceChildren();filterHost.replaceChildren();content.replaceChildren();footer.replaceChildren();
+   const planMin=loaded.filter(x=>x.kind==='allocation'&&x.state==='planned').reduce((n,x)=>n+Number(x.minutes||0),0);
+   const apprMin=loaded.filter(x=>x.kind==='actual'&&x.state==='approved').reduce((n,x)=>n+Number(x.minutes||0),0);
+   const subN=loaded.filter(x=>x.kind==='actual'&&x.state==='submitted').length;
+   kpiGrid(kpiHost,[[pl.members,(roster.length?roster.length+' / ':'')+loaded.length],[pl.planned,fmtH(planMin),null,'planned'],[pl.approved,fmtH(apprMin),null,'completed'],[pl.submitted,String(subN),null,subN?'warning':'planned']]);
+   filterPills(filterHost,[['all',allWord+' ('+loaded.length+')'],['allocation',t.allocation],['actual',t.actual],['submitted',t.submitted+' ('+subN+')'],['approved',t.approved]],workFilter,k=>{workFilter=k;drawWork()});
+   const shown=loaded.filter(x=>workFilter==='all'||(workFilter==='allocation'&&x.kind==='allocation')||(workFilter==='actual'&&x.kind==='actual')||(workFilter==='submitted'&&x.state==='submitted')||(workFilter==='approved'&&x.state==='approved'));
+   if(shown.length)table(content,[t.workDate,t.person,t.phase,t.issueType,t.minutes,t.state,t.note],shown.map(rowOf));else content.append(el('p',t.empty));
+   if(cursor){const more=button(t.more,async()=>{more.disabled=true;try{const r=await api('GET',path(p,queryPath+'&limit=50&after='+encodeURIComponent(cursor)));if(disposed||g!==generation)return;loaded=[...loaded,...r.items];cursor=r.next_cursor;drawWork()}catch{if(g===generation)content.replaceChildren(el('p',t.unavailable))}});footer.append(el('small',t.partial),more)}
+  };
+  try{const first=await api('GET',path(p,queryPath+'&limit=50'));if(disposed||g!==generation)return;loaded=first.items;cursor=first.next_cursor;drawWork()}catch{if(g===generation)content.append(el('p',t.unavailable))}
  }
  const financeTabs=['management','financials','profit','financeDrafts'];
  let unwatchFinance=()=>{};

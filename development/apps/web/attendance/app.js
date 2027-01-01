@@ -2,6 +2,7 @@ import { labels } from './strings.js';
 import { discardPunch, listPunches, storePunch, removePunch } from './queue.js';
 
 const prefix = '/api/workplace/attendance';
+const leavePrefix = '/api/workplace/leave';
 const sessionKey = 'dice.attendance.session.v1';
 const handoffKey = 'dice.attendance.handoff';
 const webSessionKey = 'dice.web.session.v1';
@@ -13,6 +14,12 @@ const panel = document.querySelector('#detail');
 const message = document.querySelector('#message');
 const compact = matchMedia('(max-width: 760px)');
 let session, today, queue = [], view = 'today', offline = false, busy = false, draining = false;
+let canAttendance = true, canLeave = false;
+let leaveProfile = null, leaveQueue = [], leaveBusy = false, leaveAmendItem = null;
+const leavePendingKeys = new Map();
+let selectedApproval = null, approvalFilter = 'all', approvalKindFilter = 'all';
+let leaveListFilter = 'all', teamExceptionFilter = 'all', mineIssueOnly = false, mineSelectedForFix = null;
+let cachedAttendanceReview = null;
 let selectedLocation = '', displayPending = false, editingLocation = false, storageFailed = false;
 let latestReceipt, blockedPunch, detailOrigin, detailId, listScroll;
 let drainAgain = false, awaitingToday = false;
@@ -86,9 +93,135 @@ function status(key, live = false) {
   return element;
 }
 function notify(key) {
-  message.textContent = tr(key);
+  message.textContent = labels[key] ? tr(key) : key;
   clearTimeout(messageTimer);
   if (key !== 'storeFailure') messageTimer = setTimeout(() => { message.textContent = ''; }, 6500);
+}
+const wpIconPaths = {
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  list: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 8v4l2.5 1.5"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/>',
+  doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h6"/>',
+  chart: '<path d="M3 3v18h18"/><path d="M7 15v3M12 11v7M17 7v11"/>',
+  sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>'
+};
+function wpIcon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '15');
+  svg.setAttribute('height', '15');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.75');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add('wp-nav-icon');
+  svg.innerHTML = wpIconPaths[name] || wpIconPaths.doc;
+  return svg;
+}
+function setWorkplaceHeader(code, titleText, actionItems = []) {
+  if (!embedded) return;
+  const codeEl = document.querySelector('#workplace-code');
+  const titleEl = document.querySelector('#workplace-title');
+  const actionsEl = document.querySelector('#workplace-header-actions');
+  if (codeEl) {
+    codeEl.textContent = code || '';
+    codeEl.classList.toggle('hidden', !code);
+  }
+  if (titleEl) titleEl.textContent = titleText || tr('Workplace');
+  if (actionsEl) actionsEl.replaceChildren(...actionItems);
+}
+function pill(text, tone = 'neutral') {
+  return node('span', text, 'wp-pill wp-pill-' + tone);
+}
+function stateTone(state, reasons = []) {
+  if (['open', 'closed', 'approved', 'confirmDone', 'approveDone'].includes(state) && !reasons.some(r => ['missing_in', 'missing_out', 'missing_both', 'delayed', 'location_exception', 'clock_conflict', 'clock_order', 'pending_correction'].includes(r))) return 'good';
+  if (['pending', 'pending_correction', 'cancel_pending', 'missing_in', 'missing_out', 'missing_both', 'delayed', 'location_exception', 'clock_conflict', 'clock_order'].includes(state) || reasons.includes('pending_correction') || reasons.includes('delayed')) return 'warn';
+  if (['rejected', 'cancelled', 'blocked'].includes(state)) return 'danger';
+  return 'neutral';
+}
+const leaveStateMap = {
+  draft: 'lvStateDraft', pending: 'lvStatePending', approved: 'lvStateApproved',
+  cancel_pending: 'lvStateCancelPending', cancelled: 'lvStateCancelled',
+  withdrawn: 'lvStateWithdrawn', rejected: 'lvStateRejected', superseded: 'lvStateSuperseded'
+};
+const leaveTypeMap = { annual: 'lvAnnual', sick: 'lvSick', unpaid: 'lvUnpaid' };
+const leaveUnitMap = { day: 'lvDay', am: 'lvAm', pm: 'lvPm', hour: 'lvHour' };
+const trLeaveState = value => tr(leaveStateMap[value] ?? 'status');
+const trLeaveType = value => labels[leaveTypeMap[value]] ? tr(leaveTypeMap[value]) : value;
+const trLeaveUnit = value => labels[leaveUnitMap[value]] ? tr(leaveUnitMap[value]) : value;
+function formatLeaveDays(minutesVal, dayMinutes = 480) {
+  if (minutesVal == null) return tr('lvNotRegistered');
+  const num = new Intl.NumberFormat(language(), { maximumFractionDigits: 2 });
+  return `${num.format(minutesVal / (dayMinutes || 480))} ${tr('lvDaysUnit')}`;
+}
+function formatLeaveMinutesFull(minutesVal, dayMinutes = 480) {
+  if (minutesVal == null) return tr('lvNotRegistered');
+  const num = new Intl.NumberFormat(language(), { maximumFractionDigits: 2 });
+  return `${num.format(minutesVal / (dayMinutes || 480))} ${tr('lvDaysUnit')} (${minutesVal} ${tr('minuteUnit')})`;
+}
+function leaveErrorText(error) {
+  const key = error?.message;
+  if (key && labels[key]) return tr(key);
+  return tr('service_unavailable');
+}
+async function leaveApi(path, body, key) {
+  const auth = session;
+  const options = { credentials: 'same-origin', cache: 'no-store', headers: {} };
+  if (auth?.token) options.headers.Authorization = 'Bearer ' + auth.token;
+  if (body !== undefined) {
+    options.method = 'POST';
+    options.headers['Content-Type'] = 'application/json';
+    options.headers['X-Dice-Csrf'] = leaveProfile?.csrf || '';
+    if (key) options.headers['Idempotency-Key'] = key;
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetch(leavePrefix + path, options).catch(error => {
+    if (error instanceof TypeError) error.network = true;
+    throw error;
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) throw Object.assign(Error(data?.error ?? 'service_unavailable'), { status: response.status });
+  return data;
+}
+async function refreshLeave() {
+  const auth = session;
+  if (!auth || !canLeave) return false;
+  const [selfData, queueData] = await Promise.all([leaveApi('/self'), leaveApi('/review')]);
+  if (session !== auth) return false;
+  leaveProfile = selfData;
+  leaveQueue = Array.isArray(queueData) ? queueData : [];
+  return true;
+}
+async function leaveMutate(endpoint, data, { onSuccess, reload = true } = {}) {
+  if (leaveBusy) return null;
+  leaveBusy = true;
+  const signature = JSON.stringify([endpoint, data]);
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const key = leavePendingKeys.get(signature) || Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  leavePendingKeys.set(signature, key);
+  try {
+    const result = await leaveApi(endpoint, data, key);
+    leavePendingKeys.delete(signature);
+    if (onSuccess) await onSuccess(result);
+    if (reload) {
+      await refreshLeave();
+      notify('lvSaved');
+      await loadView();
+    }
+    return result;
+  } catch (error) {
+    if (error.status && error.status < 500) leavePendingKeys.delete(signature);
+    if (!authError(error)) notify(leaveErrorText(error));
+    return null;
+  } finally {
+    leaveBusy = false;
+  }
 }
 function time(value, full = false) {
   if (!value) return '—';
@@ -118,7 +251,7 @@ function applyPreferences() {
     if (today && session) prefs.append(node('span', today.employee.name), button('signOut', signOut));
   } else {
     const account = document.querySelector('#workplace-account');
-    if (account) account.textContent = today?.employee?.name ?? '';
+    if (account) account.textContent = today?.employee?.name ?? leaveProfile?.actor ?? '';
   }
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!embedded) applyPreferences(); });
@@ -156,6 +289,21 @@ function resetIdentity() {
   accountEpoch++;
   loadEpoch++;
   session = today = latestReceipt = blockedPunch = null;
+  canAttendance = true;
+  canLeave = false;
+  leaveProfile = null;
+  leaveQueue = [];
+  leaveBusy = false;
+  leaveAmendItem = null;
+  leavePendingKeys.clear();
+  selectedApproval = null;
+  approvalFilter = 'all';
+  approvalKindFilter = 'all';
+  leaveListFilter = 'all';
+  teamExceptionFilter = 'all';
+  mineIssueOnly = false;
+  mineSelectedForFix = null;
+  cachedAttendanceReview = null;
   queue = [];
   busy = draining = drainAgain = awaitingToday = editingLocation = displayPending = storageFailed = offline = false;
   selectedLocation = '';
@@ -287,56 +435,157 @@ async function recoverQueue() {
   }
 }
 
-async function connect(context) {
+async function connect(context, initialView) {
   const auth = session;
   root.replaceChildren(status('loading', true));
   root.setAttribute('aria-busy', 'true');
-  try {
-    if (!await refreshToday()) return;
-  } catch (error) {
-    if (session !== auth) return;
-    if (authError(error)) return;
-    if (error.network && context?.employee.id === auth.id && Date.now() < auth.expiresAt) {
-      today = context;
-      offline = true;
-    } else {
-      resetIdentity();
-      renderLogin(error.network ? 'offlineFirst' : error.message);
-      return;
+  if (canAttendance) {
+    try {
+      if (!await refreshToday()) return;
+    } catch (error) {
+      if (session !== auth) return;
+      if (authError(error)) return;
+      if (error.network && context?.employee.id === auth.id && Date.now() < auth.expiresAt) {
+        today = context;
+        offline = true;
+      } else if (embedded && canLeave && [403, 404].includes(error.status)) {
+        canAttendance = false;
+        today = null;
+      } else {
+        resetIdentity();
+        renderLogin(error.network ? 'offlineFirst' : error.message);
+        return;
+      }
     }
   }
-  await recoverQueue();
+  if (embedded && canLeave && !offline) {
+    try {
+      await refreshLeave();
+    } catch (error) {
+      if (session !== auth) return;
+      if (authError(error)) return;
+      if ([403, 404].includes(error.status)) canLeave = false;
+    }
+  }
+  if (canAttendance) await recoverQueue();
   if (auth !== session) return;
-  if (!embedded && !offline && today.canConfigure && new URLSearchParams(location.search).get('view')==='settings') view='settings';
+  if (!canAttendance && canLeave) {
+    view = ['leave-balance', 'leave-request', 'approval-list'].includes(initialView) ? initialView : 'leave-balance';
+  } else if (embedded && typeof initialView === 'string' && initialView) {
+    const allowed = new Set(['today', 'mine', 'corrections',
+      ...(today?.canReview ? ['team', 'review', 'processed', 'approval-list'] : []),
+      ...(today?.canDaily ? ['dashboard', 'daily', 'monthlyReport'] : []),
+      ...(today?.canConfigure ? ['settings'] : []),
+      ...(canLeave ? ['leave-balance', 'leave-request', 'approval-list'] : [])]);
+    if (allowed.has(initialView)) view = initialView;
+  } else if (!embedded && !offline && today?.canConfigure && new URLSearchParams(location.search).get('view') === 'settings') {
+    view = 'settings';
+  }
   applyPreferences();
   await loadView();
   const id = new URLSearchParams(location.search).get('record');
-  if (id && !offline) await openDetail(id);
-  if (!offline && queue.length) void flush();
+  if (id && !offline && canAttendance) await openDetail(id);
+  if (!offline && canAttendance && queue.length) void flush();
+}
+
+function pendingApprovalCount() {
+  const leaveCount = canLeave ? leaveQueue.length : 0;
+  const attCount = cachedAttendanceReview ? cachedAttendanceReview.items.filter(r => r.pending).length : 0;
+  return leaveCount + attCount;
 }
 
 function navigation() {
-  nav.hidden = !today;
-  if (!today) return;
-  const tabs = ['today', 'mine', 'corrections'];
-  if (today.canReview) tabs.push('review', 'team', 'processed');
-  if (today.canDaily) tabs.push('dashboard', 'daily', 'monthlyReport');
-  if (today.canConfigure) tabs.push('settings');
+  const activeSession = !!(today || leaveProfile);
+  nav.hidden = !activeSession;
+  if (!activeSession) return;
   const focused = nav.contains(document.activeElement) ? document.activeElement.dataset.tab : null;
-  nav.replaceChildren(...tabs.map(tab => {
-    const control = button(tab, () => {
-      closeDetail(false);
-      view = tab;
-      void loadView();
-    });
-    control.dataset.tab = tab;
-    if (tab === view) control.setAttribute('aria-current', 'page');
-    return control;
-  }));
-  if (!embedded && today.canConfigure && new URLSearchParams(location.search).get('from')==='admin') {
-    const back=node('button',({ko:'관리자 콘솔',vi:'Quản trị',en:'Admin console'})[document.documentElement.lang]||'Admin console');
-    back.type='button';back.onclick=()=>location.assign('/admin');nav.append(back);
+  if (!embedded) {
+    const tabs = ['today', 'mine', 'corrections'];
+    if (today.canReview) tabs.push('review', 'team', 'processed');
+    if (today.canDaily) tabs.push('dashboard', 'daily', 'monthlyReport');
+    if (today.canConfigure) tabs.push('settings');
+    nav.replaceChildren(...tabs.map(tab => {
+      const control = button(tab, () => {
+        closeDetail(false);
+        view = tab;
+        void loadView();
+      });
+      control.dataset.tab = tab;
+      if (tab === view) control.setAttribute('aria-current', 'page');
+      return control;
+    }));
+    if (today.canConfigure && new URLSearchParams(location.search).get('from') === 'admin') {
+      const back = node('button', ({ ko: '관리자 콘솔', vi: 'Quản trị', en: 'Admin console' })[document.documentElement.lang] || 'Admin console');
+      back.type = 'button'; back.onclick = () => location.assign('/admin'); nav.append(back);
+    }
+    if (focused) nav.querySelector('[data-tab="' + focused + '"]')?.focus({ preventScroll: true });
+    return;
   }
+
+  const head = node('div', null, 'wp-nav-head');
+  head.append(node('div', tr('Workplace'), 'wp-nav-title'), node('div', tr('wpSubtitle'), 'wp-nav-sub'));
+
+  const groups = [];
+  if (canAttendance && today) {
+    const items = [
+      { tab: 'today', key: 'today', icon: 'clock' },
+      { tab: 'mine', key: 'an16Nav', icon: 'list' },
+      { tab: 'corrections', key: 'corrections', icon: 'history' }
+    ];
+    if (today.canReview) items.push({ tab: 'team', key: 'an17Nav', icon: 'users' });
+    groups.push({ heading: 'wpNavAttendance', items });
+  }
+  if (canLeave) {
+    groups.push({
+      heading: 'wpNavLeave',
+      items: [
+        { tab: 'leave-balance', key: 'an18Nav', icon: 'calendar' },
+        { tab: 'leave-request', key: 'an19Nav', icon: 'edit' }
+      ]
+    });
+  }
+  if ((canAttendance && today?.canReview) || canLeave) {
+    const pendingCount = pendingApprovalCount();
+    const items = [{ tab: 'approval-list', key: 'an20Nav', icon: 'check', badge: pendingCount > 0 ? pendingCount : null }];
+    if (selectedApproval) items.push({ tab: 'approval-detail', key: 'an21Nav', icon: 'doc' });
+    groups.push({ heading: 'wpNavApproval', items });
+  }
+  if (canAttendance && today && (today.canDaily || today.canReview || today.canConfigure)) {
+    const items = [];
+    if (today.canDaily) {
+      items.push(
+        { tab: 'dashboard', key: 'dashboard', icon: 'chart' },
+        { tab: 'daily', key: 'daily', icon: 'doc' },
+        { tab: 'monthlyReport', key: 'monthlyReport', icon: 'calendar' }
+      );
+    }
+    if (today.canReview) items.push({ tab: 'processed', key: 'processed', icon: 'history' });
+    if (today.canConfigure) items.push({ tab: 'settings', key: 'settings', icon: 'sliders' });
+    if (items.length) groups.push({ heading: 'wpNavReports', items });
+  }
+
+  const body = node('div', null, 'wp-nav-groups');
+  for (const group of groups) {
+    const sec = node('div', null, 'wp-nav-group');
+    sec.append(node('div', tr(group.heading), 'wp-nav-label'));
+    for (const item of group.items) {
+      const control = node('button', null, 'wp-nav-item');
+      control.type = 'button';
+      control.dataset.tab = item.tab;
+      if (item.tab === view || (view === 'review' && item.tab === 'approval-list')) control.setAttribute('aria-current', 'page');
+      control.append(wpIcon(item.icon), node('span', tr(item.key), 'wp-nav-text'));
+      if (item.badge) control.append(node('span', String(item.badge), 'wp-nav-badge'));
+      control.addEventListener('click', () => {
+        closeDetail(false);
+        if (item.tab === 'leave-request' && view !== 'leave-request') leaveAmendItem = null;
+        view = item.tab;
+        void loadView();
+      });
+      sec.append(control);
+    }
+    body.append(sec);
+  }
+  nav.replaceChildren(head, body);
   if (focused) nav.querySelector('[data-tab="' + focused + '"]')?.focus({ preventScroll: true });
 }
 
@@ -705,12 +954,16 @@ function dailyDetail(r, origin, own=false){
   for(const id of r.segmentIds??[]){const b=button('viewDay',()=>void openDetail(id,origin));b.textContent=tr('viewDay')+' · '+(r.segmentIds.indexOf(id)+1);panel.append(b);}
 }
 function summaryCard(key,value){const c=node('div',null,'card attendance-kpi');c.append(node('span',tr(key),'muted'),node('strong',String(value),'kpi-value'));return c;}
-function personalSummary(days,records,missing,monthly){
+function personalSummary(days,records,missing,monthly,compact=false){
   const section=node('section',null,'card attendance-summary');
   const known=days.filter(r=>r.confirmedMinutes!=null),unknown=days.filter(r=>r.confirmedMinutes==null&&r.state!=='scheduled').length;
-  const totals=node('div',null,'attendance-kpis');
-  totals.append(summaryCard('confirmedTotal',duration(known.reduce((n,r)=>n+r.confirmedMinutes,0))),summaryCard('unknownDays',unknown));
-  section.append(node('h3',tr('periodSummary')),totals,node('p',tr('reportNote'),'muted'));
+  section.append(node('h3',tr('periodSummary')));
+  if(!compact){
+    const totals=node('div',null,'attendance-kpis');
+    totals.append(summaryCard('confirmedTotal',duration(known.reduce((n,r)=>n+r.confirmedMinutes,0))),summaryCard('unknownDays',unknown));
+    section.append(totals);
+  }
+  section.append(node('p',tr('reportNote'),'muted'));
   const graph=node('div',null,monthly?'attendance-calendar':'attendance-bars');
   if(monthly){
     const ordered=[...days].sort((a,b)=>a.date.localeCompare(b.date));
@@ -799,12 +1052,1087 @@ async function showReport(filters, section, mode='daily') {
   }
 }
 
+function buildInlineCorrectionForm(container, record) {
+  const account = session.id;
+  const draftKey = 'dice.attendance.draft.' + account + '.' + (record?.id ?? 'missing');
+  const saved = stored(sessionStorage, draftKey, {});
+  const form = node('form', null, 'wp-inline-form');
+  const heading = node('div', null, 'wp-card-head');
+  heading.append(
+    node('h2', tr(record?.id ? 'request' : 'missingRequest')),
+    record?.id ? button('missingRequest', () => { mineSelectedForFix = null; void loadView(); }) : node('span', today.today, 'muted')
+  );
+  const date = input('date', record?.id ? record.date : saved.date ?? record?.date ?? today.today);
+  const from = input('datetime-local', saved.from ?? toLocal(record?.effectiveIn ?? record?.schedule?.start));
+  const to = input('datetime-local', saved.to ?? toLocal(record?.effectiveOut ?? record?.schedule?.end));
+  date.required = from.required = to.required = true;
+  date.readOnly = !!record?.id;
+  const reason = node('textarea');
+  reason.required = true;
+  reason.rows = 3;
+  reason.maxLength = 1000;
+  reason.value = saved.reason ?? '';
+  const submit = button('submit', null, true);
+  submit.type = 'submit';
+  const error = node('p');
+  error.setAttribute('role', 'alert');
+  form.append(heading);
+  if (record?.id) {
+    const currentInfo = node('div', null, 'wp-callout');
+    currentInfo.append(
+      node('strong', record.date + ' · ' + ([record.startLocation?.name, record.endLocation?.name].filter(Boolean).join(' → ') || '—')),
+      node('p', `${tr('clockIn')} ${time(record.effectiveIn)} · ${tr('clockOut')} ${time(record.effectiveOut)}`, 'muted')
+    );
+    form.append(currentInfo);
+  }
+  const suggestion = node('p', tr('scheduleSuggestion'), 'muted');
+  suggestion.hidden = !(record?.schedule && (!record.effectiveIn || !record.effectiveOut));
+  if (!suggestion.hidden) form.append(suggestion);
+  form.append(label('date', date), label('clockIn', from), label('clockOut', to), label('reason', reason), actions(submit), error);
+  form.oninput = () => write(sessionStorage, draftKey, { date: date.value, from: from.value, to: to.value, reason: reason.value });
+  form.onsubmit = async event => {
+    event.preventDefault();
+    submit.disabled = true;
+    error.textContent = '';
+    try {
+      await submitOperation(record?.id ?? 'missing', '/corrections', {
+        ...(record?.id ? { segmentId: record.id } : { date: date.value }),
+        baseRevision: record?.revision ?? 0, proposedIn: fromLocal(from.value), proposedOut: fromLocal(to.value), reason: reason.value
+      });
+      write(sessionStorage, draftKey, null);
+      if (session?.id !== account) return;
+      mineSelectedForFix = null;
+      notify('requestSaved');
+      await loadView();
+    } catch (failure) {
+      if (!authError(failure)) error.textContent = tr(failure.message);
+    } finally { submit.disabled = false; }
+  };
+  container.replaceChildren(form);
+}
+
+function wpKpiCard(titleKey, valueText, subText, onClick) {
+  const card = node(onClick ? 'button' : 'div', null, 'card wp-kpi-card' + (onClick ? ' wp-kpi-clickable' : ''));
+  if (onClick) { card.type = 'button'; card.addEventListener('click', onClick); }
+  card.append(node('span', labels[titleKey] ? tr(titleKey) : titleKey, 'wp-kpi-label'),
+    node('strong', String(valueText), 'wp-kpi-value'));
+  if (subText) card.append(node('span', subText, 'wp-kpi-sub muted'));
+  return card;
+}
+
+function wpFilterChips(options, activeId, onSelect) {
+  const bar = node('div', null, 'wp-chips');
+  for (const [id, labelText, count] of options) {
+    const btn = node('button', count != null ? `${labelText} (${count})` : labelText, 'wp-chip');
+    btn.type = 'button';
+    btn.setAttribute('aria-pressed', String(id === activeId));
+    btn.addEventListener('click', () => onSelect(id));
+    bar.append(btn);
+  }
+  return bar;
+}
+
+function renderEmbeddedHeroCard() {
+  const card = node('section', null, 'card clock-card wp-hero-card');
+  const next = nextPunch();
+  const onlineCurrent = today.current;
+  const last = queue.at(-1)?.punch;
+  const serverRecord = today.last;
+  const event = [serverRecord?.rawIn, serverRecord?.rawOut].filter(Boolean).sort((a, b) => b.server_at.localeCompare(a.server_at))[0];
+  const activeReceipt = awaitingToday && latestReceipt ? latestReceipt : (event ? { receiptId: event.id, serverAt: event.server_at,
+    deviceAt: event.device_at, delayed: event.delayed } : null);
+  const where = currentLocation();
+  const place = today.locations.find(site => site.id === where);
+  const stateKey = last ? 'pending' : onlineCurrent?.state ?? serverRecord?.state ?? 'before';
+  const schedule = today.schedule;
+
+  const top = node('div', null, 'wp-hero-top');
+  const titleWrap = node('div', null, 'wp-hero-place');
+  titleWrap.append(node('h2', place?.name ?? tr('chooseLocation')), pill(tr(stateKey), stateTone(stateKey, serverRecord?.reasons)));
+  top.append(titleWrap);
+  card.append(top);
+
+  const mainRow = node('div', null, 'wp-hero-main');
+  const clockBox = node('div', null, 'wp-hero-clock-box');
+  const clock = node('p', '', 'clock-time');
+  const start = !last && !awaitingToday && onlineCurrent?.effectiveIn;
+  const updateClock = () => {
+    if (start) {
+      const seconds = Math.max(0, Math.floor((Date.now() - Date.parse(start)) / 1000));
+      clock.textContent = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map(n => String(n).padStart(2, '0')).join(':');
+    } else clock.textContent = time(Date.now());
+  };
+  updateClock();
+  clockBox.append(clock, node('p', start ? tr('recordedDuration') : tr('today'), 'muted clock-caption'));
+  const timer = setInterval(() => { if (!clock.isConnected) clearInterval(timer); else updateClock(); }, 1000);
+
+  const telemetry = node('div', null, 'wp-hero-metrics');
+  const inTime = last?.kind === 'in' ? time(last.deviceAt) : time(onlineCurrent?.effectiveIn ?? serverRecord?.effectiveIn);
+  const outTime = last?.kind === 'out' ? time(last.deviceAt) : time(onlineCurrent?.effectiveOut ?? serverRecord?.effectiveOut);
+  const plannedStr = schedule?.workday ? range(schedule.start, schedule.end) + (toLocal(schedule.start).slice(0, 10) !== toLocal(schedule.end).slice(0, 10) ? ' (+1)' : '') : tr(schedule ? 'off' : 'unassigned');
+  for (const [k, v] of [['clockIn', inTime], ['clockOut', outTime], ['planned', plannedStr]]) {
+    const cell = node('div', null, 'wp-metric-cell');
+    cell.append(node('span', tr(k), 'muted'), node('strong', v));
+    telemetry.append(cell);
+  }
+
+  const controls = node('div', null, 'clock-actions');
+  const primaryRow = node('div', null, 'clock-primary-row');
+  const pendingIn = ['in', 'additional_in'].includes(last?.kind);
+  const punchButton = pendingIn ? button('pendingRecords', () => { displayPending = true; void loadView(); }, true) :
+    button(next, event => void capture(next, event.currentTarget), true);
+  punchButton.disabled = busy || ((offline || !navigator.onLine) && !today.locations.length);
+  primaryRow.append(punchButton);
+  controls.append(primaryRow);
+  mainRow.append(clockBox, telemetry, controls);
+  card.append(mainRow);
+
+  if (!last && !awaitingToday) {
+    const noticeTexts = [];
+    if (serverRecord?.provisionalTime) noticeTexts.push(['provisionalAwaitingReview', 'attention']);
+    if (!serverRecord && schedule?.workday && next === 'in') noticeTexts.push(['expectedStartNoRecord', 'muted']);
+    if (!schedule) noticeTexts.push(['noScheduleAssigned', 'muted']);
+    if (serverRecord?.lateMinutes > 0) noticeTexts.push([tr('lateBy') + ' ' + serverRecord.lateMinutes + ' ' + tr('minuteUnit'), 'attention', true]);
+    else if (next === 'in' && schedule?.workday && Date.parse(today.serverAt) > Date.parse(schedule.start)) noticeTexts.push(['lateAllowed', 'attention']);
+    if (schedule && !schedule.workday) noticeTexts.push(['workOnDayOff', 'muted']);
+    if (noticeTexts.length) {
+      const noticeBar = node('div', null, 'wp-hero-notices');
+      for (const [text, cls, raw] of noticeTexts) noticeBar.append(node('p', raw ? text : tr(text), 'attendance-punch-notice ' + cls));
+      card.append(noticeBar);
+    }
+  }
+
+  const secondaryRow = node('div', null, 'clock-secondary-row');
+  if (pendingIn && !blockedPunch) secondaryRow.append(button('outWhilePending', () => void capture('out')));
+  if (next === 'in' && !queue.length) secondaryRow.append(button('outWithoutIn', () => void capture('out')));
+  if (onlineCurrent && today.locations.length > 1) secondaryRow.append(button('move', () => { editingLocation = 'move'; void loadView(); }));
+  if (today.locations.length > 1) secondaryRow.append(button('chooseLocation', () => { editingLocation = true; void loadView(); }));
+  if (!offline && (!where || editingLocation)) secondaryRow.append(button('otherLocation', event => showOtherLocation(event.currentTarget)));
+  if (offline && !today.locations.length) secondaryRow.append(status('offlineFirst'));
+  if (editingLocation || !where && today.locations.length) {
+    const locations = select([['', tr('choose')], ...today.locations.map(site => [site.id, site.name])], where);
+    locations.id = 'work-location';
+    locations.onchange = () => {
+      selectedLocation = locations.value;
+      if (editingLocation !== 'move') { editingLocation = false; void loadView(); }
+    };
+    secondaryRow.append(label('location', locations));
+    if (editingLocation === 'move') secondaryRow.append(button('move', () => void capture('move')));
+  }
+  if (secondaryRow.childNodes.length) card.append(secondaryRow);
+
+  const metaItems = [];
+  if (schedule?.breaks?.length) metaItems.push(`${tr('breaks')}: ${schedule.breaks.map(([s, e]) => range(s, e)).join(' · ')}`);
+  if (last) metaItems.push(`${tr('device')}: ${time(last.deviceAt, true)} · ${tr('received')}: ${tr('unknown')}`);
+  else if (activeReceipt) metaItems.push(`${tr('receipt')}: ${activeReceipt.receiptId} · ${tr('received')}: ${time(activeReceipt.serverAt, true)}`);
+  if (metaItems.length) card.append(node('div', metaItems.join('  ·  '), 'wp-hero-foot muted'));
+
+  return card;
+}
+
+async function renderEmbeddedToday(epoch) {
+  setWorkplaceHeader('HR-01', tr('an15Title'), [
+    button('viewAllRecords', () => { view = 'mine'; void loadView(); })
+  ]);
+  const topBar = node('div', null, 'wp-page-head');
+  topBar.append(node('h1', tr('today')), node('span', today.today + ' · Asia/Ho_Chi_Minh', 'muted wp-hero-date'));
+  root.append(topBar, renderEmbeddedHeroCard());
+  if (!offline && today.previousMissing) {
+    const { id, date } = today.previousMissing;
+    const banner = node('div', null, 'card wp-alert-strip');
+    banner.append(node('span', `${tr('missing_out')} · ${date}`), button('missing_out', event => void openDetail(id, event.currentTarget)));
+    root.append(banner);
+  }
+  if (storageFailed) {
+    const box = node('div', null, 'card wp-alert-strip');
+    box.append(status(offline ? 'storageFailedOffline' : 'storageFailedOnline', true));
+    const recovery = button('request', event => showMissing(today.today, event.currentTarget));
+    recovery.disabled = offline || !navigator.onLine;
+    box.append(recovery);
+    root.append(box);
+  }
+  if (offline || queue.at(-1)?.punch?.kind || today.last?.reasons?.length) {
+    const notices = node('div', null, 'pills');
+    if (offline) notices.append(pill(tr('offline'), 'warn'));
+    if (queue.at(-1)?.punch) notices.append(pill(tr('pendingText'), 'warn'));
+    else for (const reason of today.last?.reasons ?? []) notices.append(pill(tr(reason), stateTone(reason)));
+    root.append(notices);
+  }
+  if (queue.length) {
+    const queueCard = node('section', null, 'card');
+    const queueHeading = button('pendingRecords', () => { displayPending = !displayPending; void loadView(); });
+    queueHeading.textContent += ' (' + queue.length + ')';
+    queueHeading.setAttribute('aria-expanded', String(displayPending));
+    queueCard.append(actions(queueHeading, button('retry', () => void retry())));
+    if (displayPending) {
+      const list = node('ul', null, 'wp-simple-list');
+      for (const { order, punch } of queue) {
+        const item = node('li');
+        item.append(node('strong', tr(punch.kind)), node('span', ' · ' + time(punch.deviceAt, true)),
+          node('span', ' · ' + tr(blockedPunch === order ? 'blocked' : 'queued')), node('code', ' · ' + punch.requestId));
+        if (blockedPunch === order) item.append(button('retry', () => void retry()), button('discard', event => confirmDiscard(order, punch, event.currentTarget)));
+        list.append(item);
+      }
+      queueCard.append(list);
+    }
+    root.append(queueCard);
+  }
+  if (offline || !navigator.onLine) return;
+
+  const container = node('div', null, 'wp-stack');
+  container.append(status('loading', true));
+  root.append(container);
+
+  const ownFilters = getFilters('mine');
+  const query = new URLSearchParams(Object.fromEntries(['from', 'to', 'location', 'status'].map(key => [key, ownFilters[key] ?? ''])));
+  const tasks = [api('/mine?' + query)];
+  if (today.canReview) {
+    const revQuery = new URLSearchParams({ from: dayOffset(today.today, -14), to: today.today, location: '', status: '' });
+    tasks.push(api('/review?' + revQuery).catch(() => null));
+  } else tasks.push(Promise.resolve(null));
+  if (canLeave) tasks.push(refreshLeave().catch(() => false));
+  else tasks.push(Promise.resolve(false));
+
+  const [mineData, reviewData] = await Promise.all(tasks);
+  if (epoch !== loadEpoch) return;
+  if (reviewData) cachedAttendanceReview = reviewData;
+  navigation();
+
+  const days = Array.isArray(mineData.days) ? mineData.days : [];
+  const known = days.filter(r => r.confirmedMinutes != null);
+  const unknown = days.filter(r => r.confirmedMinutes == null && r.state !== 'scheduled').length;
+  const totalConfirmed = duration(known.reduce((n, r) => n + r.confirmedMinutes, 0));
+
+  const kpiGrid = node('div', null, 'wp-kpi-grid');
+  kpiGrid.append(
+    wpKpiCard('confirmedTotal', totalConfirmed, `${ownFilters.from} – ${ownFilters.to}`),
+    wpKpiCard('unknownDays', unknown, tr('periodSummary'), () => { mineIssueOnly = true; view = 'mine'; void loadView(); })
+  );
+  if (canLeave && leaveProfile) {
+    const annual = leaveProfile.balances.find(b => b.type === 'annual') ?? leaveProfile.balances[0];
+    kpiGrid.append(wpKpiCard(
+      annual ? trLeaveType(annual.type) : 'lvAvailable',
+      annual ? formatLeaveDays(annual.availableMinutes, annual.dayMinutes) : '—',
+      annual ? `${tr('lvReserved')} ${formatLeaveDays(annual.reservedMinutes, annual.dayMinutes)}` : '',
+      () => { view = 'leave-balance'; void loadView(); }
+    ));
+  } else {
+    const corrCount = mineData.items.filter(r => r.hasCorrection || r.pending).length;
+    kpiGrid.append(wpKpiCard('corrections', corrCount, tr('an16Nav'), () => { view = 'corrections'; void loadView(); }));
+  }
+  if (today.canReview || canLeave) {
+    const pendingTotal = pendingApprovalCount();
+    kpiGrid.append(wpKpiCard('pendingApprovals', pendingTotal, tr('goApprovalQueue'), () => { view = 'approval-list'; void loadView(); }));
+  } else {
+    kpiGrid.append(wpKpiCard('status', tr(today.current?.state ?? today.last?.state ?? 'before'), today.today));
+  }
+
+  const twoCol = node('div', null, 'wp-an15-grid');
+  const recentCard = node('section', null, 'card wp-table-card');
+  const recentHead = node('div', null, 'wp-card-head');
+  recentHead.append(node('h2', tr('recentRecords')), button('viewAllRecords', () => { view = 'mine'; void loadView(); }));
+  recentCard.append(recentHead, recordList(mineData.items, mineData.missing, true, true));
+
+  const sideCol = node('div', null, 'wp-stack');
+  if (days.length) sideCol.append(personalSummary(days, mineData.items, mineData.missing, false, true));
+  if ((today.canReview || canLeave) && pendingApprovalCount() > 0) {
+    const queueCard = node('section', null, 'card');
+    const qHead = node('div', null, 'wp-card-head');
+    qHead.append(node('h3', tr('pendingApprovals')), button('goApprovalQueue', () => { view = 'approval-list'; void loadView(); }));
+    const qList = node('div', null, 'wp-mini-list');
+    const combined = collectApprovalItems().filter(item => item.pending).slice(0, 4);
+    for (const item of combined) {
+      const btn = node('button', null, 'wp-mini-row');
+      btn.type = 'button';
+      btn.append(
+        node('strong', item.employee),
+        node('span', item.summary, 'muted'),
+        pill(item.statusText, item.tone)
+      );
+      btn.onclick = () => { selectedApproval = item; view = 'approval-detail'; void loadView(); };
+      qList.append(btn);
+    }
+    queueCard.append(qHead, qList);
+    sideCol.append(queueCard);
+  }
+  twoCol.append(recentCard, sideCol);
+  container.replaceChildren(kpiGrid, twoCol);
+}
+
+async function renderEmbeddedMine(epoch) {
+  setWorkplaceHeader('HR-02', tr('an16Title'), [
+    button('missingRequest', () => { mineSelectedForFix = null; void loadView(); }, true)
+  ]);
+  const toolbar = node('div', null, 'wp-toolbar');
+  toolbar.append(periodControls('mine'));
+  const filters = filterControls('mine');
+  const dataWrap = node('div', null, 'wp-stack');
+  dataWrap.append(status('loading', true));
+  root.append(toolbar, filters, dataWrap);
+
+  const ownFilters = getFilters('mine');
+  const query = new URLSearchParams(Object.fromEntries(['from', 'to', 'location', 'status'].map(key => [key, ownFilters[key] ?? ''])));
+  const data = await api('/mine?' + query);
+  if (epoch !== loadEpoch) return;
+
+  const isIssue = row => !row.id || row.pending || ['missing_in', 'missing_out', 'missing_both', 'unassigned'].includes(row.state) || (row.reasons ?? []).some(r => r !== 'closed');
+  const allRows = [...data.items, ...data.missing].sort((a, b) => b.date.localeCompare(a.date));
+  const issueRows = allRows.filter(isIssue);
+  const shownRows = mineIssueOnly ? issueRows : allRows;
+
+  const chips = wpFilterChips([
+    ['all', tr('all'), allRows.length],
+    ['issues', tr('needsCorrection'), issueRows.length]
+  ], mineIssueOnly ? 'issues' : 'all', id => { mineIssueOnly = id === 'issues'; void loadView(); });
+
+  const split = node('div', null, 'wp-split-layout');
+  const left = node('div', null, 'wp-stack');
+  const tableCard = node('section', null, 'card wp-table-card');
+  const tableHead = node('div', null, 'wp-card-head');
+  tableHead.append(node('h2', tr('mine')), chips);
+  tableCard.append(tableHead);
+
+  if (!shownRows.length) {
+    tableCard.append(status('empty', true));
+  } else {
+    const list = node('ul', null, 'record-list');
+    const head = node('li', null, 'record-row record-head');
+    for (const f of ['date', 'location', 'clockIn', 'clockOut', 'status']) head.append(node('span', tr(f)));
+    list.append(head);
+    for (const record of shownRows) {
+      const li = node('li');
+      const selected = mineSelectedForFix && ((record.id && mineSelectedForFix.id === record.id) || (!record.id && !mineSelectedForFix.id && mineSelectedForFix.date === record.date));
+      const row = node('div', null, 'record-row wp-selectable-row' + (selected ? ' is-selected' : ''));
+      const site = [record.startLocation?.name, record.endLocation?.name].filter(Boolean).filter((n, i, a) => !i || n !== a[0]).join(' → ');
+      const fromCell = node('span', time(record.effectiveIn), 'record-clock');
+      const toCell = node('span', time(record.effectiveOut), 'record-clock');
+      fromCell.dataset.caption = tr('clockIn');
+      toCell.dataset.caption = tr('clockOut');
+      const statusWrap = node('span', null, 'state wp-row-actions');
+      const stateText = [tr(record.state), ...(record.reasons ?? []).filter(k => k !== record.state).map(tr)].join(' · ');
+      statusWrap.append(pill(stateText, stateTone(record.state, record.reasons)));
+      const detailBtn = node('button', tr('detail'), 'wp-link-btn');
+      detailBtn.type = 'button';
+      detailBtn.onclick = ev => {
+        ev.stopPropagation();
+        if (record.id) void openDetail(record.id, detailBtn);
+        else showMissing(record.date, detailBtn);
+      };
+      statusWrap.append(detailBtn);
+      row.tabIndex = 0;
+      row.setAttribute('role', 'button');
+      if (record.id) row.dataset.record = record.id;
+      const selectForFix = () => {
+        mineSelectedForFix = record;
+        if (record.id && !record.pending) buildInlineCorrectionForm(sideCard, record);
+        else if (!record.id) buildInlineCorrectionForm(sideCard, { date: record.date, revision: 0 });
+        for (const el of list.querySelectorAll('.wp-selectable-row')) el.classList.remove('is-selected');
+        row.classList.add('is-selected');
+      };
+      row.onclick = selectForFix;
+      row.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); selectForFix(); } };
+      row.append(node('strong', record.date), node('span', site || record.locations?.join(', ') || '—'), fromCell, toCell, statusWrap);
+      li.append(row);
+      list.append(li);
+    }
+    tableCard.append(list);
+  }
+  left.append(tableCard);
+  if (Array.isArray(data.days)) left.append(personalSummary(data.days, data.items, data.missing, ownPeriod === 'monthView'));
+
+  const sideCard = node('aside', null, 'card wp-sticky-side');
+  const activeTarget = mineSelectedForFix ?? issueRows.find(r => !r.pending) ?? null;
+  buildInlineCorrectionForm(sideCard, activeTarget?.id ? activeTarget : { date: activeTarget?.date ?? today.today, revision: 0 });
+
+  split.append(left, sideCard);
+  dataWrap.replaceChildren(split);
+}
+
+async function renderEmbeddedTeam(epoch) {
+  setWorkplaceHeader('HR-03', tr('an17Title'), [
+    button('goApprovalQueue', () => { view = 'approval-list'; void loadView(); }, true)
+  ]);
+  const filters = filterControls('team');
+  const dataWrap = node('div', null, 'wp-stack');
+  dataWrap.append(status('loading', true));
+  root.append(filters, dataWrap);
+
+  const f = getFilters('team');
+  const query = new URLSearchParams(Object.fromEntries(['from', 'to', 'location', 'status'].map(key => [key, f[key] ?? ''])));
+  const data = await api('/review?' + query);
+  if (epoch !== loadEpoch) return;
+  cachedAttendanceReview = data;
+  navigation();
+
+  const allRows = [...data.items, ...data.missing].sort((a, b) => b.date.localeCompare(a.date));
+  const needsReview = row => row.pending || (row.reasons ?? []).some(r => ['delayed', 'location_exception', 'clock_conflict', 'clock_order', 'pending_correction'].includes(r));
+  const isMissing = row => !row.id || ['missing_in', 'missing_out', 'missing_both'].includes(row.state);
+  const isClosed = row => row.state === 'closed' && !needsReview(row);
+
+  const reviewRows = allRows.filter(needsReview);
+  const missingRows = allRows.filter(isMissing);
+  const closedRows = allRows.filter(isClosed);
+
+  const kpiGrid = node('div', null, 'wp-kpi-grid');
+  kpiGrid.append(
+    wpKpiCard('all', allRows.length, `${f.from} – ${f.to}`, () => { teamExceptionFilter = 'all'; void loadView(); }),
+    wpKpiCard('review', reviewRows.length, tr('exceptionSummary'), () => { teamExceptionFilter = 'review'; void loadView(); }),
+    wpKpiCard('missing_both', missingRows.length, tr('needsCorrection'), () => { teamExceptionFilter = 'missing'; void loadView(); }),
+    wpKpiCard('closed', closedRows.length, tr('status'), () => { teamExceptionFilter = 'closed'; void loadView(); })
+  );
+
+  const filtered = teamExceptionFilter === 'review' ? reviewRows :
+    teamExceptionFilter === 'missing' ? missingRows :
+    teamExceptionFilter === 'closed' ? closedRows : allRows;
+
+  const tableCard = node('section', null, 'card wp-table-card');
+  const head = node('div', null, 'wp-card-head');
+  head.append(node('h2', tr('team')), wpFilterChips([
+    ['all', tr('all'), allRows.length],
+    ['review', tr('review'), reviewRows.length],
+    ['missing', tr('missing_both'), missingRows.length],
+    ['closed', tr('closed'), closedRows.length]
+  ], teamExceptionFilter, id => { teamExceptionFilter = id; void loadView(); }));
+  tableCard.append(head);
+
+  if (!filtered.length) {
+    tableCard.append(status('empty', true));
+  } else {
+    const list = node('ul', null, 'record-list');
+    const hRow = node('li', null, 'record-row record-head');
+    for (const col of ['employee', 'date', 'clockIn', 'clockOut', 'status']) hRow.append(node('span', tr(col)));
+    list.append(hRow);
+    for (const record of filtered) {
+      const li = node('li');
+      const row = node('button', null, 'record-row');
+      row.type = 'button';
+      if (record.id) row.dataset.record = record.id;
+      row.onclick = () => {
+        if (record.id) {
+          selectedApproval = {
+            kind: 'attendance', id: record.id, employee: record.name || record.employee,
+            date: record.date, summary: `${record.date} · ${time(record.effectiveIn)} – ${time(record.effectiveOut)}`,
+            pending: !!record.pending || needsReview(record), statusText: tr(record.state),
+            tone: stateTone(record.state, record.reasons), raw: record
+          };
+          view = 'approval-detail';
+          void loadView();
+        } else {
+          showMissingReview(record, row);
+        }
+      };
+      const fromCell = node('span', time(record.effectiveIn), 'record-clock');
+      const toCell = node('span', time(record.effectiveOut), 'record-clock');
+      fromCell.dataset.caption = tr('clockIn');
+      toCell.dataset.caption = tr('clockOut');
+      const stWrap = node('span', null, 'state wp-row-actions');
+      const stText = [tr(record.state), ...(record.reasons ?? []).filter(k => k !== record.state).map(tr)].join(' · ');
+      stWrap.append(pill(stText, stateTone(record.state, record.reasons)), node('span', tr('reviewAction') + ' →', 'wp-action-hint'));
+      row.append(node('strong', record.name || record.employee), node('span', record.date), fromCell, toCell, stWrap);
+      li.append(row);
+      list.append(li);
+    }
+    tableCard.append(list);
+  }
+  dataWrap.replaceChildren(kpiGrid, tableCard);
+}
+
+async function renderLeaveBalance(epoch) {
+  setWorkplaceHeader('HR-04', tr('an18Title'), [
+    button('an19Nav', () => { leaveAmendItem = null; view = 'leave-request'; void loadView(); }, true)
+  ]);
+  const dataWrap = node('div', null, 'wp-stack');
+  dataWrap.append(status('loading', true));
+  root.append(dataWrap);
+
+  await refreshLeave();
+  if (epoch !== loadEpoch) return;
+  navigation();
+  applyPreferences();
+
+  const kpiGrid = node('div', null, 'wp-kpi-grid');
+  for (const bal of leaveProfile.balances ?? []) {
+    kpiGrid.append(wpKpiCard(
+      trLeaveType(bal.type),
+      bal.registered ? formatLeaveDays(bal.availableMinutes, bal.dayMinutes) : tr('lvNotRegistered'),
+      bal.registered ? `${tr('lvConfirmed')} ${formatLeaveDays(bal.confirmedMinutes, bal.dayMinutes)} · ${tr('lvReserved')} ${formatLeaveDays(bal.reservedMinutes, bal.dayMinutes)}` : tr('balance_unregistered')
+    ));
+  }
+  const pendingReqCount = (leaveProfile.requests ?? []).filter(r => r.state === 'pending' || r.state === 'cancel_pending').length;
+  kpiGrid.append(wpKpiCard('lvPendingCount', pendingReqCount, leaveProfile.today));
+
+  const allReqs = [...(leaveProfile.requests ?? [])].reverse();
+  const filteredReqs = allReqs.filter(r => {
+    if (leaveListFilter === 'pending') return r.state === 'pending' || r.state === 'cancel_pending';
+    if (leaveListFilter === 'approved') return r.state === 'approved';
+    if (leaveListFilter === 'draft') return r.state === 'draft';
+    return true;
+  });
+
+  const tableCard = node('section', null, 'card wp-table-card');
+  const head = node('div', null, 'wp-card-head');
+  head.append(node('h2', tr('an18Title')), wpFilterChips([
+    ['all', tr('all'), allReqs.length],
+    ['pending', tr('lvFilterPending'), allReqs.filter(r => r.state === 'pending' || r.state === 'cancel_pending').length],
+    ['approved', tr('lvFilterApproved'), allReqs.filter(r => r.state === 'approved').length],
+    ['draft', tr('lvFilterDraft'), allReqs.filter(r => r.state === 'draft').length]
+  ], leaveListFilter, id => { leaveListFilter = id; void loadView(); }));
+  tableCard.append(head);
+
+  if (!filteredReqs.length) {
+    tableCard.append(status('lvNoRequests', true));
+  } else {
+    const list = node('ul', null, 'record-list');
+    const hRow = node('li', null, 'record-row wp-leave-row record-head');
+    for (const col of ['lvType', 'lvPeriod', 'lvDuration', 'status', 'lvActions']) hRow.append(node('span', tr(col)));
+    list.append(hRow);
+    for (const item of filteredReqs) {
+      const li = node('li');
+      const row = node('div', null, 'record-row wp-leave-row');
+      const periodText = item.selection.from === item.selection.to ? item.selection.from : `${item.selection.from} – ${item.selection.to}`;
+      const durText = `${trLeaveUnit(item.selection.unit)} · ${formatLeaveDays(item.minutes, item.dayMinutes)}`;
+      const actCell = node('div', null, 'wp-row-actions');
+      const act = (labelKey, endpoint, primary = false) => actCell.append(button(labelKey, () => void leaveMutate('/' + endpoint, { requestId: item.id, version: item.version }), primary));
+      if (item.state === 'draft') {
+        act('lvSubmit', 'submit', true);
+        act('lvWithdraw', 'withdraw');
+      } else if (item.state === 'pending') {
+        act('lvWithdraw', 'withdraw');
+      } else if (item.state === 'approved') {
+        act('lvRequestCancel', 'request-cancel');
+        actCell.append(button('lvAmend', () => {
+          leaveAmendItem = item;
+          view = 'leave-request';
+          void loadView();
+        }));
+      }
+      row.append(
+        node('strong', trLeaveType(item.type)),
+        node('span', periodText),
+        node('span', durText),
+        pill(trLeaveState(item.state), stateTone(item.state)),
+        actCell
+      );
+      li.append(row);
+      list.append(li);
+    }
+    tableCard.append(list);
+  }
+
+  const toolsGrid = node('div', null, 'wp-tools-grid');
+  const teamCard = node('section', null, 'card');
+  teamCard.append(node('h3', tr('lvTeamAbsences')));
+  const teamForm = node('form', null, 'filters');
+  const tFrom = input('date', leaveProfile.today);
+  const tTo = input('date', leaveProfile.today);
+  tFrom.required = tTo.required = true;
+  const tBtn = button('lvLookup');
+  tBtn.type = 'submit';
+  const tOut = node('ul', null, 'wp-simple-list');
+  tOut.append(node('li', tr('empty'), 'muted'));
+  teamForm.append(label('from', tFrom), label('to', tTo), tBtn);
+  teamForm.onsubmit = async ev => {
+    ev.preventDefault();
+    try {
+      const items = await leaveApi('/team?' + new URLSearchParams({ from: tFrom.value, to: tTo.value }));
+      tOut.replaceChildren(...(items.length
+        ? items.map(x => node('li', `${x.employee} · ${x.day} · ${String(Math.floor(x.startMinute / 60)).padStart(2, '0')}:${String(x.startMinute % 60).padStart(2, '0')}–${String(Math.floor(x.endMinute / 60)).padStart(2, '0')}:${String(x.endMinute % 60).padStart(2, '0')}`))
+        : [node('li', tr('empty'), 'muted')]));
+    } catch (error) { if (!authError(error)) notify(leaveErrorText(error)); }
+  };
+  teamCard.append(teamForm, tOut);
+  toolsGrid.append(teamCard);
+
+  if (leaveProfile.admin) {
+    const adminCard = node('section', null, 'card');
+    adminCard.append(node('h3', tr('lvAdmin')));
+    const adminForm = node('form', null, 'filters');
+    const empInput = input('text', leaveProfile.actor);
+    empInput.required = true;
+    const aBtn = button('lvLookup');
+    aBtn.type = 'submit';
+    const aOut = node('ul', null, 'wp-simple-list');
+    adminForm.append(label('lvEmployeeId', empInput), aBtn);
+    adminForm.onsubmit = async ev => {
+      ev.preventDefault();
+      try {
+        const res = await leaveApi('/admin?' + new URLSearchParams({ employee: empInput.value.trim() }));
+        const rows = [
+          ...(res.balances ?? []).map(b => node('li', `${trLeaveType(b.type)} · ${tr('lvAvailable')} ${formatLeaveMinutesFull(b.availableMinutes, b.dayMinutes)}`)),
+          ...(res.grants ?? []).map(g => node('li', `${g.id} · ${trLeaveType(g.type)} · ${g.minutes} ${tr('minuteUnit')} · ${g.effectiveFrom}–${g.expiresOn}`)),
+          ...(res.journal ?? []).map(j => node('li', `${j.kind} · ${trLeaveType(j.type)} · ${j.minutes} ${tr('minuteUnit')} · ${j.reason}`))
+        ];
+        aOut.replaceChildren(...(rows.length ? rows : [node('li', tr('empty'), 'muted')]));
+      } catch (error) { if (!authError(error)) notify(leaveErrorText(error)); }
+    };
+    adminCard.append(adminForm, aOut);
+    toolsGrid.append(adminCard);
+  }
+
+  dataWrap.replaceChildren(kpiGrid, tableCard, toolsGrid);
+}
+
+async function renderLeaveRequest(epoch) {
+  setWorkplaceHeader('HR-05', tr('an19Title'), [
+    button('backToBalance', () => { leaveAmendItem = null; view = 'leave-balance'; void loadView(); })
+  ]);
+  const dataWrap = node('div', null, 'wp-stack');
+  dataWrap.append(status('loading', true));
+  root.append(dataWrap);
+
+  await refreshLeave();
+  if (epoch !== loadEpoch) return;
+  navigation();
+  applyPreferences();
+
+  const split = node('div', null, 'wp-split-layout');
+  const formCard = node('section', null, 'card');
+  const sideCard = node('aside', null, 'card wp-sticky-side');
+
+  const form = node('form', null, 'wp-inline-form');
+  if (leaveAmendItem) {
+    const amendBar = node('div', null, 'wp-callout wp-alert-strip');
+    amendBar.append(
+      node('strong', `${tr('lvAmend')} · ${leaveAmendItem.id}`),
+      button('close', () => { leaveAmendItem = null; void loadView(); })
+    );
+    form.append(amendBar);
+  }
+
+  const types = leaveProfile.types ?? [];
+  const typeSelect = select(types.map(t => [t.id, trLeaveType(t.id)]), leaveAmendItem?.type ?? types[0]?.id ?? 'annual');
+  const unitSelect = select([], '');
+  const fromInput = input('date', leaveAmendItem?.selection?.from ?? leaveProfile.today);
+  const toInput = input('date', leaveAmendItem?.selection?.to ?? leaveProfile.today);
+  fromInput.required = toInput.required = true;
+  const startClock = input('time', '09:00');
+  const endClock = input('time', '11:00');
+  const hoursRow = node('div', null, 'wp-form-grid-2');
+  hoursRow.append(label('lvStart', startClock), label('lvEnd', endClock));
+
+  const syncUnits = preserve => {
+    const units = types.find(t => t.id === typeSelect.value)?.units ?? [];
+    unitSelect.replaceChildren(...units.map(u => { const o = node('option', trLeaveUnit(u)); o.value = u; return o; }));
+    if (preserve && units.includes(preserve)) unitSelect.value = preserve;
+    syncHours();
+  };
+  const syncHours = () => {
+    const isHour = unitSelect.value === 'hour';
+    hoursRow.hidden = !isHour;
+    startClock.disabled = endClock.disabled = !isHour;
+    startClock.required = endClock.required = isHour;
+  };
+  syncUnits(leaveAmendItem?.selection?.unit);
+  typeSelect.onchange = () => { syncUnits(); renderSideSummary(); };
+  unitSelect.onchange = () => { syncHours(); renderSideSummary(); };
+
+  const buildPayload = () => {
+    const selection = { from: fromInput.value, to: toInput.value, unit: unitSelect.value };
+    if (unitSelect.value === 'hour') {
+      const toMin = v => { const [h, m] = v.split(':').map(Number); return h * 60 + m; };
+      selection.startMinute = toMin(startClock.value);
+      selection.endMinute = toMin(endClock.value);
+    }
+    return { type: typeSelect.value, selection, ...(leaveAmendItem ? { parentId: leaveAmendItem.id } : {}) };
+  };
+
+  const formError = node('p');
+  formError.setAttribute('role', 'alert');
+
+  let previewData = null;
+  let previewErr = '';
+  const renderSideSummary = () => {
+    const bal = (leaveProfile.balances ?? []).find(b => b.type === typeSelect.value);
+    const items = [
+      node('h2', tr('lvBeforeSubmit')),
+      facts([
+        ['lvType', trLeaveType(typeSelect.value)],
+        ['lvCurrentAvail', bal?.registered ? formatLeaveMinutesFull(bal.availableMinutes, bal.dayMinutes) : tr('lvNotRegistered')],
+        ['lvConfirmed', bal?.registered ? formatLeaveDays(bal.confirmedMinutes, bal.dayMinutes) : '—'],
+        ['lvReserved', bal?.registered ? formatLeaveDays(bal.reservedMinutes, bal.dayMinutes) : '—']
+      ])
+    ];
+    if (previewErr) {
+      const p = node('p', previewErr);
+      p.setAttribute('role', 'alert');
+      items.push(p);
+    } else if (previewData) {
+      const remEntries = Object.entries(previewData.remainingByYear ?? {}).map(([yr, val]) => `${yr}: ${formatLeaveDays(val, previewData.dayMinutes)}`).join(' · ') || '—';
+      const box = node('div', null, 'wp-callout');
+      box.append(facts([
+        ['lvProjectedDeduct', formatLeaveMinutesFull(previewData.minutes, previewData.dayMinutes)],
+        ['lvProjectedRemain', remEntries],
+        ['lvApprovers', (previewData.approvers ?? []).join(', ') || tr('reviewerMissing')]
+      ]));
+      items.push(box);
+    }
+    sideCard.replaceChildren(...items);
+  };
+
+  const runPreview = async () => {
+    if (!form.reportValidity()) return;
+    formError.textContent = '';
+    previewErr = '';
+    try {
+      previewData = await leaveApi('/preview', buildPayload());
+    } catch (error) {
+      previewData = null;
+      if (!authError(error)) previewErr = leaveErrorText(error);
+    }
+    renderSideSummary();
+  };
+
+  const previewBtn = button('lvPreview', () => void runPreview());
+  const draftBtn = button('lvDraft', async () => {
+    if (!form.reportValidity()) return;
+    formError.textContent = '';
+    const res = await leaveMutate('/draft', buildPayload(), { reload: false });
+    if (res) {
+      leaveAmendItem = null;
+      await refreshLeave();
+      notify('lvSaved');
+      view = 'leave-balance';
+      await loadView();
+    }
+  });
+  const submitBtn = button('lvSubmitNew', null, true);
+  submitBtn.type = 'submit';
+
+  const row1 = node('div', null, 'wp-form-grid-2');
+  row1.append(label('lvType', typeSelect), label('lvUnit', unitSelect));
+  const row2 = node('div', null, 'wp-form-grid-2');
+  row2.append(label('from', fromInput), label('to', toInput));
+
+  form.append(node('h2', tr('an19Title')), row1, row2, hoursRow, actions(previewBtn, draftBtn, submitBtn), formError);
+  form.onsubmit = async ev => {
+    ev.preventDefault();
+    if (!form.reportValidity()) return;
+    formError.textContent = '';
+    submitBtn.disabled = draftBtn.disabled = true;
+    try {
+      const drafted = await leaveMutate('/draft', buildPayload(), { reload: false });
+      const created = drafted?.result;
+      if (!created?.id) return;
+      const submitted = await leaveMutate('/submit', { requestId: created.id, version: created.version }, { reload: false });
+      if (submitted) {
+        leaveAmendItem = null;
+        await refreshLeave();
+        notify('lvSaved');
+        view = 'leave-balance';
+        await loadView();
+      }
+    } finally {
+      submitBtn.disabled = draftBtn.disabled = false;
+    }
+  };
+
+  formCard.append(form);
+  renderSideSummary();
+  split.append(formCard, sideCard);
+  dataWrap.replaceChildren(split);
+}
+
+function collectApprovalItems() {
+  const items = [];
+  if (canLeave) {
+    for (const req of leaveQueue) {
+      const period = req.selection.from === req.selection.to ? req.selection.from : `${req.selection.from} – ${req.selection.to}`;
+      items.push({
+        kind: 'leave',
+        id: req.id,
+        employee: req.employee,
+        date: req.selection.from,
+        summary: `${trLeaveType(req.type)} · ${period} · ${trLeaveUnit(req.selection.unit)}`,
+        pending: req.state === 'pending' || req.state === 'cancel_pending',
+        statusText: trLeaveState(req.state),
+        tone: stateTone(req.state),
+        raw: req
+      });
+    }
+  }
+  if (canAttendance && today?.canReview && cachedAttendanceReview) {
+    for (const rec of cachedAttendanceReview.items ?? []) {
+      const needsDecision = !!rec.pending || (rec.reasons ?? []).some(r => ['delayed', 'location_exception', 'clock_conflict'].includes(r));
+      if (!needsDecision && !rec.processed) continue;
+      items.push({
+        kind: 'attendance',
+        id: rec.id,
+        employee: rec.name || rec.employee,
+        date: rec.date,
+        summary: `${rec.date} · ${time(rec.effectiveIn)} – ${time(rec.effectiveOut)}`,
+        pending: needsDecision,
+        statusText: [tr(rec.state), ...(rec.reasons ?? []).filter(k => k !== rec.state).map(tr)].join(' · '),
+        tone: stateTone(rec.state, rec.reasons),
+        raw: rec
+      });
+    }
+  }
+  return items.sort((a, b) => Number(b.pending) - Number(a.pending) || String(b.date).localeCompare(String(a.date)));
+}
+
+async function renderApprovalList(epoch) {
+  setWorkplaceHeader('HR-06', tr('an20Title'), [
+    button('retry', () => void loadView())
+  ]);
+  const dataWrap = node('div', null, 'wp-stack');
+  dataWrap.append(status('loading', true));
+  root.append(dataWrap);
+
+  const jobs = [];
+  if (canLeave) jobs.push(refreshLeave().catch(() => false));
+  if (canAttendance && today?.canReview) {
+    const q = new URLSearchParams({ from: dayOffset(today.today, -30), to: today.today, location: '', status: '' });
+    jobs.push(api('/review?' + q).then(res => { cachedAttendanceReview = res; }).catch(() => null));
+  }
+  await Promise.all(jobs);
+  if (epoch !== loadEpoch) return;
+  navigation();
+
+  const all = collectApprovalItems();
+  const pending = all.filter(x => x.pending);
+  const done = all.filter(x => !x.pending);
+  const attItems = all.filter(x => x.kind === 'attendance');
+  const lvItems = all.filter(x => x.kind === 'leave');
+
+  const kpiGrid = node('div', null, 'wp-kpi-grid wp-kpi-3');
+  kpiGrid.append(
+    wpKpiCard('lvFilterPending', pending.length, tr('an20Title'), () => { approvalFilter = 'pending'; void loadView(); }),
+    wpKpiCard('wpNavAttendance', attItems.length, `${attItems.filter(x => x.pending).length} ${tr('lvFilterPending')}`, () => { approvalKindFilter = approvalKindFilter === 'attendance' ? 'all' : 'attendance'; void loadView(); }),
+    wpKpiCard('wpNavLeave', lvItems.length, `${lvItems.filter(x => x.pending).length} ${tr('lvFilterPending')}`, () => { approvalKindFilter = approvalKindFilter === 'leave' ? 'all' : 'leave'; void loadView(); })
+  );
+
+  const filtered = all.filter(item => {
+    if (approvalFilter === 'pending' && !item.pending) return false;
+    if (approvalFilter === 'done' && item.pending) return false;
+    if (approvalKindFilter !== 'all' && item.kind !== approvalKindFilter) return false;
+    return true;
+  });
+
+  const tableCard = node('section', null, 'card wp-table-card');
+  const head = node('div', null, 'wp-card-head');
+  const filterBar = node('div', null, 'wp-chips-wrap');
+  filterBar.append(wpFilterChips([
+    ['all', tr('all'), all.length],
+    ['pending', tr('lvFilterPending'), pending.length],
+    ['done', tr('lvFilterDone'), done.length]
+  ], approvalFilter, id => { approvalFilter = id; void loadView(); }));
+  if (canAttendance && today?.canReview && canLeave) {
+    filterBar.append(wpFilterChips([
+      ['all', tr('allStatuses'), null],
+      ['attendance', tr('wpNavAttendance'), attItems.length],
+      ['leave', tr('wpNavLeave'), lvItems.length]
+    ], approvalKindFilter, id => { approvalKindFilter = id; void loadView(); }));
+  }
+  head.append(node('h2', tr('an20Title')), filterBar);
+  tableCard.append(head);
+
+  if (!filtered.length) {
+    tableCard.append(status('lvNoApprovals', true));
+  } else {
+    const list = node('ul', null, 'record-list');
+    const hRow = node('li', null, 'record-row wp-approval-row record-head');
+    for (const col of ['receipt', 'employee', 'lvPeriod', 'status', 'lvActions']) hRow.append(node('span', tr(col)));
+    list.append(hRow);
+    for (const item of filtered) {
+      const li = node('li');
+      const row = node('button', null, 'record-row wp-approval-row');
+      row.type = 'button';
+      row.onclick = () => { selectedApproval = item; view = 'approval-detail'; void loadView(); };
+      const idCell = node('div', null, 'wp-id-cell');
+      idCell.append(node('code', String(item.id).slice(0, 14)), pill(tr(item.kind === 'leave' ? 'leaveCategory' : 'attendanceCategory'), 'neutral'));
+      row.append(
+        idCell,
+        node('strong', item.employee),
+        node('span', item.summary),
+        pill(item.statusText, item.tone),
+        node('span', tr('reviewAction') + ' →', 'wp-action-hint')
+      );
+      li.append(row);
+      list.append(li);
+    }
+    tableCard.append(list);
+  }
+  dataWrap.replaceChildren(kpiGrid, tableCard);
+}
+
+async function renderApprovalDetail(epoch) {
+  const backBtn = button('backToList', () => { view = 'approval-list'; void loadView(); });
+  if (!selectedApproval) {
+    setWorkplaceHeader('APR', tr('an21Title'), [backBtn]);
+    const empty = node('section', null, 'card');
+    empty.append(node('p', tr('selectApprovalPrompt'), 'muted'), actions(backBtn));
+    root.append(empty);
+    return;
+  }
+
+  setWorkplaceHeader(String(selectedApproval.id).slice(0, 14), tr('an21Title'), [backBtn]);
+  const dataWrap = node('div', null, 'wp-stack');
+  dataWrap.append(status('loading', true));
+  root.append(dataWrap);
+
+  const split = node('div', null, 'wp-split-layout');
+  const docCard = node('section', null, 'card');
+  const decisionCard = node('aside', null, 'card wp-sticky-side');
+
+  if (selectedApproval.kind === 'leave') {
+    await refreshLeave();
+    if (epoch !== loadEpoch) return;
+    const item = leaveQueue.find(x => x.id === selectedApproval.id) ?? selectedApproval.raw;
+    const stillReviewable = leaveQueue.some(x => x.id === item.id);
+    const period = item.selection.from === item.selection.to ? item.selection.from : `${item.selection.from} – ${item.selection.to}`;
+    const docHead = node('div', null, 'wp-card-head');
+    docHead.append(node('h2', `${trLeaveType(item.type)} · ${item.employee}`), pill(trLeaveState(item.state), stateTone(item.state)));
+    const meta = node('div', null, 'wp-meta-grid');
+    for (const [k, v] of [
+      ['receipt', item.id],
+      ['employee', item.employee],
+      ['lvPeriod', period],
+      ['lvDuration', `${trLeaveUnit(item.selection.unit)} · ${formatLeaveMinutesFull(item.minutes, item.dayMinutes)}`],
+      ['version', String(item.version)],
+      ...(item.parentId ? [['lvAmend', item.parentId]] : [])
+    ]) {
+      const box = node('div', null, 'wp-meta-item');
+      box.append(node('span', tr(k), 'muted'), node('strong', v));
+      meta.append(box);
+    }
+    docCard.append(docHead, meta);
+
+    decisionCard.append(node('h2', tr('lvDecisionPanel')));
+    if (stillReviewable) {
+      const runDecision = async endpoint => {
+        const res = await leaveMutate('/' + endpoint, { requestId: item.id, version: item.version }, { reload: false });
+        if (res) {
+          await refreshLeave();
+          selectedApproval = { ...selectedApproval, pending: false, statusText: trLeaveState(res.result?.state ?? item.state), tone: stateTone(res.result?.state ?? item.state), raw: res.result ?? item };
+          notify('decisionSaved');
+          await loadView();
+        }
+      };
+      const btnStack = node('div', null, 'wp-decision-actions');
+      btnStack.append(button('lvApprove', () => void runDecision('approve'), true));
+      if (item.state === 'pending') btnStack.append(button('lvReturn', () => void runDecision('return')));
+      btnStack.append(button('lvReject', () => void runDecision('reject')));
+      decisionCard.append(btnStack);
+    } else {
+      decisionCard.append(pill(trLeaveState(item.state), stateTone(item.state)), actions(backBtn));
+    }
+    split.append(docCard, decisionCard);
+    dataWrap.replaceChildren(split);
+    return;
+  }
+
+  // Attendance approval detail
+  const record = await api('/segments/' + encodeURIComponent(selectedApproval.id));
+  if (epoch !== loadEpoch) return;
+  const docHead = node('div', null, 'wp-card-head');
+  const stText = [tr(record.state), ...record.reasons.filter(r => r !== record.state).map(tr)].join(' · ');
+  docHead.append(node('h2', `${record.name} · ${record.date}`), pill(stText, stateTone(record.state, record.reasons)));
+  const meta = node('div', null, 'wp-meta-grid');
+  for (const [k, v] of [
+    ['employee', record.name],
+    ['location', [record.startLocation?.name, record.endLocation?.name].filter(Boolean).join(' → ') || '—'],
+    ['original', range(record.rawIn?.recorded_at, record.rawOut?.recorded_at, true)],
+    [record.provisionalTime ? 'provisionalTimes' : 'effective', range(record.effectiveIn, record.effectiveOut, true)],
+    ['reviewer', record.reviewer ?? tr('reviewerMissing')],
+    ['version', String(record.revision)]
+  ]) {
+    const box = node('div', null, 'wp-meta-item');
+    box.append(node('span', tr(k), 'muted'), node('strong', v));
+    meta.append(box);
+  }
+  docCard.append(docHead, meta);
+
+  const decisionLabels = { approve: 'approveDone', reject: 'rejectDone', withdraw: 'withdrawDone', confirm: 'confirmDone' };
+  for (const req of record.history ?? []) {
+    const hist = node('section', null, 'wp-callout');
+    hist.append(node('h3', tr(decisionLabels[req.action] ?? 'pending_correction')), facts([
+      ['receipt', req.id],
+      ['proposed', range(req.proposed_in, req.proposed_out, true)],
+      ['reason', req.reason],
+      ...(req.decided_by ? [['reviewer', req.decided_by], ['received', time(req.decided_at, true)]] : []),
+      ...(req.decision_reason ? [['rejectReason', req.decision_reason]] : [])
+    ]));
+    docCard.append(hist);
+  }
+  if (record.punches?.length) {
+    const evidence = node('details', null, 'wp-callout');
+    evidence.append(node('summary', tr('rawEvidence')));
+    for (const ev of record.punches) {
+      evidence.append(facts([
+        ['status', tr(ev.kind)], ['location', ev.location.name],
+        ['device', time(ev.device_at, true) + ' · ' + ev.device_zone],
+        ['received', time(ev.server_at, true)], ['receipt', ev.id]
+      ]));
+    }
+    docCard.append(evidence);
+  }
+
+  decisionCard.append(node('h2', tr('lvDecisionPanel')));
+  const openReq = (record.history ?? []).find(r => !r.action);
+  if (openReq && record.canDecide) {
+    decisionCard.append(decisionForm(record, openReq));
+  } else if (record.canDecide && !record.pending && record.reasons.some(r => ['delayed', 'location_exception', 'clock_conflict'].includes(r))) {
+    const box = node('div', null, 'wp-stack');
+    const err = node('p');
+    err.setAttribute('role', 'alert');
+    box.append(button('confirm', () => void makeDecision(record, null, 'confirm', '', box, err), true), err);
+    decisionCard.append(box);
+  } else {
+    decisionCard.append(pill(stText, stateTone(record.state, record.reasons)), actions(backBtn));
+  }
+  split.append(docCard, decisionCard);
+  dataWrap.replaceChildren(split);
+}
+
 async function loadView(focus) {
   const epoch = ++loadEpoch;
   navigation();
   root.removeAttribute('aria-busy');
-  if (!today || !session) { renderLogin(); return; }
+  if (!session || (!today && !leaveProfile)) { renderLogin(); return; }
   root.replaceChildren();
+
+  if (embedded) {
+    if (view === 'review') view = 'approval-list';
+    try {
+      if (view === 'today' && canAttendance && today) { await renderEmbeddedToday(epoch); return; }
+      if (view === 'mine' && canAttendance && today) {
+        if (offline || !navigator.onLine) { setWorkplaceHeader('HR-02', tr('an16Title')); root.append(status('offlineRead'), button('retry', () => void retry())); return; }
+        await renderEmbeddedMine(epoch); return;
+      }
+      if (view === 'team' && canAttendance && today?.canReview) {
+        if (offline || !navigator.onLine) { setWorkplaceHeader('HR-03', tr('an17Title')); root.append(status('offlineRead'), button('retry', () => void retry())); return; }
+        await renderEmbeddedTeam(epoch); return;
+      }
+      if (view === 'leave-balance' && canLeave) {
+        if (offline || !navigator.onLine) { setWorkplaceHeader('HR-04', tr('an18Title')); root.append(status('offlineRead'), button('retry', () => void retry())); return; }
+        await renderLeaveBalance(epoch); return;
+      }
+      if (view === 'leave-request' && canLeave) {
+        if (offline || !navigator.onLine) { setWorkplaceHeader('HR-05', tr('an19Title')); root.append(status('offlineRead'), button('retry', () => void retry())); return; }
+        await renderLeaveRequest(epoch); return;
+      }
+      if (view === 'approval-list' && ((canAttendance && today?.canReview) || canLeave)) {
+        if (offline || !navigator.onLine) { setWorkplaceHeader('HR-06', tr('an20Title')); root.append(status('offlineRead'), button('retry', () => void retry())); return; }
+        await renderApprovalList(epoch); return;
+      }
+      if (view === 'approval-detail' && ((canAttendance && today?.canReview) || canLeave)) {
+        if (offline || !navigator.onLine) { setWorkplaceHeader('APR', tr('an21Title')); root.append(status('offlineRead'), button('retry', () => void retry())); return; }
+        await renderApprovalDetail(epoch); return;
+      }
+      setWorkplaceHeader('', tr(view));
+    } catch (error) {
+      if (epoch !== loadEpoch || authError(error)) return;
+      const text = node('p', error.status && labels[error.message] ? tr(error.message) : leaveErrorText(error), 'muted');
+      text.setAttribute('role', 'alert');
+      root.replaceChildren(text, button('retry', () => void loadView()));
+      return;
+    }
+  }
+
+  if (!canAttendance || !today) {
+    if (canLeave) { view = 'leave-balance'; await renderLeaveBalance(epoch); return; }
+    renderLogin(); return;
+  }
   if (view === 'today') todayView();
   else root.append(node('h1', tr(view)));
   if (offline || !navigator.onLine) {
@@ -1003,7 +2331,7 @@ function correctionForm(record) {
 }
 
 function decisionForm(record, request) {
-  const form = node('form');
+  const form = node('form', null, 'wp-inline-form');
   const reason = node('textarea');
   reason.maxLength = 1000;
   const draftKey = 'dice.attendance.review.' + session.id + '.' + request.id;
@@ -1412,9 +2740,11 @@ async function start() {
   }
   if (handoff?.id && handoff?.token) {
     session = { id: handoff.id, token: handoff.token };
+    canAttendance = handoff.attendance !== false;
+    canLeave = handoff.leave === true;
     const same = storedSession?.id === handoff.id && storedSession?.token === handoff.token;
     if (same) session.expiresAt = storedSession.expiresAt;
-    await connect(same ? storedSession.context : undefined);
+    await connect(same ? storedSession.context : undefined, handoff.initialView);
   } else if (storedSession?.id && storedSession?.token && Date.now() < storedSession.expiresAt) {
     const { context, ...auth } = storedSession;
     session = auth;
@@ -1436,12 +2766,19 @@ window.addEventListener('pageshow', event => {
 });
 window.diceAttendanceResume = async handoff => {
   applyPreferences();
-  if (handoff?.id && handoff?.token && (!session || session.id !== handoff.id || session.token !== handoff.token)) {
+  if (handoff?.id && handoff?.token && (!session || session.id !== handoff.id || session.token !== handoff.token ||
+      canAttendance !== (handoff.attendance !== false) || canLeave !== (handoff.leave === true))) {
     resetIdentity();
     session = { id: handoff.id, token: handoff.token };
-    await connect();
+    canAttendance = handoff.attendance !== false;
+    canLeave = handoff.leave === true;
+    await connect(undefined, handoff.initialView);
     return;
   }
-  if (session) { await loadView(); if (detailId) await openDetail(detailId); }
+  if (session) {
+    if (handoff?.initialView) view = handoff.initialView;
+    await loadView();
+    if (detailId) await openDetail(detailId);
+  }
 };
 void start();

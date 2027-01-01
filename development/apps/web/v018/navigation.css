@@ -1,13 +1,13 @@
 /* NAV01/02/04/06, B01/B03/B09, and pinned-chat observations.
    Independent visual system, no copied assets or fixed screenshot proportions. */
 :root{
- --canvas:#f5f5f5;--nav:#f0f0f0;--list:#fff;--surface:#fff;--chat:#fafafa;
- --ink:#202020;--muted:#666666;--faint:#686868;--line:#e6e8ec;--soft:#f2f3f5;--hover:#eff1f4;
- --selected:#e7efff;--accent:#3370ff;--accent-ink:#2458bb;
- --accent-solid:#2558d4;--accent-solid-hover:#1d48b3;--accent-on-solid:#ffffff;
- --danger:#b92626;--good:#0f7660;
- --feed-background:#fafafa;--nav-active:#e3e5e9;--chat-list-selected:#e5e8ee;
- --bubble:#eceef0;--bubble-own:#d7e5fc;
+ --canvas:#faf9f6;--nav:#f4f3f0;--list:#fff;--surface:#fff;--chat:#faf9f6;
+ --ink:#1b1c1a;--muted:#44474b;--faint:#686a6e;--line:#dcdad5;--soft:#efeeeb;--hover:#e9e8e5;
+ --selected:#e7f0f7;--accent:#43617c;--accent-ink:#12334b;
+ --accent-solid:#181f27;--accent-solid-hover:#2d343d;--accent-on-solid:#ffffff;
+ --danger:#ba1a1a;--good:#2c7a7b;
+ --feed-background:#faf9f6;--nav-active:#e9e8e5;--chat-list-selected:#e7f0f7;
+ --bubble:#efeeeb;--bubble-own:#e7f0f7;
 }
 :root[data-theme=dark]{
  --canvas:#151515;--nav:#0f0f0f;--list:#191919;--surface:#222222;--chat:#202124;
@@ -19,6 +19,9 @@
  --bubble:#33363a;--bubble-own:#304b76;
 }
 .shell{--dice-pane-gap:6px}
+@media(min-width:1101px){
+ :root:not([data-theme=dark]) .shell[data-nav=messages],:root:not([data-theme=dark]) .shell[data-nav=contacts],:root:not([data-theme=dark]) .shell[data-nav=tasks],:root:not([data-theme=dark]) .shell[data-nav=calendar],:root:not([data-theme=dark]) .shell[data-nav=mail],:root:not([data-theme=dark]) .shell[data-nav=meetings]{--dice-navigation-width:147px}
+}
 .rail{padding:8px 6px 10px;gap:5px;background:var(--nav);border-radius:0;overflow-y:auto;overflow-x:hidden}
 .rail-top{height:42px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 5px;gap:6px}
 .rail-top .rail-profile{position:relative;display:flex;align-items:center;padding:0;margin:0;border:0;border-radius:50%;height:34px;width:34px;flex:none}

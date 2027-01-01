@@ -184,6 +184,12 @@ export function createReaWorkflows({api,actorId,locale,localDate,enableManagemen
   const actual=data.flatMap(ownActual);
   const loggedTotal=records=>known?hoursText(records.length?sumKnown(records.map(r=>r.minutes)):0):'-';
   const allocatedTotal=known?hoursText(sumKnown(data.flatMap(x=>planned(x).map(r=>r.minutes)))):'-';
+  const kpis=el('div',null,'st-kpi-grid');
+  const approvedMins=actual.filter(r=>r.state==='approved'),pendingMins=actual.filter(r=>['draft','returned'].includes(r.state));
+  for(const [label,value,tone] of [[t.allocated,allocatedTotal,'planned'],[t.logged,loggedTotal(actual),'progress'],[t.approved,loggedTotal(approvedMins),'completed'],[t.draft+' / '+t.returned,loggedTotal(pendingMins),pendingMins.length?'warning':'planned']]){
+   const card=el('div',null,'st-kpi-card');card.dataset.tone=tone;card.append(el('small',label),el('strong',value));kpis.append(card);
+  }
+  parent.append(kpis);
   rows.push([t.total,'—',allocatedTotal,...days.map(d=>loggedTotal(actual.filter(r=>r.work_date===d))),loggedTotal(actual)]);
   const timesheetGrid=grid(parent,[t.project+' / '+t.phaseLabel,activityLabels.activity,t.allocated,...dayHeaders,t.logged],rows,'rea-timesheet mono-timesheet');const rendered=timesheetGrid.querySelectorAll('tbody>tr');for(const i of activityRowIndexes)rendered[i]?.classList.add('mono-activity-detail-row');const legend=el('div',null,'rea-hours-legend');for(const k of ['draft','submitted','approved','returned']){const item=el('span',t[k]);item.dataset.state=k;legend.append(item)}parent.append(legend);submit.disabled=!known||!pending.length;
   function openCell(p,phase,date,records){
@@ -411,11 +417,19 @@ export function createReaWorkflows({api,actorId,locale,localDate,enableManagemen
   const ps=authorized();if(!ps.length){parent.append(el('p',t.noReview));return}
   const data=await mapProjects(ps,async p=>{const [work,phases,roster]=await Promise.all([pages(p,'work-records?startDate='+period.start+'&endDateExclusive='+period.end),pages(p,'phases',200),api('GET',path(p,'people'))]);return {work,phases,roster:roster.items}});
   if(!isValid())return;const records=data.flatMap(x=>x.value?x.value.work.filter(r=>r.kind==='actual'&&r.person_id!==actorId&&['submitted','approved','returned'].includes(r.state)&&(state.reviewState==='all'||r.state===state.reviewState)).map(r=>({p:x.p,r,person:x.value.roster.find(y=>y.id===r.person_id)?.name??t.unknown,phase:x.value.phases.find(y=>y.id===r.phase_id)?.name??t.unknown})):[]).sort((a,b)=>b.r.work_date.localeCompare(a.r.work_date));
+  const allReviewable=data.flatMap(x=>x.value?x.value.work.filter(r=>r.kind==='actual'&&r.person_id!==actorId&&['submitted','approved','returned'].includes(r.state)):[]);
+  const reviewKnown=!data.some(x=>x.value===null);
+  const revKpis=el('div',null,'st-kpi-grid');
+  const revSum=list=>reviewKnown?hoursText(list.length?sumKnown(list.map(r=>r.minutes)):0):'—';
+  for(const [label,value,tone] of [[t.submitted,revSum(allReviewable.filter(r=>r.state==='submitted')),'warning'],[t.approved,revSum(allReviewable.filter(r=>r.state==='approved')),'completed'],[t.returned,revSum(allReviewable.filter(r=>r.state==='returned')),allReviewable.some(r=>r.state==='returned')?'danger':'planned'],[t.total,revSum(allReviewable),'progress']]){
+   const card=el('div',null,'st-kpi-card');card.dataset.tone=tone;card.append(el('small',label),el('strong',value));revKpis.append(card);
+  }
+  parent.append(revKpis);
   if(data.some(x=>x.value===null))parent.append(el('p',t.unavailable,'rea-error'));const selected=new Set(),counter=el('span',t.selected+' 0'),approve=btn(t.approve,()=>confirmReview('approved'),'rea-primary'),sendBack=btn(t.return,()=>confirmReview('returned'));approve.disabled=sendBack.disabled=true;
   const update=()=>{counter.textContent=t.selected+' '+selected.size;approve.disabled=!selected.size||[...selected].some(x=>x.r.state!=='submitted');sendBack.disabled=!selected.size||[...selected].some(x=>!['submitted','approved'].includes(x.r.state))};
   const actions=el('div',null,'rea-toolbar');actions.append(counter,approve,sendBack);parent.append(actions);
   if(!records.length){parent.append(el('p',t.noReview));return}
-  grid(parent,[t.selected,t.date,t.person,t.project,t.phase,t.description,t.duration,t.status],records.map(x=>{const c=input('checkbox');c.setAttribute('aria-label',x.p.code+' '+x.person+' '+x.r.work_date+' '+hoursText(x.r.minutes));c.disabled=x.r.state==='returned';c.onchange=()=>{c.checked?selected.add(x):selected.delete(x);update()};return [c,x.r.work_date,x.person,x.p.code+' · '+x.p.name,x.phase,[activitySummary(x.r,true),x.r.note].filter(Boolean).join(' · '),hoursText(x.r.minutes),t[x.r.state]]}),'rea-review');
+  grid(parent,[t.selected,t.date,t.person,t.project,t.phase,t.description,t.duration,t.status],records.map(x=>{const c=input('checkbox');c.setAttribute('aria-label',x.p.code+' '+x.person+' '+x.r.work_date+' '+hoursText(x.r.minutes));c.disabled=x.r.state==='returned';c.onchange=()=>{c.checked?selected.add(x):selected.delete(x);update()};return [c,x.r.work_date,x.person,x.p.code+' · '+x.p.name,x.phase,[activitySummary(x.r,true),x.r.note].filter(Boolean).join(' · '),hoursText(x.r.minutes),stBadge(t[x.r.state],x.r.state==='approved'?'completed':x.r.state==='returned'?'danger':'warning')]}),'rea-review');
   function confirmReview(decision){const chosen=[...selected];if(!chosen.length)return;const title=decision==='approved'?t.approve:t.return;dialog(title,b=>{b.append(el('p',t.selected+' '+chosen.length));const reason=field(b,t.note,el('textarea'),true);reason.maxLength=500;reason.rows=3;return {reason}},t.confirm,async(v)=>{
    let success=0,failed=0;for(const x of chosen){try{await patch(x.p,x.r,decision,v.reason.value,crypto.randomUUID());success++}catch{failed++}}state.reviewResult=t.result+' · '+t.success+' '+success+' / '+t.errors+' '+failed;
   })}
@@ -648,9 +662,10 @@ export function createReaWorkflows({api,actorId,locale,localDate,enableManagemen
   }
  }
  const sh=shellLabels(locale);
+ const stBadge=(label,tone)=>{const s=el('span',label,'st-badge');s.dataset.tone=tone;return s};
  const projectLink=(p,destination)=>btn(p.code+' / '+p.name,()=>openProject(p.id,destination),'rea-link');
  async function scopedRows(parent,description,load,headers,convert){
-  parent.append(el('p',description,'rea-help'));const q=input('search',''),status=el('p',t.loading),out=el('div');q.setAttribute('aria-label',sh.search);q.placeholder=sh.search;parent.append(q,status,out);
+  parent.append(el('p',description,'rea-help'));const bar=el('div',null,'st-directory-toolbar'),q=input('search',''),status=el('small',t.loading),out=el('div');q.setAttribute('aria-label',sh.search);q.placeholder=sh.search;bar.append(q,status);parent.append(bar,out);
   const result=await mapProjects(authorizedProjectRows(getProjects()),load);if(!isValid())return;
   const visible=result.filter(x=>x.value!==null),missing=result.length-visible.length;
   status.textContent=sh.coverage+': '+visible.length+'/'+result.length+(missing?' · '+sh.missing+': '+missing:'');
@@ -661,15 +676,30 @@ export function createReaWorkflows({api,actorId,locale,localDate,enableManagemen
  async function firmHome(parent){
   parent.append(el('p',sh.scope,'rea-help'));const busy=el('p',t.loading);parent.append(busy);
   const projects=authorizedProjectRows(getProjects()),result=await mapProjects(projects,p=>api('GET',path(p,'dashboard?asOf='+localDate)));if(!isValid())return;busy.remove();
-  const available=result.filter(x=>x.value),count=fn=>available.length?available.reduce((n,x)=>n+fn(x.value),0):null,card=el('div',null,'mono-management-cards');
-  for(const [label,value] of [[sh.coverage,available.length+'/'+projects.length],[sh.milestoneLate,count(v=>v.milestones.past_forecast)],[sh.issuesLate,count(v=>v.issues_past_due)],[sh.deliverableReview,count(v=>v.deliverables.rework+v.deliverables.reject)]]){const b=el('div');b.append(el('small',label),el('strong',value==null?sh.unknown:String(value)));card.append(b)}parent.append(card);
+  const available=result.filter(x=>x.value),count=fn=>available.length?available.reduce((n,x)=>n+fn(x.value),0):null,card=el('div',null,'st-kpi-grid mono-management-cards');
+  for(const [label,value,tone] of [[sh.coverage,available.length+'/'+projects.length,'completed'],[sh.milestoneLate,count(v=>v.milestones.past_forecast),count(v=>v.milestones.past_forecast)?'danger':'planned'],[sh.issuesLate,count(v=>v.issues_past_due),count(v=>v.issues_past_due)?'warning':'planned'],[sh.deliverableReview,count(v=>v.deliverables.rework+v.deliverables.reject),count(v=>v.deliverables.rework+v.deliverables.reject)?'danger':'planned']]){const b=el('div',null,'st-kpi-card');if(tone)b.dataset.tone=tone;b.append(el('small',label),el('strong',value==null?sh.unknown:String(value)));card.append(b)}parent.append(card);
   if(available.length<projects.length)parent.append(el('p',sh.missing,'rea-error'));
-  if(result.length)grid(parent,[sh.project,sh.state,sh.milestoneLate,sh.issuesLate,sh.deliverableReview],result.map(({p,value:v})=>[projectLink(p,'dashboard'),v?sh.active:sh.missing,v?.milestones?.past_forecast,v?.issues_past_due,v?v.deliverables.rework+v.deliverables.reject:null]),'mono-scoped-grid');else parent.append(el('p',sh.empty))
+  if(available.length){
+   const cards=el('div',null,'st-home-projects');
+   for(const {p,value:v} of available.slice(0,6)){
+    const tile=btn('',()=>openProject(p.id,'dashboard'),'st-home-project-card');
+    const topRow=el('div',null,'st-home-project-top');
+    const code=el('span',p.code,'mono-project-code');
+    const issuesN=(v.issues_past_due??0),msN=(v.milestones?.past_forecast??0),revN=((v.deliverables?.rework??0)+(v.deliverables?.reject??0));
+    topRow.append(code,stBadge(sh.active,'progress'));
+    const metrics=el('div',null,'st-home-project-metrics');
+    metrics.append(el('span',sh.milestoneLate+': '+msN),el('span',sh.issuesLate+': '+issuesN),el('span',sh.deliverableReview+': '+revN));
+    tile.append(topRow,el('strong',p.name),metrics);cards.append(tile);
+   }
+   parent.append(cards);
+  }
+  if(result.length)grid(parent,[sh.project,sh.state,sh.milestoneLate,sh.issuesLate,sh.deliverableReview],result.map(({p,value:v})=>[projectLink(p,'dashboard'),v?stBadge(sh.active,'progress'):stBadge(sh.missing,'warning'),v?.milestones?.past_forecast,v?.issues_past_due,v?v.deliverables.rework+v.deliverables.reject:null]),'mono-scoped-grid');else parent.append(el('p',sh.empty))
  }
- async function firmDeliverables(parent){return scopedRows(parent,sh.scope,p=>pages(p,'deliverables',500),[sh.project,sh.code,sh.deliverable,sh.discipline,sh.revision,sh.state],(p,items)=>items.map(r=>[projectLink(p,'deliverables'),r.code,r.title,r.discipline,r.current_revision?.revision_label??null,r.review_state]))}
- async function firmParties(parent,role){return scopedRows(parent,enableMaster?sh.partyScopeLinked:sh.partyScope,async p=>{const [legacy,canonical]=await Promise.all([api('GET',path(p,'management/party')),enableMaster?api('GET',path(p,'master-data/parties')):Promise.resolve({items:[]})]);return {legacy,canonical}},[sh.project,sh.name,sh.contact,sh.email,sh.phone,sh.state],(p,x)=>[...x.canonical.items.filter(r=>r.party_role===role&&r.active&&r.party_active).map(r=>[projectLink(p,'parties'),r.code+' / '+r.display_name,r.contact_name,r.email,r.phone,sh.active]),...x.legacy.items.filter(r=>r.payload.role===role).map(({payload:v})=>[projectLink(p,'parties'),v.name,v.contact,v.email,v.phone,v.active?sh.active:sh.archived])])}
+ async function firmDeliverables(parent){return scopedRows(parent,sh.scope,p=>pages(p,'deliverables',500),[sh.project,sh.code,sh.deliverable,sh.discipline,sh.revision,sh.state],(p,items)=>items.map(r=>[projectLink(p,'deliverables'),r.code,r.title,r.discipline,r.current_revision?.revision_label??null,stBadge(r.review_state,r.review_state==='pass'?'completed':['rework','reject'].includes(r.review_state)?'danger':'warning')]))}
+ async function firmParties(parent,role){return scopedRows(parent,enableMaster?sh.partyScopeLinked:sh.partyScope,async p=>{const [legacy,canonical]=await Promise.all([api('GET',path(p,'management/party')),enableMaster?api('GET',path(p,'master-data/parties')):Promise.resolve({items:[]})]);return {legacy,canonical}},[sh.project,sh.name,sh.contact,sh.email,sh.phone,sh.state],(p,x)=>[...x.canonical.items.filter(r=>r.party_role===role&&r.active&&r.party_active).map(r=>[projectLink(p,'parties'),r.code+' / '+r.display_name,r.contact_name,r.email,r.phone,stBadge(sh.active,'progress')]),...x.legacy.items.filter(r=>r.payload.role===role).map(({payload:v})=>[projectLink(p,'parties'),v.name,v.contact,v.email,v.phone,v.active?stBadge(sh.active,'progress'):stBadge(sh.archived,'planned')])])}
  const fmt=(v,b)=>displayAmount(v,b?.scale,b?.currency);
- async function firmMoney(parent){return scopedRows(parent,sh.financeScope,p=>api('GET',path(p,'management/summary')),[sh.project,sh.contract,sh.name,sh.direction,sh.invoiced,sh.allocated],(p,x)=>x.contracts.map(r=>[projectLink(p,'financials'),r.contract_code,r.counterparty_label,r.direction,displayAmount(r.net_invoiced_minor,r.amount_scale,r.currency),displayAmount(r.allocated_cash_minor,r.amount_scale,r.currency)]))}
+ const dirText=d=>({en:{receivable:'Receivable',payable:'Payable'},ko:{receivable:'수금',payable:'지급'},vi:{receivable:'Phải thu',payable:'Phải trả'}})[locale]?.[d]??d;
+ async function firmMoney(parent){return scopedRows(parent,sh.financeScope,p=>api('GET',path(p,'management/summary')),[sh.project,sh.contract,sh.name,sh.direction,sh.invoiced,sh.allocated],(p,x)=>x.contracts.map(r=>[projectLink(p,'financials'),r.contract_code,r.counterparty_label,stBadge(dirText(r.direction),r.direction==='receivable'?'completed':'warning'),displayAmount(r.net_invoiced_minor,r.amount_scale,r.currency),displayAmount(r.allocated_cash_minor,r.amount_scale,r.currency)]))}
  async function firmAnalytics(parent){return scopedRows(parent,sh.estimateScope,p=>api('GET',path(p,'management/summary')),[sh.project,sh.budget,sh.logged,sh.cost,sh.expense,sh.profit],(p,x)=>[[projectLink(p,'profit'),...['budget_minor','logged_value_minor','estimated_labor_cost_minor','reported_expense_minor','estimated_contribution_minor'].map(k=>fmt(x.totals[k],x.basis))]])}
  return {labels:t,portfolio,timesheet,reservations,review,firmHome,firmDeliverables,firmMoney,firmAnalytics,firmClients:parent=>firmParties(parent,'client'),firmConsultants:parent=>firmParties(parent,'consultant')}
 }

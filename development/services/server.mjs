@@ -311,8 +311,12 @@ export function createDice({database, port=0, mode='fixture',translationProvider
           sendAttendance(res,await attendanceHost.handle(req,{method,url,body:()=>body(req,8192)}));return;
         }
       }
-      const testAttendanceShell=ingress?.test&&!url.search&&['/workplace','/workplace/','/workplace/index.html'].includes(url.pathname);
-      if(webCache&&attendanceHost&&workplaceAsset&&method==='GET'&&!testAttendanceShell){
+      const testAttendanceEntry=ingress?.test&&!url.search&&['/workplace','/workplace/'].includes(url.pathname);
+      if(testAttendanceEntry&&method==='GET'){
+        res.writeHead(302,{Location:'/?nav=workplace','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+        res.end();return;
+      }
+      if(webCache&&attendanceHost&&workplaceAsset&&method==='GET'){
         const assetUrl=new URL(url);
         if(assetUrl.pathname==='/workplace'||assetUrl.pathname==='/workplace/'){
           assetUrl.pathname='/workplace/index.html';
@@ -330,10 +334,8 @@ export function createDice({database, port=0, mode='fixture',translationProvider
           'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Permissions-Policy':'geolocation=()',
           'Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
           ...(asset==='worker.js'?{'Service-Worker-Allowed':'/workplace'}:{})});
-        const content=(testAttendanceShell&&webCache?.workplaceHtml())||
-          readFileSync(new URL('../apps/web/attendance/'+asset,import.meta.url));
-        res.end(testAttendanceShell?content.toString('utf8').replace('<div id="preferences">',
-          '<a href="/workplace/leave">연차·휴가 (Leave)</a><div id="preferences">'):content);return;
+        const content=readFileSync(new URL('../apps/web/attendance/'+asset,import.meta.url));
+        res.end(content);return;
       }
       if(sqliteAttendanceFixture&&attendanceApi){
         if(!attendance)throw fail(404,'Not found');
@@ -355,15 +357,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
       }
       if(method==='GET'&&url.pathname==='/android'&&!mobilePreview)throw fail(404,'Not found');
       if((method==='GET'||webCache&&method==='HEAD'&&url.pathname==='/')&&(url.pathname==='/'||url.pathname==='/android')){
-        let content=url.pathname==='/android'?Buffer.from(mobilePreviewDocument(readFileSync(selectedWeb,'utf8'))):webCache?webCache.html():readFileSync(selectedWeb);
-        if(url.pathname==='/'&&ingress?.test){
-          const htmlStr=content.toString('utf8');
-          const navTarget='<button id="nav-workplace" class="hidden" type="button" data-ui-icon="workplace" data-ui-label="Workplace" data-ui-text="true">Workplace</button>';
-          if(htmlStr.includes(navTarget)&&!htmlStr.includes('id="nav-leave-direct"')){
-            const links='<a id="nav-attendance-direct" href="/workplace" style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;text-decoration:none;color:inherit;font-size:13px;font-weight:600;">🕒 근태 (Attendance)</a><a id="nav-leave-direct" href="/workplace/leave" style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;text-decoration:none;color:inherit;font-size:13px;font-weight:600;">🗓️ 연차·휴가 (Leave)</a>';
-            content=Buffer.from(htmlStr.replace(navTarget, navTarget+links), 'utf8');
-          }
-        }
+        const content=url.pathname==='/android'?Buffer.from(mobilePreviewDocument(readFileSync(selectedWeb,'utf8'))):webCache?webCache.html():readFileSync(selectedWeb);
         // Candidate shell uses registered external scripts and one import map.
         const scriptPolicy=webCache?"'self' "+webCache.importMapCspHash:"'self' 'unsafe-inline'";
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Length':content.length,'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'self'; script-src "+scriptPolicy+"; style-src 'self' 'unsafe-inline'; connect-src 'self'"+meetingCsp+"; media-src 'self' blob:; img-src 'self' blob:; frame-ancestors 'none'"});res.end(method==='HEAD'?undefined:content);return;
@@ -495,6 +489,8 @@ export function createDice({database, port=0, mode='fixture',translationProvider
         }
         if(workplaceOriginAllowed(req,ingress)&&
           await attendanceHost.admitted(req).catch(()=>false))me.workplace_attendance=true;
+        if(testLeave&&ingress?.test&&workplaceOriginAllowed(req,ingress)&&
+          testLeave.admitted(id))me.workplace_leave=true;
         json(res,200,me);return;
       }
       if(/^\/api\/projects\/[^/]+\/execution(?:\/|$)/.test(url.pathname)){
