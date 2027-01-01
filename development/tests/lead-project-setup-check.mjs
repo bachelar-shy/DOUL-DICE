@@ -27,7 +27,9 @@ export async function checkProjectSetup({service,base,request,pool,runtimePool,a
  return {projectId:ui.project_id};
 }
 export async function checkProjectSetupBrowser({memberPage:p,adminPage:a,base,adminActor,adminCredential}){
- const open=async page=>{await page.locator('#nav-projects').click();await page.locator('.execution-project-row').filter({hasText:'SETUP-UI'}).click();await page.locator('.execution-start-card').waitFor()};
+ // P02 preserves the prior view on global navigation; explicitly enter the project portfolio before selecting a project.
+ const openProject=async page=>{await page.locator('#nav-projects').click();await page.locator('.mono-area-rail [data-mono-area=projects]').click();await page.locator('.mono-gantt-wrap .execution-project-row').filter({hasText:'SETUP-UI'}).click()};
+ const open=async page=>{await openProject(page);await page.locator('.execution-start-card').waitFor()};
  await open(p);assert.equal(await p.getByRole('button',{name:'Set up project',exact:true}).count(),0);
  // The admin-console session is separate from the normal account session.
  await a.goto(base);if(await a.locator('#login-user').isVisible()){await a.locator('#login-user').fill(adminActor);await a.locator('#login-password').fill(adminCredential);await a.locator('#pilot-login button[type=submit]').click()}await a.locator('#app:not(.hidden)').waitFor();
@@ -40,11 +42,11 @@ export async function checkProjectSetupBrowser({memberPage:p,adminPage:a,base,ad
  await dlg.getByRole('button',{name:'Create selected items',exact:true}).click();await dlg.waitFor({state:'detached'});await a.locator('.execution-timeline-row').filter({hasText:'Permit requirements'}).waitFor();assert.equal(await a.locator('.execution-timeline-bar').count(),1);
  if(process.env.DICE_PROJECT_CAPTURE_DIR)await a.screenshot({path:process.env.DICE_PROJECT_CAPTURE_DIR+'/overview.png'});
  await a.locator('.execution-guided nav').getByRole('button',{name:'Deliverables',exact:true}).click();await a.getByText('Selected permit register',{exact:true}).waitFor();await a.getByText('Initial internal review checklist / PER',{exact:true}).waitFor();
- await p.locator('#nav-projects').click();await p.locator('.execution-project-row').filter({hasText:'SETUP-UI'}).click();await p.locator('.execution-timeline-row').filter({hasText:'Permit requirements'}).waitFor();
+ await openProject(p);await p.locator('.execution-timeline-row').filter({hasText:'Permit requirements'}).waitFor();
  await p.locator('.execution-guided nav').getByRole('button',{name:'Milestones & tasks',exact:true}).click();await p.getByRole('button',{name:'New project task',exact:true}).click();const task=p.locator('#tasks-create-dialog');await task.waitFor();
  const cats=await task.locator('#tasks-category option').evaluateAll(xs=>xs.map(x=>x.textContent));assert.deepEqual(cats,['Setup browser fixture']);
  await task.locator('#tasks-title').fill('Guided project task fixture');await task.locator('#tasks-submit').click();await task.waitFor({state:'hidden'});
- await p.locator('#nav-projects').click();await p.locator('.execution-project-row').filter({hasText:'SETUP-UI'}).click();await p.locator('#phase2-workspace').getByText('Guided project task fixture',{exact:true}).waitFor();
+ await openProject(p);await p.locator('.execution-guided nav').getByRole('button',{name:'Milestones & tasks',exact:true}).click();await p.locator('#phase2-workspace').getByText('Guided project task fixture',{exact:true}).waitFor();
  await p.setViewportSize({width:1000,height:760});assert.equal(await p.locator('.execution-guided').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);await p.setViewportSize({width:1500,height:900});
  console.log('PASS V023 actual project list, setup template, editable selection, schedule, deliverables, QA and native project task creation/readback');
 }
