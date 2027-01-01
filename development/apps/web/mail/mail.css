@@ -103,11 +103,18 @@ body[data-dedicated-mail-window=true]{display:block;margin:0;background:var(--su
 .dm-native-shell .dm-native-folders>.dm-status:empty{padding:0}
 @media(max-width:760px){.dm-native-shell .dm-native-folders>.dm-native-header h2{font-size:14px}.dm-native-shell .dm-native-folders>.dm-native-header>button{font-size:10px}}
 
-/* WCAG normal-text contrast for the existing blue Mail actions. */
-:root:not([data-theme=dark]) .dice-mail-module button.dm-primary{background:#2860df;color:#fff}
-
-:root[data-theme=dark] .dice-mail-module button.dm-primary{color:#101827}
+/* WCAG normal-text contrast & Architectural Neutral folder/reader polish. */
+.dice-mail-module button.dm-primary{background:var(--accent-solid,#2558d4);color:var(--accent-on-solid,#fff);border-color:transparent;font-weight:550}
+.dice-mail-module button.dm-primary:hover:not(:disabled){background:var(--accent-solid-hover,#1d48b3);color:var(--accent-on-solid,#fff)}
 :root[data-theme=dark] .dm-error{color:var(--danger,#ff8585)}
+.dice-mail-module .dm-folders button:not(.dm-primary):not(.dm-settings-button):not([aria-pressed=true]){background:transparent;border-color:transparent;border-radius:6px;color:var(--muted);font-weight:450}
+.dice-mail-module .dm-folders button:not(.dm-primary):not(.dm-settings-button):not([aria-pressed=true]):hover:not(:disabled){background:var(--hover);color:var(--ink)}
+.dice-mail-module .dm-folders button:not(.dm-primary):not(.dm-settings-button)[aria-pressed=true]{background:var(--selected);border-color:transparent;border-radius:6px;color:var(--accent-ink);font-weight:600}
+.dice-mail-module .dm-folders .dm-settings-button{background:transparent;border-color:transparent;color:var(--muted)}
+.dice-mail-module .dm-folders .dm-settings-button:hover:not(:disabled){background:var(--hover);color:var(--ink)}
+.dm-row-line time,.dm-mail-meta{font-variant-numeric:tabular-nums}
+.dm-reader h2{letter-spacing:-.015em;line-height:1.35}
+.dm-body{max-width:72ch;line-height:1.65;font-size:14px}
 
 /* Keep recovery actions and the compact search usable before account loading. */
 .dm-status:not(:empty){display:flex;align-items:center;gap:7px;flex-wrap:wrap}

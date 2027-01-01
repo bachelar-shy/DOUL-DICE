@@ -5,15 +5,19 @@
   --canvas:#f3f4f6;--nav:#e9ebed;--list:#f7f8fa;--surface:#fff;--chat:#f7f8fa;
   --ink:#20242b;--muted:#747b85;--faint:#969da8;--line:#e1e4e9;--soft:#eff1f4;
   --hover:#e8ebef;--selected:#e0ebff;--accent:#3370ff;--accent-ink:#2458bb;
-  --bubble:#e9ebed;--bubble-own:#d6e5ff;--danger:#d83939;--good:#13a483;
+  --accent-solid:#2558d4;--accent-solid-hover:#1d48b3;--accent-on-solid:#ffffff;
+  --bubble:#e9ebed;--bubble-own:#d6e5ff;--danger:#b92626;--good:#0f7660;
   --shadow:0 8px 26px #20283219,0 1px 5px #2028320d;
-  font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Arial,sans-serif;
+  font:14px/1.45 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI","Apple SD Gothic Neo","Malgun Gothic","Noto Sans",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
   color:var(--ink);background:var(--canvas)
 }
 :root[data-theme=dark]{
   color-scheme:dark;--canvas:#17191d;--nav:#222428;--list:#24272c;--surface:#2c3036;--chat:#202328;
   --ink:#e6e9ef;--muted:#a7aeb9;--faint:#8a929e;--line:#3a3e45;--soft:#30343a;--hover:#383d45;
-  --selected:#2d4066;--accent:#77a0ff;--accent-ink:#b8ceff;--bubble:#353a42;--bubble-own:#304b76;
+  --selected:#2d4066;--accent:#77a0ff;--accent-ink:#b8ceff;
+  --accent-solid:#6595ff;--accent-solid-hover:#82abff;--accent-on-solid:#0f172a;
+  --bubble:#353a42;--bubble-own:#304b76;
   --danger:#ff8585;--good:#46c7aa;--shadow:0 8px 26px #0006
 }
 *{box-sizing:border-box}body{margin:0;background:var(--canvas);overflow:hidden}button,input,textarea,select{font:inherit;color:inherit}
@@ -31,8 +35,8 @@ button:hover:not(:disabled){background:var(--hover)}
 .icon-button{display:inline-flex;align-items:center;justify-content:center;flex:none;width:30px;height:30px;border:0;color:var(--muted);background:transparent;border-radius:6px;padding:5px}
 .icon-button:hover{background:var(--hover);color:var(--ink)}
 .icon-button[aria-pressed=true],.icon-button[aria-expanded=true]{background:var(--selected);color:var(--accent-ink)}
-.primary{background:var(--accent);color:white;border:1px solid transparent;border-radius:6px;padding:6px 15px;font-weight:550}
-.primary:hover:not(:disabled){background:#245ee4}
+.primary{background:var(--accent-solid);color:var(--accent-on-solid);border:1px solid transparent;border-radius:6px;padding:6px 15px;font-weight:550}
+.primary:hover:not(:disabled){background:var(--accent-solid-hover);color:var(--accent-on-solid)}
 .subtle-button{border:1px solid var(--line);background:var(--surface);padding:6px 12px;border-radius:6px}
 h1,h2,h3,p{margin:0}
 /* Sign-in: a standalone page, not a floating application dialog. */
@@ -157,3 +161,8 @@ h1,h2,h3,p{margin:0}
 .dice-brand-login .dice-logo-dark,.dice-rail-brand .dice-logo-dark{display:none}
 :root[data-theme=dark] .dice-logo-light{display:none}
 :root[data-theme=dark] .dice-brand-login .dice-logo-dark,:root[data-theme=dark] .dice-rail-brand .dice-logo-dark{display:block}
+
+/* Respect motion preference without breaking interactive state transitions. */
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.08s!important;animation-iteration-count:1!important}
+}
