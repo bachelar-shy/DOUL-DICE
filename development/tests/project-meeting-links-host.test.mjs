@@ -11,6 +11,7 @@ import {createExecutionRoutes} from '../services/project-execution/routes.mjs';
 import {createExecutionMeetingLinks,meetingLinksReady} from '../services/project-execution/meeting-links.mjs';
 import {createProjectService} from '../services/projects/overview.mjs';
 import {configuredProjectMeetingLinksMode} from '../infra/pilot-runtime-config.mjs';
+import {readFile} from 'node:fs/promises';
 
 const P='11111111-1111-4111-8111-111111111111';
 const Q='22222222-2222-4222-8222-222222222222';
@@ -212,6 +213,20 @@ test('default-off host denies meeting-links routes and omits meeting_links capab
  // Even when candidate schema IS present, default-off still denies.
  pool.state.meetingSchemaReady=true;
  await assert.rejects(host.handle({actor:'host-user',method:'GET',url:urlFor(P)}),{status:404});
+});
+
+test('authenticated web bootstrap derives the workspace tab only from the server meeting_links capability',async()=>{
+ const source=await readFile(new URL('../apps/web/v018/phase2-host.js',import.meta.url),'utf8');
+ assert.match(source,/projectMeetingLinks:info\?\.project_execution_capabilities\?\.meeting_links===true/);
+ assert.match(source,/enableMeetingLinks:capabilities\.projectMeetingLinks/);
+ assert.doesNotMatch(source,/projectMeetingLinks:\s*true|enableMeetingLinks:\s*true/);
+ for(const [serverValue,enabled] of [[true,true],[false,false],[undefined,false]]){
+  const info={project_execution:true,project_execution_capabilities:{...(serverValue===undefined?{}:{meeting_links:serverValue})}};
+  const match=source.match(/projectMeetingLinks:info\?\.project_execution_capabilities\?\.meeting_links===true/);
+  assert.ok(match);
+  const resolved=Function('info','return '+match[0].split(':').slice(1).join(':'))(info);
+  assert.equal(resolved,enabled);
+ }
 });
 
 test('host and routes reject invalid meeting-links policies or unapproved adapter injection',()=>{

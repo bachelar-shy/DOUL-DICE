@@ -248,6 +248,12 @@ export async function checkExecutionCorrespondenceBrowser({pool,actor,project,pa
 }
 
 export async function checkExecutionV8Browser({pool,manager,member,P,v8}){
+ await withExecutionBrowser(pool,manager,'en',async page=>{
+  const choice=page.getByRole('combobox',{name:'Project',exact:true});await choice.locator('option').first().waitFor({state:'attached'});await choice.selectOption(P);
+  assert.equal(await page.getByRole('button',{name:'Meeting links',exact:true}).count(),0);
+  await page.getByRole('button',{name:'Linked records',exact:true}).click();
+  assert.equal(await page.getByText('Unlinked synthetic meeting',{exact:true}).count(),0);
+ },{});
  const options={enableFinanceDrafts:true,enableFinanceReports:true,enableWorkforce:true,meetingLinks:v8.meetings,adapters:{meetings:v8.meetings}};
  await withExecutionBrowser(pool,manager,'en',async page=>{
   const choice=page.getByRole('combobox',{name:'Project',exact:true});await choice.locator('option').first().waitFor({state:'attached'});await choice.selectOption(P);
