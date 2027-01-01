@@ -39,6 +39,7 @@ import {createTranslation,localTranslationProvider} from './translation.mjs';
 import {createEvents} from './events.mjs';
 import {createMessageState,messageFields,messageJoins,projectReplyQuote} from './message-state.mjs';
 import {createSqliteMessageWindow} from './message-window.mjs';
+import {createSqliteMessageGallery} from './message-gallery.mjs';
 import { readFileSync, mkdirSync, createReadStream, constants as fsConstants } from 'node:fs';
 import {pipeline} from 'node:stream/promises';
 import { dirname, resolve } from 'node:path';
@@ -228,6 +229,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
   }
   const member=rooms.member;
   const messageWindow=createSqliteMessageWindow({db,rooms,project});
+  const messageGallery=createSqliteMessageGallery({db,rooms});
   const row = (sender,client) => db.prepare('SELECT * FROM messages WHERE sender_id=? AND client_id=?').get(sender,client);
   function json(res,status,data){
     res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
@@ -748,6 +750,11 @@ export function createDice({database, port=0, mode='fixture',translationProvider
       if(windowPath){
         if(method!=='GET')throw fail(405,'Method not allowed');
         json(res,200,messageWindow.query(windowPath[1],id,url.searchParams,{hybridWorkspace:!!postgresWorkspace}));return;
+      }
+      const galleryPath=url.pathname.match(/^\/api\/rooms\/([a-z0-9-]+)\/messages\/gallery$/);
+      if(galleryPath){
+        if(method!=='GET')throw fail(405,'Method not allowed');
+        json(res,200,messageGallery.query(galleryPath[1],id,url.searchParams));return;
       }
       const match=url.pathname.match(/^\/api\/rooms\/([a-z0-9-]+)\/messages$/);
       if(!match)throw fail(404,'Not found');

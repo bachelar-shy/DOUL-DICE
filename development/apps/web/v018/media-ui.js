@@ -1,4 +1,4 @@
-const mediaURLs=new Map(),mediaPending=new Map();let mediaGallery=[],mediaIndex=0,mediaZoom=null,mediaRequest=0;
+const mediaURLs=new Map(),mediaPending=new Map();let mediaGallery=[],mediaIndex=0,mediaZoom=null,mediaRequest=0,mediaScopeSerial=0,mediaPageStart=0,mediaPageTotal=0,mediaHasBefore=false,mediaHasAfter=false,mediaBounded=false,mediaNavSerial=0;
 const mediaZoomLevels=[.05,.075,.1,.15,.2,.25,.33,.5,.67,.8,1,1.25,1.5,2,2.5,3,4];
 const mediaZoomLabels={
  en:['Actual size (100%)','Fit to window','Zoom level'],
@@ -6,18 +6,35 @@ const mediaZoomLabels={
  vi:['Kích thước gốc (100%)','Vừa cửa sổ','Mức thu phóng']
 };
 function imageCandidate(a){return ['image/png','image/jpeg'].includes(a.mime)}
-function releaseMedia(){mediaRequest++;for(const u of mediaURLs.values())URL.revokeObjectURL(u);mediaURLs.clear();mediaPending.clear();mediaObserver?.disconnect();mediaGallery=[];if($('image-dialog').open)$('image-dialog').close();resetImageViewer()}
+function releaseMedia(){mediaRequest++;mediaScopeSerial++;mediaNavSerial++;for(const u of mediaURLs.values())URL.revokeObjectURL(u);mediaURLs.clear();mediaPending.clear();mediaObserver?.disconnect();mediaGallery=[];mediaIndex=0;mediaBounded=false;mediaHasBefore=mediaHasAfter=false;if($('image-dialog').open)$('image-dialog').close();resetImageViewer()}
 function mediaKey(id,part){return id+':'+part}
-function removeMessageMedia(id){for(const [k,u] of mediaURLs)if(k.startsWith(id+':')){URL.revokeObjectURL(u);mediaURLs.delete(k)}if($('image-dialog').open&&mediaGallery[mediaIndex]?.id===id)$('image-dialog').close()}
-async function imageURL(id,a){
- const key=mediaKey(id,a.part||0),g=generation,r=room;
- if(!availableItem(id))throw Error('Attachment unavailable');
+function mediaEntryCurrent(id){return mediaBounded?mediaGallery.some(x=>x.id===id):availableItem(id)}
+function evictMessageMedia(id){const current=$('image-dialog').open?mediaGallery[mediaIndex]:null,keep=current?.id===id?mediaKey(id,current.a.part||0):null;for(const [k,u] of mediaURLs)if(k.startsWith(id+':')&&k!==keep){URL.revokeObjectURL(u);mediaURLs.delete(k)}}
+function removeMessageMedia(id){for(const [k,u] of mediaURLs)if(k.startsWith(id+':')){URL.revokeObjectURL(u);mediaURLs.delete(k)}if($('image-dialog').open&&mediaEntryCurrent(id)){mediaScopeSerial++;mediaRequest++;mediaNavSerial++;$('image-dialog').close()}}
+function mediaIdentity(){const identity=typeof windowIdentity==='function'?windowIdentity():null;return {scope:mediaScopeSerial,room,generation,actor:person?.id,session:identity?.sessionId,epoch:identity?.epoch,accessToken:token}}
+function mediaIdentityCurrent(s){const i=typeof windowIdentity==='function'?windowIdentity():null;return !!s&&s.scope===mediaScopeSerial&&s.room===room&&s.generation===generation&&s.actor===person?.id&&s.session===i?.sessionId&&s.epoch===i?.epoch&&s.accessToken===token}
+function invalidateMediaScope(){const observing=!!mediaObserver;releaseMedia();if(observing)mediaObserver=createMediaObserver()}
+function closeStaleMediaScope(identity){if(!identity||mediaIdentityCurrent(identity))return false;invalidateMediaScope();return true}
+function boundedMediaEnabled(){return typeof boundedEntryEnabled==='function'&&boundedEntryEnabled()&&!!windowVisit}
+function galleryItems(data){return (data.items||[]).map(x=>({id:x.id,seq:x.seq,a:x.a}))}
+async function galleryPage(mode,anchor,identity){
+ const query=new URLSearchParams({mode,anchor_id:anchor.id,anchor_part:String(anchor.a.part||0),limit:'30',membership_epoch:identity.epoch});
+ const response=await fetch('/api/rooms/'+encodeURIComponent(identity.room)+'/messages/gallery?'+query,{headers:{Authorization:'Bearer '+identity.accessToken}});
+ let data;try{data=await response.json()}catch{throw Error('Image gallery unavailable')}
+ if(!response.ok){const error=Error(data.error||'Image gallery unavailable');error.status=response.status;throw error}
+ if(!mediaIdentityCurrent(identity))throw Error('Image gallery unavailable');
+ return data
+}
+async function imageURL(id,a,allowNonresident=false,identity=null){
+ const key=mediaKey(id,a.part||0),g=generation,r=room,actor=person?.id,accessToken=token;
+ if(!allowNonresident&&!availableItem(id))throw Error('Attachment unavailable');
+ if(allowNonresident&&!mediaIdentityCurrent(identity))throw Error('Attachment unavailable');
  if(mediaURLs.has(key))return mediaURLs.get(key);
  if(mediaPending.has(key))return mediaPending.get(key);
  const promise=(async()=>{
-  const res=await fetch(messagePath(id,'attachment',r)+'?preview=1&part='+(a.part||0),{headers:{Authorization:'Bearer '+token}});
-  if(!res.ok||!['image/png','image/jpeg'].includes(res.headers.get('content-type')))throw Error('Image preview unavailable');
-  const blob=await res.blob();if(blob.size>5*1024*1024||g!==generation||!availableItem(id))throw Error('Attachment unavailable');
+  const res=await fetch(messagePath(id,'attachment',r)+'?preview=1&part='+(a.part||0),{headers:{Authorization:'Bearer '+accessToken}});
+  if(!res.ok||!['image/png','image/jpeg'].includes(res.headers.get('content-type'))){const error=Error('Image preview unavailable');error.status=res.status;throw error}
+  const blob=await res.blob();if(blob.size>5*1024*1024||g!==generation||r!==room||actor!==person?.id||accessToken!==token||allowNonresident&&!mediaIdentityCurrent(identity)||!allowNonresident&&!availableItem(id))throw Error('Attachment unavailable');
   const url=URL.createObjectURL(blob);mediaURLs.set(key,url);
   // Bound memory to 30 visible/recent images; reset on every room switch.
   while(mediaURLs.size>30){const old=mediaURLs.keys().next().value;if(old===key)break;URL.revokeObjectURL(mediaURLs.get(old));mediaURLs.delete(old)}
@@ -34,7 +51,7 @@ function addImagePreview(card,item,a){
  button.mediaLoad=async()=>{try{const u=await imageURL(id,a);if(g!==generation||!button.isConnected||!availableItem(id))return;img.src=u;img.hidden=false;fallback.hidden=true;img.onerror=()=>{img.hidden=true;fallback.hidden=false}}catch{}};
  button.onclick=()=>openImageViewer(id,a.part||0);card.before(button);mediaObserver.observe(button)
 }
-function buildGallery(){return [...rendered.values()].flatMap(item=>availableItem(item.m.id)?(item.m.attachments||[]).filter(imageCandidate).map(a=>({id:item.m.id,a})):[])}
+function buildGallery(){return [...rendered.values()].flatMap(item=>availableItem(item.m.id)?(item.m.attachments||[]).filter(imageCandidate).map(a=>({id:item.m.id,seq:item.m.seq,a})):[])}
 function resetImageViewer(){
  mediaZoom=null;
  const img=$('viewer-image');
@@ -48,24 +65,48 @@ function resetImageViewer(){
 async function viewGallery(){
  const index=mediaIndex,n=++mediaRequest,entry=mediaGallery[index];if(!entry)return;
  resetImageViewer();
- $('viewer-name').textContent=entry.a.filename;$('viewer-counter').textContent=(index+1)+' / '+mediaGallery.length;$('viewer-prev').disabled=index===0;$('viewer-next').disabled=index===mediaGallery.length-1;$('viewer-status').textContent=t('Loading image…');
- const img=$('viewer-image');
+ $('viewer-name').textContent=entry.a.filename;
+ const absolute=mediaPageStart+index+1,total=mediaBounded?mediaPageTotal:mediaGallery.length;
+ $('viewer-counter').textContent=absolute+' / '+total;$('viewer-prev').disabled=index===0&&!mediaHasBefore;$('viewer-next').disabled=index===mediaGallery.length-1&&!mediaHasAfter;$('viewer-status').textContent=t('Loading image…');
+ const img=$('viewer-image'),identity=mediaBounded?mediaIdentity():null;
  try{
-  const url=await imageURL(entry.id,entry.a);
+  const url=await imageURL(entry.id,entry.a,mediaBounded,identity);
+  if(mediaBounded&&closeStaleMediaScope(identity))return;
   if(n!==mediaRequest||!$('image-dialog').open)return;
   img.src=url;
   await img.decode().catch(()=>{throw Error('Image preview unavailable')});
+  if(mediaBounded&&closeStaleMediaScope(identity))return;
   if(n!==mediaRequest||!$('image-dialog').open)return;
   $('viewer-status').textContent='';
   img.hidden=false;
   renderViewerZoom();
- }catch(e){if(n===mediaRequest&&$('image-dialog').open)$('viewer-status').textContent=t(e.message)}
+ }catch(e){if(mediaBounded&&(closeStaleMediaScope(identity)||[401,403,404,409].includes(e.status))){if(e.status)invalidateMediaScope();return}if(n===mediaRequest&&$('image-dialog').open)$('viewer-status').textContent=t(e.message)}
 }
-function openImageViewer(id,part){
- mediaGallery=buildGallery();mediaIndex=mediaGallery.findIndex(x=>x.id===id&&(x.a.part||0)===part);if(mediaIndex<0)return;
+async function openImageViewer(id,part){
+ if(boundedMediaEnabled()){
+  const item=availableItem(id),a=item?.m.attachments?.find(x=>(x.part||0)===part&&imageCandidate(x));if(!item||!a)return;
+  const identity=mediaIdentity(),serial=++mediaNavSerial;mediaBounded=true;mediaGallery=[{id,seq:item.m.seq,a}];mediaIndex=0;mediaPageStart=0;mediaPageTotal=0;mediaHasBefore=mediaHasAfter=false;
+  if(!$('image-dialog').open)$('image-dialog').showModal();resetImageViewer();$('viewer-name').textContent=a.filename;$('viewer-status').textContent=t('Loading image…');$('viewer-prev').disabled=true;$('viewer-next').disabled=true;
+  try{
+   const data=await galleryPage('around',mediaGallery[0],identity);if(serial!==mediaNavSerial||!$('image-dialog').open)return;if(closeStaleMediaScope(identity))return;
+   const items=galleryItems(data),index=items.findIndex(x=>x.id===id&&(x.a.part||0)===part);if(index<0)throw Error('Image unavailable');
+   mediaGallery=items;mediaIndex=index;mediaPageStart=data.start_index;mediaPageTotal=data.total;mediaHasBefore=data.has_before;mediaHasAfter=data.has_after;viewGallery()
+  }catch(e){if(closeStaleMediaScope(identity))return;if([401,403,404,409].includes(e.status)){invalidateMediaScope();return}if(serial===mediaNavSerial&&$('image-dialog').open){$('viewer-status').textContent=t(e.message);$('viewer-prev').disabled=true;$('viewer-next').disabled=true}}
+  return
+ }
+ mediaBounded=false;mediaPageStart=0;mediaPageTotal=0;mediaHasBefore=mediaHasAfter=false;mediaGallery=buildGallery();mediaIndex=mediaGallery.findIndex(x=>x.id===id&&(x.a.part||0)===part);if(mediaIndex<0)return;
  if(!$('image-dialog').open)$('image-dialog').showModal();viewGallery()
 }
-function changeImage(step){const n=mediaIndex+step;if(n>=0&&n<mediaGallery.length){mediaIndex=n;viewGallery()}}
+async function changeImage(step){
+ const n=mediaIndex+step;if(n>=0&&n<mediaGallery.length){mediaIndex=n;viewGallery();return}
+ if(!mediaBounded||!$('image-dialog').open||step!==-1&&!mediaHasAfter||step!==1&&!mediaHasBefore)return;
+ const identity=mediaIdentity(),serial=++mediaNavSerial,current=mediaGallery[mediaIndex];$('viewer-prev').disabled=true;$('viewer-next').disabled=true;$('viewer-status').textContent=t('Loading image…');
+ try{
+  const data=await galleryPage(step<0?'before':'after',current,identity);if(serial!==mediaNavSerial||!$('image-dialog').open)return;if(closeStaleMediaScope(identity))return;
+  const items=galleryItems(data);if(!items.length){if(step<0)mediaHasBefore=false;else mediaHasAfter=false;viewGallery();return}
+  mediaGallery=items;mediaPageStart=data.start_index;mediaPageTotal=data.total;mediaHasBefore=data.has_before;mediaHasAfter=data.has_after;mediaIndex=step<0?items.length-1:0;viewGallery()
+ }catch(e){if(closeStaleMediaScope(identity))return;if([401,403,404,409].includes(e.status)){invalidateMediaScope();return}if(serial===mediaNavSerial&&$('image-dialog').open){$('viewer-status').textContent=t(e.message);$('viewer-prev').disabled=true;$('viewer-next').disabled=true}}
+}
 function viewerZoomOptions(){
  const img=$('viewer-image'),stage=$('viewer-stage');
  if(img.hidden||!stage.offsetWidth||!stage.offsetHeight)return null;
@@ -129,6 +170,6 @@ function initMediaUI(){
  $('viewer-out').onclick=()=>setViewerZoom(viewerZoomOptions().out);
  native.onclick=()=>setViewerZoom(1);
  fit.onclick=()=>setViewerZoom(null);
- $('image-dialog').addEventListener('close',()=>{if(!$('image-dialog').open){mediaRequest++;resetImageViewer()}});
+ $('image-dialog').addEventListener('close',()=>{if(!$('image-dialog').open){mediaRequest++;mediaScopeSerial++;mediaNavSerial++;mediaGallery=[];mediaIndex=0;mediaBounded=false;mediaHasBefore=mediaHasAfter=false;resetImageViewer()}});
  $('image-dialog').addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();changeImage(-1)}if(e.key==='ArrowRight'){e.preventDefault();changeImage(1)}})
 }

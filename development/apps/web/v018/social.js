@@ -103,7 +103,9 @@ async function refreshSocial(g=generation,r=room){
 }
 function applySocialView(data,publish){
  const before=socialFingerprint;const oldHidden=socialView.hidden.join(','),oldRecall=socialView.recalled.join(',');
+ const visibilityChanged=oldHidden!==(data.hidden||[]).join(',')||oldRecall!==(data.recalled||[]).join(',');
  socialView=data;socialIndexCache=null;socialFingerprint=JSON.stringify(data);
+ if(typeof mediaBounded!=='undefined'&&mediaBounded&&visibilityChanged)invalidateMediaScope();
  for(const id of new Set([...(data.hidden||[]),...(data.recalled||[])])){closeTextPreview(id);closeFileInformation(id)}
  if(typeof invalidateThreadSourceFromSocial==='function')invalidateThreadSourceFromSocial();
  if(publish)publish();

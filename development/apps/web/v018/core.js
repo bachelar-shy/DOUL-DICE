@@ -776,7 +776,7 @@ async function boundedHistory(visit,turn,direction=null,anchorId=null){
  const ids=new Set(view.messages.map(m=>m.id));
  const evicted=[...rendered.keys()].filter(id=>!ids.has(id));
  if(evicted.length){
-  for(const id of evicted){const item=rendered.get(id);if(item){removeMessageMedia(id);item.block.remove();rendered.delete(id)}}
+  for(const id of evicted){const item=rendered.get(id);if(item){evictMessageMedia(id);item.block.remove();rendered.delete(id)}}
   clearSelection();
  }
  applySocialView(visit.social,()=>{

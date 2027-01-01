@@ -10,7 +10,7 @@ import {join} from 'node:path';
 import {promisify} from 'node:util';
 import {createRequire} from 'node:module';
 import {createDice} from '../services/server.mjs';
-import {createPostgresMessages,windowSql} from '../services/postgres-messages.mjs';
+import {createPostgresMessages,windowSql,gallerySql} from '../services/postgres-messages.mjs';
 
 const pg=createRequire(import.meta.url)(process.env.DICE_PG_MODULE||'pg');
 const docker=promisify(execFile);
@@ -42,6 +42,13 @@ function collectPlanNodes(node,out=[]){
   if(!node||typeof node!=='object')return out;
   out.push(node);
   if(Array.isArray(node.Plans))for(const child of node.Plans)collectPlanNodes(child,out);
+  return out;
+}
+function collectPlanEntries(node,out=[],parentRelation=null){
+  if(!node||typeof node!=='object')return out;
+  const relation=node['Relation Name']??parentRelation;
+  out.push({node,relation});
+  if(Array.isArray(node.Plans))for(const child of node.Plans)collectPlanEntries(child,out,relation);
   return out;
 }
 
@@ -162,9 +169,49 @@ try{
   `);
   await q('VACUUM ANALYZE messages;');
   await q('VACUUM ANALYZE room_events;');
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/pZsAAAAASUVORK5CYII=','base64');
+  const pngHash=hash(png),galleryIds=new Map();
+  for(const seq of [1000,2000,3000,4000,5000,6000,7000,8000,9000,10000]){
+    const {rows:[m]}=await q("SELECT id FROM messages WHERE room_id='general' AND seq=$1",[seq]);galleryIds.set(seq,m.id);
+    const files=[{part:0,filename:`gallery-${seq}.png`,mime:'image/png',size:png.length,sha256:pngHash}];
+    if(seq===5000)files.push({part:1,filename:'gallery-5000-part2.png',mime:'image/png',size:png.length,sha256:pngHash});
+    await q('INSERT INTO message_attachments(message_id,filename,mime,size,sha256,content) VALUES($1,$2,$3,$4,$5,$6)',[m.id,files[0].filename,files[0].mime,files[0].size,files[0].sha256,png]);
+    if(files.length>1)await q('INSERT INTO attachment_parts(message_id,part,filename,mime,size,sha256,content) VALUES($1,$2,$3,$4,$5,$6,$7)',[m.id,files[1].part,files[1].filename,files[1].mime,files[1].size,files[1].sha256,png]);
+    await q("UPDATE attachment_inventory SET expected_json=$2::jsonb WHERE message_id=$1",[m.id,JSON.stringify(files)]);
+  }
+  await q(`
+    WITH noise AS MATERIALIZED (SELECT id,seq FROM messages WHERE room_id LIKE 'noise-%'), inserted AS (
+      INSERT INTO message_attachments(message_id,filename,mime,size,sha256,content)
+      SELECT id,'noise-gallery-'||seq||'.png','image/png',$1,$2,$3 FROM noise
+      RETURNING message_id
+    ), inserted_parts AS (
+      INSERT INTO attachment_parts(message_id,part,filename,mime,size,sha256,content)
+      SELECT id,1,'noise-gallery-'||seq||'-part2.png','image/png',$1,$2,$3 FROM noise
+      RETURNING message_id
+    )
+    UPDATE attachment_inventory i SET expected_json=jsonb_build_array(
+      jsonb_build_object('part',0,'filename','noise-gallery-'||m.seq||'.png','mime','image/png','size',$1,'sha256',$2),
+      jsonb_build_object('part',1,'filename','noise-gallery-'||m.seq||'-part2.png','mime','image/png','size',$1,'sha256',$2))
+    FROM messages m JOIN inserted x ON x.message_id=m.id JOIN inserted_parts p ON p.message_id=m.id WHERE i.message_id=m.id
+  `,[png.length,pngHash,png]);
+  await q('VACUUM ANALYZE message_attachments;');await q('VACUUM ANALYZE attachment_parts;');await q('VACUUM ANALYZE attachment_inventory;');
 
   async function explain(sql,args){
     return (await q('EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) '+sql,args)).rows[0]['QUERY PLAN'][0];
+  }
+  function summarizeGalleryPlan(plan){
+    const entries=collectPlanEntries(plan.Plan),nodes=entries.map(x=>x.node);
+    const scans=entries.filter(x=>x.node['Node Type']==='Seq Scan').map(({node:n,relation})=>({relation,alias:n.Alias,rows:n['Actual Rows'],loops:n['Actual Loops'],removed:n['Rows Removed by Filter']??0,buffers:(n['Shared Hit Blocks']??0)+(n['Shared Read Blocks']??0)}));
+    const roomIndexEntry=entries.find(x=>x.relation==='messages'&&x.node['Index Name']==='messages_room_seq'),roomIndex=roomIndexEntry?.node;
+    const indexes=entries.filter(x=>x.node['Node Type'].includes('Index Scan')).map(({node:n,relation})=>({type:n['Node Type'],relation,index:n['Index Name'],rows:n['Actual Rows'],loops:n['Actual Loops'],buffers:(n['Shared Hit Blocks']??0)+(n['Shared Read Blocks']??0),condition:n['Index Cond']}));
+    return {execution_time_ms:plan['Execution Time'],shared_hit_blocks:plan.Plan['Shared Hit Blocks']??0,shared_read_blocks:plan.Plan['Shared Read Blocks']??0,
+      room_index:roomIndex?{rows:roomIndex['Actual Rows'],loops:roomIndex['Actual Loops'],buffers:(roomIndex['Shared Hit Blocks']??0)+(roomIndex['Shared Read Blocks']??0),condition:roomIndex['Index Cond']}:null,
+      seq_scans:scans,index_scans:indexes,node_types:nodes.map(n=>n['Node Type'])};
+  }
+  function assertGalleryPlan(label,summary){
+    for(const table of ['messages','message_attachments','attachment_parts'])assert.equal(summary.seq_scans.some(n=>n.relation===table),false,`${label} gallery query must not seq-scan ${table}; complete EXPLAIN and summary were printed before these assertions`);
+    assert.ok(summary.room_index,`${label} gallery query must scope message lookup with the existing room/sequence index`);
+    assert.match(summary.room_index.condition,/room_id\s*=/);
   }
   const keys={table:'messages',alias:'k',expectedIndex:'messages_room_seq',expectedRows:51,maxBuffers:200};
   const explainPlans={
@@ -190,6 +237,28 @@ try{
   await req(Y,'/api/rooms/general/messages/window?offset=10',B,undefined,400);
   await req(Y,'/api/rooms/general/messages/window',B,{},405,{method:'POST'});
   pass('pg17_10k_latest_bounded_and_explain',{count:latest.messages.length,watermark:latest.event_watermark,total_table_rows:40000,explain:explainPlans});
+
+  const mediaEpoch=await ep(Y,B),galleryAnchor=galleryIds.get(5000);
+  const aroundGallery=await reqOk(Y,`/api/rooms/general/messages/gallery?mode=around&anchor_id=${galleryAnchor}&anchor_part=0&limit=30&membership_epoch=${mediaEpoch}`,B);
+  assert.equal(aroundGallery.total,11);assert.equal(aroundGallery.items.length,11);assert.equal(aroundGallery.start_index,0);
+  assert.deepEqual(aroundGallery.items.filter(x=>x.id===galleryAnchor).map(x=>x.a.filename),['gallery-5000.png','gallery-5000-part2.png']);
+  assert.ok(aroundGallery.items.every(x=>JSON.stringify(Object.keys(x).sort())==='["a","id","part","seq"]'&&JSON.stringify(Object.keys(x.a).sort())==='["filename","mime","part","size"]'));
+  assert.doesNotMatch(gallerySql.count,/\bm\.text\b|\bcontent\b/i);
+  await q('INSERT INTO message_visibility(message_id,user_id) VALUES($1,$2)',[galleryIds.get(6000),'jiwon']);
+  await q('INSERT INTO message_recalls(message_id,recalled_at) VALUES($1,$2)',[galleryIds.get(7000),new Date().toISOString()]);
+  const refreshedGallery=await reqOk(Y,`/api/rooms/general/messages/gallery?mode=around&anchor_id=${galleryAnchor}&anchor_part=0&limit=30&membership_epoch=${mediaEpoch}`,B);
+  assert.equal(refreshedGallery.total,9);assert.ok(!refreshedGallery.items.some(x=>x.id===galleryIds.get(6000)||x.id===galleryIds.get(7000)));
+  await req(Y,`/api/rooms/general/messages/${galleryIds.get(6000)}/attachment?preview=1&part=0`,B,undefined,409);
+  await req(Y,`/api/rooms/general/messages/${galleryIds.get(7000)}/attachment?preview=1&part=0`,B,undefined,409);
+  await req(Y,`/api/rooms/general/messages/gallery?mode=around&anchor_id=${galleryAnchor}&anchor_part=0&limit=30&membership_epoch=${'f'.repeat(32)}`,B,undefined,403);
+  await req(Y,`/api/rooms/private-minh/messages/gallery?mode=around&anchor_id=${galleryAnchor}&anchor_part=0&limit=30`,B,undefined,403);
+  const rawGalleryExplain={count:await explain(gallerySql.count,['general','jiwon']),page:await explain(gallerySql.before,['general','jiwon',5000,0,30])};
+  console.log(JSON.stringify({name:'pg17_gallery_metadata_complete_actual_explain',room_messages:10000,room_image_entries:11,cross_room_multipart_messages:30000,cross_room_image_rows:60000,plans:rawGalleryExplain},null,2));
+  const galleryExplain={count:summarizeGalleryPlan(rawGalleryExplain.count),page:summarizeGalleryPlan(rawGalleryExplain.page)};
+  console.log(JSON.stringify({name:'pg17_gallery_metadata_plan_summary',plans:galleryExplain},null,2));
+  assertGalleryPlan('count',galleryExplain.count);assertGalleryPlan('page',galleryExplain.page);
+  pass('pg17_gallery_metadata_acl_sparse_10k_and_query_cost',{room_messages:10000,room_image_messages:10,room_image_entries:11,cross_room_multipart_messages:30000,cross_room_image_rows:60000,metadata_items_max:30,initial_items:aroundGallery.items.length,after_hide_recall:refreshedGallery.total,
+    body_or_blob_selected:false,room_scope_index:'messages_room_seq',cross_room_message_scan:false,explain:galleryExplain});
 
   // 2. before/after empty boundaries, watermark null, and around seq/id/backfill.
   const beforeEmpty=await reqOk(Y,'/api/rooms/general/messages/window?mode=before&anchor_seq=1&limit=20',B);

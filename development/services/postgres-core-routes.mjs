@@ -139,6 +139,11 @@ export function createCoreRoutes(core,{adminEnabled=false,sessionAdmin=false}={}
    if(method!=='GET')throw fail(405,'Method not allowed');
    json(res,200,await core.window(windowMatch[1],actor,url.searchParams));return;
   }
+  const galleryMatch=url.pathname.match(/^\/api\/rooms\/([a-z0-9-]+)\/messages\/gallery$/);
+  if(galleryMatch){
+   if(method!=='GET')throw fail(405,'Method not allowed');
+   json(res,200,await core.gallery(galleryMatch[1],actor,url.searchParams));return;
+  }
   const match=url.pathname.match(/^\/api\/rooms\/([a-z0-9-]+)\/(messages|events|read|draft)(?:\/([a-f0-9-]+)\/(attachment|edit))?$/);
   if(match){
    const [,room,route,id,action]=match;

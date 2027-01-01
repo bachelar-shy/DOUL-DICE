@@ -6,6 +6,7 @@ import {validateMessageFormat} from './message-format.mjs';
 import {withPgTransaction,createPostgresWorkspace,defaultChatListPreferences} from './postgres-workspace.mjs';
 import {projectReplyQuote} from './message-state.mjs';
 import {parseWindowQuery,sliceAroundAnchor,buildWindowResponse} from './message-window.mjs';
+import {parseMessageGalleryQuery} from './message-gallery.mjs';
 import {imageInfo} from './image-preview.mjs';
 import {createPostgresSocial} from './postgres-social.mjs';
 import {createPostgresQueryDraft} from './postgres-query-draft.mjs';
@@ -175,6 +176,29 @@ export const windowSql=Object.freeze({
    FROM messages m WHERE m.seq=k.seq)
   ORDER BY k.seq ASC LIMIT 1`
 });
+const galleryMediaSql=`
+ WITH room_messages AS MATERIALIZED (SELECT seq,id FROM messages WHERE room_id=$1), media AS (
+  SELECT m.seq,m.id,f.filename,f.mime,f.size,f.sha256,f.part
+  FROM room_messages m
+  CROSS JOIN LATERAL (
+   SELECT a.filename,a.mime,a.size,a.sha256,0 AS part,i.expected_json FROM message_attachments a JOIN attachment_inventory i ON i.message_id=a.message_id WHERE a.message_id=m.id
+   UNION ALL
+   SELECT p.filename,p.mime,p.size,p.sha256,p.part,i.expected_json FROM attachment_parts p JOIN attachment_inventory i ON i.message_id=p.message_id WHERE p.message_id=m.id
+  ) f
+  WHERE f.mime IN ('image/png','image/jpeg')
+   AND NOT EXISTS(SELECT 1 FROM message_visibility v WHERE v.message_id=m.id AND v.user_id=$2)
+   AND NOT EXISTS(SELECT 1 FROM message_recalls r WHERE r.message_id=m.id)
+   AND EXISTS(SELECT 1 FROM jsonb_array_elements(f.expected_json) e WHERE (e->>'part')::int=f.part AND e->>'filename'=f.filename AND e->>'mime'=f.mime AND e->>'size'=f.size::text AND e->>'sha256'=f.sha256)
+ )`;
+function galleryTuple(op){return `(seq ${op} $3 OR (seq=$3 AND part ${op} $4))`}
+function galleryItem(row){const part=integer(row.part);return {id:row.id,seq:integer(row.seq),part,a:{filename:row.filename,mime:row.mime,size:integer(row.size),part}}}
+export const gallerySql=Object.freeze({
+ anchor:`${galleryMediaSql} SELECT * FROM media WHERE id=$3 AND part=$4 LIMIT 1`,
+ count:`${galleryMediaSql} SELECT COUNT(*) AS n FROM media`,
+ rank:`${galleryMediaSql} SELECT COUNT(*) AS n FROM media WHERE ${galleryTuple('<')}`,
+ before:`${galleryMediaSql} SELECT * FROM media WHERE ${galleryTuple('<')} ORDER BY seq DESC,part DESC LIMIT $5`,
+ after:`${galleryMediaSql} SELECT * FROM media WHERE ${galleryTuple('>')} ORDER BY seq ASC,part ASC LIMIT $5`
+});
 async function typedMailCardKind(c,id){
  const {rows:[v]}=await c.query("SELECT CASE WHEN to_regclass('dice_mail.chat_card_refs') IS NULL THEN false ELSE has_column_privilege(current_user,to_regclass('dice_mail.chat_card_refs'),'kind','SELECT') AND has_column_privilege(current_user,to_regclass('dice_mail.chat_card_refs'),'chat_message_id','SELECT') END AS ok");
  if(!v?.ok)return null;
@@ -280,6 +304,41 @@ export function createPostgresMessages(pool,{translationProvider=null,translatio
   async health(){
    const {rows:[r]}=await pool.query("SELECT (SELECT value FROM dice_meta WHERE key='core_schema')='18' AND to_regclass('member_epochs') IS NOT NULL AND to_regclass('attachment_inventory') IS NOT NULL AND to_regclass('dice_core_stream') IS NOT NULL AND to_regclass('dice_presence') IS NOT NULL AND to_regclass('dice_typing') IS NOT NULL AS ok");
    return r?.ok===true;
+  },
+  async gallery(room,actor,searchParams){
+   const q=parseMessageGalleryQuery(searchParams);
+   return tx(async c=>{
+    const assertActorEnabled=async()=>{
+     if(!(await c.query('SELECT 1 FROM users u LEFT JOIN employee_profiles e ON e.user_id=u.id WHERE u.id=$1 AND COALESCE(e.enabled,1)=1',[actor])).rowCount)throw fail(403,'Account unavailable');
+    };
+    await assertActorEnabled();
+    const membershipEpoch=await access(c,room,actor,false,q.membershipEpoch);
+    await assertActorEnabled();
+    const base=[room,actor];
+    const {rows:[anchor]}=await c.query(gallerySql.anchor,[...base,q.anchorId,q.anchorPart]);
+    if(!anchor)throw fail(404,'Image unavailable');
+    const {rows:[countRow]}=await c.query(gallerySql.count,base);
+    const total=integer(countRow.n);
+    const {rows:[offsetRow]}=await c.query(gallerySql.rank,[...base,anchor.seq,anchor.part]);
+    const anchorOffset=integer(offsetRow.n);
+    let rows,startIndex;
+    if(q.mode==='around'){
+     const left=Math.floor((q.limit-1)/2),right=q.limit-1-left;
+     const older=await c.query(gallerySql.before,[...base,anchor.seq,anchor.part,left]);
+     const newer=await c.query(gallerySql.after,[...base,anchor.seq,anchor.part,right]);
+     rows=[...older.rows.reverse(),anchor,...newer.rows];startIndex=anchorOffset-older.rows.length;
+    }else if(q.mode==='before'){
+     const result=await c.query(gallerySql.before,[...base,anchor.seq,anchor.part,q.limit]);
+     rows=result.rows.reverse();
+     if(rows.length){const {rows:[rank]}=await c.query(gallerySql.rank,[...base,rows[0].seq,rows[0].part]);startIndex=integer(rank.n)}else startIndex=anchorOffset;
+    }else{
+     const result=await c.query(gallerySql.after,[...base,anchor.seq,anchor.part,q.limit]);
+     rows=result.rows;
+     if(rows.length){const {rows:[rank]}=await c.query(gallerySql.rank,[...base,rows[0].seq,rows[0].part]);startIndex=integer(rank.n)}else startIndex=anchorOffset+1;
+    }
+    return {room_id:room,membership_epoch:membershipEpoch,mode:q.mode,limit:q.limit,total,start_index:startIndex,
+     has_before:startIndex>0,has_after:startIndex+rows.length<total,items:rows.map(galleryItem)};
+   })
   },
   async history(room,actor,raw){const after=cursor(raw);return tx(async c=>{
    await access(c,room,actor);

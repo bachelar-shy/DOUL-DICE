@@ -131,6 +131,8 @@ function createHarness(apiHandler = async () => ({}), bounded = false) {
     renderFlag: () => {},
     renderTranslation: () => {},
     removeMessageMedia: () => {},
+    // core.js eviction path is exercised here without loading the media-ui module.
+    evictMessageMedia: () => {},
     closeTextPreview: () => {},
     closeFileInformation: () => {},
     closeReactionProfile: () => {},
