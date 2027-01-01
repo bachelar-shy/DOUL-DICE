@@ -107,7 +107,8 @@ try{
   assert.equal(await page.locator('.chat').isVisible(),false);
   await visibleWithinViewport('.sidebar');
   await visibleWithinViewport('#room-filter');
-  const selected=page.getByRole('button',{name:'Jiwon',exact:true});
+  // The accessible room button also contains its preview and timestamp. Match the exact visible room title within the actual room row.
+  const selected=page.locator('#rooms button.room').filter({has:page.locator('.room-name').filter({hasText:/^Jiwon$/})});
   await selected.click();
   assert.equal(await page.locator('.sidebar').isVisible(),false);
   assert.equal(await page.locator('#roomname').textContent(),'Jiwon');
