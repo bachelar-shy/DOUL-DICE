@@ -15,9 +15,9 @@ try{
  const base=await app.start();browser=await chromium.launch({headless:true,executablePath:process.env.DICE_CHROME_PATH||undefined});
  const imagePage=await browser.newPage();const png=Buffer.from(await imagePage.evaluate(()=>{const c=document.createElement('canvas');c.width=800;c.height=500;const x=c.getContext('2d');x.fillStyle='#164e63';x.fillRect(0,0,800,500);x.fillStyle='#f59e0b';x.fillRect(200,125,400,250);return c.toDataURL('image/png').split(',')[1]}),'base64');await imagePage.close();
  const login=await fetch(base+'/api/dev/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({user:'minh'})}).then(r=>r.json());
- const send=async(text,attachments)=>{
+ const send=async(text,attachments,room='general')=>{
   const files=(Array.isArray(attachments)?attachments:attachments?[attachments]:[]).map(filename=>({filename,data:png.toString('base64')}));
-  const response=await fetch(base+'/api/rooms/general/messages',{method:'POST',headers:{authorization:'Bearer '+login.token,'content-type':'application/json'},body:JSON.stringify({client_id:randomUUID(),text,attachments:files})});
+  const response=await fetch(base+'/api/rooms/'+encodeURIComponent(room)+'/messages',{method:'POST',headers:{authorization:'Bearer '+login.token,'content-type':'application/json'},body:JSON.stringify({client_id:randomUUID(),text,attachments:files})});
   assert.equal(response.status,201);return (await response.json()).message;
  };
  const early=await send('Gallery early image','early.png');
@@ -25,12 +25,15 @@ try{
  for(let n=1;n<=31;n++)await send('Gallery page fixture '+n,'gallery-'+String(n).padStart(2,'0')+'.png');
  for(let i=0;i<90;i++)await send('History filler '+i);
  const recent=await send('Gallery recent image',['recent.png','recent-part2.png']);
+ const roomResponse=await fetch(base+'/api/rooms',{method:'POST',headers:{authorization:'Bearer '+login.token,'content-type':'application/json'},body:JSON.stringify({kind:'group',name:'Gallery stale attachment race',members:['jiwon']})});
+ assert.equal(roomResponse.status,201);const switchedRoom=(await roomResponse.json()).room.id;
+ await send('Image in switched room','room-switch.png',switchedRoom);
 
  async function run(bounded){
   const page=await browser.newPage({viewport:{width:1200,height:800},locale:'en-US'});page.setDefaultTimeout(12000);
   let galleryRequests=0;page.on('request',request=>{if(new URL(request.url()).pathname.endsWith('/messages/gallery'))galleryRequests++});
   if(bounded)await page.addInitScript(()=>{
-   window.__diceTestBoundedEntry=true;window.__holdGalleryNext=false;window.__galleryOldDone=false;
+   window.__diceTestBoundedEntry=true;window.__holdGalleryNext=false;window.__galleryOldDone=false;window.__holdAttachment=false;window.__attachmentOldDone=false;window.__attachmentBodyRead=false;
    const original=window.fetch.bind(window);
    window.fetch=async(input,init)=>{
     const url=new URL(typeof input==='string'?input:input.url,location.href);
@@ -38,11 +41,18 @@ try{
      window.__holdGalleryNext=false;window.__galleryOldDone=false;const response=await original(input,init);window.__galleryHeld=true;
      await new Promise(resolve=>window.__releaseGallery=resolve);window.__galleryOldDone=true;return response;
     }
+    if(window.__holdAttachment&&url.pathname.endsWith('/attachment')){
+     window.__holdAttachment=false;window.__attachmentOldDone=false;const response=await original(input,init),readBlob=response.blob.bind(response);response.blob=async()=>{const value=await readBlob();window.__attachmentBodyRead=true;return value};window.__attachmentHeld=true;
+     await new Promise(resolve=>window.__releaseAttachment=resolve);window.__attachmentOldDone=true;return response;
+    }
     return original(input,init);
    };
   });
   await page.goto(base);await page.getByRole('button',{name:'Continue as Minh'}).click();
-  await page.waitForFunction(()=>person&&room==='general'&&!entryPending&&!syncing);
+  await page.waitForFunction(()=>person&&!!room&&!entryPending&&!syncing);
+  const initialRoom=await page.evaluate(()=>room);
+  if(initialRoom!=='general')await page.locator('#rooms [data-room="general"]').click();
+  await page.waitForFunction(()=>room==='general'&&!entryPending&&!syncing);
   if(bounded)await page.waitForFunction(()=>rendered.size===80&&rendered.has([...rendered.keys()].at(-1)));
   else await page.waitForFunction(()=>rendered.size>90);
   const counts=await page.evaluate(ids=>({resident:rendered.size,early:rendered.has(ids.early),middle:rendered.has(ids.middle),recent:rendered.has(ids.recent)}),{early:early.id,middle:middle.id,recent:recent.id});
@@ -56,7 +66,7 @@ try{
   const fitWidth=await page.locator('#viewer-image').evaluate(img=>img.getBoundingClientRect().width);
   await page.locator('#viewer-in').click();await page.waitForFunction(width=>document.querySelector('#viewer-image').getBoundingClientRect().width>width+10,fitWidth);
   await page.locator('#viewer-fit').click();await page.waitForFunction(width=>Math.abs(document.querySelector('#viewer-image').getBoundingClientRect().width-width)<1,fitWidth);
-  let previous,previousName,next,recentCounter,name,multipart,multipartName,earlyCounter,earlyName,pageTransition=null,staleOpen=null;
+  let previous,previousName,next,recentCounter,name,multipart,multipartName,earlyCounter,earlyName,pageTransition=null,staleOpen=null,attachmentSwitch=null;
   if(bounded){
    await page.locator('#viewer-prev').click();await settle('33 / 35');previous=await page.locator('#viewer-counter').textContent();previousName=await page.locator('#viewer-name').textContent();
    for(let n=0;n<13;n++){await page.locator('#viewer-prev').click();await settle(String(32-n)+' / 35')}
@@ -123,7 +133,31 @@ try{
    },{anchor:recent.id,epoch,hidden:early.id,middle:middle.id});
    assert.equal(privacy.beforeHasHidden,false);assert.equal(privacy.afterHasRecalled,false);assert.equal(privacy.total,33);
   }
-  const result={bounded,counts,initial,prevDisabled,previous,previousName,earlyCounter,earlyName,next,recentCounter,name,multipart,multipartName,pageTransition,urlBound,staleOpen,eviction,privacy,galleryRequests};await page.close();return result;
+  if(bounded){
+   // Re-enter through the real room list and refresh room epochs after the stale epoch simulation.
+   await page.locator('#rooms [data-room="'+switchedRoom+'"]').click();
+   await page.waitForFunction(id=>room===id&&!entryPending&&!syncing,switchedRoom);
+   await page.evaluate(()=>refreshRooms());
+   await page.locator('#rooms [data-room="general"]').click();
+   await page.waitForFunction(()=>room==='general'&&!entryPending&&!syncing);
+   const restoredEpoch=await page.evaluate(()=>({visit:windowVisit.identity.epoch,room:rooms.find(x=>x.id==='general').membership_epoch}));
+   assert.equal(restoredEpoch.visit,restoredEpoch.room);assert.notEqual(restoredEpoch.visit,'f'.repeat(32));
+   await page.evaluate(id=>{
+    const key=mediaKey(id,0),cached=mediaURLs.get(key);if(cached)URL.revokeObjectURL(cached);mediaURLs.delete(key);
+    window.__holdAttachment=true;window.__attachmentHeld=false;window.__attachmentBodyRead=false;openImageViewer(id,0);
+   },recent.id);
+   await page.waitForFunction(()=>window.__attachmentHeld);
+   // The modal blocks clicks outside it; close it through the real user control while the old bytes remain held.
+   await page.locator('#viewer-close').click();await page.locator('#image-dialog').waitFor({state:'hidden'});
+   await page.locator('#rooms [data-room="'+switchedRoom+'"]').click();
+   await page.waitForFunction(id=>room===id&&!entryPending&&!syncing,switchedRoom);
+   await page.getByRole('button',{name:'View image room-switch.png'}).click();await settle('1 / 1');
+   await page.evaluate(()=>window.__releaseAttachment());
+   await page.waitForFunction(()=>window.__attachmentBodyRead&&$('image-dialog').open&&$('viewer-name').textContent==='room-switch.png'&&!$('viewer-image').hidden&&$('viewer-image').naturalWidth>0);
+   attachmentSwitch=await page.evaluate(id=>({room,open:$('image-dialog').open,name:$('viewer-name').textContent,loaded:!$('viewer-image').hidden,oldCached:mediaURLs.has(mediaKey(id,0)),oldPending:mediaPending.has(mediaKey(id,0)),newRoomUrl:$('viewer-image').getAttribute('src')}),recent.id);
+   assert.equal(attachmentSwitch.room,switchedRoom);assert.equal(attachmentSwitch.open,true);assert.equal(attachmentSwitch.name,'room-switch.png');assert.equal(attachmentSwitch.loaded,true);assert.equal(attachmentSwitch.oldCached,false);assert.equal(attachmentSwitch.oldPending,false);
+  }
+  const result={bounded,initialRoom,counts,initial,prevDisabled,previous,previousName,earlyCounter,earlyName,next,recentCounter,name,multipart,multipartName,pageTransition,urlBound,staleOpen,attachmentSwitch,eviction,privacy,galleryRequests};await page.close();return result;
  }
  const legacy=await run(false),candidate=await run(true);
  assert.equal(legacy.counts.early,true,'legacy default loads the earlier image into its full-history resident map');
@@ -146,6 +180,7 @@ try{
  assert.equal(candidate.pageTransition.after,19);assert.equal(candidate.pageTransition.counter,'19 / 35');assert.equal(candidate.pageTransition.filename,'gallery-17.png');
  assert.equal(candidate.urlBound.galleryItems,35);assert.equal(candidate.urlBound.objectURLs,30);
  assert.deepEqual(candidate.staleOpen,{open:true,counter:'35 / 35',name:'recent-part2.png',loaded:true});
+ assert.equal(candidate.attachmentSwitch.open,true);assert.equal(candidate.attachmentSwitch.loaded,true);assert.equal(candidate.attachmentSwitch.name,'room-switch.png');assert.equal(candidate.attachmentSwitch.oldCached,false);assert.equal(candidate.attachmentSwitch.oldPending,false);
  assert.deepEqual(candidate.privacy,{beforeStatus:200,afterStatus:200,beforeHasHidden:false,afterHasRecalled:false,total:33,lateEpochClosed:true});
  console.log(JSON.stringify({status:'PASS',legacy,candidate,verified:'bounded gallery retains nonresident images across cursor pages without changing timeline/read state'},null,2));
 }finally{await browser?.close();await app.close();await rm(dir,{recursive:true,force:true})}

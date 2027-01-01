@@ -63,7 +63,8 @@ function resetImageViewer(){
  renderViewerZoom();
 }
 async function viewGallery(){
- const index=mediaIndex,n=++mediaRequest,entry=mediaGallery[index];if(!entry)return;
+ const index=mediaIndex,n=++mediaRequest,viewer=mediaNavSerial,entry=mediaGallery[index];if(!entry)return;
+ const ownsViewer=()=>n===mediaRequest&&viewer===mediaNavSerial&&$('image-dialog').open;
  resetImageViewer();
  $('viewer-name').textContent=entry.a.filename;
  const absolute=mediaPageStart+index+1,total=mediaBounded?mediaPageTotal:mediaGallery.length;
@@ -71,16 +72,16 @@ async function viewGallery(){
  const img=$('viewer-image'),identity=mediaBounded?mediaIdentity():null;
  try{
   const url=await imageURL(entry.id,entry.a,mediaBounded,identity);
+  if(!ownsViewer())return;
   if(mediaBounded&&closeStaleMediaScope(identity))return;
-  if(n!==mediaRequest||!$('image-dialog').open)return;
   img.src=url;
   await img.decode().catch(()=>{throw Error('Image preview unavailable')});
+  if(!ownsViewer())return;
   if(mediaBounded&&closeStaleMediaScope(identity))return;
-  if(n!==mediaRequest||!$('image-dialog').open)return;
   $('viewer-status').textContent='';
   img.hidden=false;
   renderViewerZoom();
- }catch(e){if(mediaBounded&&(closeStaleMediaScope(identity)||[401,403,404,409].includes(e.status))){if(e.status)invalidateMediaScope();return}if(n===mediaRequest&&$('image-dialog').open)$('viewer-status').textContent=t(e.message)}
+ }catch(e){if(!ownsViewer())return;if(mediaBounded&&(closeStaleMediaScope(identity)||[401,403,404,409].includes(e.status))){if(e.status)invalidateMediaScope();return}if(ownsViewer())$('viewer-status').textContent=t(e.message)}
 }
 async function openImageViewer(id,part){
  if(boundedMediaEnabled()){
@@ -91,7 +92,7 @@ async function openImageViewer(id,part){
    const data=await galleryPage('around',mediaGallery[0],identity);if(serial!==mediaNavSerial||!$('image-dialog').open)return;if(closeStaleMediaScope(identity))return;
    const items=galleryItems(data),index=items.findIndex(x=>x.id===id&&(x.a.part||0)===part);if(index<0)throw Error('Image unavailable');
    mediaGallery=items;mediaIndex=index;mediaPageStart=data.start_index;mediaPageTotal=data.total;mediaHasBefore=data.has_before;mediaHasAfter=data.has_after;viewGallery()
-  }catch(e){if(closeStaleMediaScope(identity))return;if([401,403,404,409].includes(e.status)){invalidateMediaScope();return}if(serial===mediaNavSerial&&$('image-dialog').open){$('viewer-status').textContent=t(e.message);$('viewer-prev').disabled=true;$('viewer-next').disabled=true}}
+  }catch(e){if(serial!==mediaNavSerial||!$('image-dialog').open)return;if(closeStaleMediaScope(identity))return;if([401,403,404,409].includes(e.status)){invalidateMediaScope();return}if(serial===mediaNavSerial&&$('image-dialog').open){$('viewer-status').textContent=t(e.message);$('viewer-prev').disabled=true;$('viewer-next').disabled=true}}
   return
  }
  mediaBounded=false;mediaPageStart=0;mediaPageTotal=0;mediaHasBefore=mediaHasAfter=false;mediaGallery=buildGallery();mediaIndex=mediaGallery.findIndex(x=>x.id===id&&(x.a.part||0)===part);if(mediaIndex<0)return;
@@ -105,7 +106,7 @@ async function changeImage(step){
   const data=await galleryPage(step<0?'before':'after',current,identity);if(serial!==mediaNavSerial||!$('image-dialog').open)return;if(closeStaleMediaScope(identity))return;
   const items=galleryItems(data);if(!items.length){if(step<0)mediaHasBefore=false;else mediaHasAfter=false;viewGallery();return}
   mediaGallery=items;mediaPageStart=data.start_index;mediaPageTotal=data.total;mediaHasBefore=data.has_before;mediaHasAfter=data.has_after;mediaIndex=step<0?items.length-1:0;viewGallery()
- }catch(e){if(closeStaleMediaScope(identity))return;if([401,403,404,409].includes(e.status)){invalidateMediaScope();return}if(serial===mediaNavSerial&&$('image-dialog').open){$('viewer-status').textContent=t(e.message);$('viewer-prev').disabled=true;$('viewer-next').disabled=true}}
+ }catch(e){if(serial!==mediaNavSerial||!$('image-dialog').open)return;if(closeStaleMediaScope(identity))return;if([401,403,404,409].includes(e.status)){invalidateMediaScope();return}if(serial===mediaNavSerial&&$('image-dialog').open){$('viewer-status').textContent=t(e.message);$('viewer-prev').disabled=true;$('viewer-next').disabled=true}}
 }
 function viewerZoomOptions(){
  const img=$('viewer-image'),stage=$('viewer-stage');
