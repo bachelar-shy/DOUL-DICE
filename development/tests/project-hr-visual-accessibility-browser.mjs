@@ -33,7 +33,7 @@ try {
       <div class="wp-metric-cell"><span>In</span><strong>—</strong></div><div class="wp-metric-cell"><span>Out</span><strong>—</strong></div><div class="wp-metric-cell"><span>Plan</span><strong>—</strong></div>
     </div></section><section class="card"><div class="wp-kpi-grid"><div class="card wp-kpi-card"><span class="wp-kpi-sub muted">Synthetic summary</span></div></div></section></main>
     <section class="dice-execution execution-monograph"><div class="mono-detail-timeline-tools"><span role="status">Synthetic date range</span></div>
-      <div class="mono-detail-axis-track" style="width:320px;height:28px"><span class="axis-tick" style="left:50%">01-02</span><span class="mono-detail-date-today" style="left:50%" title="Today 2027-01-02">01-02</span></div>
+      <div class="mono-detail-axis"><div>Phases</div><div class="mono-detail-axis-track" style="width:320px"><span class="axis-tick" style="left:50%">01-02</span><span class="mono-detail-date-today" style="left:50%" title="Today 2027-01-02">01-02</span></div></div>
     </section></body></html>`);
 
   const results = {};
