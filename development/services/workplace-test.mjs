@@ -13,12 +13,16 @@ function singleHeader(req, name) {
   return (req.headersDistinct?.[name]?.length ?? 1) === 1 ? req.headers[name] : undefined;
 }
 
-export function workplaceIngress(req, { attendanceOrigin, testConfig, port }) {
+export function workplaceIngress(req, { attendanceOrigin, testConfig, port, primaryTest = false }) {
   const forwardedHost = singleHeader(req, 'x-forwarded-host');
   if (!attendanceOrigin || !localPeers.has(req.socket.remoteAddress) ||
       singleHeader(req, 'x-forwarded-proto') !== 'https') return null;
   const origin = 'https://' + forwardedHost;
-  if (origin === attendanceOrigin) return { origin, test: false };
+  if (origin === attendanceOrigin) {
+    const primaryLeave = primaryTest === true && !!testConfig && port === 18826 &&
+      singleHeader(req, 'host') === '127.0.0.1:18826' && /^https:\/\/[a-z0-9.-]+:10007$/.test(origin);
+    return { origin, test: false, ...(primaryLeave ? { primaryLeave: true } : {}) };
+  }
   if (testConfig && port === 18826 && singleHeader(req, 'host') === '127.0.0.1:18826' &&
       singleHeader(req, 'x-dice-workplace-proxy') === 'dice-8444' && testConfig.hosts.has(forwardedHost))
     return { origin, test: true };

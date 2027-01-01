@@ -38,6 +38,12 @@ export function configuredMessageWindowTest(cfg){
     cfg.phase2!==true||cfg.nativeTasks!==true||cfg.projectLinks!==true||cfg.webUiRelease===undefined)return false;
  return configuredWebReleaseOptions(cfg).standardWebCache==='configured-release'&&!!configuredAttendancePilot(cfg);
 }
+// The approved dedicated test profile already carries an immutable test-only
+// mode and a scoped Leave checkpoint. Admit its existing HTTPS Attendance
+// origin as the main test UI, without changing accounts or formal-service routes.
+export function configuredPrimaryWorkplaceTest(cfg){
+ return configuredMessageWindowTest(cfg)&&/^https:\/\/[a-z0-9.-]+:10007$/.test(cfg.attendance.publicOrigin);
+}
 export function configuredProjectMeetingLinksMode(cfg){
  const mode=cfg.projectMeetingLinksMode===undefined?'off':cfg.projectMeetingLinksMode;
  if(!['off','native_typed'].includes(mode))throw Error('Unsupported project meeting links policy');

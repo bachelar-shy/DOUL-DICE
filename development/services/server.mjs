@@ -65,7 +65,7 @@ for(const name of ['admin.css','admin.js'])assets.set('/admin-assets/v012/'+name
 for(const name of ['admin.css','admin.js'])assets.set('/admin-assets/v016/'+name,{path:fileURLToPath(new URL('../apps/admin/v016/'+name,import.meta.url)),mime:name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});
 const fail = (status, message) => Object.assign(new Error(message), {status});
 
-export function createDice({database, port=0, mode='fixture',translationProvider=null,postgresWorkspace=null,postgresCore=null,postgresWebFixture=false,postgresPasswordIdentity=false,postgresDomainAdmin=false,meetingService=null,taskPreview=null,nativeTasks=null,phase2=null,projectExecution=null,feedbackHost=null,documentService=null,oidcPreview=null,oidcRegistry=null,nativeOidc=null,desktopRelease=null,releaseVersion=null,mobilePreview=false,attendanceFixture=null,attendancePilot,attendancePool=null,workplaceTestConfig,messageWindowTest=false,standardWebCache=false,standardWebRetained=[],standardWebGeneration=1,standardWebRelease=null,uiVersion=mode==='fixture'?'v024':'v014'}={}) {
+export function createDice({database, port=0, mode='fixture',translationProvider=null,postgresWorkspace=null,postgresCore=null,postgresWebFixture=false,postgresPasswordIdentity=false,postgresDomainAdmin=false,meetingService=null,taskPreview=null,nativeTasks=null,phase2=null,projectExecution=null,feedbackHost=null,documentService=null,oidcPreview=null,oidcRegistry=null,nativeOidc=null,desktopRelease=null,releaseVersion=null,mobilePreview=false,attendanceFixture=null,attendancePilot,attendancePool=null,workplaceTestConfig,primaryWorkplaceTest=false,messageWindowTest=false,standardWebCache=false,standardWebRetained=[],standardWebGeneration=1,standardWebRelease=null,uiVersion=mode==='fixture'?'v024':'v014'}={}) {
   if(!['v014','v015','v016','v017','v018','v019','v020','v021','v022','v023','v024'].includes(uiVersion)||mode==='pilot'&&!['v014','v019','v020','v021','v022','v023','v024'].includes(uiVersion))throw Error('Invalid preview UI version');
   if(mobilePreview){
     // The password pilot mode is also used by the isolated PostgreSQL Tasks test.
@@ -113,6 +113,10 @@ export function createDice({database, port=0, mode='fixture',translationProvider
   if(workplaceTestConfig!==undefined&&(!attendanceConfig||port!==18826))
     throw Error('Workplace test requires the configured Attendance pilot');
   const workplaceTest=workplaceTestConfig===undefined?null:parseWorkplaceTestConfig(workplaceTestConfig);
+  if(primaryWorkplaceTest!==false&&(primaryWorkplaceTest!==true||!workplaceTest||port!==18826||
+      !/^https:\/\/[a-z0-9.-]+:10007$/.test(attendanceOrigin??'')||
+      !postgresCore||!postgresPasswordIdentity||!postgresDomainAdmin||!postgresWebFixture))
+    throw Error('Primary Workplace test requires the dedicated authenticated test host');
   if(attendanceFixture!==null&&(!sqliteAttendanceFixture||uiVersion!=='v024'||
     nativeOidc||oidcPreview||desktopRelease||taskPreview||typeof attendanceFixture!=='object'||Array.isArray(attendanceFixture))){
     throw Error('Attendance requires an isolated SQLite fixture');
@@ -291,7 +295,8 @@ export function createDice({database, port=0, mode='fixture',translationProvider
       const method=req.method;
       const workplaceAsset=url.pathname==='/workplace'||url.pathname.startsWith('/workplace/');
       const attendanceApi=url.pathname===attendancePrefix||url.pathname.startsWith(attendancePrefix+'/');
-      const ingress=workplaceIngress(req,{attendanceOrigin,testConfig:workplaceTest,port:actual});
+      const ingress=workplaceIngress(req,{attendanceOrigin,testConfig:workplaceTest,port:actual,primaryTest:primaryWorkplaceTest});
+      const leaveIngress=ingress?.test===true||ingress?.primaryLeave===true;
       const leaveRoute=isLeavePath(url.pathname);
       const workplaceOriginRoute=workplaceAsset||attendanceApi||leaveRoute||url.pathname==='/api/me'||
         url.pathname==='/api/auth/login'||url.pathname==='/api/auth/logout';
@@ -300,7 +305,8 @@ export function createDice({database, port=0, mode='fixture',translationProvider
       if(ingress?.test&&workplaceOriginRoute&&!workplaceOriginAllowed(req,ingress,method!=='GET'&&method!=='HEAD'))
         throw fail(403,'Workplace requires the matching HTTPS origin');
       if(leaveRoute){
-        if(!testLeave||!ingress?.test)throw fail(404,'Not found');
+        if(!testLeave||!leaveIngress)throw fail(404,'Not found');
+        if(!workplaceOriginAllowed(req,ingress,method!=='GET'&&method!=='HEAD'))throw fail(403,'Workplace requires the matching HTTPS origin');
         if(!['GET','POST'].includes(method))throw fail(405,'Method not allowed');
         await testLeave.handle(req,res,url,ingress);return;
       }
@@ -311,7 +317,7 @@ export function createDice({database, port=0, mode='fixture',translationProvider
           sendAttendance(res,await attendanceHost.handle(req,{method,url,body:()=>body(req,8192)}));return;
         }
       }
-      const testAttendanceShell=ingress?.test&&!url.search&&['/workplace','/workplace/','/workplace/index.html'].includes(url.pathname);
+      const testAttendanceShell=leaveIngress&&!url.search&&['/workplace','/workplace/','/workplace/index.html'].includes(url.pathname);
       if(webCache&&attendanceHost&&workplaceAsset&&method==='GET'&&!testAttendanceShell){
         const assetUrl=new URL(url);
         if(assetUrl.pathname==='/workplace'||assetUrl.pathname==='/workplace/'){
@@ -356,11 +362,12 @@ export function createDice({database, port=0, mode='fixture',translationProvider
       if(method==='GET'&&url.pathname==='/android'&&!mobilePreview)throw fail(404,'Not found');
       if((method==='GET'||webCache&&method==='HEAD'&&url.pathname==='/')&&(url.pathname==='/'||url.pathname==='/android')){
         let content=url.pathname==='/android'?Buffer.from(mobilePreviewDocument(readFileSync(selectedWeb,'utf8'))):webCache?webCache.html():readFileSync(selectedWeb);
-        if(url.pathname==='/'&&ingress?.test){
+        if(url.pathname==='/'&&leaveIngress){
           const htmlStr=content.toString('utf8');
           const navTarget='<button id="nav-workplace" class="hidden" type="button" data-ui-icon="workplace" data-ui-label="Workplace" data-ui-text="true">Workplace</button>';
           if(htmlStr.includes(navTarget)&&!htmlStr.includes('id="nav-leave-direct"')){
-            const links='<a id="nav-attendance-direct" href="/workplace" style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;text-decoration:none;color:inherit;font-size:13px;font-weight:600;">🕒 근태 (Attendance)</a><a id="nav-leave-direct" href="/workplace/leave" style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;text-decoration:none;color:inherit;font-size:13px;font-weight:600;">🗓️ 연차·휴가 (Leave)</a>';
+            const attendanceLink=ingress.test?'<a id="nav-attendance-direct" class="workplace-direct-link" href="/workplace">근태 (Attendance)</a>':'';
+            const links=attendanceLink+'<a id="nav-leave-direct" class="workplace-direct-link" href="/workplace/leave">연차·휴가 (Leave)</a>';
             content=Buffer.from(htmlStr.replace(navTarget, navTarget+links), 'utf8');
           }
         }

@@ -72,9 +72,17 @@ test('IP ingress requires the explicit switch, loopback port, HTTPS proxy and a 
   assert.equal(workplaceIngress(req,{...options,port:18825}),null);
   assert.equal(workplaceIngress({...req,socket:{remoteAddress:'198.51.100.5'}},options),null);
   assert.equal(workplaceIngress({...req,headersDistinct:{'x-forwarded-host':[tailscale,lan]}},options),null);
+  const main={...req,headers:{host:'127.0.0.1:18826',...proxy(legacyHost)}};
+  assert.deepEqual(workplaceIngress(main,options),{origin:'https://'+legacyHost,test:false});
+  const primary={...options,primaryTest:true};
+  assert.deepEqual(workplaceIngress(main,primary),{origin:'https://'+legacyHost,test:false,primaryLeave:true});
+  assert.deepEqual(workplaceIngress(main,{...primary,testConfig:null}),{origin:'https://'+legacyHost,test:false});
+  assert.deepEqual(workplaceIngress(main,{...primary,port:18825}),{origin:'https://'+legacyHost,test:false});
+  assert.equal(workplaceIngress({...main,headersDistinct:{'x-forwarded-host':[legacyHost,tailscale]}},primary),null);
+  assert.equal(workplaceIngress({...main,socket:{remoteAddress:'198.51.100.5'}},primary),null);
 });
 
-test('actual server dispatcher preserves legacy Attendance and scopes the test UI, accounts and API',async t=>{
+for(const primaryWorkplaceTest of [false,true])test('actual server dispatcher scopes Leave and Attendance; primary test: '+primaryWorkplaceTest,async t=>{
   const temp=await mkdtemp(join(await realpath(tmpdir()),'dice-workplace-fixture-'));
   t.after(()=>rm(temp,{recursive:true,force:true}));
   const database=join(temp,'identity.sqlite');
@@ -102,7 +110,7 @@ test('actual server dispatcher preserves legacy Attendance and scopes the test U
   let server;
   try {
     server=createDice({port:18826,database,mode:'pilot',uiVersion:'v024',postgresCore,postgresWebFixture:true,
-      postgresPasswordIdentity:true,postgresDomainAdmin:true,attendancePool:f.pool,workplaceTestConfig:{...testConfig,checkpointPath},standardWebCache:'postgres-fixture',nativeTasks:{canManageProjects:async()=>false,ready:async()=>true},phase2:{ready:async()=>true,handle:async()=>null},
+      postgresPasswordIdentity:true,postgresDomainAdmin:true,attendancePool:f.pool,primaryWorkplaceTest,workplaceTestConfig:{...testConfig,checkpointPath},standardWebCache:'postgres-fixture',nativeTasks:{canManageProjects:async()=>false,ready:async()=>true},phase2:{ready:async()=>true,handle:async()=>null},
       attendancePilot:{enabled:true,publicOrigin:'https://'+legacyHost,accounts:['pg-member'],configurators:['pg-member']}});
   } finally {
     listener.restore();
@@ -129,11 +137,11 @@ test('actual server dispatcher preserves legacy Attendance and scopes the test U
     assert.match(page.text,new RegExp('/workplace/app\\.js\\?sha256='+app.sha256));
   }
   assert.equal((await get('/workplace/worker.js',proxy(legacyHost))).headers['Service-Worker-Allowed'],'/workplace');
-  assert.doesNotMatch((await get('/',proxy(legacyHost))).text,/id="nav-leave-direct"/);
+  assert.equal((await get('/',proxy(legacyHost))).text.includes('id="nav-leave-direct"'),primaryWorkplaceTest);
   for(const host of [tailscale,lan,legacyHost]){
     const page=await get('/workplace',proxy(host));
     assert.equal(page.status,200);
-    assert.equal(page.text.includes('href="/workplace/leave"'),host!==legacyHost);
+    assert.equal(page.text.includes('href="/workplace/leave"'),host!==legacyHost||primaryWorkplaceTest);
     assert.match(page.text,new RegExp('/workplace/app\\.js\\?sha256='+app.sha256));
     const member=await login('pg-member',host);
     const today=await get(attendance+'/today',{...proxy(host),...auth(member)});
@@ -152,8 +160,8 @@ test('actual server dispatcher preserves legacy Attendance and scopes the test U
   assert.equal((await get('/workplace',{...proxy(),'x-dice-workplace-proxy':undefined})).status,403);
   assert.equal((await get('/workplace',{...proxy(),origin:'https://'+lan})).status,403);
   assert.equal((await get('/workplace',{...proxy(),'x-forwarded-host':'lookalike.invalid'})).status,403);
-  assert.equal((await get('/workplace/leave',proxy(legacyHost))).status,404);
-  for(const host of [tailscale,lan]){
+  assert.equal((await get('/workplace/leave',proxy(legacyHost))).status,primaryWorkplaceTest?200:404);
+  for(const host of [tailscale,lan,...(primaryWorkplaceTest?[legacyHost]:[])]){
     const shell=await get('/workplace/leave',proxy(host));
     assert.equal(shell.status,200);
     assert.match(shell.text,/href="\/workplace"/);
@@ -167,25 +175,27 @@ test('actual server dispatcher preserves legacy Attendance and scopes the test U
 
   const [employee, reviewer, other, stranger]=await Promise.all(['qa-01','qa-03','qa-04','pg-member'].map(id=>login(id)));
   const beforeLeave=queries;
+  const requestHost=primaryWorkplaceTest?legacyHost:tailscale;
   const self=async (session,host=tailscale)=>(await get(leave+'/self',{...proxy(host),...auth(session)})).data;
-  const start=await self(employee);
+  const start=await self(employee,requestHost);
   assert.equal(start.balances.find(x=>x.type==='annual').availableMinutes,4800);
   assert.equal((await self(reviewer)).admin,true);
-  assert.equal((await get(leave+'/self',{...proxy(),...auth(stranger)})).status,403);
+  assert.equal((await get(leave+'/self',{...proxy(requestHost),...auth(stranger)})).status,403);
+  assert.equal((await get(leave+'/self',{...proxy(requestHost),...auth(employee)}, {remoteAddress:'198.51.100.5'})).status,404);
   const date=new Date(start.today+'T00:00:00Z');
   while([0,6].includes(date.getUTCDay()) || date.toISOString().slice(5,10)==='01-01')
     date.setUTCDate(date.getUTCDate()+1);
   const day=date.toISOString().slice(0,10);
   const input={type:'annual',selection:{from:day,to:day,unit:'am'}};
   const headers={...auth(employee),'x-dice-csrf':start.csrf,'idempotency-key':'draft-1'};
-  assert.equal((await post(leave+'/draft',tailscale,input,{...headers,origin:undefined})).status,403);
-  assert.equal((await post(leave+'/draft',tailscale,input,{...headers,origin:'http://127.0.0.1:18826'})).status,403);
-  assert.equal((await post(leave+'/draft',tailscale,input,{...headers,origin:'https://'+lan})).status,403);
-  assert.equal((await post(leave+'/draft',tailscale,input,{...headers,'x-dice-csrf':'wrong'})).status,403);
-  assert.equal((await post(leave+'/draft',tailscale,{...input,padding:'x'.repeat(17_000)},headers)).status,413);
-  const draft=await post(leave+'/draft',tailscale,input,headers);
+  assert.equal((await post(leave+'/draft',requestHost,input,{...headers,origin:undefined})).status,403);
+  assert.equal((await post(leave+'/draft',requestHost,input,{...headers,origin:'http://127.0.0.1:18826'})).status,403);
+  assert.equal((await post(leave+'/draft',requestHost,input,{...headers,origin:'https://'+lan})).status,403);
+  assert.equal((await post(leave+'/draft',requestHost,input,{...headers,'x-dice-csrf':'wrong'})).status,403);
+  assert.equal((await post(leave+'/draft',requestHost,{...input,padding:'x'.repeat(17_000)},headers)).status,413);
+  const draft=await post(leave+'/draft',requestHost,input,headers);
   assert.equal(draft.status,200,draft.text);
-  const submitted=await post(leave+'/submit',tailscale,{requestId:draft.data.result.id,version:draft.data.result.version},
+  const submitted=await post(leave+'/submit',requestHost,{requestId:draft.data.result.id,version:draft.data.result.version},
     {...headers,'idempotency-key':'submit-1'});
   assert.equal(submitted.status,200,submitted.text);
   assert.equal((await self(employee)).balances.find(x=>x.type==='annual').reservedMinutes,240);
@@ -193,7 +203,8 @@ test('actual server dispatcher preserves legacy Attendance and scopes the test U
   const reviewHeaders=async (session,key,host)=>({...auth(session),'x-dice-csrf':(await self(session,host)).csrf,'idempotency-key':key});
   assert.equal((await post(leave+'/approve',tailscale,decision,await reviewHeaders(other,'deny-1'))).status,403);
   assert.equal((await post(leave+'/approve',lan,decision,await reviewHeaders(reviewer,'bad-origin-token'))).status,403);
-  const approved=await post(leave+'/approve',lan,decision,await reviewHeaders(reviewer,'approve-1',lan));
+  const decisionHost=primaryWorkplaceTest?legacyHost:lan;
+  const approved=await post(leave+'/approve',decisionHost,decision,await reviewHeaders(reviewer,'approve-1',decisionHost));
   assert.equal(approved.status,200,approved.text);
   assert.equal(approved.data.result.state,'approved');
   assert.equal((await self(employee)).balances.find(x=>x.type==='annual').availableMinutes,4560);

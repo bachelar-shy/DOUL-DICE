@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {readPilotConfiguration,configuredWebReleaseOptions,configuredMessageWindowTest} from '../infra/pilot-runtime-config.mjs';
+import {readPilotConfiguration,configuredWebReleaseOptions,configuredMessageWindowTest,configuredPrimaryWorkplaceTest} from '../infra/pilot-runtime-config.mjs';
 import {loadDesktopUiRoutes} from '../services/desktop-ui-routes.mjs';
 import {createWebUiRelease} from '../services/web-ui-cache.mjs';
 import {initializeLeaveCheckpoint} from '../leave/src/checkpoint-store.mjs';
@@ -42,6 +42,10 @@ test('bounded messages are authorized only by a dedicated test profile and confi
  const {cfg}=fixture(t);
  const enabled={...cfg,webUiRelease:{schema:1},attendance:{enabled:true,publicOrigin:'https://dice-attendance.test',accounts:['synthetic-worker']},workplaceTest:{},testPasswordPolicy:'test-eight-character'};
  assert.equal(configuredMessageWindowTest(enabled),true);
+ assert.equal(configuredPrimaryWorkplaceTest(enabled),false);
+ const primary={...enabled,attendance:{...enabled.attendance,publicOrigin:'https://dice-attendance.test:10007'}};
+ assert.equal(configuredPrimaryWorkplaceTest(primary),true);
+ assert.equal(configuredPrimaryWorkplaceTest({...primary,testPasswordPolicy:undefined}),false);
  for(const key of ['testPasswordPolicy','webUiRelease','attendance','workplaceTest','domainAdmin','phase2','nativeTasks','projectLinks','mode']){
   const copy={...enabled};delete copy[key];assert.equal(configuredMessageWindowTest(copy),false,key);
  }
