@@ -16,8 +16,9 @@ const ref=v=>{
  if(!v||!['messenger','mail','calendar','meetings','tasks'].includes(v.module)||typeof v.object_id!=='string'||!v.object_id.trim()||v.object_id.length>200)throw bad();
  return {module:v.module,object_id:v.module==='messenger'?v.object_id:uuid(v.object_id),revision:number(v.revision,v.module==='messenger'?0:1)}
 };
-export function createProjectDecisionService(pool,{assertProjectAccess,loadSource,loadMetadata=async()=>({})}={}){
+export function createProjectDecisionService(pool,{assertProjectAccess,loadSource,loadMetadata=async()=>({}),loadExecutionContext=null}={}){
  if(typeof assertProjectAccess!=='function'||typeof loadSource!=='function'||typeof loadMetadata!=='function')throw new TypeError('Trusted source and project adapters required');
+ if(loadExecutionContext!==null&&typeof loadExecutionContext!=='function')throw new TypeError('Trusted execution context adapter required');
  const tx=fn=>withPgTransaction(pool,fn,{isolation:'SERIALIZABLE'});
  const access=(c,p,a,write=false)=>assertProjectAccess(c,p,a,{write});
  async function evidence(c,actor,r){
@@ -189,6 +190,24 @@ export function createProjectDecisionService(pool,{assertProjectAccess,loadSourc
    const context=await workContext(c,actor,id,expectedRevision,selectedProject);
    return existingWork(c,actor,context,options)
   })},
+  // Optional, default-off internal read-only K execution context. Never fed to
+  // prepareWorkEvidence or external model providers, and never mutates state.
+  async getInternalExecutionContext(actor,id,expectedRevision,selectedProject,executionRef){
+   if(!loadExecutionContext)throw fail(503,'Internal execution context unavailable');
+   if(!executionRef||typeof executionRef!=='object'||Array.isArray(executionRef))throw bad();
+   const keys=Object.keys(executionRef);
+   if(keys.length!==5||!['project_id','kind','object_id','revision','purpose'].every(k=>Object.hasOwn(executionRef,k)))throw bad();
+   if(executionRef.purpose!=='internal_review'||!['phase','plan_node','issue','deliverable_revision'].includes(executionRef.kind))throw bad();
+   const refProject=uuid(executionRef.project_id),refObject=uuid(executionRef.object_id),refRevision=number(executionRef.revision,1);
+   return tx(async c=>{
+    const context=await workContext(c,actor,id,expectedRevision,selectedProject);
+    if(context.project_id===null)throw conflict();
+    if(refProject!==context.project_id)throw missing();
+    const loaded=await loadExecutionContext(c,actor,{project_id:context.project_id,kind:executionRef.kind,object_id:refObject,revision:refRevision,purpose:'internal_review'});
+    if(!loaded||typeof loaded!=='object'||loaded.module!=='execution'||loaded.project_id!==context.project_id||loaded.kind!==executionRef.kind||loaded.object_id!==refObject||loaded.revision!==refRevision||loaded.purpose!=='internal_review'||typeof loaded.title!=='string'||typeof loaded.state!=='string'||loaded.external_export_authorized!==false||loaded.mutation_authorized!==false||Object.hasOwn(loaded,'text'))throw fail(503,'Invalid internal execution context');
+    return {decision_id:context.decision_id,decision_revision:context.decision_revision,project_id:context.project_id,project_revision:context.project_revision,source:context.source,source_hash:context.source_hash,execution:{module:'execution',project_id:loaded.project_id,kind:loaded.kind,object_id:loaded.object_id,revision:loaded.revision,title:loaded.title,state:loaded.state,purpose:'internal_review',external_export_authorized:false,mutation_authorized:false},requires_review:true,external_export_authorized:false,mutation_authorized:false,may_mutate:false}
+   })
+  },
   // Read-only review packet from a current, authorized immutable advisory and live native Task evidence.
   // No speculative risk severity, no schedule writes, no issue-register creation.
   async getRiskReview(actor,advisoryId,options){return tx(async c=>{
