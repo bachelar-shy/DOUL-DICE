@@ -19,11 +19,12 @@ import {createPostgresFeedbackHost} from '../services/feedback/postgres-host.mjs
 import {createImageDecodeVerifier} from '../services/feedback/image-decode.mjs';
 import {deriveFeedbackEncryption} from '../services/feedback/repository-postgres.mjs';
 import {createProjectExecutionHost} from '../services/project-execution/host.mjs';
+import {createExecutionMeetingLinks} from '../services/project-execution/meeting-links.mjs';
 import {createAttachmentCipher} from '../services/mail/attachment-crypto.mjs';
 import {openNativeOidcRegistry} from '../services/task-integration/native-oidc-registry.mjs';
 import {createNativeOidcProvider} from '../services/task-integration/native-oidc-routes.mjs';
 import {openDesktopRelease} from '../services/desktop-release.mjs';
-import {readPilotConfiguration,configuredWebReleaseOptions,configuredAttendancePilot,configuredMessageWindowTest} from './pilot-runtime-config.mjs';
+import {readPilotConfiguration,configuredWebReleaseOptions,configuredAttendancePilot,configuredMessageWindowTest,configuredProjectMeetingLinksMode} from './pilot-runtime-config.mjs';
 import {loadDesktopUiRoutes} from '../services/desktop-ui-routes.mjs';
 import {openConfiguredWebUiCache} from '../services/web-ui-cache.mjs';
 import {parseWorkplaceTestConfig} from '../services/workplace-test.mjs';
@@ -35,6 +36,7 @@ const cfg=readPilotConfiguration(file);
 const webReleaseOptions=configuredWebReleaseOptions(cfg);
 const attendancePilot=configuredAttendancePilot(cfg);
 const messageWindowTest=configuredMessageWindowTest(cfg);
+const projectMeetingLinksMode=configuredProjectMeetingLinksMode(cfg);
 if(cfg.workplaceTest!==undefined){
  if(!attendancePilot)throw Error('Workplace test requires the configured Attendance pilot');
  const workplace=parseWorkplaceTestConfig(cfg.workplaceTest);
@@ -45,7 +47,7 @@ if(preflight){
  // Exact entrypoint and config parsing, no database connection, no service
  // bind or activation, no printing secrets. Not architecture/release approval.
  const cache=cfg.webUiRelease===undefined?null:openConfiguredWebUiCache(loadDesktopUiRoutes(),cfg.webUiRelease,{serverVersion:'0.9.14',capabilities:{phase2:cfg.phase2===true,projectExecution:cfg.projectExecution===true}});
- console.log(JSON.stringify({status:'CONFIG_PREFLIGHT_PASS',enabled:!!cache,build:cache?.build??null,generation:cache?.generation??null,legacyBuild:cache?.legacyBuild??null,...(attendancePilot?{attendanceEnabled:true}:{}),...(messageWindowTest?{messageWindowTest:true}:{})}));
+ console.log(JSON.stringify({status:'CONFIG_PREFLIGHT_PASS',enabled:!!cache,build:cache?.build??null,generation:cache?.generation??null,legacyBuild:cache?.legacyBuild??null,...(attendancePilot?{attendanceEnabled:true}:{}),...(messageWindowTest?{messageWindowTest:true}:{}),...(projectMeetingLinksMode==='native_typed'?{projectMeetingLinksMode}:{})}));
  process.exit(0);
 }
 configureTestPasswordPolicy(cfg.testPasswordPolicy);
@@ -98,7 +100,8 @@ try{
   if(cfg.feedback?.enabled===true)feedbackEncryption=deriveFeedbackEncryption(key);
   integrated=createPhase2Runtime(pool,{attachmentCipher:createAttachmentCipher({activeKeyId:'phase2-web-key-v1',resolveKey:async id=>id==='phase2-web-key-v1'?Buffer.from(key):null})});
  }
- const nativeTasks=cfg.nativeTasks===true?createPostgresTasks(pool,{recurrenceScheduler:cfg.tasksRecurrence===true,draftProvider:ai?.provider??null,aiStatus:ai?.status??null,projectLinks:cfg.projectLinks===true,...(integrated?{projectAdapters:integrated.projectAdapters}:{})}):null;
+ const projectMeetingLinks=projectMeetingLinksMode==='native_typed'?createExecutionMeetingLinks(pool):null;
+ const nativeTasks=cfg.nativeTasks===true?createPostgresTasks(pool,{recurrenceScheduler:cfg.tasksRecurrence===true,draftProvider:ai?.provider??null,aiStatus:ai?.status??null,projectLinks:cfg.projectLinks===true,...(integrated?{projectAdapters:{...integrated.projectAdapters,...(projectMeetingLinks?{meetings:projectMeetingLinks}:{})}}:{})}):null;
  const phase2=integrated?integrated.mount(nativeTasks):null;
  // Opt-in only; no live activation, automatic schema creation or migration.
  let feedbackHost=null;
@@ -109,7 +112,7 @@ try{
   if(!await feedbackHost.ready())throw Error('Feedback schema not ready')
  }
 
- let projectExecution=null;if(cfg.projectExecution===true){if(!phase2||!nativeTasks?.projects)throw Error('Project execution requires Phase 2 and native project registry');projectExecution=createProjectExecutionHost(pool,{financeMode:cfg.projectFinanceMode??'off',workforceMode:cfg.projectWorkforceMode??'off',managementMode:cfg.projectManagementMode??'off',masterMode:cfg.projectMasterMode??'off',intakeMode:cfg.projectIntakeMode??'off'});if(!await projectExecution.ready())throw Error('Project execution migration not ready')}
+ let projectExecution=null;if(cfg.projectExecution===true){if(!phase2||!nativeTasks?.projects)throw Error('Project execution requires Phase 2 and native project registry');projectExecution=createProjectExecutionHost(pool,{financeMode:cfg.projectFinanceMode??'off',workforceMode:cfg.projectWorkforceMode??'off',managementMode:cfg.projectManagementMode??'off',masterMode:cfg.projectMasterMode??'off',intakeMode:cfg.projectIntakeMode??'off',meetingLinksMode:projectMeetingLinksMode,...(projectMeetingLinks?{meetingLinks:projectMeetingLinks}:{})});if(!await projectExecution.ready())throw Error('Project execution migration not ready')}
  let documentService=null;
  // No auto-DDL, live activation or implied retention approval. Prototype
  // limits and private-only document scope require a separate release decision.

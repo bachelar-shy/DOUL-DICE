@@ -24,6 +24,7 @@ import {createProjectIntake,projectIntakeRoute} from './intake.mjs';
 import {createMasterData,projectMasterRoute} from './master-data.mjs';
 import {actorId,missing,uuid,bad} from './v3-common.mjs';
 export function createExecutionRoutes(pool,{enableFinanceDrafts=false,mailEvidence=null,enableWorkforce=false,meetingLinks=null,enableManagement=false,enableMaster=false,enableIntake=false}={}){
+ if(meetingLinks!==null&&(typeof meetingLinks!=='object'||typeof meetingLinks.listOwn!=='function'||typeof meetingLinks.candidates!=='function'||typeof meetingLinks.change!=='function'))throw TypeError('Invalid meeting links adapter');
  const routes=[
   ...(enableIntake===true?[[/^intake$/,projectIntakeRoute,createProjectIntake(pool)]]:[]),
   ...(enableMaster===true?[[/^master-data\//,projectMasterRoute,createMasterData(pool)]]:[]),

@@ -6,7 +6,47 @@ import {actorId,uuid,ver,reason,exact,digest,bad,missing,conflict,denied,unavail
 import {bumpProjectUsers} from '../projects/registry.mjs';
 const columns='l.id,l.project_id,l.meeting_id,v.revision,v.active,v.source_version,v.actor_id,v.actor_epoch';
 const response=r=>({id:r.id,project_id:r.project_id,meeting_id:r.meeting_id,revision:Number(r.revision),active:r.active,source_version:Number(r.source_version)});
-async function ready(c){if(!(await one(c,"SELECT to_regclass('public.dice_meeting_project_links') IS NOT NULL AND to_regclass('public.dice_meeting_project_link_versions') IS NOT NULL AS ready")).ready)throw unavailable()}
+const READY_SQL=`WITH refs AS (
+ SELECT to_regclass('public.dice_meeting_project_links') AS links,
+  to_regclass('public.dice_meeting_project_link_versions') AS versions,
+  to_regclass('public.dice_meetings') AS meetings,
+  to_regclass('public.dice_meeting_members') AS meeting_members,
+  to_regclass('public.members') AS room_members,
+  to_regclass('public.member_epochs') AS member_epochs,
+  to_regclass('public.employee_profiles') AS employee_profiles,
+  to_regclass('public.group_policies') AS group_policies,
+  to_regclass('public.users') AS users,
+  to_regclass('dice_tasks.projects') AS projects,
+  to_regclass('dice_tasks.project_members') AS project_members,
+  to_regclass('public.dice_core_stream') AS core_stream
+)
+SELECT COALESCE(
+ refs.links IS NOT NULL AND refs.versions IS NOT NULL AND refs.meetings IS NOT NULL AND refs.meeting_members IS NOT NULL
+ AND refs.room_members IS NOT NULL AND refs.member_epochs IS NOT NULL AND refs.employee_profiles IS NOT NULL AND refs.group_policies IS NOT NULL
+ AND refs.users IS NOT NULL AND refs.projects IS NOT NULL AND refs.project_members IS NOT NULL AND refs.core_stream IS NOT NULL
+ AND has_schema_privilege('dice_tasks','USAGE')
+ AND has_table_privilege(refs.users,'SELECT')
+ AND has_table_privilege(refs.projects,'SELECT') AND has_any_column_privilege(refs.projects,'UPDATE')
+ AND has_table_privilege(refs.project_members,'SELECT') AND has_any_column_privilege(refs.project_members,'UPDATE')
+ AND has_any_column_privilege(refs.employee_profiles,'UPDATE')
+ AND has_table_privilege(refs.core_stream,'SELECT') AND has_table_privilege(refs.core_stream,'INSERT') AND has_table_privilege(refs.core_stream,'UPDATE')
+ AND NOT (r.rolsuper OR r.rolcreatedb OR r.rolcreaterole OR r.rolbypassrls)
+ AND has_table_privilege(refs.links,'SELECT') AND has_table_privilege(refs.links,'INSERT')
+ AND NOT has_table_privilege(refs.links,'UPDATE') AND NOT has_table_privilege(refs.links,'DELETE') AND NOT has_table_privilege(refs.links,'TRUNCATE')
+ AND has_table_privilege(refs.versions,'SELECT') AND has_table_privilege(refs.versions,'INSERT')
+ AND NOT has_table_privilege(refs.versions,'UPDATE') AND NOT has_table_privilege(refs.versions,'DELETE') AND NOT has_table_privilege(refs.versions,'TRUNCATE')
+ AND has_table_privilege(refs.meetings,'SELECT') AND has_table_privilege(refs.meeting_members,'SELECT')
+ AND has_table_privilege(refs.room_members,'SELECT') AND has_table_privilege(refs.member_epochs,'SELECT')
+ AND has_table_privilege(refs.employee_profiles,'SELECT') AND has_table_privilege(refs.group_policies,'SELECT')
+ AND EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='meeting_project_link_immutable' AND tgrelid=refs.links AND tgenabled='O')
+ AND EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='meeting_project_link_version_immutable' AND tgrelid=refs.versions AND tgenabled='O')
+,false) AS ready
+FROM refs JOIN pg_roles r ON r.rolname=current_user`;
+export async function meetingLinksReady(db){
+ try{return (await one(db,READY_SQL))?.ready===true}
+ catch(e){if(['42P01','3F000','42501'].includes(e.code))return false;throw e}
+}
+async function ready(c){if(!(await meetingLinksReady(c)))throw unavailable()}
 async function authority(c,actor,id,manage=false){
  const r=await one(c,"SELECT m.id,m.title,m.version,m.host_id,mm.role,mm.state,e.epoch FROM public.dice_meetings m JOIN public.dice_meeting_members mm ON mm.meeting_id=m.id AND mm.user_id=$2 JOIN public.members mem ON mem.room_id=m.room_id AND mem.user_id=mm.user_id JOIN public.member_epochs e ON e.room_id=mem.room_id AND e.user_id=mem.user_id AND e.epoch=mm.membership_epoch JOIN public.employee_profiles ep ON ep.user_id=mm.user_id AND ep.enabled=1 WHERE m.id=$1 AND m.kind='meeting' AND mm.state IN ('admitted','left') AND NOT EXISTS(SELECT 1 FROM public.group_policies g WHERE g.room_id=m.room_id AND g.restrict_sharing=1)",[id,actor]);
  if(!r||manage&&(r.host_id!==actor||r.role!=='host'))throw missing();
@@ -27,6 +67,7 @@ export function createExecutionMeetingLinks(pool){
   return {items,next_cursor:rows.length>limit?rows[limit-1].id:null}
  }
  return Object.freeze({
+  ready:()=>meetingLinksReady(pool),
   list,
   listOwn:(actor,project,opts)=>tx(c=>list(c,actor,uuid(project),page(opts))),
   candidates:(actor,project,opts)=>tx(async c=>{
