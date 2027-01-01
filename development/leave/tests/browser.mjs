@@ -30,7 +30,7 @@ try {
     await route.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:Buffer.from(await res.arrayBuffer())});
   });
   await page.goto(ORIGIN+'/workplace/leave');
-  assert.equal(await page.getByRole('link',{name:'근태 (Attendance)'}).getAttribute('href'),'/workplace');
+  assert.equal(await page.getByRole('link',{name:'근태 (Attendance)'}).getAttribute('href'),'/?nav=workplace');
   assert.equal(await page.getByRole('link',{name:'DICE 홈'}).getAttribute('href'),'/');
   await page.locator('#balances li').filter({hasText:'3840'}).waitFor();
   for (const [lang,title] of [['en','My leave'],['vi','Nghỉ phép của tôi'],['ko','내 휴가']]) {
