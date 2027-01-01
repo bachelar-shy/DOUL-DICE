@@ -2,12 +2,16 @@
 // the two schedule-range controls. It never calls a server or writes business data.
 // Usage: node tests/project-overview-layout-browser.mjs <evidence-directory>
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
 
 const out=resolve(process.argv[2]??'../../overview-browser-evidence');
 await mkdir(out,{recursive:true});
+const sourceRoot=fileURLToPath(new URL('../..',import.meta.url));
+const sourceHead=execFileSync('git',['rev-parse','HEAD'],{cwd:sourceRoot,encoding:'utf8'}).trim();
 const appRoot=new URL('../apps/web/',import.meta.url);
 const cssPaths=['v018/shell.css','v018/workflow.css','v018/navigation.css','v018/phase2-host.css','project-execution/workspace.css'];
 const css=(await Promise.all(cssPaths.map(path=>readFile(new URL(path,appRoot),'utf8')))).join('\n');
@@ -108,7 +112,7 @@ try{
    const label=[...card.querySelectorAll('dt')].find(node=>node.textContent==='Location'||node.textContent==='위치'||node.textContent==='Địa điểm');
    const value=label?.nextElementSibling;
    const facts=value?.parentElement;
-   const rect=node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,top:r.top,bottom:r.bottom,right:r.right}};
+   const rect=node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,left:r.left,top:r.top,width:r.width,height:r.height,right:r.right,bottom:r.bottom}};
    const style=value?getComputedStyle(value):null;
    const range=document.createRange();if(value?.firstChild)range.selectNodeContents(value);
    const textRects=value?.firstChild?[...range.getClientRects()].map(r=>({top:r.top,bottom:r.bottom,left:r.left,right:r.right,width:r.width,height:r.height})):[];
@@ -119,10 +123,29 @@ try{
    const budgetCard=document.querySelector('[data-overview-card="budget"]');
    const projectType=[...card.querySelectorAll('dt')].find(node=>node.textContent==='Project type'||node.textContent==='프로젝트 유형'||node.textContent==='Loại dự án');
    const editProfile=[...document.querySelectorAll('.execution-overview-intro button')].find(node=>node.textContent.trim());
-   return {locale,locationText:value?.textContent??null,locationLabel:label?.textContent??null,valueRect:value?rect(value):null,
+   const valueBox=value?rect(value):null;
+   const rangeOverhangs=valueBox?textRects.map(r=>({
+    leftPx:Math.max(0,valueBox.left-r.left),rightPx:Math.max(0,r.right-valueBox.right),
+    topPx:Math.max(0,valueBox.top-r.top),bottomPx:Math.max(0,r.bottom-valueBox.bottom)
+   })):[];
+   const maxRangeOverhangPx=rangeOverhangs.length?Math.max(...rangeOverhangs.flatMap(r=>Object.values(r))):null;
+   const valueHasScrollOverflow=!!value&&(value.scrollWidth>value.clientWidth||value.scrollHeight>value.clientHeight);
+   const valueOverflowClips=valueHasScrollOverflow&&[style?.overflowX,style?.overflowY].some(x=>['hidden','clip','auto','scroll'].includes(x));
+   const clipsText=ancestors.filter(a=>{
+    const horizontal=['hidden','clip','auto','scroll'].includes(a.overflowX)&&textRects.some(r=>r.left<a.rect.left||r.right>a.rect.right);
+    const vertical=['hidden','clip','auto','scroll'].includes(a.overflowY)&&textRects.some(r=>r.top<a.rect.top||r.bottom>a.rect.bottom);
+    return horizontal||vertical
+   }).map(a=>({tag:a.tag,className:a.className,overflowX:a.overflowX,overflowY:a.overflowY,rect:a.rect}));
+   return {locale,locationText:value?.textContent??null,locationLabel:label?.textContent??null,valueRect:valueBox,
     valueClient:{width:value?.clientWidth??null,height:value?.clientHeight??null,scrollWidth:value?.scrollWidth??null,scrollHeight:value?.scrollHeight??null},
+    valueTextAlign:style?.textAlign??null,
     locationWidthRatio:facts?.clientWidth?value.clientWidth/facts.clientWidth:null,
-    locationTextWithinValue:textRects.length>0&&textRects.every(r=>r.left>=rect(value).left-0.5&&r.right<=rect(value).right+0.5&&r.top>=rect(value).top-0.5&&r.bottom<=rect(value).bottom+0.5),
+    rangeOverhangs,maxRangeOverhangPx,
+    rangeOverhangClassification:clipsText.length>0||valueOverflowClips?'actual-clipping-evidence':maxRangeOverhangPx===0?'within-layout-box':maxRangeOverhangPx!==null&&maxRangeOverhangPx<=0.5?'subpixel-range-box-overhang':'range-box-overhang-without-clipping-evidence',
+    valueHasScrollOverflow,valueOverflowClips,
+    actualClippingEvidence:clipsText.length>0||valueOverflowClips,
+    clippingAncestors:clipsText,
+    locationTextWithinValue:textRects.length>0&&textRects.every(r=>r.left>=valueBox.left&&r.right<=valueBox.right&&r.top>=valueBox.top&&r.bottom<=valueBox.bottom),
     projectType:{label:projectType?.textContent??null,value:projectType?.nextElementSibling?.textContent??null},
     valueOverflow:style?{x:style.overflowX,y:style.overflowY,whiteSpace:style.whiteSpace,overflowWrap:style.overflowWrap,lineClamp:style.webkitLineClamp}:null,
     textRects,ancestors,cardRect:card?rect(card):null,cardScroll:{width:card?.scrollWidth??null,height:card?.scrollHeight??null,clientWidth:card?.clientWidth??null,clientHeight:card?.clientHeight??null},
@@ -137,6 +160,9 @@ try{
   const name=`overview-${c.width}x${c.height}-${c.locale}`;
   await page.screenshot({path:join(out,name+'.png'),fullPage:false});
   results.push({case:name,...snapshot,screenshot:join(out,name+'.png')});
+  const receipt={sourceHead,baselineSourceHead:'a8f831f1620cd5e7a6589e4fe807f64a76efc203',syntheticOnly:true,results,pageErrors};
+  await writeFile(join(out,name+'.json'),JSON.stringify(results.at(-1),null,2)+'\n');
+  await writeFile(join(out,'observations.json'),JSON.stringify(receipt,null,2)+'\n');
   assert.equal(snapshot.locationText,location,'Location text must remain fully present in the DOM');
   assert.ok(snapshot.valueRect?.height>0,'Location value must have a visible layout box');
   assert.ok(snapshot.textRects.length>0,'Location must produce visible glyph boxes');
@@ -152,7 +178,7 @@ try{
   assert.ok(snapshot.select?.visible&&snapshot.button?.visible,'Both timeline range controls must be visible');
  }
  assert.deepEqual(pageErrors,[],'No browser page errors');
- await writeFile(join(out,'observations.json'),JSON.stringify({sourceHead:'a8f831f1620cd5e7a6589e4fe807f64a76efc203',syntheticOnly:true,results,pageErrors},null,2)+'\n');
+ await writeFile(join(out,'observations.json'),JSON.stringify({sourceHead,baselineSourceHead:'a8f831f1620cd5e7a6589e4fe807f64a76efc203',syntheticOnly:true,results,pageErrors},null,2)+'\n');
  console.log(JSON.stringify({status:'PASS',cases:results.map(x=>x.case),evidenceDirectory:out,labels:results.map(x=>({case:x.case,select:x.select?.fitText,button:x.button?.text})),pageErrors},null,2));
 }finally{
  await browser.close();
