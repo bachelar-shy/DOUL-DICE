@@ -9,10 +9,12 @@ const reviewCopy={"en":{"heading":"Work judgment evidence","notice":"Advisory st
 const judgmentIds=['new_work','own_action','followup','multiple_obligations','existing_task_change','explicit_urgency','missing_information','information_only'];
 const node=(tag,text)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;return n};
 const button=(text,action)=>{const b=node('button',text);b.type='button';b.onclick=action;return b};
-export function mountProjectDecisionReview(root,{api,decisionId,advisoryId=null,locale='en',projectNames={},projectChoices=[],onOpenTaskDraft,taskCategories=[],enableConfirmedTask=false,onTaskCreated=()=>{}}){
+export function mountProjectDecisionReview(root,{api,decisionId,advisoryId=null,locale='en',projectNames={},projectChoices=[],onOpenTaskDraft,taskCategories=[],enableConfirmedTask=false,onTaskCreated=()=>{},enableExecutionContext=false,loadExecutionContextRefs=null}){
  if(typeof api!=='function')throw TypeError('Authenticated API required');
+ if(typeof enableExecutionContext!=='boolean'||enableExecutionContext&&typeof loadExecutionContextRefs!=='function')throw TypeError('Explicit internal execution context capability and metadata loader required');
  root.classList.add('dice-project-decision-module');
  const t=copy[locale]??copy.en,w=reviewCopy[locale]??reviewCopy.en;let disposed=false,generation=0;
+ const cx=locale==='ko'?{title:'프로젝트 실행 메타데이터',notice:'내부 검토 전용입니다. 원본 내용, 외부 평가, 내보내기 또는 변경은 제공하지 않습니다.',empty:'현재 계획 항목, 이슈 또는 최신 개정이 없습니다.',denied:'접근할 수 없거나 사용할 수 없습니다.'}:locale==='vi'?{title:'Siêu dữ liệu thực hiện dự án',notice:'Chỉ dùng để xem xét nội bộ. Không hiển thị nội dung nguồn, đánh giá bên ngoài, xuất dữ liệu hoặc thay đổi.',empty:'Không có hạng mục kế hoạch, vấn đề hoặc phiên bản mới nhất.',denied:'Không thể truy cập hoặc không khả dụng.'}:{title:'Project execution metadata',notice:'Internal review only. Source text, external assessment, export and mutation are unavailable.',empty:'No current plan nodes, issues or latest revisions.',denied:'Unavailable or access denied.'};
  function renderWorkEvidence(panel,risk){
   const review=risk.work_review;if(!review)return;
   const section=node('section');section.className='dp-evidence';section.setAttribute('aria-label',w.heading);
@@ -99,6 +101,30 @@ export function mountProjectDecisionReview(root,{api,decisionId,advisoryId=null,
    const options=new Map(decision.candidates.map(c=>[c.project_id,c]));
    for(const p of projectChoices){if(p&&typeof p.project_id==='string'&&Number.isSafeInteger(p.project_revision)&&p.project_revision>0&&!options.has(p.project_id))options.set(p.project_id,{project_id:p.project_id,current_project_revision:p.project_revision,score:null,evidence:[]})}
    for(const c of options.values()){const label=node('label'),cb=node('input');cb.type='checkbox';cb.checked=!!latest?.selected_projects?.some(p=>p.project_id===c.project_id);const version=c.current_project_revision;if(cb.checked)chosen.set(c.project_id,version);cb.onchange=()=>{if(cb.checked)chosen.set(c.project_id,version);else chosen.delete(c.project_id)};label.append(cb,node('span',name(c.project_id)+' · '+(c.score==null?t.manual:c.score+' / 100')));choices.append(label);if(c.evidence?.length)choices.append(node('small',' · '+[...new Set(c.evidence.map(e=>e.kind))].join(', ')));choices.append(node('br'))}
+
+   if(enableExecutionContext){
+    const contextPanel=node('section');contextPanel.className='dp-evidence';contextPanel.append(node('h3',cx.title),node('p',cx.notice));
+    const selected=latest?.selected_projects??[];
+    for(const reviewed of selected){
+      const group=node('section');group.append(node('h4',name(reviewed.project_id)));contextPanel.append(group);
+     try{
+      const refs=await loadExecutionContextRefs(reviewed.project_id);if(disposed||seq!==generation)return;
+      if(!Array.isArray(refs)||refs.length>100)throw Error('Invalid metadata references');
+      for(const ref of refs){
+       if(!ref||!['plan_node','issue','deliverable_revision'].includes(ref.kind)||typeof ref.object_id!=='string'||!Number.isSafeInteger(ref.revision)||ref.revision<1)continue;
+       try{
+        const q=new URLSearchParams({decision_revision:String(decision.revision),project_id:reviewed.project_id,kind:ref.kind,object_id:ref.object_id,revision:String(ref.revision),purpose:'internal_review'});
+        const metadata=await api('GET','/project-decisions/'+encodeURIComponent(decisionId)+'/internal-execution-context?'+q);
+        if(disposed||seq!==generation)return;
+        if(metadata?.module!=='execution'||metadata.project_id!==reviewed.project_id||metadata.kind!==ref.kind||metadata.object_id!==ref.object_id||metadata.revision!==ref.revision||metadata.purpose!=='internal_review'||metadata.external_export_authorized!==false||metadata.mutation_authorized!==false||Object.hasOwn(metadata,'text'))throw Error('Invalid metadata response');
+        group.append(node('p',metadata.kind+' · '+metadata.title+' · '+metadata.state+' · v'+metadata.revision));
+       }catch{group.append(node('p',cx.denied))}
+      }
+      if(!refs.length)group.append(node('p',cx.empty));
+     }catch{group.append(node('p',cx.denied))}
+    }
+    root.append(contextPanel)
+   }
 
    const err=node('p');err.setAttribute('role','alert');
    let busy=false;

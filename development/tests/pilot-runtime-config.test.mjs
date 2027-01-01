@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {readPilotConfiguration,configuredWebReleaseOptions,configuredMessageWindowTest} from '../infra/pilot-runtime-config.mjs';
+import {readPilotConfiguration,configuredWebReleaseOptions,configuredMessageWindowTest,configuredProjectDecisionExecutionContextMode} from '../infra/pilot-runtime-config.mjs';
 import {loadDesktopUiRoutes} from '../services/desktop-ui-routes.mjs';
 import {createWebUiRelease} from '../services/web-ui-cache.mjs';
 import {initializeLeaveCheckpoint} from '../leave/src/checkpoint-store.mjs';
@@ -47,12 +47,26 @@ test('bounded messages are authorized only by a dedicated test profile and confi
  }
  assert.equal(configuredMessageWindowTest({...enabled,attendance:{...enabled.attendance,enabled:false}}),false);
 });
+test('P08 execution context config is exact, authenticated, and default-off',t=>{
+ const {cfg}=fixture(t);assert.equal(configuredProjectDecisionExecutionContextMode(cfg),'off');
+ const enabled={...cfg,projectExecution:true,projectDecisionExecutionContextMode:'internal_review'};
+ assert.equal(configuredProjectDecisionExecutionContextMode(enabled),'internal_review');
+ for(const key of ['projectExecution','phase2','nativeTasks','domainAdmin','projectLinks'])
+  assert.throws(()=>configuredProjectDecisionExecutionContextMode({...enabled,[key]:false}));
+ for(const value of [true,'on','all',null,'Internal_Review'])
+  assert.throws(()=>configuredProjectDecisionExecutionContextMode({...enabled,projectDecisionExecutionContextMode:value}));
+});
 test('actual pilot runner config-only entrypoint validates active bytes without starting a service',t=>{
  const {dir,file,cfg,write}=fixture(t);
  const entry=fileURLToPath(new URL('../infra/run-pg-password-pilot.mjs',import.meta.url));
  const run=()=>spawnSync(process.execPath,[entry,'--verify-web-ui-config',file],{encoding:'utf8',timeout:15000});
  let r=run();assert.equal(r.status,0,r.stderr);
  assert.deepEqual(JSON.parse(r.stdout),{status:'CONFIG_PREFLIGHT_PASS',enabled:false,build:null,generation:null,legacyBuild:null});
+ write({...cfg,projectExecution:true,projectDecisionExecutionContextMode:'internal_review'});
+ r=run();assert.equal(r.status,0,r.stderr);assert.deepEqual(JSON.parse(r.stdout),{status:'CONFIG_PREFLIGHT_PASS',enabled:false,build:null,generation:null,legacyBuild:null,projectDecisionExecutionContextMode:'internal_review'});
+ assert.ok(!r.stdout.includes(cfg.pgPassword));
+ write({...cfg,projectDecisionExecutionContextMode:'on'});r=run();assert.notEqual(r.status,0);assert.match(r.stderr,/Unsupported project Decision execution context policy/);assert.ok(!r.stderr.includes(cfg.pgPassword));
+ write(cfg);
  const release=createWebUiRelease(loadDesktopUiRoutes());
  const artifactDirectory=path.join(dir,'artifacts');fs.mkdirSync(artifactDirectory,{mode:0o700});
  fs.writeFileSync(path.join(artifactDirectory,release.build+'.json'),JSON.stringify(release),{mode:0o600});

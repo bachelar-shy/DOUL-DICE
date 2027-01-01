@@ -7,6 +7,7 @@ import {createProjectWorkProvider} from '../services/decision-engine/project-wor
 import {assertProjectAccess} from '../services/projects/registry.mjs';
 import {createExecutionDecisionContext} from '../services/project-execution/decision-context.mjs';
 import {createExecutionTaskLinks} from '../services/project-execution/task-links.mjs';
+import {configuredProjectDecisionExecutionContextMode} from '../infra/pilot-runtime-config.mjs';
 
 const P='11111111-1111-4111-8111-111111111111';
 const Q='22222222-2222-4222-8222-222222222222';
@@ -151,9 +152,10 @@ test('P08: default-off Decision service denies internal execution context and ph
   assert.throws(()=>createProjectDecisionService(pool,{assertProjectAccess,loadSource,loadExecutionContext:badAdapter}),TypeError);
  }
 
- // Verify pilot runner does not enable executionContextMode by default.
+ // Runner wiring is explicit and remains off when the trusted config omits it.
  const pilotSrc=readFileSync(new URL('../infra/run-pg-password-pilot.mjs',import.meta.url),'utf8');
- assert.ok(!pilotSrc.includes('executionContextMode'));
+ assert.ok(pilotSrc.includes('executionContextMode:projectDecisionExecutionContextMode'));
+ assert.equal(configuredProjectDecisionExecutionContextMode({}),'off');
 });
 
 test('P08: bounded composition loads scoped internal_review metadata with exact revision/ACL checks and zero mutations',async()=>{

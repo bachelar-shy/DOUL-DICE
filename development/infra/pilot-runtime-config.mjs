@@ -45,3 +45,10 @@ export function configuredProjectMeetingLinksMode(cfg){
   throw Error('Project meeting links require authenticated Phase 2 and project execution');
  return mode;
 }
+export function configuredProjectDecisionExecutionContextMode(cfg){
+ const mode=cfg.projectDecisionExecutionContextMode===undefined?'off':cfg.projectDecisionExecutionContextMode;
+ if(!['off','internal_review'].includes(mode))throw Error('Unsupported project Decision execution context policy');
+ if(mode==='internal_review'&&(cfg.projectExecution!==true||cfg.phase2!==true||cfg.nativeTasks!==true||cfg.domainAdmin!==true||cfg.projectLinks!==true))
+  throw Error('Project Decision execution context requires authenticated Phase 2 and project execution');
+ return mode;
+}
