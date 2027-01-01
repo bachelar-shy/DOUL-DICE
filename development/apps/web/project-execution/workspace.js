@@ -504,10 +504,10 @@ export function mountExecutionWorkspace(root,{api,actorId,localDate,locale='en',
     const [parties,staff,financeSummary,roster]=await Promise.all([enableMaster?api('GET',path(p,'master-data/parties')).catch(()=>null):null,enableMaster?api('GET',path(p,'master-data/staffing-plan')).catch(()=>null):null,enableManagement?api('GET',path(p,'management/summary')).catch(()=>null):null,api('GET',path(p,'people')).catch(()=>null)]);
     if(disposed||g!==generation)return;
     const card=(heading,action,link)=>{const c=el('section');c.className='mono-overview-card';const h=el('header');h.append(el('h3',heading));if(action)h.append(button(link,action));c.append(h);overviewAside.append(c);return c};
-    const facts=(c,items)=>{const dl=el('dl');for(const [k,v] of items)dl.append(el('dt',k),el('dd',v??copy.unknown));c.append(dl)};
+    const facts=(c,items)=>{const dl=el('dl');for(const [k,v,fieldClass] of items){const label=el('dt',k),value=el('dd',v??copy.unknown);if(fieldClass){label.className=fieldClass+'-label';value.className=fieldClass+'-value'}dl.append(label,value)}c.append(dl)};
     const clients=card(copy.client,()=>switchTab('parties'),t.more);clients.dataset.overviewCard='client';
     const names=parties?.items?.filter(x=>x.active&&x.party_active&&x.party_role==='client'&&x.is_client).map(x=>x.display_name)??null;
-    clients.append(el('strong',names===null?copy.unknown:names.length?names.join(', '):copy.notSet));facts(clients,[[t.location,profileData.profile?.location_label??copy.notSet],[t.projectType,profileData.profile?.project_type??copy.notSet]]);
+    clients.append(el('strong',names===null?copy.unknown:names.length?names.join(', '):copy.notSet));facts(clients,[[t.location,profileData.profile?.location_label??copy.notSet,'mono-overview-location'],[t.projectType,profileData.profile?.project_type??copy.notSet]]);
     const staffCard=card(copy.staff,()=>switchTab('people'),t.more);staffCard.dataset.overviewCard='staffing';
     const items=staff?.items,validPlans=items?.filter(x=>!x.stale),known=Array.isArray(items)&&items.length>0&&validPlans.length===items.length,mins=key=>known?validPlans.flatMap(x=>x.people).reduce((n,v)=>n+Number(v[key]),0):null;
     const hours=n=>Number.isFinite(n)?(n/60).toFixed(2)+' h':copy.unknown;

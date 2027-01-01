@@ -568,6 +568,7 @@
 .mono-overview-card>strong{display:block;font-size:17px;overflow-wrap:anywhere}
 .mono-overview-card dl{margin:10px 0 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px 12px;font-size:12px}
 .mono-overview-card dt{color:var(--muted)}.mono-overview-card dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.mono-overview-card[data-overview-card=client] .mono-overview-location-label,.mono-overview-card[data-overview-card=client] .mono-overview-location-value{grid-column:1/-1;text-align:left}
 .mono-overview-card .mono-fee-ring{position:static;margin:10px 0 0 auto}
 .execution-monograph .mono-overview-summary{gap:8px}
 .execution-monograph .mono-overview-summary>section{padding:10px}
