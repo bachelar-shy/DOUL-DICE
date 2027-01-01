@@ -142,6 +142,13 @@ test('actual server dispatcher preserves legacy Attendance and scopes the test U
     }else{
       assert.equal(page.status,302);
       assert.equal(page.headers.Location,'/?nav=workplace');
+      assert.equal(page.headers['Permissions-Policy'],'geolocation=()');
+      assert.equal(page.headers['Referrer-Policy'],'no-referrer');
+      const nativeShell=await get('/?nav=workplace',proxy(host));
+      assert.equal(nativeShell.status,200);
+      assert.equal(nativeShell.headers['Permissions-Policy'],'geolocation=()');
+      assert.equal(nativeShell.headers['Referrer-Policy'],'no-referrer');
+      assert.match(nativeShell.text,/id="nav-workplace"/);
     }
     const member=await login('pg-member',host);
     const today=await get(attendance+'/today',{...proxy(host),...auth(member)});
