@@ -61,3 +61,11 @@ Implemented in the web widget. Rendering an active own-report detail acknowledge
 - Windows desktop owns WebView2 session continuity, user-initiated reload and clean exit, the signed catalog client, and the per-user NSIS swap.
 - Existing desktop release routes and password-pilot authorization are the contract. QA uses synthetic artifacts and fixture trust settings.
 - Track cross-build, portable verification, and actual Windows lifecycle evidence separately in [the pilot runbook](../apps/desktop/windows/PILOT.md).
+
+## P08 Decision execution-context adapter pilot wiring — 2027-01-02
+
+- Status: IMPLEMENTED, synthetic config/runtime and DOM regressions pass; real Chrome loopback regression blocked by sandbox `listen EPERM`.
+- Added strict `off | internal_review` pilot configuration, authenticated Phase 2/project-host prerequisites, sanitized config preflight, and runner wiring. Phase 2's exact K v1-v8 schema and SELECT privilege readiness remains the activation gate.
+- Added opt-in native Decision review metadata rendering for plan nodes, latest issues and latest deliverable revisions. Each request carries the current decision revision, reviewed project, exact object/revision, and fixed `purpose=internal_review`; UI validates metadata-only responses and shows unavailable/denied states.
+- External provider, export, mutation, finance and workforce data are outside this view. Existing adapter remains read-only and project ACL scoped.
+- Verification: 16 focused node tests pass, including default-off, invalid config, readiness, denial/stale/foreign behavior, provider non-invocation and synthetic UI metadata consumption. Chrome scenario is present in `tests/project-decision-review-browser.mjs` but could not bind local loopback here. Lark evidence and original/candidate comparison remain open; this is not parity or release acceptance.

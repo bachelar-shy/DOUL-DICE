@@ -16,3 +16,24 @@ for(const [locale,heading,uncertain] of [['en','Work judgment evidence','Uncerta
  });
 }
 console.log('PASS D-W2-01 normalized compound obligation review and 3-language Chrome source revocation (synthetic service)');
+
+const contextCalls=[];const refs=[
+ {kind:'plan_node',object_id:'44444444-4444-4444-8444-444444444444',revision:4},
+ {kind:'issue',object_id:'55555555-5555-4555-8555-555555555555',revision:2},
+ {kind:'deliverable_revision',object_id:'66666666-6666-4666-8666-666666666666',revision:3}
+];
+service.get=async()=>({id:decisionId,source,assessment:'suggested',candidates:[{project_id:projectId,current_project_revision:1,score:80,evidence:[]}],revision:2,review_history:[{revision:2,outcome:'selected',selected_projects:[{project_id:projectId,project_revision:1}]}]});
+service.getInternalExecutionContext=async(actor,id,decisionRevision,selectedProject,ref)=>{
+ contextCalls.push({actor,id,decisionRevision,selectedProject,...ref});
+ if(ref.kind==='issue')throw Object.assign(Error('denied'),{status:404});
+ return {module:'execution',project_id:selectedProject,kind:ref.kind,object_id:ref.object_id,revision:ref.revision,title:ref.kind==='plan_node'?'Synthetic plan node':'Latest synthetic revision',state:ref.kind==='plan_node'?'planned':'internal_metadata_only',purpose:'internal_review',external_export_authorized:false,mutation_authorized:false};
+};
+await withDecisionBrowser({actor:'fixture',service,decisionId,advisoryId:null,projectNames:{[projectId]:'Synthetic project'},enableExecutionContext:true,executionContextRefs:refs},async(page,base)=>{
+ await page.goto(base);await page.getByText('Project execution metadata',{exact:true}).waitFor();
+ await page.getByText('plan_node · Synthetic plan node · planned · v4',{exact:true}).waitFor();
+ await page.getByText('deliverable_revision · Latest synthetic revision · internal_metadata_only · v3',{exact:true}).waitFor();
+ await page.getByText('Unavailable or access denied.',{exact:true}).waitFor();
+ assert.equal(contextCalls.length,3);assert.ok(contextCalls.every(x=>x.actor==='fixture'&&x.id===decisionId&&x.decisionRevision===2&&x.selectedProject===projectId&&x.purpose==='internal_review'));
+ assert.ok(contextCalls.every(x=>!Object.hasOwn(x,'text')));
+});
+console.log('PASS P08 internal execution context metadata review, exact references and denied handling (synthetic Chrome fixture)');
