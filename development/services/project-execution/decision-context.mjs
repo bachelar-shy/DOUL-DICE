@@ -4,6 +4,7 @@ import {accessV8} from './v8-common.mjs';
 import {uuid,ver,exact,bad,missing,conflict,one} from './v4-common.mjs';
 const READY_SQL=`WITH refs AS (
  SELECT to_regclass('dice_project_execution.schema_version') AS sv,
+  to_regnamespace('dice_project_execution') AS ns,
   to_regclass('dice_project_execution.phases') AS phases,
   to_regclass('dice_project_execution.plan_nodes') AS plan_nodes,
   to_regclass('dice_project_execution.issues') AS issues,
@@ -12,7 +13,8 @@ const READY_SQL=`WITH refs AS (
   to_regclass('dice_project_execution.deliverable_revisions') AS deliverable_revisions
 )
 SELECT COALESCE(
- refs.sv IS NOT NULL AND refs.phases IS NOT NULL AND refs.plan_nodes IS NOT NULL
+ refs.ns IS NOT NULL AND has_schema_privilege(refs.ns,'USAGE')
+ AND refs.sv IS NOT NULL AND refs.phases IS NOT NULL AND refs.plan_nodes IS NOT NULL
  AND refs.issues IS NOT NULL AND refs.issue_versions IS NOT NULL
  AND refs.deliverables IS NOT NULL AND refs.deliverable_revisions IS NOT NULL
  AND has_table_privilege(refs.sv,'SELECT')

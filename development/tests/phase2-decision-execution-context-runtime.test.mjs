@@ -88,12 +88,12 @@ function createRuntimePool(){
   if(sql.includes('FROM dice_calendar.project_link_schema_version'))return {rows:[{ok:1}]};
   if(sql.includes('FROM dice_mail.project_link_schema_version'))return {rows:[{ok:1}]};
   if(sql.includes("to_regclass('dice_calendar.event_message_links')"))return {rows:[{ok:true}]};
-  if(sql.includes('has_schema_privilege')&&sql.includes('has_table_privilege'))return {rows:[{ok:true}]};
+  if(sql.includes('has_schema_privilege')&&sql.includes('has_table_privilege')&&!sql.includes("to_regclass('dice_project_execution.schema_version') AS sv"))return {rows:[{ok:true}]};
 
   // K execution decision-context readiness checks
   if(sql.includes("to_regclass('dice_project_execution.schema_version') AS sv")){
    if(state.kReadyError)throw state.kReadyError;
-   return {rows:[{ready:state.kTablesReady}]};
+   return {rows:[{ready:state.kTablesReady&&state.kSchemaUsage!==false}]};
   }
   if(sql.includes('SELECT array_agg(version ORDER BY version) AS versions FROM dice_project_execution.schema_version')){
    if(state.kReadyError)throw state.kReadyError;
@@ -227,6 +227,7 @@ test('Enabled Phase 2 runtime gates readiness on K v1-v8 schema/SELECT privilege
  assert.ok(readySql);
  assert.ok(!/\b(CREATE|ALTER|DROP|GRANT|REVOKE)\b/i.test(readySql));
  for(const token of [
+  "has_schema_privilege(refs.ns,'USAGE')",
   "has_table_privilege(refs.sv,'SELECT')",
   "has_table_privilege(refs.phases,'SELECT')",
   "has_table_privilege(refs.plan_nodes,'SELECT')",
@@ -240,6 +241,11 @@ test('Enabled Phase 2 runtime gates readiness on K v1-v8 schema/SELECT privilege
  assert.equal(await phase2.ready(),false);
  assert.equal(await executionDecisionContextReady(pool),false);
  state.kTablesReady=true;
+
+ state.kSchemaUsage=false;
+ assert.equal(await phase2.ready(),false);
+ assert.equal(await executionDecisionContextReady(pool),false);
+ state.kSchemaUsage=true;
 
  state.kSchemaVersions=[1,2,3,4,5,6,7];
  assert.equal(await phase2.ready(),false);
