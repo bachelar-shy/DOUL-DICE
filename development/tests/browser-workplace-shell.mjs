@@ -6,7 +6,7 @@ const intercepted = process.argv.includes('--intercepted');
 const transport = intercepted ? requestTransport() : undefined;
 const fixture = await attendanceFixture({ transport, provision: true });
 transport?.restore();
-let browser;
+let browser, context, tearingDown = false;
 try {
   await fixture.server.provisionBatch(['test-08', 'test-09', 'test-10'].map(id => ({ id, name: 'Fixture ' + id, password: testPassword })));
   const allAccounts = ['office', 'field', 'night', 'lead', 'alternate', 'outside', 'unassigned', 'test-08', 'test-09', 'test-10'];
@@ -19,11 +19,16 @@ try {
   if (process.argv.includes('--admission-only')) { console.log('PASS synthetic Workplace admission for 10 accounts; no punches submitted'); process.exitCode = 0; }
   else {
   browser = await chromium.launch({ headless: true, args: intercepted ? ['--single-process', '--disable-gpu'] : [] });
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...(intercepted ? { serviceWorkers: 'block' } : {}) });
+  context = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...(intercepted ? { serviceWorkers: 'block' } : {}) });
   if (intercepted) await context.route(fixture.origin + '/**', async route => {
-    const request = route.request();
-    const response = await transport.request(request.url(), { method: request.method(), headers: await request.allHeaders(), body: request.postData() ?? undefined });
-    await route.fulfill({ status: response.status, body: response.text, headers: Object.fromEntries(Object.entries(response.headers).map(([key, value]) => [key.toLowerCase(), value])) });
+    try {
+      const request = route.request();
+      const response = await transport.request(request.url(), { method: request.method(), headers: await request.allHeaders(), body: request.postData() ?? undefined });
+      await route.fulfill({ status: response.status, body: response.text, headers: Object.fromEntries(Object.entries(response.headers).map(([key, value]) => [key.toLowerCase(), value])) });
+    } catch (error) {
+      // Only expected Playwright route cancellation after fixture assertions have ended.
+      if (!tearingDown || !/Target page, context or browser has been closed|Route is already handled!/.test(String(error?.message))) throw error;
+    }
   });
   const page = await context.newPage();
   await page.goto(fixture.origin, { waitUntil: 'domcontentloaded' });
@@ -66,6 +71,10 @@ try {
   console.log('PASS synthetic Workplace enrollment (10), shared navigation, KO/VI/EN icon, light/dark, mobile and direct URL');
   }
 } finally {
-  await browser?.close();
-  await fixture.close();
+  tearingDown = true;
+  try {
+    if (intercepted && context) await context.unrouteAll({ behavior: 'wait' });
+  } finally {
+    try { await browser?.close(); } finally { await fixture.close(); }
+  }
 }
