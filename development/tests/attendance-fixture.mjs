@@ -13,12 +13,15 @@ import { workDate } from '../services/attendance/time.mjs';
 
 export const prefix = '/api/workplace/attendance';
 export const testPassword = 'AttendanceFixture-42!';
+export const fixtureTransportCancellationCode = 'ERR_DICE_FIXTURE_TRANSPORT_CANCELLED';
 const defaultClock = '2026-12-18T00:50:00.000Z';
 const ids = ['office', 'field', 'night', 'lead', 'alternate', 'outside', 'unassigned'];
 
 export function requestTransport() {
   const origin = 'http://127.0.0.1:19973';
-  let handler;
+  let handler, closed = false;
+  const cancelled = () => Object.assign(Error('Synthetic transport request cancelled'), { code: fixtureTransportCancellationCode });
+  const pending = new Set();
   const original = http.createServer;
   http.createServer = callback => {
     handler = callback;
@@ -31,27 +34,56 @@ export function requestTransport() {
   return {
     origin,
     restore: () => { http.createServer = original; },
+    pendingCount: () => pending.size,
+    cancelPending() {
+      closed = true;
+      const active = [...pending];
+      for (const cancel of active) cancel();
+      return active.length;
+    },
     request(path, { method = 'GET', headers = {}, body } = {}) {
       return new Promise((done, reject) => {
+        if (closed) { reject(cancelled()); return; }
+        let settled = false, cancel;
+        const finish = (error, value) => {
+          if (settled) return;
+          settled = true;
+          pending.delete(cancel);
+          if (error) reject(error); else done(value);
+        };
         const req = Readable.from(body === undefined ? [] : [Buffer.from(typeof body === 'string' ? body : JSON.stringify(body))]);
-        req.url = new URL(path, origin).pathname + new URL(path, origin).search;
+        const url = new URL(path, origin);
+        req.url = url.pathname + url.search;
         req.method = method;
         req.socket = { remoteAddress: '127.0.0.1' };
         req.headers = { host: '127.0.0.1:19973', ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...headers };
         const res = Object.assign(new EventEmitter(), {
+          destroyed: false,
           writeHead(status, outgoing) { this.status = status; this.headers = outgoing; this.headersSent = true; },
           end(content) {
             const text = content?.toString() ?? '';
-            done({ status: this.status, headers: this.headers, text,
+            finish(null, { status: this.status, headers: this.headers, text,
               data: this.headers['Content-Type'].startsWith('application/json') ? JSON.parse(text) : null });
+          },
+          destroy(error) {
+            if (settled) return;
+            this.destroyed = true;
+            this.emit('close');
+            finish(error ?? cancelled());
           }
         });
-        Promise.resolve(handler(req, res)).catch(reject);
+        cancel = () => {
+          if (settled) return;
+          req.destroy();
+          res.destroy(cancelled());
+        };
+        pending.add(cancel);
+        try { Promise.resolve(handler(req, res)).catch(error => finish(error)); }
+        catch (error) { finish(error); }
       });
     }
   };
 }
-
 export async function attendanceFixture({ transport, start = defaultClock, provision = false } = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'dice-attendance-'));
   const database = join(directory, 'fixture.sqlite');
