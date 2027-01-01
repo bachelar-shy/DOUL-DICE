@@ -72,7 +72,7 @@
  function iconBtn(label,kind,id,fn){return decorate(btn(label,fn,'icon-button',id),kind,false)}
  function toolBtn(label,kind,id,fn,cls='mtg-tool'){return decorate(btn(label,fn,cls,id),kind,true)}
  let detailEpoch=0,pendingAction=null;
- let list=[],selected=null,detail=null,panel,ring,center,mediaGrid,mediaAudio,roomSDK=null,sdkPromise=null,connectionId=null,connectionGeneration=0,connecting=false,desiredConnection=false,localSeq=0,view='gallery',busy=false,mutating=false,minimized=false,pollTimer,signature='',listSignature='',ringSignature='',lastError='',mediaStatus='',notificationSeen=new Set(),deviceChoices={},previousFocus=null,side=null,pinned=null,hideOwn=false,previousShare=false,roomCardSignature='';
+ let list=[],selected=null,detail=null,panel,ring,center,mediaGrid,mediaAudio,roomSDK=null,sdkPromise=null,connectionId=null,connectionGeneration=0,connecting=false,desiredConnection=false,localSeq=0,view='gallery',busy=false,mutating=false,minimized=false,pollTimer,signature='',listSignature='',ringSignature='',lastError='',mediaStatus='',notificationSeen=new Set(),deviceChoices={},previousFocus=null,centerPreviousFocus=null,centerInertSnapshot=null,side=null,pinned=null,hideOwn=false,previousShare=false,roomCardSignature='';
 
  const attached=new Map();
  // One independent Web Audio output, no microphone, third-party sound asset, or audio permission bypass.
@@ -576,8 +576,27 @@
  function closePanel(){if(roomSDK||connecting||detail?.state==='ringing'){if(!minimized)minimize();return}desiredConnection=false;retryCount=0;retryAt=0;hideSession()}
  function positionCenter(){if(!center)return;const rail=document.querySelector('.rail'),b=rail.getBoundingClientRect();center.style.left=(innerWidth>680&&b.width&&b.right<innerWidth-200?b.right+6:0)+'px'}
  function fillRoomPicker(){const s=$m('mtg-room-picker'),wanted=s.value||room;s.replaceChildren();for(const r of rooms.filter(r=>['direct','group'].includes(r.kind))){const o=el('option','',r.name);o.value=r.id;s.append(o)}if([...s.options].some(x=>x.value===wanted))s.value=wanted;else if([...s.options].some(x=>x.value===room))s.value=room;const disabled=!s.options.length;$m('mtg-start-new').disabled=disabled;$m('mtg-schedule-new').disabled=disabled}
- function openCenter(){previousFocus=document.activeElement;center.hidden=false;positionCenter();if(roomSDK&&!minimized)minimize();for(const b of document.querySelectorAll('.rail-menu button[aria-current]'))b.removeAttribute('aria-current');$m('mtg-open').setAttribute('aria-current','page');fillRoomPicker();listSignature='';renderList();text($m('mtg-center-error'),'')}
- function hideCenter(){if(!center)return;if(historyDialog?.open)historyDialog.close();if(deviceDialog?.open)deviceDialog.close();center.hidden=true;$m('mtg-open').removeAttribute('aria-current');($m('nav-'+$m('app').dataset.nav)??$m('nav-messages')).setAttribute('aria-current','page')}
+ function setCenterCoveredAppInert(active){
+  const app=$m('app');
+  if(active){
+   if(!centerInertSnapshot)centerInertSnapshot=[...app.children].filter(el=>!el.classList.contains('rail')).map(el=>[el,el.inert]);
+   for(const [el] of centerInertSnapshot)if(el.isConnected)el.inert=true;
+   return
+  }
+  if(!centerInertSnapshot)return;
+  for(const [el,wasInert] of centerInertSnapshot)if(el.isConnected)el.inert=wasInert;
+  centerInertSnapshot=null
+ }
+ function openCenter(){
+  const wasHidden=center.hidden;
+  if(wasHidden){centerPreviousFocus=document.activeElement;previousFocus=centerPreviousFocus;setCenterCoveredAppInert(true)}
+  center.hidden=false;positionCenter();if(roomSDK&&!minimized)minimize();for(const b of document.querySelectorAll('.rail-menu button[aria-current]'))b.removeAttribute('aria-current');$m('mtg-open').setAttribute('aria-current','page');fillRoomPicker();listSignature='';renderList();text($m('mtg-center-error'),'');if(wasHidden)$m('mtg-history-open')?.focus({preventScroll:true})
+ }
+ function hideCenter(restoreFocus=false){
+  if(!center||center.hidden)return;
+  if(historyDialog?.open)historyDialog.close();if(deviceDialog?.open)deviceDialog.close();center.hidden=true;setCenterCoveredAppInert(false);$m('mtg-open').removeAttribute('aria-current');($m('nav-'+$m('app').dataset.nav)??$m('nav-messages')).setAttribute('aria-current','page');
+  const target=centerPreviousFocus;centerPreviousFocus=null;if(restoreFocus&&target?.isConnected&&!target.inert)target.focus({preventScroll:true})
+ }
  function toggleSide(which){side=which===side?null:which;const aside=$m('mtg-side');if(!aside)return;aside.hidden=!side;for(const [k,id] of [['participants','mtg-participants'],['security','mtg-security'],['devices','mtg-devices'],['recording','mtg-recording'],['chat','mtg-chat']])$m(id).hidden=side!==k;for(const [k,id] of [['participants','mtg-participants-toggle'],['security','mtg-security-toggle'],['devices','mtg-devices-toggle'],['recording','mtg-record-toggle'],['chat','mtg-chat-toggle']])$m(id)?.setAttribute('aria-pressed',String(side===k));if(side){text($m('mtg-side-title'),tr(({participants:'Participants',security:'Security',devices:'Devices',recording:'Recording',chat:'Meeting chat'})[side]));if(side==='devices')void act(devices)}}
  function renderList(){
   if(!center||center.hidden)return;
@@ -800,6 +819,8 @@
   const roomCard=el('div','mtg-room-card');roomCard.id='mtg-room-card';roomCard.hidden=true;$m('timeline').before(roomCard);
   center=el('section','mtg-center');center.id='mtg-center';center.hidden=true;center.setAttribute('aria-label',tr('Meetings'));center.innerHTML='<div class="mtg-center-left"><header><h2 id="mtg-center-heading"></h2><div id="mtg-center-tools"></div></header><div id="mtg-new-actions" class="mtg-home-tiles"></div><label class="mtg-room-pick"><span id="mtg-choose-chat"></span><select id="mtg-room-picker"></select></label><form id="mtg-join-form" hidden><label id="mtg-join-label" for="mtg-join-id"></label><input id="mtg-join-id" autocomplete="off" maxlength="512" required><div id="mtg-join-buttons"></div></form><form id="mtg-schedule-form" hidden><label id="mtg-title-label" for="mtg-title"></label><input id="mtg-title" maxlength="100"><label id="mtg-time-label" for="mtg-start-time"></label><input id="mtg-start-time" type="datetime-local" required><label class="mtg-check"><input id="mtg-lobby" type="checkbox"><span id="mtg-lobby-label"></span></label><div id="mtg-schedule-buttons"></div></form><p id="mtg-center-error" role="alert"></p></div><div class="mtg-center-right" id="mtg-list"></div>';
   document.body.append(center);
+  for(const id of ['logout','mobile-exit'])$m(id)?.addEventListener('click',()=>hideCenter(),{capture:true});
+  window.addEventListener('pagehide',e=>{if(!e.persisted)setCenterCoveredAppInert(false)});window.addEventListener('pageshow',e=>{if(e.persisted&&center&&!center.hidden)setCenterCoveredAppInert(true)});
   historyDialog=createHomeDialog('mtg-history-dialog','Search meeting history');
   const filters=el('div','mtg-history-filters'),query=el('input'),organizer=el('select'),ql=el('label','mtg-device-label'),ol=el('label','mtg-device-label');
   query.type='search';query.id='mtg-history-query';query.maxLength=120;query.placeholder=tr('Search meetings');query.setAttribute('aria-label',tr('Search meetings'));
@@ -848,7 +869,7 @@
   const soundState=el('p','note');soundState.id='mtg-sound-state';soundState.setAttribute('role','status');soundSettings.append(enabledRow,volumeRow,btn('Test ringtone',async()=>{if(soundDemoUntil>Date.now()){finishSoundTest();return}stopCallSound();soundDemoUntil=Date.now()+3200;prepareCallAudio();syncCallSound();updateSoundUI()},'subtle-button','mtg-sound-test'),soundState);const remRow=el('label','mtg-policy-row'),remText=el('span','',tr('Meeting reminders')),rem=el('input');remText.id='mtg-reminders-label';rem.type='checkbox';rem.id='mtg-reminders-enabled';rem.checked=soundPrefs.reminders;rem.onchange=()=>{soundPrefs.reminders=rem.checked;saveSoundPrefs();renderReminder()};remRow.append(remText,rem);soundSettings.append(remRow);general.append(soundSettings);deviceDialog.addEventListener('close',()=>{if(soundDemoUntil>Date.now())finishSoundTest()});
 
   settingsContent.append(heading,area,general,btn('Preview',async()=>{deviceDialog.close();await openPrejoin()},'subtle-button','mtg-device-preview'));settingsBody.append(settingsNav,settingsContent);deviceDialog.append(settingsBody);
-  $m('mtg-center-tools').append(iconBtn('Search meeting history','search','mtg-history-open',openHistory),iconBtn('Settings','gear','mtg-settings-open',()=>openHomeSettings()),iconBtn('Back to chat','close','mtg-center-close',async()=>hideCenter()));
+  $m('mtg-center-tools').append(iconBtn('Search meeting history','search','mtg-history-open',openHistory),iconBtn('Settings','gear','mtg-settings-open',()=>openHomeSettings()),iconBtn('Back to chat','close','mtg-center-close',async()=>hideCenter(true)));
   const newBtn=toolBtn('New meeting','video','mtg-start-new',()=>openPrejoin(()=>create('video',false,$m('mtg-room-picker').value,true)),'mtg-home-tile blue'),joinBtn=toolBtn('Join','plus','mtg-join-new',async()=>{$m('mtg-schedule-form').hidden=true;$m('mtg-join-form').hidden=false;$m('mtg-join-id').focus()},'mtg-home-tile blue'),scheduleBtn=toolBtn('Schedule','meet','mtg-schedule-new',async()=>{const r=rooms.find(x=>x.id===$m('mtg-room-picker').value);if(!r)throw Error(tr('Choose a chat first'));$m('mtg-join-form').hidden=true;$m('mtg-title').value=r.name;$m('mtg-start-time').value=localDatetime(Date.now()+3600000);$m('mtg-schedule-form').hidden=false;$m('mtg-title').focus()},'mtg-home-tile orange');$m('mtg-new-actions').append(newBtn,joinBtn,scheduleBtn,toolBtn('Share screen','share','mtg-share-new',()=>openPrejoin(()=>create('video',false,$m('mtg-room-picker').value,true),'Share after joining'),'mtg-home-tile orange'));
   function submitButton(label){const b=el('button','primary',tr(label));b.dataset.mtgLabel=label;b.type='submit';return b}
   $m('mtg-join-buttons').append(submitButton('Join'),btn('Cancel',async()=>{$m('mtg-join-form').hidden=true}));
@@ -896,7 +917,7 @@
   document.addEventListener('dice-contact-call',e=>void act(async()=>{if(!person||!e.detail?.user_id)return;const r=await api('/api/rooms','POST',{kind:'direct',members:[e.detail.user_id]});await refreshRooms();choose(r.room);await create(e.detail.mode)}));
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh(false)});
   document.addEventListener('pointerdown',e=>{if(!e.target.closest('#mtg-call-menu,#mtg-call-menu-toggle'))hidePopover('mtg-call-menu');if(!e.target.closest('#mtg-layout-menu,#mtg-layout'))hidePopover('mtg-layout-menu')});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$m('mtg-call-menu').hidden){hidePopover('mtg-call-menu');call.focus();e.preventDefault()}else if(!lm.hidden){hidePopover('mtg-layout-menu');layout.focus();e.preventDefault()}else if(!panel.hidden){if(panel.dataset.surface==='details')closePanel();else if(!minimized)minimize();e.preventDefault()}else if(!center.hidden){hideCenter();e.preventDefault()}}});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$m('mtg-call-menu').hidden){hidePopover('mtg-call-menu');call.focus();e.preventDefault()}else if(!lm.hidden){hidePopover('mtg-layout-menu');layout.focus();e.preventDefault()}else if(!panel.hidden){if(panel.dataset.surface==='details')closePanel();else if(!minimized)minimize();e.preventDefault()}else if(!center.hidden){hideCenter(true);e.preventDefault()}}});
   window.addEventListener('resize',()=>{positionCenter();hidePopover('mtg-layout-menu');hidePopover('mtg-call-menu')});
   new ResizeObserver(positionCenter).observe(document.querySelector('.rail'));window.addEventListener('pagehide',endMedia);setInterval(updateClock,1000);syncChatEntry();void refresh()
  }
