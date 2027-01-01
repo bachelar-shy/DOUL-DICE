@@ -2,6 +2,37 @@
 // typed adapter. No external AI, finance, staff, raw documents or mutations.
 import {accessV8} from './v8-common.mjs';
 import {uuid,ver,exact,bad,missing,conflict,one} from './v4-common.mjs';
+const READY_SQL=`WITH refs AS (
+ SELECT to_regclass('dice_project_execution.schema_version') AS sv,
+  to_regnamespace('dice_project_execution') AS ns,
+  to_regclass('dice_project_execution.phases') AS phases,
+  to_regclass('dice_project_execution.plan_nodes') AS plan_nodes,
+  to_regclass('dice_project_execution.issues') AS issues,
+  to_regclass('dice_project_execution.issue_versions') AS issue_versions,
+  to_regclass('dice_project_execution.deliverables') AS deliverables,
+  to_regclass('dice_project_execution.deliverable_revisions') AS deliverable_revisions
+)
+SELECT COALESCE(
+ refs.ns IS NOT NULL AND has_schema_privilege(refs.ns,'USAGE')
+ AND refs.sv IS NOT NULL AND refs.phases IS NOT NULL AND refs.plan_nodes IS NOT NULL
+ AND refs.issues IS NOT NULL AND refs.issue_versions IS NOT NULL
+ AND refs.deliverables IS NOT NULL AND refs.deliverable_revisions IS NOT NULL
+ AND has_table_privilege(refs.sv,'SELECT')
+ AND has_table_privilege(refs.phases,'SELECT')
+ AND has_table_privilege(refs.plan_nodes,'SELECT')
+ AND has_table_privilege(refs.issues,'SELECT')
+ AND has_table_privilege(refs.issue_versions,'SELECT')
+ AND has_table_privilege(refs.deliverables,'SELECT')
+ AND has_table_privilege(refs.deliverable_revisions,'SELECT')
+,false) AS ready
+FROM refs`;
+export async function executionDecisionContextReady(db){
+ try{
+  if((await one(db,READY_SQL))?.ready!==true)return false;
+  const row=await one(db,'SELECT array_agg(version ORDER BY version) AS versions FROM dice_project_execution.schema_version');
+  return JSON.stringify(row?.versions)===JSON.stringify([1,2,3,4,5,6,7,8]);
+ }catch(e){if(['42P01','3F000','42501'].includes(e.code))return false;throw e}
+}
 export function createExecutionDecisionContext(){
  return async(c,actor,ref)=>{
   exact(ref,['project_id','kind','object_id','revision','purpose']);

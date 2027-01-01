@@ -1,6 +1,19 @@
 // Host must authenticate and authorize the DICE session first; no production mount here.
-export async function projectDecisionRoute(service,{actor,method,url,body,idempotencyKey},{nativeTasks=null,provider=null}={}){
+const bad=()=>Object.assign(Error('Invalid project decision request'),{status:400});
+const execCtxParams=['decision_revision','project_id','kind','object_id','revision','purpose'];
+function parsePositiveInt(v){
+ if(typeof v!=='string'||!/^[1-9]\d*$/.test(v))throw bad();
+ const n=Number(v);if(!Number.isSafeInteger(n))throw bad();return n;
+}
+export async function projectDecisionRoute(service,{actor,method,url,body,idempotencyKey},{nativeTasks=null,provider=null,enableExecutionContext=false}={}){
  if(method==='POST'&&url.pathname==='/api/phase2/v1/project-decisions')return service.propose(actor,await body(),idempotencyKey);
+ const execCtx=url.pathname.match(/^\/api\/phase2\/v1\/project-decisions\/([^/]+)\/internal-execution-context$/);
+ if(execCtx&&method==='GET'&&enableExecutionContext===true){
+  const q=url.searchParams;
+  if([...q.keys()].length!==execCtxParams.length||!execCtxParams.every(k=>q.getAll(k).length===1))throw bad();
+  const decisionRevision=parsePositiveInt(q.get('decision_revision')),revision=parsePositiveInt(q.get('revision')),projectId=q.get('project_id');
+  return service.getInternalExecutionContext(actor,execCtx[1],decisionRevision,projectId,{project_id:projectId,kind:q.get('kind'),object_id:q.get('object_id'),revision,purpose:q.get('purpose')});
+ }
  const task=url.pathname.match(/^\/api\/phase2\/v1\/project-work-advisories\/([^/]+)\/confirmed-task$/);
  if(task&&method==='POST')return service.createConfirmedTask(actor,task[1],await body(),idempotencyKey,nativeTasks);
  const handoff=url.pathname.match(/^\/api\/phase2\/v1\/project-task-handoffs\/([^/]+)$/);
