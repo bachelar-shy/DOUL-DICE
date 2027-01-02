@@ -4,7 +4,19 @@ on:
     branches: [main]
     paths: ['development/**']
   pull_request:
-    paths: ['development/**', '.github/workflows/hosted-checks.yml']
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '.github/workflows/hosted-checks.yml'
+      - 'development/package-lock.json'
+      - 'development/apps/web/mail/**'
+      - 'development/infra/postgres/mail-*.sql'
+      - 'development/services/mail/**'
+      - 'development/services/phase2/runtime.mjs'
+      - 'development/specs/mail-*.md'
+      - 'development/tests/isolated-postgres.mjs'
+      - 'development/tests/mail-*.mjs'
+      - 'development/tests/mail-*.test.mjs'
+      - 'development/tests/postgres-mail-v1.mjs'
   workflow_dispatch:
     inputs:
       source:

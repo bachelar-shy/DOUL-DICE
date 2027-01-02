@@ -18,7 +18,8 @@ export function replayTaskHistory(events){
   if(!Number.isSafeInteger(r)||r<1||r!==revision+1)issues.push({revision:r,reason:'revision_gap_or_duplicate'});
   revision=r;
   if(d?.history_version!==1){issues.push({revision:r,reason:'legacy_or_unknown_history'});continue}
-  state=merge(state,d.changes,d.initial,r,'task');
+  const initial=d.initial&&Object.hasOwn(d.initial,'title')&&!Object.hasOwn(d.initial,'description')?{...d.initial,description:''}:d.initial;
+  state=merge(state,d.changes,initial,r,'task');
   if(d.assignment)assignment=merge(assignment,d.assignment.changes,d.assignment.initial,r,'assignment');
  }
  if(!state)issues.push({revision,reason:'no_initial_state'});

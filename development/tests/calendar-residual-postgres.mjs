@@ -14,7 +14,7 @@ import {withModuleBrowser} from './browser-calendar-fixture.mjs';
 import {owner,viewer,start,repeat,zone,edits,rule,keys,windowDates,change,validateTrace} from './calendar-editor-replay.mjs';
 
 const initial=['compatibility-schema-v15','core-schema-v16','workspace-schema-v17','stream-notify-v18',
- 'meetings-schema-v1','tasks-schema-v1','tasks-schema-v2','tasks-schema-v3','tasks-schema-v4','calendar-schema-v1'];
+ 'meetings-schema-v1','tasks-schema-v1','tasks-schema-v2','tasks-schema-v3','tasks-schema-v4','tasks-description-v1','calendar-schema-v1'];
 const grants=['calendar-runtime-grants','calendar-recurrence-v1'];
 const features=['calendar-resources-reminders-v1','calendar-recurrence-rule-updates-v1','calendar-resource-admin-v1',
  'calendar-preferences-transfer-v1','calendar-approval-occurrence-v1','calendar-event-checkin-v1'];

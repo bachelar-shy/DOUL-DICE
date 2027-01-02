@@ -13,7 +13,7 @@ import {budgetFixture} from './project-budget-replay-fixture.mjs';
 
 const sql=key=>readFile(new URL('../infra/postgres/'+key+'.sql',import.meta.url),'utf8');
 const prerequisites=['compatibility-schema-v15','core-schema-v16','workspace-schema-v17','stream-notify-v18','meetings-schema-v1',
- 'tasks-schema-v1','tasks-schema-v2','tasks-schema-v3','tasks-schema-v4'];
+ 'tasks-schema-v1','tasks-schema-v2','tasks-schema-v3','tasks-schema-v4','tasks-description-v1'];
 const scripts=new Map();
 for(const key of [...prerequisites,'tasks-runtime-grants','project-execution-schema-v1','project-execution-workflow-v1'])scripts.set(key,await sql(key));
 // Use only the phase-order DDL and its grants. The workflow also alters unrelated work records.

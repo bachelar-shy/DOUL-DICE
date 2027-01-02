@@ -2,7 +2,7 @@
 // Whitelisted fields only; never serialize an account, session, raw request,
 // AI prompt, provider response or arbitrary DB row into the event stream.
 export const HISTORY_FORMAT=1;
-const itemFields=['category_id','owner_id','created_by','title','kind','visibility','counterparty','status','priority','planned_on','due_at','completed_at','deleted_at','delete_reason'];
+const itemFields=['category_id','owner_id','created_by','title','description','kind','visibility','counterparty','status','priority','planned_on','due_at','completed_at','deleted_at','delete_reason'];
 const assignmentFields=['id','requester_id','assignee_id','state','previous_state','requested_due','committed_due','proposed_due','proposal_note','revision'];
 function normalize(key,value){
  if(value==null)return null;
