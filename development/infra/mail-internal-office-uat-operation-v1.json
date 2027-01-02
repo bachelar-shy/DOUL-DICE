@@ -15,7 +15,7 @@
   ],
   "sqlSha256": {
     "postgres/mail-internal-office-uat-v1.sql": "19a83998746a767def7407959dd31596f3b54d6e4c012fc5aa4c5c318acdf995",
-    "postgres/mail-internal-office-uat-provision-v1.sql": "832b39d447ff62e69eeab31ffa48bbc371eb87fd9e305775dbe15f986af3e0eb"
+    "postgres/mail-internal-office-uat-provision-v1.sql": "aaec8f1f7eaf398f8216ebfb79d8860889a350a06cecc70b0c98228427cca638"
   },
   "accounts": [
     "qa-01", "qa-02", "qa-03", "qa-04", "qa-05", "qa-06",

@@ -5,14 +5,14 @@ BEGIN;
 SET LOCAL lock_timeout='3s';
 SET LOCAL statement_timeout='30s';
 DO $$ BEGIN
+ IF current_user IN ('dice_runtime','dice_mail_runtime')
+ THEN RAISE EXCEPTION 'Root migration/admin role required'; END IF;
  IF current_database() IS DISTINCT FROM 'dice'
  OR NOT EXISTS(SELECT 1 FROM public.dice_meta WHERE key='core_schema' AND value='18')
  OR NOT EXISTS(SELECT 1 FROM dice_tasks.schema_version WHERE version=4)
  OR NOT EXISTS(SELECT 1 FROM dice_mail.schema_version WHERE version=1)
  OR to_regclass('dice_mail.internal_office_uat_provision_receipts') IS NULL
  THEN RAISE EXCEPTION 'Internal Mail UAT schema/profile preflight failed'; END IF;
- IF current_user IN ('dice_runtime','dice_mail_runtime')
- THEN RAISE EXCEPTION 'Root migration/admin role required'; END IF;
 END $$;
 SELECT pg_advisory_xact_lock(hashtextextended('dice-mail-internal-office-provision-v1',0));
 CREATE TEMP TABLE office_uat_accounts(id text PRIMARY KEY,address text UNIQUE NOT NULL) ON COMMIT DROP;

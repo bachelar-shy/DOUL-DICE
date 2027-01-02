@@ -53,6 +53,7 @@ test('root operation manifest pins exact account and schema scope without runtim
  assert.match(migration,/GRANT SELECT,INSERT ON dice_mail\.internal_delivery_copies TO dice_mail_runtime/);
  assert.doesNotMatch(migration,/GRANT .*\b(mailboxes|sender_identities|mailbox_grants|internal_office_uat_provision_receipts)\b/i);
  assert.doesNotMatch(provision,/\bGRANT\b/i);
+ assert.ok(provision.indexOf("IF current_user IN ('dice_runtime','dice_mail_runtime')")<provision.indexOf("public.dice_meta"));
  assert.match(provision,/current_user IN \('dice_runtime','dice_mail_runtime'\)/);
  assert.match(provision,/pg_advisory_xact_lock/);
 });
