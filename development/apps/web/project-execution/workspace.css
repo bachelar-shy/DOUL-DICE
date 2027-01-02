@@ -544,7 +544,7 @@
 .mono-detail-milestone{position:absolute;top:calc(50% - 9px);color:var(--accent-ink,var(--accent));transform:translateX(-50%);z-index:3}
 .mono-overview-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 5px}
 .mono-overview-summary>section{display:flex;flex-direction:column;align-items:flex-start;gap:6px;border:1px solid var(--line);border-radius:5px;padding:13px;min-width:0;margin:0}
-.mono-overview-summary h3{margin:0;font-size:13px}.mono-overview-summary strong{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.mono-overview-summary small{color:var(--muted);font-size:11px}.mono-overview-summary p{font-size:12px;margin:0}
+.mono-overview-summary h3{margin:0;font-size:13px}.mono-overview-summary strong{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.mono-overview-summary small{color:var(--muted);font-size:12px}.mono-overview-summary p{font-size:12px;margin:0}
 .mono-overview-meter{display:flex;width:100%;height:9px;background:var(--line);border-radius:3px;overflow:hidden}
 .mono-overview-meter span[data-state=planned]{background:#7896c6}.mono-overview-meter span[data-state=active]{background:#347bc1}.mono-overview-meter span[data-state=complete]{background:#29866e}.mono-overview-meter span[data-state=on_hold]{background:#ad926a}
 @media(max-width:950px){.mono-overview-summary{grid-template-columns:minmax(0,1fr)}}
