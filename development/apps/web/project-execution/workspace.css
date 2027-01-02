@@ -561,6 +561,7 @@
 /* Source comparison 2026-12-06: compact Monograph content structure; DICE global rail retained. */
 .execution-monograph .mono-overview-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(245px,29%);gap:16px;align-items:start}
 .mono-overview-primary,.mono-overview-aside{min-width:0}
+.mono-overview-primary>small{font-size:12px}
 .mono-overview-aside{display:grid;gap:12px}
 .dice-execution .mono-overview-card{border:1px solid var(--line);border-radius:5px;padding:12px 14px;margin:0;background:var(--surface);min-width:0;position:relative}
 .mono-overview-card>header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
