@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 import {createPostgresMail} from '../services/mail/postgres-mail.mjs';
 import {mailRoute} from '../services/mail/routes.mjs';
 import {INTERNAL_OFFICE_ACCOUNTS,INTERNAL_OFFICE_AUTHORITY,createInternalOfficeFixtureProvisioner,internalOfficeTestEnabled,resolveInternalOfficeRecipient} from '../services/mail/internal-office-test.mjs';
@@ -34,4 +35,24 @@ test('disabled provisioning and native send route stay closed before database ac
 test('mailbox authority constant remains distinct from the synthetic account scope label',()=>{
  assert.equal(INTERNAL_OFFICE_AUTHORITY,'dice-uat-office-simulation-v1');
  assert.match(INTERNAL_OFFICE_AUTHORITY,/^dice-uat-/);
+});
+
+test('root operation manifest pins exact account and schema scope without runtime grants',()=>{
+ const manifest=JSON.parse(readFileSync(new URL('../infra/mail-internal-office-uat-operation-v1.json',import.meta.url),'utf8'));
+ assert.deepEqual(manifest.accounts,INTERNAL_OFFICE_ACCOUNTS.map(x=>x.id));
+ assert.deepEqual(manifest.requiredSchema,{core:18,tasks:4,mail:1});
+ assert.deepEqual(manifest.orderedSql,['postgres/mail-internal-office-uat-v1.sql','postgres/mail-internal-office-uat-provision-v1.sql']);
+ assert.equal(manifest.brokerSequence[2],'backupAndVerify-paired-postgres-and-identity');
+ assert.ok(manifest.brokerSequence.indexOf('root-admin-apply-ordered-sql-in-separate-transactions')>manifest.brokerSequence.indexOf('backupAndVerify-paired-postgres-and-identity'));
+ assert.match(manifest.rollback,/Restore the paired pre-operation backup only through the broker/);
+ const migration=readFileSync(new URL('../infra/postgres/mail-internal-office-uat-v1.sql',import.meta.url),'utf8');
+ const provision=readFileSync(new URL('../infra/postgres/mail-internal-office-uat-provision-v1.sql',import.meta.url),'utf8');
+ for(const [name,content] of [['postgres/mail-internal-office-uat-v1.sql',migration],['postgres/mail-internal-office-uat-provision-v1.sql',provision]])
+  assert.equal(createHash('sha256').update(content).digest('hex'),manifest.sqlSha256[name]);
+ assert.match(migration,/GRANT SELECT,INSERT ON dice_mail\.internal_deliveries TO dice_mail_runtime/);
+ assert.match(migration,/GRANT SELECT,INSERT ON dice_mail\.internal_delivery_copies TO dice_mail_runtime/);
+ assert.doesNotMatch(migration,/GRANT .*\b(mailboxes|sender_identities|mailbox_grants|internal_office_uat_provision_receipts)\b/i);
+ assert.doesNotMatch(provision,/\bGRANT\b/i);
+ assert.match(provision,/current_user IN \('dice_runtime','dice_mail_runtime'\)/);
+ assert.match(provision,/pg_advisory_xact_lock/);
 });
