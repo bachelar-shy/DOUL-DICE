@@ -2,6 +2,7 @@
 // approved external adapters, encrypted content storage and policy are ready.
 import {createPostgresCalendar,loadEvent} from '../calendar/postgres-calendar.mjs';
 import {createPostgresMail} from '../mail/postgres-mail.mjs';
+import {internalOfficeTestEnabled} from '../mail/internal-office-test.mjs';
 import {publishTypedMailCard} from '../postgres-messages.mjs';
 import {createCalendarProjectLinks} from '../calendar/project-links.mjs';
 import {createMailProjectLinks} from '../mail/project-links.mjs';
@@ -16,12 +17,13 @@ import {assertProjectAccess} from '../projects/registry.mjs';
 import {createPhase2Routes} from './routes.mjs';
 const denied=()=>Object.assign(Error('Mail source not approved for project sharing'),{status:403});
 export function createPhase2Runtime(pool,{attachmentCipher=null,fixtureAuthority=null,executionContextMode='off',executionContext=null}={}){
+ const internalOfficeEnabled=internalOfficeTestEnabled();
  if(!['off','internal_review'].includes(executionContextMode))throw Error('Unsupported decision execution context policy');
  if(executionContext!==null&&executionContextMode!=='internal_review')throw Error('Execution context adapter requires explicit internal_review policy');
  if(executionContext!==null&&typeof executionContext!=='function')throw TypeError('Trusted execution context adapter required');
  const executionContextEnabled=executionContextMode==='internal_review';
  const resolvedExecutionContext=executionContextEnabled?(executionContext??createExecutionDecisionContext()):null;
- const calendar=createPostgresCalendar(pool),mail=createPostgresMail(pool,{publishCard:publishTypedMailCard,attachmentCipher});
+ const calendar=createPostgresCalendar(pool),mail=createPostgresMail(pool,{publishCard:publishTypedMailCard,attachmentCipher,internalOfficeEnabled});
  const ci=createCalendarProjectLinks(pool,{assertProjectAccess});
  const mi=createMailProjectLinks(pool,{assertProjectAccess,assertMailSharePolicy:async(c,x)=>{
   if(!fixtureAuthority)throw denied();

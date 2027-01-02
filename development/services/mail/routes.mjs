@@ -31,7 +31,7 @@ export async function mailRoute(s,{actor,method,url,body,idempotencyKey:k}){
  let imp=p.match(/^\/mail\/accounts\/([^/]+)\/(import-capabilities|import-mbox)$/);if(imp){if(imp[2]==='import-capabilities'&&method==='GET')return s.importCapabilities(actor,imp[1]);if(imp[2]==='import-mbox'&&method==='POST')return s.importMbox(actor,imp[1],await body(),k)}
  imp=p.match(/^\/mail\/messages\/([^/]+)\/share-capabilities$/);if(imp&&method==='GET')return s.shareCapabilities(actor,imp[1]);
  if(p==='/mail/drafts'&&method==='POST')return s.createDraft(actor,await body(),k);
- m=p.match(/^\/mail\/drafts\/([^/]+)(?:\/(send|discard))?$/);if(m){if(!m[2]&&method==='GET')return s.getDraft(actor,m[1]);if(!m[2]&&method==='PATCH')return s.updateDraft(actor,m[1],await body(),k);if(m[2]==='discard'&&method==='POST')return s.discardDraft(actor,m[1],await body(),k);if(m[2]==='send'&&method==='POST')throw fail(503,'External delivery unavailable; fixture queue is not a send API')}
+ m=p.match(/^\/mail\/drafts\/([^/]+)(?:\/(send|discard))?$/);if(m){if(!m[2]&&method==='GET')return s.getDraft(actor,m[1]);if(!m[2]&&method==='PATCH')return s.updateDraft(actor,m[1],await body(),k);if(m[2]==='discard'&&method==='POST')return s.discardDraft(actor,m[1],await body(),k);if(m[2]==='send'&&method==='POST'){if(typeof s.sendInternalOfficeDraft!=='function')throw fail(503,'Internal Mail delivery is disabled');return s.sendInternalOfficeDraft(actor,m[1],await body(),k)}}
  m=p.match(/^\/mail\/send-jobs\/([^/]+)(?:\/(cancel))?$/);if(m){if(!m[2]&&method==='GET')return s.getJob(actor,m[1]);if(m[2]&&method==='POST')return s.cancelJob(actor,m[1],await body(),k)}
  throw fail(404,'Not found')
 }

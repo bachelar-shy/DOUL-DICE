@@ -19,6 +19,7 @@
     "test:browser:ui": "node tests/browser-ui-v006.mjs",
     "test:browser:social": "node tests/browser-social-v007.mjs",
     "test:browser:workflow": "node tests/browser-workflow-v008.mjs",
+    "test:mail:internal-uat": "node tests/postgres-mail-v1.mjs",
     "test:browser:actions": "node tests/browser-actions-v009.mjs",
     "test:browser:workspace": "node tests/browser-workspace-v010.mjs",
     "test:browser:management": "node tests/browser-management-v011.mjs",
