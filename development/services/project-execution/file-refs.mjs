@@ -78,22 +78,30 @@ export function createExecutionFileRefs(pool){
    return {items,next_cursor:null}
   }),
   eligible:(actor,project,rid,{after=null,limit=20}={})=>tx(async c=>{
-   if(!Number.isSafeInteger(limit)||limit<1||limit>50||(after!==null&&!/^[a-f0-9-]{36}$/i.test(after)))throw bad();
+   const cursorMatch=after===null?null:/^([a-f0-9-]{36})\.([0-4])$/i.exec(after);
+   if(!Number.isSafeInteger(limit)||limit<1||limit>50||(after!==null&&(!cursorMatch||!uuid(cursorMatch[1]))))throw bad();
    const p=await access(c,actor,project,true),r=uuid(rid),revisionRow=await currentRevision(c,p.id,r,await revision(c,p.id,r));
    if(!await projectLinksReady(c))throw fail(503,'Project links unavailable');
-   const linked=await listMessengerLinks(c,actor,p.id,'message',{limit,after});
-   const items=[];
-   for(const link of linked.items){
-    if(link.source_changed||link.current_revision!==link.source_revision)continue;
-    const sender=await one(c,'SELECT sender_id FROM public.messages WHERE room_id=$1 AND id=$2',[link.room_id,link.message_id]);
-    if(sender?.sender_id!==actor)continue;
-    let files;try{files=await taskAttachmentVersions(c,link.room_id,actor,link.message_id,{expectedRevision:link.source_revision})}catch(e){if([403,404,409].includes(e.status))continue;throw e}
-    for(const file of files){
-     if(file.size<1||file.size>5242880||revisionRow.declared_sha256&&revisionRow.declared_sha256!==file.sha256)continue;
-     items.push({link_id:link.link_id,link_revision:link.revision,source_revision:link.source_revision,part:file.part,filename:file.filename,mime:file.mime,size:file.size,sha256:file.sha256});
+   const items=[];let scanAfter=cursorMatch?.[1]??null,includeAfter=!!cursorMatch,scanned=0,scanMore=true;
+   while(scanMore&&items.length<=limit&&scanned<1000){
+    const linked=await listMessengerLinks(c,actor,p.id,'message',{limit,after:scanAfter,includeAfter,internalScan:true});
+    includeAfter=false;scanAfter=linked.scan_cursor;scanMore=linked.scan_more;scanned+=linked.items.length;
+    for(const link of linked.items){
+     if(link.source_changed||link.current_revision!==link.source_revision)continue;
+     const sender=await one(c,'SELECT sender_id FROM public.messages WHERE room_id=$1 AND id=$2',[link.room_id,link.message_id]);if(sender?.sender_id!==actor)continue;
+     let files;try{files=await taskAttachmentVersions(c,link.room_id,actor,link.message_id,{expectedRevision:link.source_revision})}catch(e){if([403,404,409].includes(e.status))continue;throw e}
+     for(const file of files){
+      if(file.size<1||file.size>5242880||revisionRow.declared_sha256&&revisionRow.declared_sha256!==file.sha256)continue;
+      if(cursorMatch&&(link.link_id<cursorMatch[1]||link.link_id===cursorMatch[1]&&file.part<=Number(cursorMatch[2])))continue;
+      items.push({link_id:link.link_id,link_revision:link.revision,source_revision:link.source_revision,part:file.part,filename:file.filename,mime:file.mime,size:file.size,sha256:file.sha256});
+      if(items.length>limit)break
+     }
+     if(items.length>limit)break
     }
+    if(!scanMore)break
    }
-   return {items,next_cursor:linked.next_cursor}
+   const limited=scanMore&&scanned>=1000,more=items.length>limit;
+   return {items:items.slice(0,limit),next_cursor:more?items[limit-1].link_id+'.'+items[limit-1].part:null,...(limited?{limited:true}:{})}
   })
  })
 }

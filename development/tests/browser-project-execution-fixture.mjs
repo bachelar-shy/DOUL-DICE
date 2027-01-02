@@ -288,3 +288,32 @@ export async function checkExecutionV8Browser({pool,manager,member,P,v8}){
  },options);
  console.log('PASS K43 actual Chrome finance report entry, cross-project leave edit, explicit native meeting link/unlink and access denial')
 }
+
+export async function checkExecutionAttachmentLinkBrowser({pool,manager,member,P,k4}){
+ const writes=[];
+ await withExecutionBrowser(pool,manager,'en',async page=>{
+  page.on('request',request=>{if(request.method()!=='GET')writes.push({method:request.method(),url:new URL(request.url()).pathname})});
+  const project=page.getByRole('combobox',{name:'Project',exact:true});await project.locator('option').first().waitFor({state:'attached'});await project.selectOption(P);
+  await page.getByRole('button',{name:'Deliverables',exact:true}).click();
+  const deliverable=page.getByRole('row').filter({has:page.getByRole('cell',{name:'K4-FILE-01',exact:true})});
+  await deliverable.getByRole('button',{name:'Source evidence',exact:true}).click();
+  const dlg=page.locator('dialog[open]');await dlg.getByText('No records',{exact:true}).waitFor();await dlg.getByRole('button',{name:'Link existing attachment',exact:true}).click();
+  await dlg.getByRole('button',{name:'Link to revision · fixture-drawing.pdf',exact:true}).click();
+  await dlg.getByRole('cell',{name:'fixture-drawing.pdf',exact:true}).waitFor();
+  assert.ok(writes.some(x=>x.method==='POST'&&x.url==='/api/projects/'+P+'/execution/revisions/'+k4.nextRevision+'/file-refs'));
+  assert.equal(writes.filter(x=>x.method!=='GET').length,1);
+  await dlg.getByRole('button',{name:'Cancel',exact:true}).click();
+  console.log('PASS native manager links one existing attachment to the exact current revision');
+ });
+ const reviewerWrites=[];
+ await withExecutionBrowser(pool,member,'en',async page=>{
+  page.on('request',request=>{if(request.method()!=='GET')reviewerWrites.push(request.method())});
+  const project=page.getByRole('combobox',{name:'Project',exact:true});await project.locator('option').first().waitFor({state:'attached'});await project.selectOption(P);
+  await page.getByRole('button',{name:'Deliverables',exact:true}).click();
+  const deliverable=page.getByRole('row').filter({has:page.getByRole('cell',{name:'K4-FILE-01',exact:true})});
+  await deliverable.getByRole('button',{name:'Source evidence',exact:true}).click();
+  await page.locator('dialog[open]').getByRole('cell',{name:'fixture-drawing.pdf',exact:true}).waitFor();
+  assert.deepEqual(reviewerWrites,[]);
+  console.log('PASS intended reviewer opens exact new revision source; reviewer session is read-only');
+ });
+}

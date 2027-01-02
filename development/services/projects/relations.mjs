@@ -50,9 +50,9 @@ export async function getMessengerLink(c,actor,projectId,{kind,room_id,message_i
  const {rows:[r]}=await c.query('SELECT * FROM dice_projects.messenger_links WHERE project_id=$1 AND kind=$2 AND room_id=$3 AND message_id IS NOT DISTINCT FROM $4::text',[projectId,kind,room_id,message_id]);
  return {link:r?{id:r.id,revision:Number(r.revision),...state(r)}:null}
 }
-export async function listMessengerLinks(c,actor,projectId,kind,{limit,after}){
+export async function listMessengerLinks(c,actor,projectId,kind,{limit,after,internalScan=false,includeAfter=false}){
  if(after!==null&&!uuid(after))throw bad();
- const {rows}=await c.query("SELECT l.* FROM dice_projects.messenger_links l JOIN public.members m ON m.room_id=l.room_id AND m.user_id=$2 JOIN public.member_epochs e ON e.room_id=m.room_id AND e.user_id=m.user_id WHERE l.project_id=$1 AND l.kind=$3 AND l.active AND ($4::uuid IS NULL OR l.id>$4) AND NOT EXISTS(SELECT 1 FROM public.group_policies g WHERE g.room_id=l.room_id AND g.restrict_sharing=1) AND (l.kind='room' OR (NOT EXISTS(SELECT 1 FROM public.message_recalls x WHERE x.message_id=l.message_id) AND NOT EXISTS(SELECT 1 FROM public.message_visibility x WHERE x.message_id=l.message_id AND x.user_id=$2))) ORDER BY l.id LIMIT $5",[projectId,actor,kind,after,limit+1]);
+ const {rows}=await c.query("SELECT l.* FROM dice_projects.messenger_links l JOIN public.members m ON m.room_id=l.room_id AND m.user_id=$2 JOIN public.member_epochs e ON e.room_id=m.room_id AND e.user_id=m.user_id WHERE l.project_id=$1 AND l.kind=$3 AND l.active AND ($4::uuid IS NULL OR l.id>$4 OR ($5::boolean AND l.id=$4)) AND NOT EXISTS(SELECT 1 FROM public.group_policies g WHERE g.room_id=l.room_id AND g.restrict_sharing=1) AND (l.kind='room' OR (NOT EXISTS(SELECT 1 FROM public.message_recalls x WHERE x.message_id=l.message_id) AND NOT EXISTS(SELECT 1 FROM public.message_visibility x WHERE x.message_id=l.message_id AND x.user_id=$2))) ORDER BY l.id LIMIT $6",[projectId,actor,kind,after,includeAfter,limit+1]);
  const items=[];
  for(const l of rows){
   try{
@@ -63,5 +63,5 @@ export async function listMessengerLinks(c,actor,projectId,kind,{limit,after}){
  // Native ACL filtering in SQL precedes pagination; unexpected denial during
  // final native check is reported as bounded rather than claiming complete.
  const more=items.length>limit,limited=rows.length!==items.length;
- return {items:items.slice(0,limit),next_cursor:more?items[limit-1].link_id:null,...(limited?{limited:true}:{})}
+ return {items:items.slice(0,limit),next_cursor:more?items[limit-1].link_id:null,...(limited?{limited:true}:{}),...(internalScan?{scan_cursor:rows.length>limit?rows[limit-1]?.id:null,scan_more:rows.length>limit}:{})}
 }
