@@ -9,7 +9,7 @@ import {createExecutionPeople} from '../services/project-execution/people.mjs';
 // Real K services and DB, disposable loopback-only server with server-fixed fixture actor.
 // This tests the module UI, not production login, server shell, or Web Beta rollout.
 async function withExecutionBrowser(pool,actor,locale,run,{width=1280,height=800,enableFinanceDrafts=false,enableCorrespondence=false,enableFinanceReports=false,enableWorkforce=false,enableManagement=false,meetingLinks=null,adapters={},mailEvidence=null}={}){
- const registry=createProjectService(pool,{messengerLinks:true,adapters}),route=createExecutionRoutes(pool,{enableFinanceDrafts,mailEvidence,enableWorkforce,enableManagement,meetingLinks}),errors=[];
+ const registry=createProjectService(pool,{messengerLinks:true,adapters}),route=createExecutionRoutes(pool,{enableFinanceDrafts,mailEvidence,enableWorkforce,enableManagement,meetingLinks}),errors=[],requests=[];
  const [js,css,reaJs,managementJs,shellJs,masterJs,utilJs,hostCss]=await Promise.all([...['workspace.js','workspace.css','rea-workflows.js','management-ui.js','monograph-shell.js','master-data-ui.js','utilization-ui.js'].map(f=>readFile(new URL('../apps/web/project-execution/'+f,import.meta.url),'utf8')),readFile(new URL('../apps/web/v018/shell.css',import.meta.url),'utf8')]);
  const boot="import {mountExecutionWorkspace} from '/workspace.js'; const api=async(method,path,data,options)=>{const r=await fetch(path,{method,headers:method==='GET'?{}:{'Content-Type':'application/json','Idempotency-Key':options?.idempotencyKey||crypto.randomUUID()},body:method==='GET'?undefined:JSON.stringify(data)});if(!r.ok)throw Error('Rejected');return r.json()};window.execution=mountExecutionWorkspace(document.querySelector('main'),{api,..."+JSON.stringify({actorId:actor,locale,localDate:'2026-12-06',enableFinanceDrafts,enableCorrespondence,enableFinanceReports,enableWorkforce,enableManagement,enableMeetingLinks:!!meetingLinks})+"});";
  const server=createServer(async(req,res)=>{
@@ -31,6 +31,7 @@ async function withExecutionBrowser(pool,actor,locale,run,{width=1280,height=800
    if(req.method==='GET'&&url.pathname==='/api/projects'){send(200,'application/json',JSON.stringify(await registry.list(actor)));return}
    const projectOverview=url.pathname.match(/^\/api\/projects\/([^/]+)\/overview$/);
    if(req.method==='GET'&&projectOverview){send(200,'application/json',JSON.stringify(await registry.overview(actor,projectOverview[1],url.searchParams)));return}
+   if(req.method!=='GET'&&url.pathname.startsWith('/api/projects/'))requests.push({method:req.method,path:url.pathname});
 
    const body=async()=>{if(req.headers['content-type']!=='application/json')throw Object.assign(Error('Invalid'),{status:400});let size=0,parts=[];for await(const chunk of req){size+=chunk.length;if(size>3000000)throw Object.assign(Error('Too large'),{status:413});parts.push(chunk)}try{return JSON.parse(Buffer.concat(parts).toString('utf8'))}catch{throw Object.assign(Error('Invalid JSON'),{status:400})}};
    const result=await route({actor,method:req.method,url,body,operationId:req.headers['idempotency-key']});
@@ -42,7 +43,7 @@ async function withExecutionBrowser(pool,actor,locale,run,{width=1280,height=800
  try{
   browser=await chromium.launch({headless:true,executablePath:process.env.DICE_CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});
   const page=await browser.newPage({viewport:{width,height}});page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));
-  await page.goto('http://127.0.0.1:'+server.address().port);await run(page);
+  await page.goto('http://127.0.0.1:'+server.address().port);await run(page,{requests});
   assert.deepEqual(errors,[])
  }finally{if(browser)await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r))}
 }
@@ -290,9 +291,7 @@ export async function checkExecutionV8Browser({pool,manager,member,P,v8}){
 }
 
 export async function checkExecutionAttachmentLinkBrowser({pool,manager,member,P,k4}){
- const writes=[];
- await withExecutionBrowser(pool,manager,'en',async page=>{
-  page.on('request',request=>{if(request.method()!=='GET')writes.push({method:request.method(),url:new URL(request.url()).pathname})});
+ await withExecutionBrowser(pool,manager,'en',async (page,trace)=>{
   const project=page.getByRole('combobox',{name:'Project',exact:true});await project.locator('option').first().waitFor({state:'attached'});await project.selectOption(P);
   await page.getByRole('button',{name:'Deliverables',exact:true}).click();
   const deliverable=page.getByRole('row').filter({has:page.getByRole('cell',{name:'K4-FILE-01',exact:true})});
@@ -300,20 +299,17 @@ export async function checkExecutionAttachmentLinkBrowser({pool,manager,member,P
   const dlg=page.locator('dialog[open]');await dlg.getByText('No records',{exact:true}).waitFor();await dlg.getByRole('button',{name:'Link existing attachment',exact:true}).click();
   await dlg.getByRole('button',{name:'Link to revision · fixture-drawing.pdf',exact:true}).click();
   await dlg.getByRole('cell',{name:'fixture-drawing.pdf',exact:true}).waitFor();
-  assert.ok(writes.some(x=>x.method==='POST'&&x.url==='/api/projects/'+P+'/execution/revisions/'+k4.nextRevision+'/file-refs'));
-  assert.equal(writes.filter(x=>x.method!=='GET').length,1);
+  assert.deepEqual(trace.requests,[{method:'POST',path:'/api/projects/'+P+'/execution/revisions/'+k4.nextRevision+'/file-refs'}],'isolated server must receive exactly one POST for the current revision');
   await dlg.getByRole('button',{name:'Cancel',exact:true}).click();
   console.log('PASS native manager links one existing attachment to the exact current revision');
  });
- const reviewerWrites=[];
- await withExecutionBrowser(pool,member,'en',async page=>{
-  page.on('request',request=>{if(request.method()!=='GET')reviewerWrites.push(request.method())});
+ await withExecutionBrowser(pool,member,'en',async (page,trace)=>{
   const project=page.getByRole('combobox',{name:'Project',exact:true});await project.locator('option').first().waitFor({state:'attached'});await project.selectOption(P);
   await page.getByRole('button',{name:'Deliverables',exact:true}).click();
   const deliverable=page.getByRole('row').filter({has:page.getByRole('cell',{name:'K4-FILE-01',exact:true})});
   await deliverable.getByRole('button',{name:'Source evidence',exact:true}).click();
   await page.locator('dialog[open]').getByRole('cell',{name:'fixture-drawing.pdf',exact:true}).waitFor();
-  assert.deepEqual(reviewerWrites,[]);
+  assert.deepEqual(trace.requests,[]);
   console.log('PASS intended reviewer opens exact new revision source; reviewer session is read-only');
  });
 }
