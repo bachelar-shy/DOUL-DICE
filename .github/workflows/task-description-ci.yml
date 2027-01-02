@@ -4,7 +4,6 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.github/workflows/task-description-ci.yml'
-      - 'development/package.json'
       - 'development/package-lock.json'
       - 'development/apps/web/index-v018.html'
       - 'development/apps/web/v018/i18n.js'

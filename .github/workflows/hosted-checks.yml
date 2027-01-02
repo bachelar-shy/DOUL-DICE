@@ -7,7 +7,6 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.github/workflows/hosted-checks.yml'
-      - 'development/package.json'
       - 'development/package-lock.json'
       - 'development/apps/web/mail/**'
       - 'development/infra/postgres/mail-*.sql'
