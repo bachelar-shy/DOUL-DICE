@@ -18,7 +18,7 @@ Every To, Cc, and Bcc address must resolve to that fixed map. Delivery, inbox co
 
 ## Disposable test procedure
 
-The integration harness creates a randomly named `postgres:17-alpine` container, binds its port to loopback, uses synthetic identities, and removes the container in `finally`. It does not contact the DICE 8444 host. Run from `development/` on a host with Docker access and Playwright plus Chrome available:
+The integration harness creates a randomly named `postgres:17-alpine` container with `--network none`, no published port, a tmpfs data directory, and a mode-0600 local Unix-socket bridge. It uses synthetic identities and removes the container in `finally`. The browser fixture binds only to loopback. It does not contact the DICE 8444 host. Run from `development/` on a host with Docker access and Playwright plus Chrome available:
 
 ```sh
 npm run test:mail:internal-uat
@@ -26,7 +26,7 @@ npm run test:mail:internal-uat
 
 Set `DICE_CHROME_PATH` if Chrome is not at `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`. The harness applies the additive migration to the disposable database, provisions the ten fixed accounts twice to check idempotency, verifies rejected To/Cc/Bcc and `minh` addresses, Bcc privacy, one-shot replay, rollback after a post-insert database error, self Inbox/Sent copies, reply thread continuity, and hidden-recipient preservation in reply-all. It then sends through the existing native composer and opens the delivered message in the recipient's native DICE Mail UI.
 
-The repository CI runner deliberately has no Docker socket. Keep this procedure on a dedicated developer/test host or add a separate isolated PostgreSQL CI service before claiming that this integration test ran in CI. `npm test` includes the no-database allowlist and default-off gate tests.
+The self-hosted CI runner deliberately has no Docker socket. `.github/workflows/hosted-checks.yml` runs the harness in a separate GitHub-hosted Ubuntu PR job, using that runner's disposable Docker daemon and the same network-none database bridge. It uses no workflow secrets, live DICE service, or deployment step. `npm test` includes the no-database allowlist and default-off gate tests.
 
 ## Test server application
 

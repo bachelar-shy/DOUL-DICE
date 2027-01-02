@@ -2,11 +2,10 @@ import {createProjectRegistry,assertProjectAccess} from '../services/projects/re
 import {createProjectService} from '../services/projects/overview.mjs';
 import {createMailProjectLinks,mailProjectRoute} from '../services/mail/project-links.mjs';
 import assert from 'node:assert/strict';
-import {execFile} from 'node:child_process';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {readFile} from 'node:fs/promises';
-import {promisify} from 'node:util';
+import {startIsolatedPostgres} from './isolated-postgres.mjs';
 import {createAttachmentCipher} from '../services/mail/attachment-crypto.mjs';
 import {createNotificationDispatcher} from '../services/mail/notification-dispatch.mjs';
 import {createMailboxAdministration} from '../services/mail/mailbox-administration.mjs';
@@ -15,15 +14,14 @@ import {createPostgresMail} from '../services/mail/postgres-mail.mjs';
 import {createInternalOfficeFixtureProvisioner,INTERNAL_OFFICE_ACCOUNTS,INTERNAL_OFFICE_AUTHORITY,internalOfficeTestEnabled} from '../services/mail/internal-office-test.mjs';
 import {mailRoute} from '../services/mail/routes.mjs';
 import {withModuleBrowser} from './browser-mail-fixture.mjs';
-const {Pool}=createRequire(import.meta.url)('pg'),run=promisify(execFile),name='dice-mail-qa-'+randomBytes(6).toString('hex'),password=randomBytes(24).toString('hex');
-let pool,rolePool,started=false;
+const {Pool}=createRequire(import.meta.url)('pg'),name='dice-mail-qa-'+randomBytes(6).toString('hex'),password=randomBytes(24).toString('hex');
+let pool,rolePool,database;
 const pass=s=>console.log('PASS '+s),rejects=(p,status)=>assert.rejects(p,{status});
 const a='fixture-owner',b='fixture-member',d='fixture-admin',f='fixture-outsider',bot='fixture-bot',room='fixture-room',botRoom='fixture-bot-room';
 const input={remoteMessageId:'provider-1',remoteThreadId:'thread-1',receivedAt:'2026-12-06T02:00:00Z',sender:'sender@example.test',subject:'Fixture mail',bodyText:'Fixture plain text',recipients:{to:['owner@example.test'],bcc:['hidden@example.test']}};
 try{
- await run('docker',['run','--rm','-d','--name',name,'--publish','127.0.0.1::5432','--memory','384m','--cpus','1','--tmpfs','/var/lib/postgresql/data:rw,size=256m','-e','POSTGRES_PASSWORD','-e','POSTGRES_DB=dice_mail_fixture','postgres:17-alpine'],{env:{...process.env,POSTGRES_PASSWORD:password},timeout:35000});started=true;
- const port=(await run('docker',['port',name,'5432/tcp'])).stdout.trim();assert.match(port,/^127\.0\.0\.1:\d+$/);
- pool=new Pool({host:'127.0.0.1',port:Number(port.split(':')[1]),database:'dice_mail_fixture',user:'postgres',password,max:8,connectionTimeoutMillis:2000});pool.on('error',()=>{});
+ database=await startIsolatedPostgres({name,password,database:'dice_mail_fixture'});
+ pool=new Pool({...database.connectionOptions,max:8,connectionTimeoutMillis:2000});pool.on('error',()=>{});
  for(let i=0;;i++){try{await pool.query('SELECT 1');break}catch(e){if(i>=60)throw e;await new Promise(r=>setTimeout(r,250))}}
  for(const f of ['compatibility-schema-v15','core-schema-v16','workspace-schema-v17','stream-notify-v18','meetings-schema-v1','tasks-schema-v1','tasks-schema-v2','tasks-schema-v3','tasks-schema-v4','mail-schema-v1','mail-share-notes-v1'])await pool.query(await readFile(new URL('../infra/postgres/'+f+'.sql',import.meta.url),'utf8'));
  for(const [id,role] of [[a,'member'],[b,'member'],[d,'super_admin'],[f,'member']]){await pool.query('INSERT INTO public.users(id,name) VALUES($1,$1)',[id]);await pool.query('INSERT INTO public.employee_profiles(user_id,role) VALUES($1,$2)',[id,role])}
@@ -54,7 +52,7 @@ try{
  for(const f of ['mail-personal-organization-v1','mail-notification-retry-v1','mail-attachment-scan-v1','mail-auto-share-v1','mail-auto-share-scope-v2','mail-folders-smart-v1','mail-native-card-v1'])await pool.query(await readFile(new URL('../infra/postgres/'+f+'.sql',import.meta.url),'utf8'));
  // Only this disposable database grants its fake publisher core INSERT rights.
  await pool.query('GRANT INSERT ON public.messages,public.attachment_inventory,public.room_events TO dice_mail_runtime;GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO dice_mail_runtime');
- rolePool=new Pool({host:'127.0.0.1',port:Number(port.split(':')[1]),database:'dice_mail_fixture',user:'dice_mail_runtime',password:runtimePassword,max:8,connectionTimeoutMillis:2000});rolePool.on('error',()=>{});
+ rolePool=new Pool({...database.connectionOptions,user:'dice_mail_runtime',password:runtimePassword,max:8,connectionTimeoutMillis:2000});rolePool.on('error',()=>{});
  await assert.rejects(rolePool.query("UPDATE public.employee_profiles SET enabled=0"),{code:'42501'});
  await assert.rejects(rolePool.query("DELETE FROM dice_mail.messages"),{code:'42501'});
  await assert.rejects(rolePool.query("INSERT INTO dice_mail.mailboxes(owner_id,provider,authority,remote_mailbox_id,address) VALUES('qa-01','fixture','forbidden','forbidden','qa-01@forbidden.invalid')"),{code:'42501'});
@@ -826,4 +824,4 @@ try{
 
  }
  console.log('MAIL_FIXTURE_OK')
-}finally{if(rolePool)await rolePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}
+}finally{if(rolePool)await rolePool.end();if(pool)await pool.end();if(database)await database.close()}

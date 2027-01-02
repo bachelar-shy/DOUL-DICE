@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
     paths: ['development/**']
+  pull_request:
+    paths: ['development/**', '.github/workflows/hosted-checks.yml']
   workflow_dispatch:
     inputs:
       source:
@@ -59,6 +61,29 @@ jobs:
           npm ci --ignore-scripts
           mkdir -p .data
           npm run test:${{ matrix.suite }}
+  mail-internal-uat:
+    if: github.repository == 'bachelar-shy/DOUL-DICE' && (github.event_name == 'pull_request' || github.event_name == 'push')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '26'
+      - working-directory: development
+        run: npm ci --ignore-scripts
+      - working-directory: development
+        run: npx playwright install chromium
+      - working-directory: development
+        run: |
+          docker version --format '{{.Server.Version}}' >/dev/null
+          node --input-type=module -e "import {chromium} from 'playwright'; console.log('DICE_CHROME_PATH='+chromium.executablePath())" >> "$GITHUB_ENV"
+      - working-directory: development
+        run: npm run test:mail:internal-uat
   windows-installer:
     if: inputs.installer
     needs: unit
