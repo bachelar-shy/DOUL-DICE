@@ -1,0 +1,34 @@
+{
+  "kind": "dice-internal-office-mail-operation-v1",
+  "profile": "dedicated-synthetic-uat",
+  "feature": "office-simulation-v1",
+  "targetDatabase": "dice",
+  "privateConfigRosterField": "mailInternalOfficeUatActors",
+  "requiredSchema": {
+    "core": 18,
+    "tasks": 4,
+    "mail": 1
+  },
+  "orderedSql": [
+    "postgres/mail-internal-office-uat-v1.sql",
+    "postgres/mail-internal-office-uat-provision-v1.sql"
+  ],
+  "sqlSha256": {
+    "postgres/mail-internal-office-uat-v1.sql": "19a83998746a767def7407959dd31596f3b54d6e4c012fc5aa4c5c318acdf995",
+    "postgres/mail-internal-office-uat-provision-v1.sql": "aaec8f1f7eaf398f8216ebfb79d8860889a350a06cecc70b0c98228427cca638"
+  },
+  "accounts": [
+    "qa-01", "qa-02", "qa-03", "qa-04", "qa-05", "qa-06",
+    "dice-uat-07", "dice-uat-08", "dice-uat-09", "dice-uat-10"
+  ],
+  "brokerSequence": [
+    "designated-test-operator-and-exact-8444-scope-check",
+    "test-preflight-and-scoped-canaries",
+    "backupAndVerify-paired-postgres-and-identity",
+    "root-admin-apply-ordered-sql-in-separate-transactions",
+    "verify-exact-ten-mailboxes-senders-zero-mailbox-grants-and-no-runtime-grant-expansion",
+    "test-deploy-through-existing-lifecycle"
+  ],
+  "rollback": "On SQL failure, transaction rollback. On later app failure, first use lifecycle service rollback; leave additive schema/data intact and feature off. Restore the paired pre-operation backup only through the broker if database rollback is explicitly required.",
+  "installedBrokerIntegration": "No migration/admin operation hook is present in the repo-side lifecycle source. Do not invoke these SQL files directly; the broker owner must connect this manifest to its root-only operation dispatch after backupAndVerify and before activate."
+}

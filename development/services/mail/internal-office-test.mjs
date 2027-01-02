@@ -17,8 +17,7 @@ export const INTERNAL_OFFICE_ACCOUNTS=Object.freeze([
 ]);
 const ACCOUNT_BY_ADDRESS=new Map(INTERNAL_OFFICE_ACCOUNTS.map(x=>[x.address,x]));
 
-export function internalOfficeTestEnabled(env=process.env){
- const mode=env.DICE_MODE,profile=env.DICE_SERVER_PROFILE,flag=env.DICE_MAIL_INTERNAL_UAT;
+export function internalOfficeTestEnabled({mode,profile,flag}={}){
  if(flag===undefined||flag==='off')return false;
  if(mode==='pilot'&&profile==='dedicated-synthetic-uat'&&flag==='office-simulation-v1')return true;
  throw new Error('Internal Mail requires the exact dedicated synthetic UAT server profile and explicit feature flag');

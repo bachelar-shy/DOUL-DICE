@@ -24,7 +24,7 @@ import {createAttachmentCipher} from '../services/mail/attachment-crypto.mjs';
 import {openNativeOidcRegistry} from '../services/task-integration/native-oidc-registry.mjs';
 import {createNativeOidcProvider} from '../services/task-integration/native-oidc-routes.mjs';
 import {openDesktopRelease} from '../services/desktop-release.mjs';
-import {readPilotConfiguration,configuredWebReleaseOptions,configuredAttendancePilot,configuredMessageWindowTest,configuredProjectMeetingLinksMode,configuredProjectDecisionExecutionContextMode} from './pilot-runtime-config.mjs';
+import {readPilotConfiguration,configuredWebReleaseOptions,configuredAttendancePilot,configuredMessageWindowTest,configuredProjectMeetingLinksMode,configuredProjectDecisionExecutionContextMode,configuredInternalOfficeMailUat} from './pilot-runtime-config.mjs';
 import {loadDesktopUiRoutes} from '../services/desktop-ui-routes.mjs';
 import {openConfiguredWebUiCache} from '../services/web-ui-cache.mjs';
 import {parseWorkplaceTestConfig} from '../services/workplace-test.mjs';
@@ -38,6 +38,7 @@ const attendancePilot=configuredAttendancePilot(cfg);
 const messageWindowTest=configuredMessageWindowTest(cfg);
 const projectMeetingLinksMode=configuredProjectMeetingLinksMode(cfg);
 const projectDecisionExecutionContextMode=configuredProjectDecisionExecutionContextMode(cfg);
+const internalOfficeMailUat=configuredInternalOfficeMailUat(cfg);
 if(cfg.workplaceTest!==undefined){
  if(!attendancePilot)throw Error('Workplace test requires the configured Attendance pilot');
  const workplace=parseWorkplaceTestConfig(cfg.workplaceTest);
@@ -48,7 +49,7 @@ if(preflight){
  // Exact entrypoint and config parsing, no database connection, no service
  // bind or activation, no printing secrets. Not architecture/release approval.
  const cache=cfg.webUiRelease===undefined?null:openConfiguredWebUiCache(loadDesktopUiRoutes(),cfg.webUiRelease,{serverVersion:'0.9.14',capabilities:{phase2:cfg.phase2===true,projectExecution:cfg.projectExecution===true}});
- console.log(JSON.stringify({status:'CONFIG_PREFLIGHT_PASS',enabled:!!cache,build:cache?.build??null,generation:cache?.generation??null,legacyBuild:cache?.legacyBuild??null,...(attendancePilot?{attendanceEnabled:true}:{}),...(messageWindowTest?{messageWindowTest:true}:{}),...(projectMeetingLinksMode==='native_typed'?{projectMeetingLinksMode}:{}),...(projectDecisionExecutionContextMode==='internal_review'?{projectDecisionExecutionContextMode}:{})}));
+ console.log(JSON.stringify({status:'CONFIG_PREFLIGHT_PASS',enabled:!!cache,build:cache?.build??null,generation:cache?.generation??null,legacyBuild:cache?.legacyBuild??null,...(attendancePilot?{attendanceEnabled:true}:{}),...(messageWindowTest?{messageWindowTest:true}:{}),...(internalOfficeMailUat?{internalOfficeMailUat:true}:{}),...(projectMeetingLinksMode==='native_typed'?{projectMeetingLinksMode}:{}),...(projectDecisionExecutionContextMode==='internal_review'?{projectDecisionExecutionContextMode}:{})}));
  process.exit(0);
 }
 configureTestPasswordPolicy(cfg.testPasswordPolicy);
@@ -99,7 +100,7 @@ try{
   const ks=await stat(cfg.phase2AttachmentKeyFile);if(!ks.isFile()||(ks.mode&0o077))throw Error('Private Phase 2 attachment key required');
   const key=await readFile(cfg.phase2AttachmentKeyFile);if(key.length!==32)throw Error('Invalid attachment key');
   if(cfg.feedback?.enabled===true)feedbackEncryption=deriveFeedbackEncryption(key);
-  integrated=createPhase2Runtime(pool,{attachmentCipher:createAttachmentCipher({activeKeyId:'phase2-web-key-v1',resolveKey:async id=>id==='phase2-web-key-v1'?Buffer.from(key):null}),executionContextMode:projectDecisionExecutionContextMode});
+  integrated=createPhase2Runtime(pool,{attachmentCipher:createAttachmentCipher({activeKeyId:'phase2-web-key-v1',resolveKey:async id=>id==='phase2-web-key-v1'?Buffer.from(key):null}),internalOfficeEnabled:internalOfficeMailUat,executionContextMode:projectDecisionExecutionContextMode});
  }
  const projectMeetingLinks=projectMeetingLinksMode==='native_typed'?createExecutionMeetingLinks(pool):null;
  const nativeTasks=cfg.nativeTasks===true?createPostgresTasks(pool,{recurrenceScheduler:cfg.tasksRecurrence===true,draftProvider:ai?.provider??null,aiStatus:ai?.status??null,projectLinks:cfg.projectLinks===true,...(integrated?{projectAdapters:{...integrated.projectAdapters,...(projectMeetingLinks?{meetings:projectMeetingLinks}:{})}}:{})}):null;

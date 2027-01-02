@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {readPilotConfiguration,configuredWebReleaseOptions,configuredMessageWindowTest,configuredProjectDecisionExecutionContextMode} from '../infra/pilot-runtime-config.mjs';
+import {readPilotConfiguration,configuredWebReleaseOptions,configuredMessageWindowTest,configuredProjectDecisionExecutionContextMode,configuredInternalOfficeMailUat} from '../infra/pilot-runtime-config.mjs';
 import {loadDesktopUiRoutes} from '../services/desktop-ui-routes.mjs';
 import {createWebUiRelease} from '../services/web-ui-cache.mjs';
 import {initializeLeaveCheckpoint} from '../leave/src/checkpoint-store.mjs';
@@ -56,6 +56,21 @@ test('P08 execution context config is exact, authenticated, and default-off',t=>
  for(const value of [true,'on','all',null,'Internal_Review'])
   assert.throws(()=>configuredProjectDecisionExecutionContextMode({...enabled,projectDecisionExecutionContextMode:value}));
 });
+test('internal Mail UAT is explicit, profile-bound, default-off, and limited to test hosts',t=>{
+ const {cfg}=fixture(t);
+ assert.equal(configuredInternalOfficeMailUat(cfg),false);
+ const enabled={...cfg,serverProfile:'dedicated-synthetic-uat',mailInternalOfficeUat:'office-simulation-v1',mailInternalOfficeUatActors:['qa-01','qa-02','qa-03','qa-04','qa-05','qa-06','dice-uat-07','dice-uat-08','dice-uat-09','dice-uat-10'],testPasswordPolicy:'test-eight-character',attendance:{enabled:true},workplaceTest:{hosts:['dice-uat.example.invalid:8444'],accounts:['leave-reviewer','leave-alternate']}};
+ assert.equal(configuredInternalOfficeMailUat(enabled),true);
+ for(const key of ['serverProfile','mailInternalOfficeUatActors','testPasswordPolicy','attendance','workplaceTest','phase2','nativeTasks','domainAdmin','projectLinks']){
+  const copy={...enabled};delete copy[key];assert.throws(()=>configuredInternalOfficeMailUat(copy),/dedicated synthetic/);
+ }
+ for(const flag of ['on','true','office-simulation-v2',true])assert.throws(()=>configuredInternalOfficeMailUat({...enabled,mailInternalOfficeUat:flag}));
+ for(const hosts of [[],['dice-uat.example.invalid:443'],['example.invalid:8444','bad host:8444']])
+  assert.throws(()=>configuredInternalOfficeMailUat({...enabled,workplaceTest:{hosts}}),/dedicated synthetic/);
+ for(const actors of [enabled.mailInternalOfficeUatActors.slice(0,9),[...enabled.mailInternalOfficeUatActors,'minh'],[...enabled.mailInternalOfficeUatActors].reverse()])
+  assert.throws(()=>configuredInternalOfficeMailUat({...enabled,mailInternalOfficeUatActors:actors}),/dedicated synthetic/);
+ assert.equal(configuredInternalOfficeMailUat({...enabled,mailInternalOfficeUat:'off'}),false);
+});
 test('actual pilot runner config-only entrypoint validates active bytes without starting a service',t=>{
  const {dir,file,cfg,write}=fixture(t);
  const entry=fileURLToPath(new URL('../infra/run-pg-password-pilot.mjs',import.meta.url));
@@ -89,6 +104,9 @@ test('actual pilot runner config-only entrypoint validates active bytes without 
  r=run();assert.notEqual(r.status,0);assert.match(r.stderr,/dedicated test-host configuration/);
  write({...cfg,webUiRelease,attendance,workplaceTest,testPasswordPolicy:'test-eight-character'});
  r=run();assert.equal(r.status,0,r.stderr);assert.equal(JSON.parse(r.stdout).messageWindowTest,true);
+ write({...cfg,webUiRelease,attendance,workplaceTest,testPasswordPolicy:'test-eight-character',serverProfile:'dedicated-synthetic-uat',mailInternalOfficeUat:'office-simulation-v1',mailInternalOfficeUatActors:['qa-01','qa-02','qa-03','qa-04','qa-05','qa-06','dice-uat-07','dice-uat-08','dice-uat-09','dice-uat-10']});
+ r=run();assert.equal(r.status,0,r.stderr);assert.equal(JSON.parse(r.stdout).internalOfficeMailUat,true);
+ assert.ok(!r.stdout.includes(cfg.pgPassword));
  write({...cfg,webUiRelease,attendance,workplaceTest:{...workplaceTest,alternate:'other'}});
  r=run();assert.notEqual(r.status,0);assert.match(r.stderr,/Invalid Workplace test configuration/);
  write({...cfg,webUiRelease,workplaceTest});

@@ -20,7 +20,7 @@ const pass=s=>console.log('PASS '+s),rejects=(p,status)=>assert.rejects(p,{statu
 const a='fixture-owner',b='fixture-member',d='fixture-admin',f='fixture-outsider',bot='fixture-bot',room='fixture-room',botRoom='fixture-bot-room';
 const input={remoteMessageId:'provider-1',remoteThreadId:'thread-1',receivedAt:'2026-12-06T02:00:00Z',sender:'sender@example.test',subject:'Fixture mail',bodyText:'Fixture plain text',recipients:{to:['owner@example.test'],bcc:['hidden@example.test']}};
 try{
- database=await startIsolatedPostgres({name,password,database:'dice_mail_fixture'});
+ database=await startIsolatedPostgres({name,password,database:'dice'});
  pool=new Pool({...database.connectionOptions,max:8,connectionTimeoutMillis:2000});pool.on('error',()=>{});
  for(let i=0;;i++){try{await pool.query('SELECT 1');break}catch(e){if(i>=60)throw e;await new Promise(r=>setTimeout(r,250))}}
  for(const f of ['compatibility-schema-v15','core-schema-v16','workspace-schema-v17','stream-notify-v18','meetings-schema-v1','tasks-schema-v1','tasks-schema-v2','tasks-schema-v3','tasks-schema-v4','mail-schema-v1','mail-share-notes-v1'])await pool.query(await readFile(new URL('../infra/postgres/'+f+'.sql',import.meta.url),'utf8'));
@@ -755,15 +755,34 @@ try{
  pass('J-W2-13 actual Chromium mail assistant responsive column matrix, KR/VI/EN and light/dark');
 
  assert.equal(internalOfficeTestEnabled({}),false);
- assert.equal(internalOfficeTestEnabled({DICE_MODE:'pilot',DICE_SERVER_PROFILE:'dedicated-synthetic-uat',DICE_MAIL_INTERNAL_UAT:'office-simulation-v1'}),true);
+ assert.equal(internalOfficeTestEnabled({mode:'pilot',profile:'dedicated-synthetic-uat',flag:'office-simulation-v1'}),true);
  for(const env of [
-  {DICE_MAIL_INTERNAL_UAT:'office-simulation-v1'},
-  {DICE_MODE:'fixture',DICE_SERVER_PROFILE:'dedicated-synthetic-uat',DICE_MAIL_INTERNAL_UAT:'office-simulation-v1'},
-  {DICE_MODE:'pilot',DICE_SERVER_PROFILE:'other',DICE_MAIL_INTERNAL_UAT:'office-simulation-v1'}
+  {flag:'office-simulation-v1'},
+  {mode:'fixture',profile:'dedicated-synthetic-uat',flag:'office-simulation-v1'},
+  {mode:'pilot',profile:'other',flag:'office-simulation-v1'}
  ])assert.throws(()=>internalOfficeTestEnabled(env),/exact dedicated synthetic UAT server profile/);
  await rejects(createInternalOfficeFixtureProvisioner(pool).provision(),503);
+ const provisionSql=await readFile(new URL('../infra/postgres/mail-internal-office-uat-provision-v1.sql',import.meta.url),'utf8');
+ const runSql=async(target,sql)=>{const c=await target.connect();try{return await c.query(sql)}catch(e){await c.query('ROLLBACK').catch(()=>{});throw e}finally{c.release()}};
+ const runAdminSql=sql=>runSql(pool,sql);
+ await assert.rejects(runSql(rolePool,provisionSql),/Root migration\/admin role required/);
+ await pool.query("UPDATE public.employee_profiles SET enabled=0 WHERE user_id='dice-uat-10'");
+ await assert.rejects(runAdminSql(provisionSql),/Exact ten enabled synthetic Mail profiles required/);
+ assert.equal((await pool.query("SELECT count(*)::int n FROM dice_mail.mailboxes WHERE authority=$1",[INTERNAL_OFFICE_AUTHORITY])).rows[0].n,0);
+ await pool.query("UPDATE public.employee_profiles SET enabled=1 WHERE user_id='dice-uat-10'");
+ await pool.query("INSERT INTO dice_mail.mailboxes(owner_id,provider,authority,remote_mailbox_id,address) VALUES('dice-uat-10','fixture','unrelated-fixture','collision','dice-uat-10@office-simulation.dice-uat.invalid')");
+ await assert.rejects(runAdminSql(provisionSql),/mailbox collision or sender mismatch/);
+ assert.equal((await pool.query("SELECT count(*)::int n FROM dice_mail.mailboxes WHERE authority=$1",[INTERNAL_OFFICE_AUTHORITY])).rows[0].n,0);
+ await pool.query("DELETE FROM dice_mail.mailboxes WHERE authority='unrelated-fixture' AND remote_mailbox_id='collision'");
+ await runAdminSql(provisionSql);await runAdminSql(provisionSql);
+ assert.equal((await pool.query("SELECT count(*)::int n FROM dice_mail.internal_office_uat_provision_receipts WHERE profile='office-simulation-v1' AND account_count=10")).rows[0].n,1);
+ assert.equal((await pool.query("SELECT count(*)::int n FROM dice_mail.mailboxes WHERE authority=$1",[INTERNAL_OFFICE_AUTHORITY])).rows[0].n,10);
+ assert.equal((await pool.query("SELECT count(*)::int n FROM dice_mail.mailbox_grants g JOIN dice_mail.mailboxes m ON m.id=g.mailbox_id WHERE m.authority=$1",[INTERNAL_OFFICE_AUTHORITY])).rows[0].n,0);
+ assert.equal((await pool.query("SELECT has_table_privilege('dice_mail_runtime','dice_mail.mailboxes','INSERT') AS mailbox_insert,has_table_privilege('dice_mail_runtime','dice_mail.sender_identities','INSERT') AS sender_insert,has_table_privilege('dice_mail_runtime','dice_mail.internal_office_uat_provision_receipts','SELECT') AS receipt_read")).rows[0].mailbox_insert,false);
+ assert.equal((await pool.query("SELECT has_table_privilege('dice_mail_runtime','dice_mail.sender_identities','INSERT') AS sender_insert,has_table_privilege('dice_mail_runtime','dice_mail.internal_office_uat_provision_receipts','SELECT') AS receipt_read")).rows[0].sender_insert,false);
+ assert.equal((await pool.query("SELECT has_table_privilege('dice_mail_runtime','dice_mail.internal_office_uat_provision_receipts','SELECT') AS receipt_read")).rows[0].receipt_read,false);
  const provisioner=createInternalOfficeFixtureProvisioner(pool,{enabled:true}),firstProvision=await provisioner.provision(),secondProvision=await provisioner.provision();
- assert.equal(firstProvision.mailboxes.length,10);assert.equal(firstProvision.mailboxes.filter(x=>!x.existing).length,10);assert.equal(secondProvision.mailboxes.filter(x=>x.existing).length,10);
+ assert.equal(firstProvision.mailboxes.length,10);assert.equal(firstProvision.mailboxes.filter(x=>x.existing).length,10);assert.equal(secondProvision.mailboxes.filter(x=>x.existing).length,10);
  assert.equal((await pool.query("SELECT count(*)::int n FROM dice_mail.mailboxes WHERE authority=$1",[INTERNAL_OFFICE_AUTHORITY])).rows[0].n,10);
  assert.equal((await pool.query("SELECT count(*)::int n FROM dice_mail.mailbox_grants g JOIN dice_mail.mailboxes m ON m.id=g.mailbox_id WHERE m.authority=$1",[INTERNAL_OFFICE_AUTHORITY])).rows[0].n,0);
  const officeBoxes=new Map(firstProvision.mailboxes.map(x=>[x.id,x])),office=createPostgresMail(rolePool,{internalOfficeEnabled:true}),ordinary=createPostgresMail(rolePool);

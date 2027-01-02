@@ -2,7 +2,6 @@
 // approved external adapters, encrypted content storage and policy are ready.
 import {createPostgresCalendar,loadEvent} from '../calendar/postgres-calendar.mjs';
 import {createPostgresMail} from '../mail/postgres-mail.mjs';
-import {internalOfficeTestEnabled} from '../mail/internal-office-test.mjs';
 import {publishTypedMailCard} from '../postgres-messages.mjs';
 import {createCalendarProjectLinks} from '../calendar/project-links.mjs';
 import {createMailProjectLinks} from '../mail/project-links.mjs';
@@ -16,8 +15,8 @@ import {createExecutionDecisionContext,executionDecisionContextReady} from '../p
 import {assertProjectAccess} from '../projects/registry.mjs';
 import {createPhase2Routes} from './routes.mjs';
 const denied=()=>Object.assign(Error('Mail source not approved for project sharing'),{status:403});
-export function createPhase2Runtime(pool,{attachmentCipher=null,fixtureAuthority=null,executionContextMode='off',executionContext=null}={}){
- const internalOfficeEnabled=internalOfficeTestEnabled();
+export function createPhase2Runtime(pool,{attachmentCipher=null,fixtureAuthority=null,internalOfficeEnabled=false,executionContextMode='off',executionContext=null}={}){
+ if(typeof internalOfficeEnabled!=='boolean')throw TypeError('Internal Mail UAT enablement must be an explicit boolean');
  if(!['off','internal_review'].includes(executionContextMode))throw Error('Unsupported decision execution context policy');
  if(executionContext!==null&&executionContextMode!=='internal_review')throw Error('Execution context adapter requires explicit internal_review policy');
  if(executionContext!==null&&typeof executionContext!=='function')throw TypeError('Trusted execution context adapter required');

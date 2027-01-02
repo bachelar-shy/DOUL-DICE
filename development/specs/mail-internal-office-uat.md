@@ -4,15 +4,24 @@ This candidate adds native DICE Mail delivery between the fixed synthetic office
 
 ## Gate and scope
 
-The default is disabled. The Phase 2 runtime enables the feature only when all three startup values match exactly:
+The default is disabled. The normal private pilot runtime JSON may opt in only with these two non-secret fields:
 
-```sh
-DICE_MODE=pilot
-DICE_SERVER_PROFILE=dedicated-synthetic-uat
-DICE_MAIL_INTERNAL_UAT=office-simulation-v1
+```json
+{
+  "serverProfile": "dedicated-synthetic-uat",
+  "mailInternalOfficeUat": "office-simulation-v1",
+  "mailInternalOfficeUatActors": [
+    "qa-01", "qa-02", "qa-03", "qa-04", "qa-05", "qa-06",
+    "dice-uat-07", "dice-uat-08", "dice-uat-09", "dice-uat-10"
+  ]
+}
 ```
 
-Any partial or different combination makes runtime construction fail. The allowlist is compiled into `services/mail/internal-office-test.mjs`: `qa-01` through `qa-06` and `dice-uat-07` through `dice-uat-10`, each at `<exact-id>@office-simulation.dice-uat.invalid`. It never includes `minh`. Provisioning inserts only missing fixture mailboxes and verified sender identities under the dedicated authority; it never updates an existing row or changes mailbox grants. The delivery service also checks exact actor, mailbox owner, authority, remote mailbox key, and sender address.
+The broker requires the existing loopback pilot runner, the established dedicated test password policy, an enabled Attendance test config, Phase 2/native Tasks/project links, and only `:8444` workplace-test hosts. The Mail actor array must exactly match the compiled ten-account allowlist, in order. It is deliberately separate from `workplaceTest.accounts` so the leave test roster cannot broaden or constrain Mail scope. Any partial or different profile/flag/roster fails closed. The allowlist is compiled into `services/mail/internal-office-test.mjs`: `qa-01` through `qa-06` and `dice-uat-07` through `dice-uat-10`, each at `<exact-id>@office-simulation.dice-uat.invalid`; it never includes `minh`. Runtime feature wiring uses the validated private config boolean and does not read ambient environment variables.
+
+The repo-side root operation manifest is `infra/mail-internal-office-uat-operation-v1.json`; it pins `core 18 / Tasks 4 / Mail 1`, exact synthetic actors, ordered additive migration and provisioning SQL, paired-backup ordering, and rollback semantics. The provisioning SQL is a distinct transaction, rejects non-admin runtime roles, validates all ten enabled profiles and collisions, uses a transaction advisory lock, records one durable receipt, and creates no mailbox grants. Runtime Mail grants remain unchanged except the already-reviewed delivery-table grants in the migration.
+
+**Installed broker integration blocker:** the available single-lifecycle source authorizes only `test-preflight`, `test-deploy`, and `test-rollback`; its manifest is exact-keyed and has no migration operation field. Its `backupAndVerify()` precedes activation, but there is no callback between backup and activation for root-admin SQL. The broker implementation is outside this Git source and remains untouched. Do not execute these SQL files directly or through the application role. The broker owner must add this manifest as a root-only operation after `backupAndVerify` and before activation, then preserve existing lifecycle approval, receipt, and rollback checks. App rollback alone does not undo DB changes; restore the paired pre-operation snapshot only through the broker if database rollback is required.
 
 Every To, Cc, and Bcc address must resolve to that fixed map. Delivery, inbox copies, sent copy, immutable versions, per-mailbox copy provenance, command receipt, and activity write in one serializable transaction. Replay of an identical actor/operation/payload returns the original result. A different operation cannot send an already-sent draft. Sent drafts use the terminal `sent` state as well as a timestamp, so they stay out of the draft list even after the feature is disabled. Recipient copies omit Bcc addresses except that each Bcc recipient sees their own Bcc entry. Replies are accepted only from messages with verified internal-copy provenance and reuse the conversation's per-mailbox thread key; unsupported sources fail closed. A self-recipient gets distinct Sent and Inbox message rows. Any exception rolls back all copies and the receipt. No worker or provider fallback is called.
 
