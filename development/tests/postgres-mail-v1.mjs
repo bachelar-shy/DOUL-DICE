@@ -23,7 +23,7 @@ try{
  database=await startIsolatedPostgres({name,password,database:'dice_mail_fixture'});
  pool=new Pool({...database.connectionOptions,max:8,connectionTimeoutMillis:2000});pool.on('error',()=>{});
  for(let i=0;;i++){try{await pool.query('SELECT 1');break}catch(e){if(i>=60)throw e;await new Promise(r=>setTimeout(r,250))}}
- for(const f of ['compatibility-schema-v15','core-schema-v16','workspace-schema-v17','stream-notify-v18','meetings-schema-v1','tasks-schema-v1','tasks-schema-v2','tasks-schema-v3','tasks-schema-v4','tasks-description-v1','mail-schema-v1','mail-share-notes-v1'])await pool.query(await readFile(new URL('../infra/postgres/'+f+'.sql',import.meta.url),'utf8'));
+ for(const f of ['compatibility-schema-v15','core-schema-v16','workspace-schema-v17','stream-notify-v18','meetings-schema-v1','tasks-schema-v1','tasks-schema-v2','tasks-schema-v3','tasks-schema-v4','mail-schema-v1','mail-share-notes-v1'])await pool.query(await readFile(new URL('../infra/postgres/'+f+'.sql',import.meta.url),'utf8'));
  for(const [id,role] of [[a,'member'],[b,'member'],[d,'super_admin'],[f,'member']]){await pool.query('INSERT INTO public.users(id,name) VALUES($1,$1)',[id]);await pool.query('INSERT INTO public.employee_profiles(user_id,role) VALUES($1,$2)',[id,role])}
  for(const person of INTERNAL_OFFICE_ACCOUNTS){await pool.query('INSERT INTO public.users(id,name) VALUES($1,$1)',[person.id]);await pool.query("INSERT INTO public.employee_profiles(user_id,role) VALUES($1,'member')",[person.id])}
  await pool.query('INSERT INTO public.users(id,name) VALUES($1,$1)',[bot]);

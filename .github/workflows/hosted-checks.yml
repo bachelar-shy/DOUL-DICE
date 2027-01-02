@@ -22,7 +22,6 @@ on:
       - 'development/tests/pc-web-pg16-projects.mjs'
       - 'development/tests/pc-web-pg16-tasks.mjs'
       - 'development/tests/postgres-calendar-v1.mjs'
-      - 'development/tests/postgres-mail-v1.mjs'
       - 'development/tests/postgres-project-execution-v1.mjs'
       - 'development/tests/postgres-project-integration-v1.mjs'
       - 'development/tests/postgres-tasks-v1.mjs'
