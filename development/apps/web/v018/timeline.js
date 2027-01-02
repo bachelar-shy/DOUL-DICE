@@ -175,6 +175,7 @@ function showMessageMenu(id,x,y,anchor=null){
  const menu=$('message-menu');menu.replaceChildren();
  const actions=[['reply','Reply',()=>setReply(availableItem(id)?.m,quoteRange)],['messages','Reply in thread',()=>openThread(id)],['smile','React',()=>showReactionPicker(id,x,y)]];
  if(item.m.sender_id===person.id){if(!item.m.forwarded&&!item.m.typed_card_kind)actions.push(['edit','Edit',()=>openEditor(id)]);actions.push(['read','Read details',()=>showReadDetails(id)])}
+ if(!sharingRestricted()&&canOfferProjectMessageLink(item.m,person?.id))actions.push(['link','Link to project',()=>void openProjectMessageLink(id)]);
  if(!sharingRestricted()&&!item.m.typed_card_kind&&item.m.forwarded?.kind!=='combined')actions.push(['forward','Forward',()=>openForward([id])]);
  actions.push(['pin',isPinned(id)?'Unpin message':'Pin message',()=>toggleMessagePin(id,!isPinned(id))],['select','Multiselect',()=>startSelection(id)]);
  actions.push(['flag',isFlagged(id)?'Unflag message':'Flag message',()=>toggleFlag(id,!isFlagged(id))]);

@@ -1,4 +1,68 @@
-let selectionMode=false,selectedMessages=new Set(),selectionAnchor=null,forwardDraft=null,forwardPayload=null,forwardBusy=false,viewerId=null,bulkBusy=false;
+let selectionMode=false,selectedMessages=new Set(),selectionAnchor=null,forwardDraft=null,forwardPayload=null,forwardBusy=false,viewerId=null,bulkBusy=false,projectLinkDialog=null;
+function managedProjectChoices(catalog){
+ return catalog?.contract_version===1&&Array.isArray(catalog?.projects)?catalog.projects.filter(p=>p&&typeof p.id==='string'&&p.id&&typeof p.name==='string'&&p.name.trim()&&p.role==='manager'&&!p.archived_at):[]
+}
+function canOfferProjectMessageLink(message,actorId){return !!actorId&&!!message&&message.sender_id===actorId&&!message.hidden&&!message.recalled&&!message.typed_card_kind&&message.forwarded?.kind!=='combined'}
+function projectMessageLinkPayload({actorId,message,project,existing,reason}){
+ const revision=Number(message?.revision??0),cleanReason=typeof reason==='string'?reason.trim():'';
+ if(!actorId||!message||message.sender_id!==actorId||message.hidden||message.recalled||!message.id||!message.room_id||!Number.isSafeInteger(revision)||revision<0)throw Error('Source message unavailable');
+ if(!project||!project.id||typeof project.name!=='string'||!project.name.trim()||project.role!=='manager'||project.archived_at)throw Error('Project link unavailable');
+ if(!cleanReason||cleanReason.length>500||cleanReason.includes('\0'))throw Error('Enter a reason of 1 to 500 characters');
+ if(!existing||!Object.hasOwn(existing,'link'))throw Error('Project link could not be verified');
+ const current=existing.link;
+ if(current!==null&&(!current||typeof current!=='object'||typeof current.id!=='string'||typeof current.active!=='boolean'||!Number.isSafeInteger(current.revision)||current.revision<1||!(current.source_revision===null||Number.isSafeInteger(current.source_revision)&&current.source_revision>=0)||(current.active&&current.source_revision===null)))throw Error('Project link could not be verified');
+ const expected=current===null?0:current.revision;
+ if(current?.active===true&&Number(current.source_revision)===revision)return null;
+ return {kind:'message',room_id:message.room_id,message_id:message.id,source_revision:revision,active:true,expected_revision:expected,reason:cleanReason}
+}
+function projectMessageLinkCurrent(id,snapshot){
+ const item=availableItem(id);return !!item&&!sharingRestricted()&&person?.id===snapshot.actorId&&room===snapshot.roomId&&generation===snapshot.generation&&item.m.sender_id===snapshot.actorId&&Number(item.m.revision??0)===snapshot.revision
+}
+async function openProjectMessageLink(id){
+ if(projectLinkDialog?.open)return;
+ const item=availableItem(id);if(!item||sharingRestricted()||!canOfferProjectMessageLink(item.m,person?.id)||!room)return;
+ const snapshot={actorId:person.id,roomId:room,generation,messageId:id,revision:Number(item.m.revision??0)};
+ if(!Number.isSafeInteger(snapshot.revision)||snapshot.revision<0)return;
+ let catalog;try{catalog=await api('/api/projects')}catch{notify(t('Could not load managed projects'));return}
+ if(projectLinkDialog?.open||!projectMessageLinkCurrent(id,snapshot))return;
+ const projects=managedProjectChoices(catalog),dlg=document.createElement('dialog');dlg.className='project-message-link-dialog';dlg.setAttribute('aria-labelledby','project-message-link-title');projectLinkDialog=dlg;
+ const form=document.createElement('form');form.className='project-message-link-form';form.method='dialog';
+ const title=textNode('h2','',t('Link this message to a project'));title.id='project-message-link-title';const projectLabel=textNode('label','',t('Project'));
+ const projectSelect=document.createElement('select');projectSelect.required=true;projectSelect.setAttribute('aria-label',t('Project'));projectSelect.append(new Option(t('Choose a project'),''));
+ for(const p of projects)projectSelect.append(new Option((p.code?p.code+' · ':'')+p.name,p.id));
+ projectLabel.append(projectSelect);
+ const reasonLabel=textNode('label','',t('Reason for linking')),reason=document.createElement('textarea');reason.required=true;reason.maxLength=500;reason.rows=3;reason.setAttribute('aria-label',t('Reason for linking'));reasonLabel.append(reason);
+ const note=textNode('p','project-message-link-note',t(projects.length?'Only active projects you manage are listed.':'No active projects you manage are available.'));note.setAttribute('role','status');
+ const error=textNode('p','project-message-link-error','');error.setAttribute('role','alert');
+ const cancel=document.createElement('button');cancel.type='button';cancel.textContent=t('Cancel');
+ const submit=document.createElement('button');submit.type='submit';submit.textContent=t('Link message');submit.disabled=!projects.length;
+ const buttons=document.createElement('div');buttons.className='project-message-link-buttons';buttons.append(cancel,submit);
+ form.append(title,projectLabel,reasonLabel,note,error,buttons);dlg.append(form);
+ let writePending=false;const close=()=>{if(writePending)return;if(projectLinkDialog===dlg)projectLinkDialog=null;if(dlg.open)dlg.close();dlg.remove()};
+ cancel.onclick=close;dlg.addEventListener('cancel',e=>{e.preventDefault();close()});dlg.addEventListener('close',()=>{if(projectLinkDialog===dlg)projectLinkDialog=null;dlg.remove()});
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();if(submit.disabled||!projectSelect.value||!reason.value.trim())return;
+  const project=projects.find(p=>p.id===projectSelect.value);if(!project||!projectMessageLinkCurrent(id,snapshot)){error.textContent=t('Message or access changed. Refresh and try again.');return}
+  const query=new URLSearchParams({kind:'message',room_id:snapshot.roomId,message_id:snapshot.messageId}),base='/api/projects/'+encodeURIComponent(project.id)+'/messenger-link',message={...availableItem(id).m,id:snapshot.messageId,room_id:snapshot.roomId};
+  submit.disabled=true;projectSelect.disabled=true;reason.disabled=true;cancel.disabled=true;error.textContent='';note.textContent=t('Checking current project link…');
+  let posted=false;
+  try{
+   const existing=await api(base+'?'+query);if(!dlg.open||projectLinkDialog!==dlg)return;if(!projectMessageLinkCurrent(id,snapshot))throw Error('Message or access changed. Refresh and try again.');
+   const payload=projectMessageLinkPayload({actorId:snapshot.actorId,message,project,existing,reason:reason.value});
+   if(payload===null){note.textContent=t('This message is already linked to this project.');submit.disabled=false;projectSelect.disabled=false;reason.disabled=false;cancel.disabled=false;return}
+   posted=true;writePending=true;let postError=null;try{await api(base,'POST',payload)}catch(err){postError=err}
+   const current=await api(base+'?'+query).catch(()=>null),saved=current?.link;
+   if(saved?.active!==true||saved.source_revision!==snapshot.revision||!Number.isSafeInteger(saved.revision)||saved.revision<=payload.expected_revision)throw postError??Error('Project link could not be confirmed. Reopen this action to check current state.');
+   writePending=false;note.textContent=t('Message linked to project.');submit.textContent=t('Linked');cancel.disabled=false;cancel.focus();
+  }catch(err){
+   writePending=false;if(!dlg.open||projectLinkDialog!==dlg)return;error.textContent=t(err?.status===403||err?.status===404||err?.status===409?'Message or access changed. Refresh and try again.':'Could not confirm the project link. Reopen this action to check current state.');
+   // Once a POST was attempted, this dialog never retries it. A fresh open
+   // first reads the current relation and uses its server revision.
+   submit.disabled=posted||!projects.length;projectSelect.disabled=posted;reason.disabled=posted;cancel.disabled=false;
+  }
+ });
+ document.body.append(dlg);dlg.showModal();projectSelect.focus()
+}
 function isPinned(id){return (socialView.pins||[]).some(p=>p.message_id===id)}
 function updatePinUI(){
  reconcileForwardSources();
