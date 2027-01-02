@@ -8,7 +8,7 @@ import {join} from 'node:path';
 // A disposable database with no container network and no published host port.
 // PostgreSQL's wire protocol is bridged through a mode-0600 local Unix socket.
 export async function startIsolatedPostgres({name,password,database='dice_mail_fixture',image='postgres:17-alpine',memory='384m',dataSize='256m'}={}){
- if(!/^dice-[a-z0-9-]{1,50}$/.test(name??'')||typeof password!=='string'||password.length<24||!/^dice_[a-z0-9_]+$/.test(database))throw TypeError('Invalid disposable PostgreSQL fixture settings');
+ if(!/^dice-[a-z0-9-]{1,50}$/.test(name??'')||typeof password!=='string'||password.length<24||!(database==='dice'||/^dice_[a-z0-9_]+$/.test(database)))throw TypeError('Invalid disposable PostgreSQL fixture settings');
  const run=promisify(execFile),docker=(args,options={})=>run('docker',args,{timeout:40000,...options});
  const dir=await mkdtemp(join(tmpdir(),'dice-mail-pg-'));await chmod(dir,0o700);
  const socketPath=join(dir,'.s.PGSQL.5432'),connections=new Set(),children=new Set();let server,containerStarted=false,startAttempted=false,closed=false;
