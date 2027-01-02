@@ -3,6 +3,7 @@
   "profile": "dedicated-synthetic-uat",
   "feature": "office-simulation-v1",
   "targetDatabase": "dice",
+  "privateConfigRosterField": "mailInternalOfficeUatActors",
   "requiredSchema": {
     "core": 18,
     "tasks": 4,

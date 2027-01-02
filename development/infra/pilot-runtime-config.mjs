@@ -3,7 +3,7 @@
 import {statSync} from 'node:fs';
 import {readPrivateReleaseFile} from '../services/private-release-files.mjs';
 import {attendancePilotConfig} from '../services/attendance/pilot-config.mjs';
-import {internalOfficeTestEnabled} from '../services/mail/internal-office-test.mjs';
+import {INTERNAL_OFFICE_ACCOUNTS,internalOfficeTestEnabled} from '../services/mail/internal-office-test.mjs';
 export function readPilotConfiguration(file){
  const cfg=JSON.parse(readPrivateReleaseFile(file,1024*1024).toString('utf8'));
  if(!cfg||typeof cfg!=='object'||Array.isArray(cfg)||cfg.mode!=='existing-password-pilot'||
@@ -37,10 +37,12 @@ export function configuredInternalOfficeMailUat(cfg){
  const enabled=internalOfficeTestEnabled({mode:'pilot',profile:cfg.serverProfile,flag:cfg.mailInternalOfficeUat});
  if(!enabled)return false;
  const hosts=cfg.workplaceTest?.hosts;
+ const actors=cfg.mailInternalOfficeUatActors;
  if(cfg.mode!=='existing-password-pilot'||cfg.testPasswordPolicy!=='test-eight-character'||
     !Array.isArray(hosts)||hosts.length<1||hosts.length>8||hosts.some(host=>typeof host!=='string'||!/^[a-z0-9.-]+:8444$/.test(host))||
+    !Array.isArray(actors)||actors.length!==INTERNAL_OFFICE_ACCOUNTS.length||actors.some((id,index)=>id!==INTERNAL_OFFICE_ACCOUNTS[index].id)||
     cfg.attendance?.enabled!==true||cfg.phase2!==true||cfg.nativeTasks!==true||cfg.domainAdmin!==true||cfg.projectLinks!==true)
-  throw Error('Internal Mail UAT requires the exact dedicated synthetic test runtime and authenticated Phase 2');
+  throw Error('Internal Mail UAT requires the exact dedicated synthetic test runtime, Mail roster, and authenticated Phase 2');
  return true;
 }
 

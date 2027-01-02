@@ -9,11 +9,15 @@ The default is disabled. The normal private pilot runtime JSON may opt in only w
 ```json
 {
   "serverProfile": "dedicated-synthetic-uat",
-  "mailInternalOfficeUat": "office-simulation-v1"
+  "mailInternalOfficeUat": "office-simulation-v1",
+  "mailInternalOfficeUatActors": [
+    "qa-01", "qa-02", "qa-03", "qa-04", "qa-05", "qa-06",
+    "dice-uat-07", "dice-uat-08", "dice-uat-09", "dice-uat-10"
+  ]
 }
 ```
 
-The broker requires the existing loopback pilot runner, the established dedicated test password policy, an enabled Attendance test config, Phase 2/native Tasks/project links, and only `:8444` workplace-test hosts. Any partial or different profile/flag fails closed. The allowlist is compiled into `services/mail/internal-office-test.mjs`: `qa-01` through `qa-06` and `dice-uat-07` through `dice-uat-10`, each at `<exact-id>@office-simulation.dice-uat.invalid`; it never includes `minh`. Runtime feature wiring uses the validated private config boolean and does not read ambient environment variables.
+The broker requires the existing loopback pilot runner, the established dedicated test password policy, an enabled Attendance test config, Phase 2/native Tasks/project links, and only `:8444` workplace-test hosts. The Mail actor array must exactly match the compiled ten-account allowlist, in order. It is deliberately separate from `workplaceTest.accounts` so the leave test roster cannot broaden or constrain Mail scope. Any partial or different profile/flag/roster fails closed. The allowlist is compiled into `services/mail/internal-office-test.mjs`: `qa-01` through `qa-06` and `dice-uat-07` through `dice-uat-10`, each at `<exact-id>@office-simulation.dice-uat.invalid`; it never includes `minh`. Runtime feature wiring uses the validated private config boolean and does not read ambient environment variables.
 
 The repo-side root operation manifest is `infra/mail-internal-office-uat-operation-v1.json`; it pins `core 18 / Tasks 4 / Mail 1`, exact synthetic actors, ordered additive migration and provisioning SQL, paired-backup ordering, and rollback semantics. The provisioning SQL is a distinct transaction, rejects non-admin runtime roles, validates all ten enabled profiles and collisions, uses a transaction advisory lock, records one durable receipt, and creates no mailbox grants. Runtime Mail grants remain unchanged except the already-reviewed delivery-table grants in the migration.
 
