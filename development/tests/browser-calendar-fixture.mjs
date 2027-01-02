@@ -5,7 +5,7 @@ import {chromium} from 'playwright';
 import {randomUUID} from 'node:crypto';
 // No production auth substitute: only an isolated synthetic test actor.
 // Never mount this test harness against a real DB.
-export async function withModuleBrowser({actor,route},check){
+export async function withModuleBrowser({actor,route,hasTouch=false},check){
  const asset=async name=>readFile(new URL(name,import.meta.url),'utf8');
  const [moduleCode,moduleCss,theme]=await Promise.all([asset('../apps/web/calendar/calendar-ui.js'),asset('../apps/web/calendar/calendar.css'),asset('../apps/web/v018/navigation.css')]);
  const server=createServer(async(req,res)=>{
@@ -30,7 +30,8 @@ export async function withModuleBrowser({actor,route},check){
  let browser;const errors=[];
  try{
   browser=await chromium.launch({headless:true,executablePath:process.env.DICE_CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'});
-  const page=await browser.newPage({viewport:{width:1500,height:850}});page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));
+  const context=await browser.newContext({viewport:{width:1500,height:850},hasTouch});
+  const page=await context.newPage();page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message));
   await check(page,'http://127.0.0.1:'+server.address().port);
   assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r))}

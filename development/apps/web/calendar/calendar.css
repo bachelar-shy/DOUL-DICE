@@ -53,12 +53,13 @@
 .dc-repeat-options[hidden]{display:none}
 .dc-repeat-note{margin:0;font-size:11px;color:var(--muted);line-height:1.4}
 
-/* The edge target is a separate keyboard-accessible control, never nested
-   inside the event button. A resize preview has no persistence side effect. */
-.dc-reference-shell .dc-time-track>.dc-resize-handle{position:absolute;z-index:4;height:9px;min-height:0;padding:0;border:0;border-radius:0;background:transparent;transform:translateY(-6px);cursor:ns-resize;touch-action:none}
+/* Keep the resize target flush with the block end. Short events use their
+   detail action for duration changes; touch relies on the same accessible path. */
+.dc-reference-shell .dc-time-track>.dc-resize-handle{position:absolute;z-index:4;height:6px;min-height:0;padding:0;border:0;border-radius:0;background:transparent;transform:translateY(-6px);cursor:ns-resize;touch-action:none}
 .dc-reference-shell .dc-resize-handle:after{content:'';display:block;width:min(28px,55%);height:2px;border-radius:2px;background:var(--muted);opacity:0;margin:auto}
 .dc-reference-shell .dc-resize-handle:hover:after,.dc-reference-shell .dc-resize-handle:focus-visible:after,.dc-reference-shell .dc-resize-handle[data-dragging=true]:after{opacity:1}
 .dc-reference-shell .dc-resize-handle:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.dc-reference-shell .dc-time-track>.dc-resize-handle{display:none}@media (hover:hover) and (pointer:fine){.dc-reference-shell .dc-time-track>.dc-resize-handle{display:block}}
 .dc-reference-shell .dc-resize-preview{position:absolute;z-index:3;pointer-events:none;border:1px dashed var(--accent);background:color-mix(in srgb,var(--accent) 20%,var(--surface));color:var(--ink);font-size:11px;box-sizing:border-box;padding:4px;overflow:hidden;border-radius:4px}
 .dc-reference-shell .dc-resize-preview[hidden]{display:none}
 .dc-reference-shell .dc-timed[data-resizing=true]{opacity:.35}
