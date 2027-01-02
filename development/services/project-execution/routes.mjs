@@ -47,7 +47,7 @@ export function createExecutionRoutes(pool,{enableFinanceDrafts=false,mailEviden
   [/^(deliverables|review-packets)(?:\/|$)/,executionDeliverableRoute,createExecutionDeliverables(pool)],
   [/^issues(?:\/|$)/,executionIssueRoute,createExecutionIssues(pool)],
   [/^(people|work-records)(?:\/|$)/,executionPeopleRoute,createExecutionPeople(pool)],
-  [/^revisions\/[^/]+\/file-refs$/,executionFileRefRoute,createExecutionFileRefs(pool)]
+  [/^revisions\/[^/]+\/file-refs(?:\/eligible)?$/,executionFileRefRoute,createExecutionFileRefs(pool)]
  ];
  return async request=>{
   actorId(request.actor);
