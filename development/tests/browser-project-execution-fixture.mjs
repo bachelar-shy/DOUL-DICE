@@ -291,6 +291,7 @@ export async function checkExecutionV8Browser({pool,manager,member,P,v8}){
 }
 
 export async function checkExecutionAttachmentLinkBrowser({pool,manager,member,P,k4}){
+ assert.ok(k4?.source?.nextRevision,'K4 must provide its exact current revision ID');
  await withExecutionBrowser(pool,manager,'en',async (page,trace)=>{
   const project=page.getByRole('combobox',{name:'Project',exact:true});await project.locator('option').first().waitFor({state:'attached'});await project.selectOption(P);
   await page.getByRole('button',{name:'Deliverables',exact:true}).click();
@@ -299,7 +300,7 @@ export async function checkExecutionAttachmentLinkBrowser({pool,manager,member,P
   const dlg=page.locator('dialog[open]');await dlg.getByText('No records',{exact:true}).waitFor();await dlg.getByRole('button',{name:'Link existing attachment',exact:true}).click();
   await dlg.getByRole('button',{name:'Link to revision · fixture-drawing.pdf',exact:true}).click();
   await dlg.getByRole('cell',{name:'fixture-drawing.pdf',exact:true}).waitFor();
-  assert.deepEqual(trace.requests,[{method:'POST',path:'/api/projects/'+P+'/execution/revisions/'+k4.nextRevision+'/file-refs'}],'isolated server must receive exactly one POST for the current revision');
+  assert.deepEqual(trace.requests,[{method:'POST',path:'/api/projects/'+P+'/execution/revisions/'+k4.source.nextRevision+'/file-refs'}],'isolated server must receive exactly one POST for the current revision');
   await dlg.getByRole('button',{name:'Cancel',exact:true}).click();
   console.log('PASS native manager links one existing attachment to the exact current revision');
  });
