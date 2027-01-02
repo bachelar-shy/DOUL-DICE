@@ -77,6 +77,12 @@ export async function checkExecutionK4({pool,runtimePool,schema,manager,member,o
   const doc=await k3.d.register(manager,P,{phase_id:phase,code:'K4-FILE-01',title:'Attachment fixture',discipline:'Architecture'},op());
   const rev=await k3.d.addRevision(manager,P,doc.id,{expected_revision_no:0,revision_label:'P01',declared_sha256:sha,note:'Synthetic source'},op());
   const body={messenger_link_id:relation.id,link_revision:relation.revision,source_revision:0,part:0};
+  assert.deepEqual(await files.list(manager,P,rev.id),{items:[],next_cursor:null},'new revision starts with its own source set');
+  const eligible=await files.eligible(manager,P,rev.id);
+  assert.deepEqual(eligible.items.map(x=>[x.link_id,x.link_revision,x.source_revision,x.part,x.filename]),[[relation.id,relation.revision,0,0,name]]);
+  await rejects(files.eligible(member,P,rev.id),403);
+  const routedEligible=await executionFileRefRoute(files,{actor:manager,method:'GET',url:new URL('http://fixture/api/projects/'+P+'/execution/revisions/'+rev.id+'/file-refs/eligible?limit=20')});
+  assert.deepEqual(routedEligible,eligible);
   await rejects(files.attach(manager,P,k3.revision.id,body,op()),409);
   await rejects(files.attach(member,P,rev.id,body,op()),403);
   // Other work-record actions legitimately invalidate this same account's stream.
@@ -108,6 +114,7 @@ export async function checkExecutionK4({pool,runtimePool,schema,manager,member,o
   assert.deepEqual(await files.list(member,P,rev.id),{items:[],next_cursor:null});
   await q('UPDATE public.group_policies SET restrict_sharing=0 WHERE room_id=$1',[room]);
   await q('INSERT INTO public.message_edits(message_id,revision,edit_id,text,edited_at) VALUES($1,1,$2,$3,$4)',[message,op(),'Synthetic edit','2026-12-06T01:00:00Z']);
+  assert.deepEqual((await files.eligible(manager,P,rev.id)).items,[]);
   assert.deepEqual(await files.list(manager,P,rev.id),{items:[],next_cursor:null});
   await rejects(files.attach(manager,P,rev.id,body,key),404);
   // Reset only the synthetic edit to isolate the independent recall/epoch cases.
@@ -123,6 +130,9 @@ export async function checkExecutionK4({pool,runtimePool,schema,manager,member,o
   assert.deepEqual(await files.list(manager,P,rev.id),{items:[],next_cursor:null});
   assert.deepEqual(await files.list(member,P,rev.id),{items:[],next_cursor:null});
   await rejects(files.attach(manager,P,rev.id,body,key),404);
+  const nextRev=await k3.d.addRevision(manager,P,doc.id,{expected_revision_no:1,revision_label:'P02',declared_sha256:null,note:'Independent source set'},op());
+  assert.deepEqual(await files.list(manager,P,nextRev.id),{items:[],next_cursor:null},'new revision does not inherit prior file references');
+  await rejects(files.attach(manager,P,rev.id,body,op()),409);
   await assert.rejects(runtimePool.query('DELETE FROM dice_project_execution.revision_file_refs'),{code:'42501'});
   console.log('PASS K24 actual native message link and attachment inventory/byte hash, mismatch and source ACL, no payload copies');
   console.log('PASS K25 source hidden/recalled/edited, sharing policy, membership epoch and corruption mask exact evidence');
