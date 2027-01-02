@@ -3,6 +3,7 @@
 import {statSync} from 'node:fs';
 import {readPrivateReleaseFile} from '../services/private-release-files.mjs';
 import {attendancePilotConfig} from '../services/attendance/pilot-config.mjs';
+import {internalOfficeTestEnabled} from '../services/mail/internal-office-test.mjs';
 export function readPilotConfiguration(file){
  const cfg=JSON.parse(readPrivateReleaseFile(file,1024*1024).toString('utf8'));
  if(!cfg||typeof cfg!=='object'||Array.isArray(cfg)||cfg.mode!=='existing-password-pilot'||
@@ -27,6 +28,20 @@ export function configuredAttendancePilot(cfg){
  const pilot=attendancePilotConfig(cfg.attendance);
  if(pilot&&cfg.domainAdmin!==true)throw Error('Attendance requires authenticated PostgreSQL domain administration');
  return pilot;
+}
+
+// Private broker config is the only opt-in source. The mail scope is enabled
+// only on the explicitly named synthetic UAT profile with the existing
+// loopback test runner and an 8444 Workplace test-host allowlist.
+export function configuredInternalOfficeMailUat(cfg){
+ const enabled=internalOfficeTestEnabled({mode:'pilot',profile:cfg.serverProfile,flag:cfg.mailInternalOfficeUat});
+ if(!enabled)return false;
+ const hosts=cfg.workplaceTest?.hosts;
+ if(cfg.mode!=='existing-password-pilot'||cfg.testPasswordPolicy!=='test-eight-character'||
+    !Array.isArray(hosts)||hosts.length<1||hosts.length>8||hosts.some(host=>typeof host!=='string'||!/^[a-z0-9.-]+:8444$/.test(host))||
+    cfg.attendance?.enabled!==true||cfg.phase2!==true||cfg.nativeTasks!==true||cfg.domainAdmin!==true||cfg.projectLinks!==true)
+  throw Error('Internal Mail UAT requires the exact dedicated synthetic test runtime and authenticated Phase 2');
+ return true;
 }
 
 // This experimental messenger capability is confined to the already reviewed

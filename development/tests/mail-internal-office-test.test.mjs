@@ -16,11 +16,10 @@ test('internal office scope is immutable and contains exactly the ten synthetic 
 
 test('feature gate is default off and fails closed for partial or non-pilot profiles',()=>{
  assert.equal(internalOfficeTestEnabled({}),false);
- assert.equal(internalOfficeTestEnabled({DICE_MODE:'pilot'}),false);
- assert.equal(internalOfficeTestEnabled({DICE_MODE:'pilot',DICE_SERVER_PROFILE:'dedicated-synthetic-uat'}),false);
- assert.equal(internalOfficeTestEnabled({DICE_MAIL_INTERNAL_UAT:'off'}),false);
- assert.equal(internalOfficeTestEnabled({DICE_MODE:'pilot',DICE_SERVER_PROFILE:'dedicated-synthetic-uat',DICE_MAIL_INTERNAL_UAT:'office-simulation-v1'}),true);
- for(const env of [{DICE_MAIL_INTERNAL_UAT:'office-simulation-v1'},{DICE_MODE:'fixture',DICE_SERVER_PROFILE:'dedicated-synthetic-uat',DICE_MAIL_INTERNAL_UAT:'office-simulation-v1'},{DICE_MODE:'pilot',DICE_SERVER_PROFILE:'other',DICE_MAIL_INTERNAL_UAT:'office-simulation-v1'}])assert.throws(()=>internalOfficeTestEnabled(env),/exact dedicated synthetic UAT server profile/);
+ assert.equal(internalOfficeTestEnabled({flag:'off'}),false);
+ assert.equal(internalOfficeTestEnabled({mode:'pilot',profile:'dedicated-synthetic-uat'}),false);
+ assert.equal(internalOfficeTestEnabled({mode:'pilot',profile:'dedicated-synthetic-uat',flag:'office-simulation-v1'}),true);
+ for(const config of [{flag:'office-simulation-v1'},{mode:'fixture',profile:'dedicated-synthetic-uat',flag:'office-simulation-v1'},{mode:'pilot',profile:'other',flag:'office-simulation-v1'}])assert.throws(()=>internalOfficeTestEnabled(config),/exact dedicated synthetic UAT server profile/);
 });
 
 test('disabled provisioning and native send route stay closed before database access',async()=>{

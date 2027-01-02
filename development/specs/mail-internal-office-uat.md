@@ -4,15 +4,18 @@ This candidate adds native DICE Mail delivery between the fixed synthetic office
 
 ## Gate and scope
 
-The default is disabled. The Phase 2 runtime enables the feature only when all three startup values match exactly:
+The default is disabled. The normal private pilot runtime JSON may opt in only with these two non-secret fields:
 
-```sh
-DICE_MODE=pilot
-DICE_SERVER_PROFILE=dedicated-synthetic-uat
-DICE_MAIL_INTERNAL_UAT=office-simulation-v1
+```json
+{
+  "serverProfile": "dedicated-synthetic-uat",
+  "mailInternalOfficeUat": "office-simulation-v1"
+}
 ```
 
-Any partial or different combination makes runtime construction fail. The allowlist is compiled into `services/mail/internal-office-test.mjs`: `qa-01` through `qa-06` and `dice-uat-07` through `dice-uat-10`, each at `<exact-id>@office-simulation.dice-uat.invalid`. It never includes `minh`. Provisioning inserts only missing fixture mailboxes and verified sender identities under the dedicated authority; it never updates an existing row or changes mailbox grants. The delivery service also checks exact actor, mailbox owner, authority, remote mailbox key, and sender address.
+The broker requires the existing loopback pilot runner, the established dedicated test password policy, an enabled Attendance test config, Phase 2/native Tasks/project links, and only `:8444` workplace-test hosts. Any partial or different profile/flag fails closed. The allowlist is compiled into `services/mail/internal-office-test.mjs`: `qa-01` through `qa-06` and `dice-uat-07` through `dice-uat-10`, each at `<exact-id>@office-simulation.dice-uat.invalid`; it never includes `minh`. Runtime feature wiring uses the validated private config boolean and does not read ambient environment variables.
+
+**Broker limitation:** this change wires the private runtime config into the existing Phase 2 runner, but this source tree has no approved privileged one-shot migration/provision action for the 8444 target. The current `dice_mail_runtime` role has no INSERT grant on `mailboxes` or `sender_identities`, and this candidate does not add one. The existing migration generator does not include this migration; the existing paired-backup script is pinned to an older container. Do not enable the profile until the trusted deployment broker provides the exact-target paired backup/restore, migration, and separately bounded root-only provision operation without widening runtime grants. The provisioner itself inserts only missing fixed fixture mailboxes and sender identities after checking all ten exact profiles; it does not update existing rows or mailbox grants.
 
 Every To, Cc, and Bcc address must resolve to that fixed map. Delivery, inbox copies, sent copy, immutable versions, per-mailbox copy provenance, command receipt, and activity write in one serializable transaction. Replay of an identical actor/operation/payload returns the original result. A different operation cannot send an already-sent draft. Sent drafts use the terminal `sent` state as well as a timestamp, so they stay out of the draft list even after the feature is disabled. Recipient copies omit Bcc addresses except that each Bcc recipient sees their own Bcc entry. Replies are accepted only from messages with verified internal-copy provenance and reuse the conversation's per-mailbox thread key; unsupported sources fail closed. A self-recipient gets distinct Sent and Inbox message rows. Any exception rolls back all copies and the receipt. No worker or provider fallback is called.
 
