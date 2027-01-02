@@ -5,7 +5,31 @@ on:
     paths: ['development/**']
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    paths: ['development/**', '.github/workflows/hosted-checks.yml']
+    paths:
+      - '.github/workflows/hosted-checks.yml'
+      - 'development/package.json'
+      - 'development/package-lock.json'
+      - 'development/apps/web/index-v018.html'
+      - 'development/apps/web/v018/i18n.js'
+      - 'development/apps/web/v018/tasks-management-ui.js'
+      - 'development/apps/web/v018/tasks-ui.js'
+      - 'development/infra/postgres/tasks-*.sql'
+      - 'development/services/tasks/**'
+      - 'development/tests/browser-native-tasks-check.mjs'
+      - 'development/tests/calendar-residual-postgres.mjs'
+      - 'development/tests/pc-web-cross-module-postgres.mjs'
+      - 'development/tests/pc-web-pg16-calendar.mjs'
+      - 'development/tests/pc-web-pg16-projects.mjs'
+      - 'development/tests/pc-web-pg16-tasks.mjs'
+      - 'development/tests/postgres-calendar-v1.mjs'
+      - 'development/tests/postgres-mail-v1.mjs'
+      - 'development/tests/postgres-project-execution-v1.mjs'
+      - 'development/tests/postgres-project-integration-v1.mjs'
+      - 'development/tests/postgres-tasks-v1.mjs'
+      - 'development/tests/project-phase-order-postgres.mjs'
+      - 'development/tests/task-description.test.mjs'
+      - 'development/tests/task-history-replay.test.mjs'
+
   workflow_dispatch:
     inputs:
       source:
