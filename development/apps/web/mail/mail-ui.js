@@ -478,7 +478,7 @@ export function mountMail(root,{api:requestApi,locale='en',onShare=null,eligible
   openingDraft=true;
   try{
    const chosen=mailbox,senders=(await api('GET','/mail/accounts/'+chosen+'/senders')).senders;
-   const current=id?await api('GET','/mail/drafts/'+id):null,cap=current??await api('GET','/mail/accounts/'+chosen+'/draft-content-capabilities').catch(()=>({contentReady:false,uploadAvailable:false}));if(disposed||!connected||mailbox!==chosen)return;
+   let current=id?await api('GET','/mail/drafts/'+id):null;const cap=await api('GET','/mail/accounts/'+chosen+'/draft-content-capabilities').catch(()=>({contentReady:false,uploadAvailable:false,internalDeliveryAvailable:false}));if(disposed||!connected||mailbox!==chosen)return;
    if(!senders.length||composeOnly&&chosen!==initialMailboxId||current&&current.mailboxId!==chosen){status.textContent=t.invalid;return}
    const editable=!current||current.state==='editing',dialog=node('dialog',undefined,'dm-compose'),form=node('form'),h=node('h3',t.compose),sender=node('select'),error=node('p',undefined,'dm-error');error.setAttribute('role','alert');
    dialog.dataset.draftMailbox=chosen;if(current){dialog.dataset.draftId=current.id;dialog.dataset.draftRevision=String(current.revision)}sender.dataset.draftSender='true';
@@ -567,9 +567,17 @@ export function mountMail(root,{api:requestApi,locale='en',onShare=null,eligible
      panel.append(confirm)
     });foot.append(discard)
    }
-   if(editable)foot.append(save);else for(const i of form.querySelectorAll('input,textarea,select'))i.disabled=true;
+   let sendInternal=null;if(editable&&cap.internalDeliveryAvailable===true){sendInternal=button(w2('Send internally','내부 발송','Gửi nội bộ'),async()=>{
+    if(sendInternal.disabled)return;sendInternal.disabled=true;save.disabled=true;cancel.disabled=true;error.textContent='';
+    try{
+     let saved=current;if(!current||fingerprint()!==savedEditorFingerprint){const data=payload(),payloadFingerprint=JSON.stringify(data);if(payloadFingerprint!==lastPayload){lastPayload=payloadFingerprint;lastOperation=crypto.randomUUID()}saved=current?await api('PATCH','/mail/drafts/'+current.id,data,{idempotencyKey:lastOperation}):await api('POST','/mail/drafts',data,{idempotencyKey:lastOperation});current=saved;savedEditorFingerprint=fingerprint();dialog.dataset.draftId=saved.id;dialog.dataset.draftRevision=String(saved.revision)}
+     const sendFingerprint=JSON.stringify([saved.id,saved.revision,saved.recipientHash]);if(sendFingerprint!==lastSendPayload){lastSendPayload=sendFingerprint;lastSendOperation=crypto.randomUUID()}
+     await api('POST','/mail/drafts/'+saved.id+'/send',{expectedRevision:saved.revision,confirmRecipientHash:saved.recipientHash},{idempotencyKey:lastSendOperation});
+     if(disposed||!dialog.open)return;if(composeOnly)onDraftSaved?.();dialog.close();folder='sent';activeMail=null;selected=null;detailGeneration++;reader.textContent=t.draftSaved;void refresh()
+    }catch{if(dialog.open){error.textContent=t.invalid;sendInternal.disabled=false;save.disabled=false;cancel.disabled=false}}
+   },'dm-primary');foot.append(cancel,save,sendInternal)}else if(editable)foot.append(save);else for(const i of form.querySelectorAll('input,textarea,select'))i.disabled=true;
    form.append(node('p',t.fixture,'dm-hint'),error,foot);dialog.append(form);root.append(dialog);dialog.addEventListener('cancel',ev=>{if(cancel.disabled||uploadBusy||!allowDismiss())ev.preventDefault()});dialog.addEventListener('close',()=>{dialog.remove();if(composeOnly)onDraftClosed?.()},{once:true});initialDraft=fingerprint();dialog.showModal();
-   let lastPayload=null,lastOperation=null;
+   let lastPayload=null,lastOperation=null,lastSendPayload=null,lastSendOperation=null,savedEditorFingerprint=current?fingerprint():null;
    form.onsubmit=async e=>{
     e.preventDefault();if(!editable||save.disabled)return;save.disabled=true;cancel.disabled=true;error.textContent='';
     try{

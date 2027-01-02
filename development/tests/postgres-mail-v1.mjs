@@ -2,30 +2,30 @@ import {createProjectRegistry,assertProjectAccess} from '../services/projects/re
 import {createProjectService} from '../services/projects/overview.mjs';
 import {createMailProjectLinks,mailProjectRoute} from '../services/mail/project-links.mjs';
 import assert from 'node:assert/strict';
-import {execFile} from 'node:child_process';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {readFile} from 'node:fs/promises';
-import {promisify} from 'node:util';
+import {startIsolatedPostgres} from './isolated-postgres.mjs';
 import {createAttachmentCipher} from '../services/mail/attachment-crypto.mjs';
 import {createNotificationDispatcher} from '../services/mail/notification-dispatch.mjs';
 import {createMailboxAdministration} from '../services/mail/mailbox-administration.mjs';
 import {publishTypedMailCard,createPostgresMessages} from '../services/postgres-messages.mjs';
 import {createPostgresMail} from '../services/mail/postgres-mail.mjs';
+import {createInternalOfficeFixtureProvisioner,INTERNAL_OFFICE_ACCOUNTS,INTERNAL_OFFICE_AUTHORITY,internalOfficeTestEnabled} from '../services/mail/internal-office-test.mjs';
 import {mailRoute} from '../services/mail/routes.mjs';
 import {withModuleBrowser} from './browser-mail-fixture.mjs';
-const {Pool}=createRequire(import.meta.url)('pg'),run=promisify(execFile),name='dice-mail-qa-'+randomBytes(6).toString('hex'),password=randomBytes(24).toString('hex');
-let pool,rolePool,started=false;
+const {Pool}=createRequire(import.meta.url)('pg'),name='dice-mail-qa-'+randomBytes(6).toString('hex'),password=randomBytes(24).toString('hex');
+let pool,rolePool,database;
 const pass=s=>console.log('PASS '+s),rejects=(p,status)=>assert.rejects(p,{status});
 const a='fixture-owner',b='fixture-member',d='fixture-admin',f='fixture-outsider',bot='fixture-bot',room='fixture-room',botRoom='fixture-bot-room';
 const input={remoteMessageId:'provider-1',remoteThreadId:'thread-1',receivedAt:'2026-12-06T02:00:00Z',sender:'sender@example.test',subject:'Fixture mail',bodyText:'Fixture plain text',recipients:{to:['owner@example.test'],bcc:['hidden@example.test']}};
 try{
- await run('docker',['run','--rm','-d','--name',name,'--publish','127.0.0.1::5432','--memory','384m','--cpus','1','--tmpfs','/var/lib/postgresql/data:rw,size=256m','-e','POSTGRES_PASSWORD','-e','POSTGRES_DB=dice_mail_fixture','postgres:17-alpine'],{env:{...process.env,POSTGRES_PASSWORD:password},timeout:35000});started=true;
- const port=(await run('docker',['port',name,'5432/tcp'])).stdout.trim();assert.match(port,/^127\.0\.0\.1:\d+$/);
- pool=new Pool({host:'127.0.0.1',port:Number(port.split(':')[1]),database:'dice_mail_fixture',user:'postgres',password,max:8,connectionTimeoutMillis:2000});pool.on('error',()=>{});
+ database=await startIsolatedPostgres({name,password,database:'dice_mail_fixture'});
+ pool=new Pool({...database.connectionOptions,max:8,connectionTimeoutMillis:2000});pool.on('error',()=>{});
  for(let i=0;;i++){try{await pool.query('SELECT 1');break}catch(e){if(i>=60)throw e;await new Promise(r=>setTimeout(r,250))}}
  for(const f of ['compatibility-schema-v15','core-schema-v16','workspace-schema-v17','stream-notify-v18','meetings-schema-v1','tasks-schema-v1','tasks-schema-v2','tasks-schema-v3','tasks-schema-v4','mail-schema-v1','mail-share-notes-v1'])await pool.query(await readFile(new URL('../infra/postgres/'+f+'.sql',import.meta.url),'utf8'));
  for(const [id,role] of [[a,'member'],[b,'member'],[d,'super_admin'],[f,'member']]){await pool.query('INSERT INTO public.users(id,name) VALUES($1,$1)',[id]);await pool.query('INSERT INTO public.employee_profiles(user_id,role) VALUES($1,$2)',[id,role])}
+ for(const person of INTERNAL_OFFICE_ACCOUNTS){await pool.query('INSERT INTO public.users(id,name) VALUES($1,$1)',[person.id]);await pool.query("INSERT INTO public.employee_profiles(user_id,role) VALUES($1,'member')",[person.id])}
  await pool.query('INSERT INTO public.users(id,name) VALUES($1,$1)',[bot]);
  await pool.query("INSERT INTO public.rooms(id,name,kind,created_by) VALUES($1,'Fixture room','group',$3),($2,'Fixture bot room','direct',$3)",[room,botRoom,a]);
  await pool.query('INSERT INTO public.members(room_id,user_id) VALUES($1,$3),($1,$4),($2,$3),($2,$5)',[room,botRoom,a,b,bot]);
@@ -45,15 +45,18 @@ try{
  };
  const runtimePassword=randomBytes(24).toString('hex');await pool.query("CREATE ROLE dice_mail_runtime LOGIN PASSWORD '"+runtimePassword+"'");
  await pool.query(await readFile(new URL('../infra/postgres/mail-runtime-grants.sql',import.meta.url),'utf8'));
+ await pool.query(await readFile(new URL('../infra/postgres/mail-internal-office-uat-v1.sql',import.meta.url),'utf8'));
  await pool.query(await readFile(new URL('../infra/postgres/mail-draft-sources-v1.sql',import.meta.url),'utf8'));
  await pool.query(await readFile(new URL('../infra/postgres/mail-attachments-v1.sql',import.meta.url),'utf8'));
  await pool.query(await readFile(new URL('../infra/postgres/mail-attachment-encryption-v1.sql',import.meta.url),'utf8'));
  for(const f of ['mail-personal-organization-v1','mail-notification-retry-v1','mail-attachment-scan-v1','mail-auto-share-v1','mail-auto-share-scope-v2','mail-folders-smart-v1','mail-native-card-v1'])await pool.query(await readFile(new URL('../infra/postgres/'+f+'.sql',import.meta.url),'utf8'));
  // Only this disposable database grants its fake publisher core INSERT rights.
  await pool.query('GRANT INSERT ON public.messages,public.attachment_inventory,public.room_events TO dice_mail_runtime;GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO dice_mail_runtime');
- rolePool=new Pool({host:'127.0.0.1',port:Number(port.split(':')[1]),database:'dice_mail_fixture',user:'dice_mail_runtime',password:runtimePassword,max:8,connectionTimeoutMillis:2000});rolePool.on('error',()=>{});
+ rolePool=new Pool({...database.connectionOptions,user:'dice_mail_runtime',password:runtimePassword,max:8,connectionTimeoutMillis:2000});rolePool.on('error',()=>{});
  await assert.rejects(rolePool.query("UPDATE public.employee_profiles SET enabled=0"),{code:'42501'});
  await assert.rejects(rolePool.query("DELETE FROM dice_mail.messages"),{code:'42501'});
+ await assert.rejects(rolePool.query("INSERT INTO dice_mail.mailboxes(owner_id,provider,authority,remote_mailbox_id,address) VALUES('qa-01','fixture','forbidden','forbidden','qa-01@forbidden.invalid')"),{code:'42501'});
+ await assert.rejects(rolePool.query('DELETE FROM dice_mail.internal_deliveries'),{code:'42501'});
  const key1=randomBytes(32),key2=randomBytes(32),keys=new Map([['fixture-v1',key1],['fixture-v2',key2]]);
  const attachmentCipher=createAttachmentCipher({activeKeyId:'fixture-v1',resolveKey:async id=>keys.get(id)});
  const attachmentScanner=async()=>({verdict:'clean',engineVersion:'synthetic-fixture-v1'});
@@ -751,9 +754,74 @@ try{
  });
  pass('J-W2-13 actual Chromium mail assistant responsive column matrix, KR/VI/EN and light/dark');
 
+ assert.equal(internalOfficeTestEnabled({}),false);
+ assert.equal(internalOfficeTestEnabled({DICE_MODE:'pilot',DICE_SERVER_PROFILE:'dedicated-synthetic-uat',DICE_MAIL_INTERNAL_UAT:'office-simulation-v1'}),true);
+ for(const env of [
+  {DICE_MAIL_INTERNAL_UAT:'office-simulation-v1'},
+  {DICE_MODE:'fixture',DICE_SERVER_PROFILE:'dedicated-synthetic-uat',DICE_MAIL_INTERNAL_UAT:'office-simulation-v1'},
+  {DICE_MODE:'pilot',DICE_SERVER_PROFILE:'other',DICE_MAIL_INTERNAL_UAT:'office-simulation-v1'}
+ ])assert.throws(()=>internalOfficeTestEnabled(env),/exact dedicated synthetic UAT server profile/);
+ await rejects(createInternalOfficeFixtureProvisioner(pool).provision(),503);
+ const provisioner=createInternalOfficeFixtureProvisioner(pool,{enabled:true}),firstProvision=await provisioner.provision(),secondProvision=await provisioner.provision();
+ assert.equal(firstProvision.mailboxes.length,10);assert.equal(firstProvision.mailboxes.filter(x=>!x.existing).length,10);assert.equal(secondProvision.mailboxes.filter(x=>x.existing).length,10);
+ assert.equal((await pool.query("SELECT count(*)::int n FROM dice_mail.mailboxes WHERE authority=$1",[INTERNAL_OFFICE_AUTHORITY])).rows[0].n,10);
+ assert.equal((await pool.query("SELECT count(*)::int n FROM dice_mail.mailbox_grants g JOIN dice_mail.mailboxes m ON m.id=g.mailbox_id WHERE m.authority=$1",[INTERNAL_OFFICE_AUTHORITY])).rows[0].n,0);
+ const officeBoxes=new Map(firstProvision.mailboxes.map(x=>[x.id,x])),office=createPostgresMail(rolePool,{internalOfficeEnabled:true}),ordinary=createPostgresMail(rolePool);
+ const officeDraft=async(actor,envelope,subject='Office fixture',bodyText='Synthetic internal mail')=>{
+  const box=officeBoxes.get(actor),sender=(await office.listSenders(actor,box.mailboxId)).senders.find(x=>x.address===box.address);assert.ok(sender);
+  return office.createDraft(actor,{mailboxId:box.mailboxId,senderIdentityId:sender.id,envelope:{...envelope,subject},bodyText},randomUUID())
+ };
+ const sendData=d=>({expectedRevision:d.revision,confirmRecipientHash:d.recipientHash});
+ const counts=async()=>({messages:(await pool.query('SELECT count(*)::int n FROM dice_mail.messages')).rows[0].n,deliveries:(await pool.query('SELECT count(*)::int n FROM dice_mail.internal_deliveries')).rows[0].n,copies:(await pool.query('SELECT count(*)::int n FROM dice_mail.internal_delivery_copies')).rows[0].n});
+ const beforeReject=await counts();
+ for(const [field,value] of [['to',['outside@example.test']],['cc',['minh@office-simulation.dice-uat.invalid']],['bcc',['outside@example.test']]]){
+  const invalid=await officeDraft('qa-01',{to:field==='to'?value:['qa-02@office-simulation.dice-uat.invalid'],cc:field==='cc'?value:[],bcc:field==='bcc'?value:[]},'Rejected recipient '+field);
+  await rejects(office.sendInternalOfficeDraft('qa-01',invalid.id,sendData(invalid),randomUUID()),422);
+ }
+ assert.deepEqual(await counts(),beforeReject);
+ const multi=await officeDraft('qa-01',{to:['qa-02@office-simulation.dice-uat.invalid'],cc:['qa-03@office-simulation.dice-uat.invalid'],bcc:['qa-04@office-simulation.dice-uat.invalid','qa-05@office-simulation.dice-uat.invalid']},'Bcc privacy fixture');
+ const multiOp=randomUUID(),[sent,replay]=await Promise.all([office.sendInternalOfficeDraft('qa-01',multi.id,sendData(multi),multiOp),office.sendInternalOfficeDraft('qa-01',multi.id,sendData(multi),multiOp)]);
+ assert.deepEqual(replay,sent);
+ await rejects(office.sendInternalOfficeDraft('qa-01',multi.id,sendData(multi),randomUUID()),409);
+ const senderView=await office.getMessage('qa-01',sent.messageId),toView=await office.getMessage('qa-02',(await office.listMessages('qa-02',officeBoxes.get('qa-02').mailboxId)).messages.find(x=>x.subject==='Bcc privacy fixture').id),ccView=await office.getMessage('qa-03',(await office.listMessages('qa-03',officeBoxes.get('qa-03').mailboxId)).messages.find(x=>x.subject==='Bcc privacy fixture').id),bcc4=await office.getMessage('qa-04',(await office.listMessages('qa-04',officeBoxes.get('qa-04').mailboxId)).messages.find(x=>x.subject==='Bcc privacy fixture').id),bcc5=await office.getMessage('qa-05',(await office.listMessages('qa-05',officeBoxes.get('qa-05').mailboxId)).messages.find(x=>x.subject==='Bcc privacy fixture').id);
+ assert.equal(senderView.recipients.filter(x=>x.kind==='bcc').length,2);assert.equal(toView.recipients.some(x=>x.kind==='bcc'),false);assert.equal(ccView.recipients.some(x=>x.kind==='bcc'),false);
+ assert.deepEqual(bcc4.recipients.filter(x=>x.kind==='bcc').map(x=>x.address),['qa-04@office-simulation.dice-uat.invalid']);assert.deepEqual(bcc5.recipients.filter(x=>x.kind==='bcc').map(x=>x.address),['qa-05@office-simulation.dice-uat.invalid']);
+ await rejects(ordinary.sendInternalOfficeDraft('qa-01',multi.id,sendData(multi),randomUUID()),503);
+ assert.equal((await ordinary.listDrafts('qa-01',officeBoxes.get('qa-01').mailboxId)).drafts.some(x=>x.id===multi.id),false);
+ assert.equal((await pool.query('SELECT state FROM dice_mail.drafts WHERE id=$1',[multi.id])).rows[0].state,'sent');assert.equal((await ordinary.getDraft('qa-01',multi.id)).state,'sent');
+ const self=await officeDraft('qa-03',{to:['qa-03@office-simulation.dice-uat.invalid']},'Self copy fixture'),selfSent=await office.sendInternalOfficeDraft('qa-03',self.id,sendData(self),randomUUID()),selfBox=officeBoxes.get('qa-03').mailboxId;
+ const selfSentRows=(await office.listMessages('qa-03',selfBox,{folder:'sent'})).messages.filter(x=>x.subject==='Self copy fixture'),selfInboxRows=(await office.listMessages('qa-03',selfBox,{folder:'inbox'})).messages.filter(x=>x.subject==='Self copy fixture');
+ assert.equal(selfSentRows.length,1);assert.equal(selfInboxRows.length,1);assert.notEqual(selfSentRows[0].id,selfInboxRows[0].id);assert.equal(selfSentRows[0].id,selfSent.messageId);assert.equal(selfSentRows[0].threadId,selfInboxRows[0].threadId);
+ const threadSeed=await officeDraft('qa-01',{to:['qa-02@office-simulation.dice-uat.invalid']},'Thread seed fixture'),threadSeedSent=await office.sendInternalOfficeDraft('qa-01',threadSeed.id,sendData(threadSeed),randomUUID()),qa02Box=officeBoxes.get('qa-02').mailboxId;
+ const threadSeedInbox=(await office.listMessages('qa-02',qa02Box,{folder:'inbox'})).messages.find(x=>x.subject==='Thread seed fixture'),qa02Sender=(await office.listSenders('qa-02',qa02Box)).senders.find(x=>x.address===officeBoxes.get('qa-02').address);
+ const replyDraft=await office.createReplyDraft('qa-02',threadSeedInbox.id,{sourceVersion:1,kind:'reply',senderIdentityId:qa02Sender.id},randomUUID());assert.deepEqual(replyDraft.envelope.to,['qa-01@office-simulation.dice-uat.invalid']);
+ const replySent=await office.sendInternalOfficeDraft('qa-02',replyDraft.id,sendData(replyDraft),randomUUID()),qa01Box=officeBoxes.get('qa-01').mailboxId,replyInbox=(await office.listMessages('qa-01',qa01Box,{folder:'inbox'})).messages.find(x=>x.id!==threadSeedSent.messageId&&x.subject==='Re: Thread seed fixture');
+ assert.ok(replyInbox);assert.equal((await office.getMessage('qa-02',threadSeedInbox.id)).threadId,(await office.getMessage('qa-02',replySent.messageId)).threadId);assert.equal((await office.getMessage('qa-01',threadSeedSent.messageId)).threadId,(await office.getMessage('qa-01',replyInbox.id)).threadId);
+ assert.equal((await office.getThread('qa-02',(await office.getMessage('qa-02',threadSeedInbox.id)).threadId)).messages.length,2);assert.equal((await office.getThread('qa-01',(await office.getMessage('qa-01',threadSeedSent.messageId)).threadId)).messages.length,2);
+ const bcc4Sender=(await office.listSenders('qa-04',officeBoxes.get('qa-04').mailboxId)).senders.find(x=>x.address===officeBoxes.get('qa-04').address),bcc4Inbox=(await office.listMessages('qa-04',officeBoxes.get('qa-04').mailboxId,{folder:'inbox'})).messages.find(x=>x.subject==='Bcc privacy fixture'),bccReply=await office.createReplyDraft('qa-04',bcc4Inbox.id,{sourceVersion:1,kind:'reply_all',senderIdentityId:bcc4Sender.id},randomUUID());
+ assert.equal([...bccReply.envelope.to,...bccReply.envelope.cc,...bccReply.envelope.bcc].includes('qa-05@office-simulation.dice-uat.invalid'),false);assert.equal(bccReply.bodyText.includes('qa-05@office-simulation.dice-uat.invalid'),false);
+ const bccReplySent=await office.sendInternalOfficeDraft('qa-04',bccReply.id,sendData(bccReply),randomUUID());assert.equal((await office.getMessage('qa-04',bcc4Inbox.id)).threadId,(await office.getMessage('qa-04',bccReplySent.messageId)).threadId);
+ const rollback=await officeDraft('qa-01',{to:['qa-06@office-simulation.dice-uat.invalid']},'Rollback office fixture'),rollbackOp=randomUUID(),beforeRollback=await counts();
+ await pool.query("CREATE FUNCTION public.mail_uat_fail_recipient() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF (SELECT subject FROM dice_mail.message_versions WHERE message_id=NEW.message_id AND version=NEW.version)='Rollback office fixture' THEN RAISE EXCEPTION 'intentional disposable UAT failure'; END IF; RETURN NEW; END $$");
+ await pool.query('CREATE TRIGGER mail_uat_fail_recipient BEFORE INSERT ON dice_mail.recipients FOR EACH ROW EXECUTE FUNCTION public.mail_uat_fail_recipient()');
+ await assert.rejects(office.sendInternalOfficeDraft('qa-01',rollback.id,sendData(rollback),rollbackOp));
+ await pool.query('DROP TRIGGER mail_uat_fail_recipient ON dice_mail.recipients;DROP FUNCTION public.mail_uat_fail_recipient()');
+ assert.deepEqual(await counts(),beforeRollback);assert.equal((await office.getDraft('qa-01',rollback.id)).state,'editing');assert.equal((await pool.query('SELECT count(*)::int n FROM dice_mail.command_receipts WHERE actor_id=$1 AND operation_id=$2',['qa-01',rollbackOp])).rows[0].n,0);
+ pass('J-W2-14 exact ten-account fixture provisioning, disabled-after-enable draft retention, To/Cc/Bcc rejection, Bcc privacy, idempotent delivery, self Inbox/Sent copies, reply threading and transaction rollback');
+ await withModuleBrowser({actor:'qa-03',route:x=>mailRoute(office,x)},async(page,base)=>{
+  await page.goto(base+'?internal-office');await page.getByRole('button',{name:'Compose',exact:true}).click();const editor=page.locator('.dm-compose[open]');
+  await editor.getByLabel('To',{exact:true}).fill('dice-uat-08@office-simulation.dice-uat.invalid');await editor.getByLabel('Subject',{exact:true}).fill('Native internal UI fixture');await editor.getByLabel('Message',{exact:true}).fill('Sent by the existing DICE Mail composer.');
+  await editor.getByRole('button',{name:'Send internally',exact:true}).click();await editor.waitFor({state:'hidden'});
+ });
+ const nativeReceipt=(await office.listMessages('dice-uat-08',officeBoxes.get('dice-uat-08').mailboxId)).messages.find(x=>x.subject==='Native internal UI fixture');assert.ok(nativeReceipt);
+ await withModuleBrowser({actor:'dice-uat-08',route:x=>mailRoute(office,x)},async(page,base)=>{
+  await page.goto(base+'?internal-office-inbox');await page.getByLabel('Search mail',{exact:true}).fill('Native internal UI fixture');await page.locator('.dm-row').filter({hasText:'Native internal UI fixture'}).click();await page.getByText('Sent by the existing DICE Mail composer.',{exact:true}).waitFor();
+ });
+ pass('J-W2-15 existing native Mail composer sends into disposable synthetic inbox and second native UI reads it back');
+
 
 
 
  }
  console.log('MAIL_FIXTURE_OK')
-}finally{if(rolePool)await rolePool.end();if(pool)await pool.end();if(started)await run('docker',['rm','-f',name],{timeout:10000}).catch(()=>{})}
+}finally{if(rolePool)await rolePool.end();if(pool)await pool.end();if(database)await database.close()}

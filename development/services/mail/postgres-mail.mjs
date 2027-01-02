@@ -7,6 +7,7 @@ import {createPersonalOrganization,applyPersonalFilters,personalReady} from './p
 import {createAutoShareService,queueAutoShares} from './auto-share.mjs';
 import {attachmentsReady,normalizeFixtureAttachments,insertFixtureAttachments,nativeAttachments,selectedAttachments,sharedAttachments,readFixtureAttachment} from './attachments.mjs';
 import {fail,bad,denied,missing,conflict,object,uuid,str,choice,rev,bool,address,instant,hash,recipients,envelope} from './validation.mjs';
+import {INTERNAL_OFFICE_AUTHORITY,INTERNAL_OFFICE_ACCOUNTS,resolveInternalOfficeRecipient} from './internal-office-test.mjs';
 const one=async(c,q,p=[])=>(await c.query(q,p)).rows[0]??null;
 const iso=x=>x==null?null:new Date(x).toISOString();
 async function account(c,id){if(typeof id!=='string'||!await one(c,'SELECT 1 FROM public.employee_profiles WHERE user_id=$1 AND enabled=1',[id]))throw denied()}
@@ -60,7 +61,7 @@ async function draft(c,id,actor,write=false){
  }
  return {mb,d,v,source,reviewReady,attachments,sourceAttachments,...await loadDraftContent(c,d.id,Number(d.revision))}
 }
-const draftDto=({d,v,source,reviewReady=false,attachments=[],sourceAttachments=[],contentReady=false,formatRanges=[],uploads=[],uploadAvailable=false})=>({id:d.id,mailboxId:d.mailbox_id,senderIdentityId:d.sender_identity_id,state:d.state,revision:Number(d.revision),envelope:v.envelope,bodyText:v.body_text,recipientHash:hash({senderIdentityId:d.sender_identity_id,envelope:v.envelope}),reviewReady,attachments,sourceAttachments,contentReady,formatRanges,uploads,uploadAvailable,...(source?{source:{messageId:source.message_id,sourceVersion:Number(source.source_version),kind:source.kind}}:{})});
+const draftDto=({d,v,source,reviewReady=false,attachments=[],sourceAttachments=[],contentReady=false,formatRanges=[],uploads=[],uploadAvailable=false})=>({id:d.id,mailboxId:d.mailbox_id,senderIdentityId:d.sender_identity_id,state:d.internal_sent_at?'sent':d.state,revision:Number(d.revision),envelope:v.envelope,bodyText:v.body_text,recipientHash:hash({senderIdentityId:d.sender_identity_id,envelope:v.envelope}),reviewReady,attachments,sourceAttachments,contentReady,formatRanges,uploads,uploadAvailable,...(source?{source:{messageId:source.message_id,sourceVersion:Number(source.source_version),kind:source.kind}}:{})});
 async function storeDraft(c,id,n,data,{mailboxId,senderId,source=null,attachmentIds=[],previous=null,cipher=null,scanner=null,approved=false}){
  const e=envelope(data.envelope),bodyText=str(data.bodyText??'',100000,0),ready=await draftReviewReady(c);
  if(!Array.isArray(attachmentIds))throw bad();
@@ -89,7 +90,8 @@ async function getJob(c,id,actor){const j=await one(c,'SELECT j.*,d.mailbox_id F
 // Adapter contracts are intentionally not mounted in production. publishCard must perform
 // core posting/policy checks and write message+events+inventory in the SAME transaction.
 // Only a synthetic fixture provider is currently accepted. No external send worker exists.
-export function createPostgresMail(pool,{publishCard=null,attachmentCipher=null,attachmentScanner=null,authorizeDraftUpload=null,authorizeMailboxImport=null,createShareGroup=null}={}){
+export function createPostgresMail(pool,{publishCard=null,attachmentCipher=null,attachmentScanner=null,authorizeDraftUpload=null,authorizeMailboxImport=null,createShareGroup=null,internalOfficeEnabled=false}={}){
+ if(typeof internalOfficeEnabled!=='boolean')throw TypeError('Internal Office Mail gate must be boolean');
  const tx=fn=>withPgTransaction(pool,fn,{isolation:'SERIALIZABLE'});
  const read=(actor,fn)=>tx(async c=>{await account(c,actor);return fn(c)});
  async function uploadAllowed(c,actor,mb){
@@ -173,7 +175,7 @@ export function createPostgresMail(pool,{publishCard=null,attachmentCipher=null,
   autoShare:createAutoShareService(pool,{account,mailbox,message,version,roomAccess,command,activity,shareInTransaction}),
   foldersSmart:createFoldersSmart(pool,{account,mailbox,message,version,command,bump}),
   personal:createPersonalOrganization(pool,{account,mailbox,message,command,bump}),
-  ready:async()=>{try{return !!await one(pool,'SELECT 1 FROM dice_mail.schema_version WHERE version=1')}catch(e){if(['42P01','3F000'].includes(e.code))return false;throw e}},
+  ready:async()=>{try{if(!await one(pool,'SELECT 1 FROM dice_mail.schema_version WHERE version=1'))return false;if(!internalOfficeEnabled)return true;return !!(await one(pool,"SELECT to_regclass('dice_mail.internal_deliveries') IS NOT NULL AND to_regclass('dice_mail.internal_delivery_copies') IS NOT NULL AND EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='dice_mail' AND table_name='drafts' AND column_name='internal_sent_at') AS ok")).ok}catch(e){if(['42P01','3F000'].includes(e.code))return false;throw e}},
   listMailboxes:actor=>read(actor,async c=>({mailboxes:(await c.query("SELECT m.id,m.address,m.provider,m.revision::int FROM dice_mail.mailboxes m LEFT JOIN dice_mail.mailbox_grants g ON g.mailbox_id=m.id AND g.user_id=$1 AND g.revoked_at IS NULL WHERE m.state='active' AND (m.owner_id=$1 OR g.can_read OR g.can_send) ORDER BY m.address,m.id",[actor])).rows})),
   listMessages:(actor,mbId,q={})=>read(actor,async c=>{
    const mb=await mailbox(c,mbId,actor);await account(c,mb.owner_id);
@@ -291,7 +293,7 @@ export function createPostgresMail(pool,{publishCard=null,attachmentCipher=null,
    await activity(c,mb,actor,key,'mail.share_revoked',{targetId:id,before:{revoked:false},after:{revoked:true}});await bump(c,(await c.query('SELECT user_id FROM public.members WHERE room_id=$1',[t.room_id])).rows.map(x=>x.user_id));const value={targetId:id,revoked:true,revision:Number(t.revision)+1};return {ref:value,value}
   },async ref=>{if(!await one(c,'SELECT 1 FROM dice_mail.share_targets t JOIN dice_mail.shares s ON s.id=t.share_id WHERE t.id=$1 AND s.actor_id=$2',[id,actor]))throw missing();return ref})),
   getDraftUpload:(actor,id,uploadId)=>read(actor,async c=>{const x=await draft(c,id,actor);if(!x.uploads.some(u=>u.id===uploadId)||!await uploadAllowed(c,actor,x.mb))throw missing();return readDraftUpload(c,id,Number(x.d.revision),uploadId,attachmentCipher)}),
-  draftContentCapabilities:(actor,id)=>read(actor,async c=>{const mb=await mailbox(c,id,actor,'send');return {contentReady:await draftContentReady(c),uploadAvailable:await uploadAllowed(c,actor,mb)}}),
+  draftContentCapabilities:(actor,id)=>read(actor,async c=>{const mb=await mailbox(c,id,actor,'send');return {contentReady:await draftContentReady(c),uploadAvailable:await uploadAllowed(c,actor,mb),internalDeliveryAvailable:internalOfficeEnabled&&INTERNAL_OFFICE_ACCOUNTS.some(x=>x.id===actor)&&mb.provider==='fixture'&&mb.authority===INTERNAL_OFFICE_AUTHORITY&&mb.remote_mailbox_id==='office-simulation-v1:'+actor&&mb.owner_id===actor}}),
   listSenders:(actor,id)=>read(actor,async c=>{await mailbox(c,id,actor,'send');return {senders:(await c.query('SELECT id,address FROM dice_mail.sender_identities WHERE mailbox_id=$1 AND verified AND enabled ORDER BY address',[id])).rows}}),
   createDraft:(actor,data,op)=>tx(c=>command(c,actor,op,'draft.create',data,async key=>{
    const mb=await mailbox(c,data.mailboxId,actor,'send',true);await checkSender(c,mb.id,data.senderIdentityId);if(data.attachments?.length||data.attachmentIds?.length||data.replyToMessageId)throw fail(422,'Attachment/reply draft not implemented');
@@ -314,9 +316,9 @@ export function createPostgresMail(pool,{publishCard=null,attachmentCipher=null,
    return {ref:{id:d.id},value:await viewDraft(c,d.id,actor)}
   },async ref=>await viewDraft(c,ref.id,actor))),
   getDraft:(actor,id)=>read(actor,async c=>await viewDraft(c,id,actor)),
-  listDrafts:(actor,mbId)=>read(actor,async c=>{await mailbox(c,mbId,actor,'send');const {rows}=await c.query("SELECT id FROM dice_mail.drafts WHERE mailbox_id=$1 AND owner_id=$2 AND state IN ('editing','queued','scheduled') ORDER BY id LIMIT 101",[mbId,actor]);const drafts=[];for(const r of rows.slice(0,100)){try{drafts.push(await viewDraft(c,r.id,actor))}catch(e){if(![403,404].includes(e.status))throw e}}return {drafts,more:rows.length>100}}),
+  listDrafts:(actor,mbId)=>read(actor,async c=>{await mailbox(c,mbId,actor,'send');const sql=internalOfficeEnabled?"SELECT id FROM dice_mail.drafts WHERE mailbox_id=$1 AND owner_id=$2 AND internal_sent_at IS NULL AND state IN ('editing','queued','scheduled') ORDER BY id LIMIT 101":"SELECT id FROM dice_mail.drafts WHERE mailbox_id=$1 AND owner_id=$2 AND state IN ('editing','queued','scheduled') ORDER BY id LIMIT 101";const {rows}=await c.query(sql,[mbId,actor]);const drafts=[];for(const r of rows.slice(0,100)){try{drafts.push(await viewDraft(c,r.id,actor))}catch(e){if(![403,404].includes(e.status))throw e}}return {drafts,more:rows.length>100}}),
   updateDraft:(actor,id,data,op)=>tx(c=>command(c,actor,op,'draft.update',[id,data],async key=>{
-   const current=await draft(c,id,actor,true),{mb,d,v,source,reviewReady,attachments}=current;if(d.state!=='editing'||rev(data.expectedRevision)!==Number(d.revision))throw conflict();
+   const current=await draft(c,id,actor,true),{mb,d,v,source,reviewReady,attachments}=current;if(d.state!=='editing'||d.internal_sent_at||rev(data.expectedRevision)!==Number(d.revision))throw conflict();
    if(data.attachments?.length)throw fail(422,'Direct draft upload unavailable');
    if(data.mailboxId!=null&&data.mailboxId!==d.mailbox_id)throw bad('Draft mailbox cannot change');
    const senderId=data.senderIdentityId??d.sender_identity_id;
@@ -330,7 +332,7 @@ export function createPostgresMail(pool,{publishCard=null,attachmentCipher=null,
   discardDraft:(actor,id,data,op)=>tx(c=>command(c,actor,op,'draft.discard',[id,data],async key=>{
    const {mb,d}=await draft(c,id,actor,true);
    if(data.confirm!==true)throw bad('Explicit discard confirmation required');
-   if(d.state!=='editing'||rev(data.expectedRevision)!==Number(d.revision))throw conflict();
+   if(d.state!=='editing'||d.internal_sent_at||rev(data.expectedRevision)!==Number(d.revision))throw conflict();
    // Discard is a terminal state, not a physical delete. Keep the native
    // immutable revision and source history. No queued delivery is cancelled here.
    await c.query("UPDATE dice_mail.drafts SET state='cancelled' WHERE id=$1",[id]);
@@ -338,12 +340,68 @@ export function createPostgresMail(pool,{publishCard=null,attachmentCipher=null,
    return {ref:{id},value:{id,state:'cancelled',revision:Number(d.revision)}}
   },async ref=>{const {d}=await draft(c,ref.id,actor);if(d.state!=='cancelled')throw conflict();return {id:d.id,state:d.state,revision:Number(d.revision)}})),
   queueDraft:(actor,id,data,op)=>tx(c=>command(c,actor,op,'draft.queue_fixture',[id,data],async key=>{
-   const {mb,d,v,attachments,uploads,formatRanges}=await draft(c,id,actor,true);if(d.state!=='editing'||rev(data.expectedRevision)!==Number(d.revision))throw conflict();await checkSender(c,mb.id,d.sender_identity_id);if(attachments.length||uploads.length||formatRanges.length)throw fail(422,'Rich text and attachments are draft-only; delivery unavailable');
+   const {mb,d,v,attachments,uploads,formatRanges}=await draft(c,id,actor,true);if(d.state!=='editing'||d.internal_sent_at||rev(data.expectedRevision)!==Number(d.revision))throw conflict();await checkSender(c,mb.id,d.sender_identity_id);if(attachments.length||uploads.length||formatRanges.length)throw fail(422,'Rich text and attachments are draft-only; delivery unavailable');
    if(!Object.values({to:v.envelope.to,cc:v.envelope.cc,bcc:v.envelope.bcc}).flat().length||data.confirmRecipientHash!==draftDto({d,v}).recipientHash)throw bad('Review recipients');
    const at=data.notBefore==null?new Date():new Date(instant(data.notBefore)),status=+at>Date.now()?'scheduled':'queued';if(+at>Date.now()+366*86400000)throw bad('Schedule too far');
    const j=await one(c,'INSERT INTO dice_mail.send_jobs(draft_id,draft_revision,actor_id,operation_id,not_before,state) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',[id,d.revision,actor,key,at,status]);
    await c.query('UPDATE dice_mail.drafts SET state=$2 WHERE id=$1',[id,status]);await activity(c,mb,actor,key,'mail.fixture_job_queued',{draftId:id,jobId:j.id,revision:Number(d.revision),state:status});return {ref:{id:j.id},value:await getJob(c,j.id,actor)}
   },ref=>getJob(c,ref.id,actor))),
+  sendInternalOfficeDraft:async(actor,id,data,op)=>{
+   if(!internalOfficeEnabled||!INTERNAL_OFFICE_ACCOUNTS.some(x=>x.id===actor))throw fail(503,'Internal Mail delivery is disabled');
+   return tx(c=>command(c,actor,op,'draft.send_internal_office',[id,data],async key=>{
+   const {mb,d,v,source,attachments,uploads,formatRanges}=await draft(c,id,actor,true);
+   if(mb.provider!=='fixture'||mb.authority!==INTERNAL_OFFICE_AUTHORITY||mb.owner_id!==actor||mb.remote_mailbox_id!=='office-simulation-v1:'+actor||d.internal_sent_at||d.state!=='editing'||rev(data.expectedRevision)!==Number(d.revision))throw conflict();
+   if(data.confirmRecipientHash!==draftDto({d,v}).recipientHash)throw bad('Review recipients');
+   if(attachments.length||uploads.length||formatRanges.length)throw fail(422,'Internal synthetic mail accepts plain text only');
+   const e=envelope(v.envelope),all=[...e.to.map(address=>['to',address]),...e.cc.map(address=>['cc',address]),...e.bcc.map(address=>['bcc',address])];
+   if(!all.length||all.length>10)throw bad('Select one or more synthetic recipients');
+   const resolved=all.map(([kind,raw])=>{const target=resolveInternalOfficeRecipient(raw);if(!target)throw fail(422,'Recipients must be in the approved synthetic mailbox set');return {kind,address:target.address,id:target.id}});
+   const targets=new Map();
+   for(const target of resolved){
+    await account(c,target.id);
+    const row=await one(c,"SELECT id,owner_id,address FROM dice_mail.mailboxes WHERE provider='fixture' AND authority=$1 AND remote_mailbox_id=$2 AND state='active'",[INTERNAL_OFFICE_AUTHORITY,'office-simulation-v1:'+target.id]);
+    if(!row||row.owner_id!==target.id||row.address!==target.address)throw fail(503,'Synthetic recipient mailbox is not provisioned');
+    const sender=await one(c,'SELECT id FROM dice_mail.sender_identities WHERE mailbox_id=$1 AND address=$2 AND verified AND enabled',[row.id,target.address]);
+    if(!sender)throw fail(503,'Synthetic recipient mailbox identity is unavailable');
+    targets.set(target.id,{...target,mailboxId:row.id});
+   }
+   await checkSender(c,mb.id,d.sender_identity_id);
+   const senderAddress=(await one(c,'SELECT address FROM dice_mail.sender_identities WHERE mailbox_id=$1 AND id=$2',[mb.id,d.sender_identity_id]))?.address;
+   if(senderAddress!==INTERNAL_OFFICE_ACCOUNTS.find(x=>x.id===actor)?.address)throw denied();
+   const recipientsByMailbox=new Map();
+   for(const target of resolved){const bucket=recipientsByMailbox.get(target.id)??[];bucket.push(target);recipientsByMailbox.set(target.id,bucket)}
+   let remoteThreadId='internal-office:'+actor+':'+key;
+   if(source){
+    const origin=await one(c,'SELECT t.remote_thread_id FROM dice_mail.internal_delivery_copies dc JOIN dice_mail.messages m ON m.id=dc.message_id AND m.mailbox_id=dc.mailbox_id JOIN dice_mail.threads t ON t.id=m.thread_id AND t.mailbox_id=m.mailbox_id WHERE dc.message_id=$1 AND dc.mailbox_id=$2 AND dc.owner_id=$3',[source.message_id,mb.id,actor]);
+    const parts=origin?.remote_thread_id?.split(':')??[];
+    if(parts.length!==3||parts[0]!=='internal-office'||!INTERNAL_OFFICE_ACCOUNTS.some(x=>x.id===parts[1]))throw fail(422,'Reply source is outside verified synthetic internal mail');
+    uuid(parts[2]);remoteThreadId=origin.remote_thread_id;
+   }
+   const copies=[{mailboxId:mb.id,ownerId:actor,folder:'sent',visible:resolved}];
+   for(const [recipientId,items] of recipientsByMailbox){
+    const hasBcc=items.some(x=>x.kind==='bcc');
+    const visible=resolved.filter(x=>x.kind!=='bcc'||hasBcc&&x.id===recipientId);
+    copies.push({mailboxId:targets.get(recipientId).mailboxId,ownerId:recipientId,folder:'inbox',visible});
+   }
+   const sentMessageId=(await one(c,'SELECT gen_random_uuid() id')).id,at=new Date();
+   for(const copy of copies){
+    let thread=await one(c,'INSERT INTO dice_mail.threads(mailbox_id,remote_thread_id) VALUES($1,$2) ON CONFLICT(mailbox_id,remote_thread_id) DO NOTHING RETURNING id',[copy.mailboxId,remoteThreadId]);
+    if(!thread)thread=await one(c,'SELECT id FROM dice_mail.threads WHERE mailbox_id=$1 AND remote_thread_id=$2',[copy.mailboxId,remoteThreadId]);if(!thread)throw conflict();
+    const messageId=copy.folder==='sent'?sentMessageId:(await one(c,'SELECT gen_random_uuid() id')).id;
+    copy.messageId=messageId;
+    const remote='internal-office:'+actor+':'+key+':'+copy.ownerId+':'+copy.folder,rfc='<'+actor+'-'+key+'-'+copy.ownerId+'@office-simulation.dice-uat.invalid>';
+    await c.query('INSERT INTO dice_mail.messages(id,mailbox_id,thread_id,remote_message_id,rfc_message_id,source_hash,received_at,folder) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',[messageId,copy.mailboxId,thread.id,remote,rfc,hash([key,id,Number(d.revision),copy.ownerId]),at,copy.folder]);
+    await c.query('INSERT INTO dice_mail.message_versions(message_id,version,subject,sender_address,body_text) VALUES($1,1,$2,$3,$4)',[messageId,e.subject,(await one(c,'SELECT address FROM dice_mail.sender_identities WHERE mailbox_id=$1 AND id=$2',[mb.id,d.sender_identity_id])).address,v.body_text]);
+    for(let ordinal=0;ordinal<copy.visible.length;ordinal++){const item=copy.visible[ordinal];await c.query('INSERT INTO dice_mail.recipients(message_id,version,ordinal,kind,address) VALUES($1,1,$2,$3,$4)',[messageId,ordinal,item.kind,item.address])}
+   }
+   const delivery=await one(c,'INSERT INTO dice_mail.internal_deliveries(draft_id,draft_revision,actor_id,operation_id,sent_message_id,recipient_count) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',[id,d.revision,actor,key,sentMessageId,resolved.length]);
+   for(const copy of copies)await c.query('INSERT INTO dice_mail.internal_delivery_copies(delivery_id,mailbox_id,owner_id,message_id,folder) VALUES($1,$2,$3,$4,$5)',[delivery.id,copy.mailboxId,copy.ownerId,copy.messageId,copy.folder]);
+   await c.query("UPDATE dice_mail.drafts SET internal_sent_at=now(),state='sent' WHERE id=$1",[id]);
+   await activity(c,mb,actor,key,'mail.internal_office_sent',{draftId:id,revision:Number(d.revision),recipientCount:resolved.length});
+   await bump(c,copies.map(x=>x.ownerId).filter(ownerId=>ownerId!==actor));
+   const value={id,state:'sent',revision:Number(d.revision),messageId:sentMessageId,recipientCount:resolved.length};return {ref:value,value}
+  },async ref=>{const row=await one(c,'SELECT actor_id FROM dice_mail.internal_deliveries WHERE draft_id=$1 AND operation_id=$2',[id,uuid(op)]);if(!row||row.actor_id!==actor)throw missing();return ref}))
+  },
   getJob:(actor,id)=>read(actor,c=>getJob(c,id,actor)),
   cancelJob:(actor,id,data,op)=>tx(c=>command(c,actor,op,'job.cancel',[id,data],async key=>{
    const info=await getJob(c,id,actor);const {mb,d}=await draft(c,info.draftId,actor,true);
