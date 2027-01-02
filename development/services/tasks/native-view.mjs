@@ -16,7 +16,7 @@ export async function taskSources(c,itemId,actor){
  return {sources:restricted?[]:sources,restricted,linked:rows.length>0}
 }
 export function maskTask(row){
- return {...row,title:hiddenTitle,actor:'',counterparty:'',source_restricted:true};
+ return {...row,title:hiddenTitle,description:'',actor:'',counterparty:'',source_restricted:true};
 }
 const projection="SELECT i.*,i.planned_on::text AS planned_on,cat.name AS category_name,cat.project_id,proj.archived_at AS project_archived_at,u.name AS owner_name,a.requester_id,rc.check_item_id AS requester_check_id,oc.assignment_id AS tracked_assignment_id,EXISTS(SELECT 1 FROM dice_tasks.message_links ml WHERE ml.item_id=i.id) AS has_source,a.id AS assignment_id,a.assignee_id,a.state AS assignment_state,a.requested_due AS assignment_requested,a.committed_due AS assignment_committed,a.proposed_due AS assignment_proposed,a.proposal_note,a.revision AS assignment_revision,rq.name AS requester_name,asgn.name AS assignee_name FROM dice_tasks.items i JOIN dice_tasks.categories cat ON cat.id=i.category_id LEFT JOIN dice_tasks.projects proj ON proj.id=cat.project_id JOIN public.users u ON u.id=i.owner_id LEFT JOIN dice_tasks.assignments a ON a.item_id=i.id LEFT JOIN public.users rq ON rq.id=a.requester_id LEFT JOIN public.users asgn ON asgn.id=a.assignee_id LEFT JOIN dice_tasks.requester_checks rc ON rc.assignment_id=a.id LEFT JOIN dice_tasks.requester_checks oc ON oc.check_item_id=i.id ";
 const visibility="(cat.project_id IS NULL OR EXISTS(SELECT 1 FROM dice_tasks.project_members m WHERE m.project_id=cat.project_id AND m.user_id=$1)) AND (i.owner_id=$1 OR a.requester_id=$1 OR i.visibility='project')";

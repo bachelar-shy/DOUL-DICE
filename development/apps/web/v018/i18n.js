@@ -201,6 +201,7 @@ const translations={
  "Projects":["프로젝트", "Dự án"],
  "Find tasks":["업무 검색", "Tìm công việc"],
  "Task title":["업무명", "Tên công việc"],
+ "Description":["설명", "Mô tả"],
  "Project / category":["프로젝트 / 분류", "Dự án / danh mục"],
  "Task type":["업무 유형", "Loại công việc"],
  "Action task":["실행업무", "Công việc thực hiện"],

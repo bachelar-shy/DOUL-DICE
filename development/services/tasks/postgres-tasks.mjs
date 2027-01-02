@@ -15,6 +15,7 @@ import {captureSourceFiles,sourceFileVersions} from './source-file-versions.mjs'
 import {createRequesterCheck,requesterCheckLink} from './requester-checks.mjs';
 import {duplicateDraftHints} from './draft-duplicates.mjs';
 import {replayTaskHistory} from './history-replay.mjs';
+import {taskDescription} from './task-description.mjs';
 import {createProjectRegistry,projectAccount as account,assertProjectAccess as projectAccess,projectAdmin as admin,categoryManager,bumpProjectUsers as bump,listMemberProjects} from '../projects/registry.mjs';
 import {createProjectService} from '../projects/overview.mjs';
 
@@ -82,7 +83,7 @@ async function audience(c,row){
 async function touch(c,row,actor,kind,details={},patch={},assignmentAfter=undefined){
  const entries=Object.entries(patch);
  // patch keys are static server-side names, not derived from request keys.
- const allowed=['title','category_id','visibility','kind','counterparty','status','priority','planned_on','due_at','completed_at'];
+ const allowed=['title','description','category_id','visibility','kind','counterparty','status','priority','planned_on','due_at','completed_at'];
  if(entries.some(([key])=>!allowed.includes(key)))throw Error('Invalid internal patch');
  const {rows:[next]}=await c.query('UPDATE dice_tasks.items SET revision=revision+1,updated_at=clock_timestamp()'+entries.map(([k],i)=>','+k+'=$'+(i+2)).join('')+' WHERE id=$1 RETURNING *,planned_on::text AS planned_on',[row.id,...entries.map(([,v])=>v)]);
  await event(c,next,actor,kind,{...details,...taskHistory({before:row,after:next,assignmentBefore:row.assignment,assignmentAfter})});await bump(c,await audience(c,{...row,...next}));
@@ -94,12 +95,12 @@ async function receipt(c,actor,op,key,fp){
 }
 async function saveReceipt(c,actor,op,key,fp,id){await c.query('INSERT INTO dice_tasks.command_receipts(actor_id,operation,request_id,fingerprint,item_id) VALUES($1,$2,$3,$4,$5)',[actor,op,key,fp,id])}
 function assignmentDto(a,row){return a?{id:a.id,item_id:a.item_id,requester:a.requester_id,assignee:a.assignee_id,state:a.state,requested_due:iso(a.requested_due),committed_due:iso(a.committed_due),proposed_due:iso(a.proposed_due),proposal_note:a.proposal_note,revision:num(a.revision),action_status:row.status}:null}
-function dto(r,now){
- return {id:r.id,category:r.category_id,project_id:r.project_id,project_archived:!!r.project_archived_at,category_name:r.category_name,user:r.owner_id,user_name:r.owner_name,created_by:r.created_by,title:r.title,task_type:r.kind,visibility:r.visibility,actor:r.counterparty,status:r.status,display_status:r.status==='active'&&+new Date(r.due_at)<+now?'overdue':r.status,due:iso(r.due_at),task_priority:r.priority,planned_on:r.planned_on?String(r.planned_on).slice(0,10):null,completed_at:iso(r.completed_at),deleted_at:iso(r.deleted_at),revision:num(r.revision),created_at:iso(r.created_at),updated_at:iso(r.updated_at)}
+function dto(r,now,{includeDescription=false}={}){
+ return {id:r.id,category:r.category_id,project_id:r.project_id,project_archived:!!r.project_archived_at,category_name:r.category_name,user:r.owner_id,user_name:r.owner_name,created_by:r.created_by,title:r.title,...(includeDescription?{description:r.description??''}:{}),task_type:r.kind,visibility:r.visibility,actor:r.counterparty,status:r.status,display_status:r.status==='active'&&+new Date(r.due_at)<+now?'overdue':r.status,due:iso(r.due_at),task_priority:r.priority,planned_on:r.planned_on?String(r.planned_on).slice(0,10):null,completed_at:iso(r.completed_at),deleted_at:iso(r.deleted_at),revision:num(r.revision),created_at:iso(r.created_at),updated_at:iso(r.updated_at)}
 }
 async function fullItem(c,row,actor,now){
  const {rows:[names]}=await c.query('SELECT u.name AS owner_name,cat.name AS category_name FROM public.users u,dice_tasks.categories cat WHERE u.id=$1 AND cat.id=$2',[row.owner_id,row.category_id]);
- const out=dto({...row,...names},now);
+ const out=dto({...row,...names},now,{includeDescription:true});
  const {rows:subtasks}=await c.query('SELECT id,title,position,done FROM dice_tasks.subtasks WHERE item_id=$1 AND deleted_at IS NULL ORDER BY position',[row.id]);
  const {rows:comments}=await c.query('SELECT c.id,c.author_id,u.name AS author_name,c.body AS text,c.created_at FROM dice_tasks.comments c JOIN public.users u ON u.id=c.author_id WHERE c.item_id=$1 ORDER BY c.created_at,c.id LIMIT 200',[row.id]);
  const {rows:events}=await c.query('SELECT seq::text AS event_id,kind,revision,actor_id,details,recorded_at AS at FROM dice_tasks.events WHERE item_id=$1 ORDER BY revision DESC LIMIT 200',[row.id]);
@@ -132,7 +133,7 @@ export function createPostgresTasks(pool,{clock=()=>new Date(),draftProvider=nul
     const key=uuid(data.create_request_id),title=str(data.title,300),catId=uuid(data.category),kind=choice(data.task_type,['action','followup']),visibility=choice(data.visibility??'private',['private','project']),counterparty=str(data.actor??'',100,0),assigned=data.assign_employee?str(data.assign_employee,100):null,links=sources(rawSources);
     if(assigned&&(kind!=='followup'||assigned===actor||data.promise_due))throw bad();
     if(links.length&&visibility==='project')throw fail(400,'Message-linked work must be private in v1');
-    const fp=digest({title,catId,kind,visibility,counterparty,assigned,links,preset:data.preset,custom:data.custom??null,requested_due:data.requested_due??null,promise_due:data.promise_due??null});
+    const description=taskDescription(data.description??''),fp=digest({title,description,catId,kind,visibility,counterparty,assigned,links,preset:data.preset,custom:data.custom??null,requested_due:data.requested_due??null,promise_due:data.promise_due??null});
     return transaction(async c=>{
      const me=await account(c,actor);if(assigned)admin(me);
      // Lock the actor row for create idempotency, including concurrent retries.
@@ -147,7 +148,7 @@ export function createPostgresTasks(pool,{clock=()=>new Date(),draftProvider=nul
      const requested=!assigned&&kind==='followup'&&data.requested_due?future(data.requested_due,now):null;
      const promise=!assigned&&kind==='followup'&&data.promise_due?future(data.promise_due,now):null;
      const owner=assigned??actor;
-     const {rows:[r]}=await c.query('INSERT INTO dice_tasks.items(category_id,owner_id,created_by,title,kind,visibility,counterparty,due_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *',[catId,owner,actor,title,assigned?'action':kind,visibility,counterparty,due]);
+     const {rows:[r]}=await c.query('INSERT INTO dice_tasks.items(category_id,owner_id,created_by,title,description,kind,visibility,counterparty,due_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *',[catId,owner,actor,title,description,assigned?'action':kind,visibility,counterparty,due]);
      let a=null;
      if(assigned){({rows:[a]}=await c.query("INSERT INTO dice_tasks.assignments(item_id,requester_id,assignee_id,state,requested_due) VALUES($1,$2,$3,'pending',$4) RETURNING *",[r.id,actor,assigned,due]));await deadlineEvent(c,r.id,actor,'requested',due,a.id)}
      else {await deadlineEvent(c,r.id,actor,kind==='followup'?'check':'execution',due);if(requested)await deadlineEvent(c,r.id,actor,'requested',requested);if(promise)await deadlineEvent(c,r.id,actor,'committed',promise)}
@@ -178,7 +179,7 @@ export function createPostgresTasks(pool,{clock=()=>new Date(),draftProvider=nul
     return {...result,drafts:duplicateDraftHints(result.drafts,own),duplicate_review_limited:rows.length>1000}
    })
   },
-  async ready(){const {rows:[r]}=await pool.query("SELECT to_regclass('dice_tasks.schema_version') IS NOT NULL AS exists");if(!r?.exists)return false;return (await pool.query('SELECT version FROM dice_tasks.schema_version ORDER BY version')).rows.map(x=>x.version).join(',')==='1,2,3,4'},
+  async ready(){const {rows:[r]}=await pool.query("SELECT to_regclass('dice_tasks.schema_version') IS NOT NULL AS exists,to_regclass('dice_tasks.item_description_schema_version') IS NOT NULL AS description_ready");if(!r?.exists||!r?.description_ready)return false;const versions=(await pool.query('SELECT version FROM dice_tasks.schema_version ORDER BY version')).rows.map(x=>x.version).join(',');const description=(await pool.query('SELECT version FROM dice_tasks.item_description_schema_version ORDER BY version')).rows.map(x=>x.version).join(',');return versions==='1,2,3,4'&&description==='1'},
   async catalog(actor){return transaction(async c=>{
    const me=await account(c,actor);
    const {rows:categories}=await c.query('SELECT cat.id,cat.name,cat.project_id FROM dice_tasks.categories cat LEFT JOIN dice_tasks.projects p ON p.id=cat.project_id WHERE cat.enabled AND (cat.project_id IS NULL OR (p.archived_at IS NULL AND EXISTS(SELECT 1 FROM dice_tasks.project_members m WHERE m.project_id=p.id AND m.user_id=$1))) ORDER BY cat.name,cat.id',[actor]);
@@ -355,6 +356,7 @@ export function createPostgresTasks(pool,{clock=()=>new Date(),draftProvider=nul
      if(row.requesterCheck&&((data.category!==undefined&&data.category!==row.category_id)||data.actor!==undefined||data.requested_due||data.promise_due))throw bad();
      if(row.assignment&&data.category!==undefined&&data.category!==row.category_id)throw bad();
      patch.title=str(data.title,300);
+     if(data.description!==undefined)patch.description=taskDescription(data.description);
      if(row.kind==='followup'&&!row.assignment){
       if(data.actor!==undefined)patch.counterparty=str(data.actor,100,0);
       // New values append history, never silently erase old commitments.

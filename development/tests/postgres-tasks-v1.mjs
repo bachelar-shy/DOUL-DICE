@@ -34,6 +34,11 @@ try{
  await pool.query(await readFile(new URL('../infra/postgres/tasks-schema-v2.sql',import.meta.url),'utf8'));
  await pool.query(await readFile(new URL('../infra/postgres/tasks-schema-v3.sql',import.meta.url),'utf8'));
  await pool.query(await readFile(new URL('../infra/postgres/tasks-schema-v4.sql',import.meta.url),'utf8'));
+ const {rows:[legacyTask]}=await pool.query("INSERT INTO dice_tasks.items(category_id,owner_id,created_by,title,kind,due_at) VALUES($1,$2,$2,'Legacy fixture','action',$3) RETURNING id",[general,b,later(2)]);
+ assert.equal(await service.ready(),false);
+ await pool.query(await readFile(new URL('../infra/postgres/tasks-description-v1.sql',import.meta.url),'utf8'));
+ assert.equal((await pool.query('SELECT description FROM dice_tasks.items WHERE id=$1',[legacyTask.id])).rows[0].description,'');
+ await pool.query('DELETE FROM dice_tasks.items WHERE id=$1',[legacyTask.id]);
  const runtimePassword=randomBytes(24).toString('hex');
  await pool.query("CREATE ROLE dice_runtime LOGIN PASSWORD '"+runtimePassword+"'");
  await pool.query("GRANT USAGE ON SCHEMA public TO dice_runtime; GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO dice_runtime; GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO dice_runtime");
@@ -59,19 +64,22 @@ try{
  assert.ok(!(await service.catalog(d)).categories.some(x=>x.id===p.category_id));pass('project administration and member scope');
  const {checkTaskBadgeCounts}=await import('./task-badge-pg-check.mjs');await checkTaskBadgeCounts({pool,actor:a,member:b,other:d,project:p.project_id,category:p.category_id,general,now,pass});
  const mk=(overrides={})=>({title:'Synthetic task',category:general,task_type:'action',preset:'2',create_request_id:randomUUID(),...overrides});
- const input=mk({title:'Private project task',category:p.category_id});
+ const input=mk({title:'Private project task',category:p.category_id,description:'Initial synthetic detail\nSecond line'});
  const first=await service.command(b,'create',input),id=first.created_task_id;
  assert.equal((await service.command(b,'create',input)).created_task_id,id);
  await rejects(service.command(b,'create',{...input,title:'Changed'}),409);
+ await rejects(service.command(b,'create',{...input,description:'Changed description'}),409);
  await rejects(service.command(d,'create',mk({category:p.category_id})),403);
  assert.ok(!(await service.list(a)).rows.some(x=>x.id===id));await rejects(service.detail(a,id),404);
+ assert.equal((await service.detail(b,id)).task.description,input.description);
+ await rejects(service.command(a,'edit_task',{id,expected_revision:1,title:'Manager edit',description:'Unauthorized'}),404);
  assert.ok(!(await service.list(c)).rows.some(x=>x.id===id));pass('private task, admin privacy, create idempotency and altered replay rejection');
  const shared=await service.command(b,'create',mk({title:'Shared project task',category:p.category_id,visibility:'project'}));
  const summary=(await service.list(c)).rows.find(x=>x.id===shared.created_task_id);assert.equal(summary.summary_only,true);assert.equal(summary.revision,undefined);
  await rejects(service.detail(c,shared.created_task_id),404);assert.ok(!(await service.list(d)).rows.some(x=>x.id===shared.created_task_id));pass('project summary is scoped; no full record access');
  const retry=mk({title:'Concurrent retries'});const same=await Promise.all([service.command(b,'create',retry),service.command(b,'create',retry)]);assert.equal(same[0].created_task_id,same[1].created_task_id);pass('concurrent create retries converge');
  const cmd=(operation,data)=>service.command(b,operation,{id,...data});
- await cmd('edit_task',{expected_revision:1,title:'Edited task',category:p.category_id});
+ await cmd('edit_task',{expected_revision:1,title:'Edited task',description:'Updated synthetic detail',category:p.category_id});
  const results=await Promise.allSettled([cmd('priority_set',{expected_revision:2,priority:'high'}),cmd('plan_set',{expected_revision:2,planned_on:'2026-12-07'})]);
  assert.equal(results.filter(x=>x.status==='fulfilled').length,1);assert.equal(results.find(x=>x.status==='rejected').reason.status,409);
  let info=await service.detail(b,id),revision=info.task.revision;
@@ -90,7 +98,9 @@ try{
  await cmd('reopen',{expected_revision:info.task.revision});info=await service.detail(b,id);assert.equal(info.task.status,'active');assert.equal(info.task.completed_at,null);
  const createdEvent=info.events.find(e=>e.kind==='created'),editedEvent=info.events.find(e=>e.kind==='edit_task'),extendedEvent=info.events.find(e=>e.kind==='extend');
  assert.equal(createdEvent.details.history_version,1);assert.equal(createdEvent.details.initial.title,'Private project task');
+ assert.equal(createdEvent.details.initial.description,input.description);
  assert.deepEqual(editedEvent.details.changes.title,{before:'Private project task',after:'Edited task'});
+ assert.deepEqual(editedEvent.details.changes.description,{before:input.description,after:'Updated synthetic detail'});
  assert.equal(extendedEvent.details.changes.due_at.after,'2026-12-06T11:30:00.000Z');
  assert.equal(info.events.find(e=>e.kind==='done').details.changes.status.after,'done');
  assert.equal(info.events.find(e=>e.kind==='reopen').details.changes.status.after,'active');
@@ -107,7 +117,7 @@ try{
  await pool.query("INSERT INTO public.message_attachments(message_id,filename,mime,size,sha256,content) VALUES('fixture-message',$1,$2,$3,$4,$5)",[fileMeta.filename,fileMeta.mime,fileMeta.size,fileHash,fileBytes]);
  await pool.query("INSERT INTO public.attachment_inventory(message_id,expected_json,provenance) VALUES('fixture-message',$1,'captured')",[JSON.stringify([fileMeta])]);
  const source=[{roomId:'fixture-room',messageId:'fixture-message',revision:0}];
- const assigned=mk({title:'Synthetic assignment',category:p.category_id,task_type:'followup',assign_employee:b,requested_due:later(3)});
+ const assigned=mk({title:'Synthetic assignment',description:'Source linked synthetic detail',category:p.category_id,task_type:'followup',assign_employee:b,requested_due:later(3)});
  await rejects(service.command(b,'create',{...assigned,assign_employee:a}),403);
  await rejects(service.command(a,'create',{...assigned,assign_employee:c},source),403);
  await rejects(service.command(a,'create',{...assigned,create_request_id:randomUUID()},[{...source[0],revision:1}]),409);
@@ -181,7 +191,7 @@ try{
  pass('atomic reassignment, pinned source ACL, idempotency, old execution and independent tracking history');
 
 
- await pool.query("DELETE FROM public.members WHERE room_id='fixture-room' AND user_id=$1",[b]);const restricted=await service.detail(b,aid);assert.deepEqual(restricted.sources,[]);assert.deepEqual(restricted.source_files,[]);assert.equal(restricted.task.source_restricted,true);assert.deepEqual(restricted.comments,[]);assert.deepEqual(restricted.events,[]);
+ await pool.query("DELETE FROM public.members WHERE room_id='fixture-room' AND user_id=$1",[b]);const restricted=await service.detail(b,aid);assert.deepEqual(restricted.sources,[]);assert.deepEqual(restricted.source_files,[]);assert.equal(restricted.task.source_restricted,true);assert.equal(restricted.task.description,'');assert.deepEqual(restricted.comments,[]);assert.deepEqual(restricted.events,[]);
  assert.equal((await service.detail(a,aid)).sources.length,1);
  const hiddenSearch=await service.view(b,new URLSearchParams('scope=completed&q=Synthetic%20assignment'));
  assert.ok(!hiddenSearch.archive.rows.some(x=>x.id===aid));assert.equal(hiddenSearch.archive.total,0);

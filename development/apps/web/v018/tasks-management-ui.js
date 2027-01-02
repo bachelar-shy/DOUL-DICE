@@ -108,11 +108,13 @@ function taskMoveCategories(row){
  if(!row||!taskView||row.user!==taskView.me.id||!row.revision||row.status==='done'||row.deleted_at||row.project_archived||row.source_restricted||row.summary_only||row.requester_check||row.reply_count||taskView.assignments?.[row.id])return [];
  return (taskView.categories||[]).filter(c=>!taskView.native||(c.project_id??null)===(row.project_id??null));
 }
-function openTaskEdit(row){
+async function openTaskEdit(row){
+ let description=row.description??'';
+ if(taskView.native){try{const data=await api('/api/tasks/detail?id='+encodeURIComponent(row.id));if(taskSelected!==row.id||data.task?.source_restricted)return;description=data.task?.description??''}catch(e){taskError(e);return}}
  const phone=document.documentElement.dataset.diceMobile==='true';
  const linked=!!taskView.assignments?.[row.id],cats=(phone&&taskView.native?taskMoveCategories(row):(taskView.categories||[])).map(c=>[c.id,c.name]);
  if(!cats.some(([id])=>id===row.category))cats.unshift([row.category,row.category_name]);
- const fields=[taskField('Task title',{name:'title',value:row.title,required:true,maxLength:300}),taskField('Project / category',{name:'category',value:row.category,options:cats,disabled:linked||!!row.reply_count||phone&&(!!row.requester_check||cats.length<2)})];
+ const fields=[taskField('Task title',{name:'title',value:row.title,required:true,maxLength:300})];if(taskView.native)fields.push(taskField('Description',{name:'description',type:'textarea',value:description,maxLength:10000}));fields.push(taskField('Project / category',{name:'category',value:row.category,options:cats,disabled:linked||!!row.reply_count||phone&&(!!row.requester_check||cats.length<2)}));
  if(row.task_type==='followup'&&!linked)fields.push(taskField('Counterparty',{name:'actor',value:row.actor,maxLength:100}),taskField('Requested deadline',{name:'requested_due',type:'datetime-local',value:taskLocal(row.requested_due)}),taskField('Committed deadline',{name:'promise_due',type:'datetime-local',value:taskLocal(row.promise_due)}));
  taskDialog('Edit task',fields,async values=>{if(linked){delete values.actor;delete values.requested_due;delete values.promise_due}await taskMutate('edit_task',{...taskEditData(row),...values})});
 }

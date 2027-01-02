@@ -25,7 +25,7 @@ try{
  pool=new Pool({...config,user:'postgres',password});pool.on('error',()=>{});
  for(let i=0;;i++){try{await pool.query('SELECT 1');break}catch(e){if(i>=60)throw e;await new Promise(r=>setTimeout(r,250))}}
  const schema=async f=>pool.query(await readFile(new URL('../infra/postgres/'+f+'.sql',import.meta.url),'utf8'));
- for(const f of ['compatibility-schema-v15','core-schema-v16','workspace-schema-v17','stream-notify-v18','meetings-schema-v1','tasks-schema-v1','tasks-schema-v2','tasks-schema-v3','tasks-schema-v4','calendar-schema-v1'])await schema(f);
+ for(const f of ['compatibility-schema-v15','core-schema-v16','workspace-schema-v17','stream-notify-v18','meetings-schema-v1','tasks-schema-v1','tasks-schema-v2','tasks-schema-v3','tasks-schema-v4','tasks-description-v1','calendar-schema-v1'])await schema(f);
  for(const [id,role] of [[a,'member'],[b,'member'],[d,'super_admin'],[f,'member']]){await pool.query('INSERT INTO public.users(id,name) VALUES($1,$1)',[id]);await pool.query('INSERT INTO public.employee_profiles(user_id,role) VALUES($1,$2)',[id,role])}
  const rolePassword=randomBytes(24).toString('hex');await pool.query("CREATE ROLE dice_calendar_runtime LOGIN PASSWORD '"+rolePassword+"'");
  await schema('calendar-runtime-grants');await schema('calendar-recurrence-v1');await pool.query('CREATE EXTENSION btree_gist');await schema('calendar-resources-reminders-v1');await schema('calendar-recurrence-rule-updates-v1');await schema('calendar-resource-admin-v1');await schema('calendar-preferences-transfer-v1');await schema('calendar-approval-occurrence-v1');await schema('calendar-event-checkin-v1');rolePool=new Pool({...config,user:'dice_calendar_runtime',password:rolePassword});rolePool.on('error',()=>{});

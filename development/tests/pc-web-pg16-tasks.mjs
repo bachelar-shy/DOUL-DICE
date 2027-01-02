@@ -33,6 +33,7 @@ try{
  await pool.query(await readFile(new URL('../infra/postgres/tasks-schema-v2.sql',import.meta.url),'utf8'));
  await pool.query(await readFile(new URL('../infra/postgres/tasks-schema-v3.sql',import.meta.url),'utf8'));
  await pool.query(await readFile(new URL('../infra/postgres/tasks-schema-v4.sql',import.meta.url),'utf8'));
+ await pool.query(await readFile(new URL('../infra/postgres/tasks-description-v1.sql',import.meta.url),'utf8'));
  const runtimePassword=randomBytes(24).toString('hex');
  await pool.query("CREATE ROLE dice_runtime LOGIN PASSWORD '"+runtimePassword+"'");
  await pool.query("GRANT USAGE ON SCHEMA public TO dice_runtime; GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA public TO dice_runtime; GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO dice_runtime");

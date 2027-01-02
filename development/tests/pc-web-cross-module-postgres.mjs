@@ -18,7 +18,7 @@ const pass=s=>console.log('PASS '+s),rejects=(p,status)=>assert.rejects(p,{statu
 await withIsolatedPcWebDatabase(process.argv[2],async({pool,openPool})=>{
  const q=(sql,args=[])=>pool.query(sql,args),one=async(sql,args=[])=>(await q(sql,args)).rows[0];
  const schema=async name=>q(await readFile(new URL('../infra/postgres/'+name+'.sql',import.meta.url),'utf8'));
- for(const name of ['compatibility-schema-v15','core-schema-v16','workspace-schema-v17','stream-notify-v18','meetings-schema-v1','tasks-schema-v1','tasks-schema-v2','tasks-schema-v3','tasks-schema-v4'])await schema(name);
+ for(const name of ['compatibility-schema-v15','core-schema-v16','workspace-schema-v17','stream-notify-v18','meetings-schema-v1','tasks-schema-v1','tasks-schema-v2','tasks-schema-v3','tasks-schema-v4','tasks-description-v1'])await schema(name);
  const runtimePassword=randomBytes(24).toString('hex');await q("CREATE ROLE dice_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD '"+runtimePassword+"'");await q('CREATE ROLE dice_calendar_runtime NOLOGIN; CREATE ROLE dice_mail_runtime NOLOGIN');
  await schema('projects-links-schema-v1');for(const m of ['calendar','mail']){await schema(m+'-schema-v1');await schema(m+'-project-links-v1')}
  for(const n of ['calendar-recurrence-v1','mail-share-notes-v1','mail-draft-sources-v1','mail-attachments-v1','mail-attachment-encryption-v1'])await schema(n);await q('CREATE EXTENSION btree_gist');
