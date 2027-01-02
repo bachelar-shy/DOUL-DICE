@@ -184,7 +184,7 @@ export function mountCalendar(root,{api,locale='en',zone='Asia/Bangkok',now=()=>
  // editable, unambiguous single-day blocks. The reviewed duration editor is
  // also the keyboard path. No local visual change is treated as a DB write.
  function resizeHandle(track,b,item,e,d){
-  if(item.ambiguous||e.kind==='busy'||!(e.canEdit||e.canEditOccurrence)||dayIn(e.time.startsAt,zone)!==d||dayIn(e.time.endsAt,zone)!==d||item.end-item.start<15)return;
+  if(item.ambiguous||e.kind==='busy'||!(e.canEdit||e.canEditOccurrence)||dayIn(e.time.startsAt,zone)!==d||dayIn(e.time.endsAt,zone)!==d||item.end-item.start<30)return;
   const handle=btn('',()=>{},'dc-resize-handle'),caption=manageText.resize+' / '+e.title;
   handle.setAttribute('aria-label',manageText.resize+' / '+timeIn(e.time.startsAt,zone));handle.setAttribute('aria-description',e.title);handle.title=caption;handle.dataset.eventId=e.id;
   desktopEvents?.set(handle,e);
