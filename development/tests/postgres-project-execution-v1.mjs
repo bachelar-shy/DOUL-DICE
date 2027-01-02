@@ -28,24 +28,26 @@ const database='dice_execution_fixture_'+randomBytes(6).toString('hex');
 const password=randomBytes(24).toString('hex'),runtimePassword=randomBytes(24).toString('hex');
 const creator='fixture-creator',manager='fixture-manager',member='fixture-member',outsider='fixture-outsider',admin='fixture-other-admin',disabled='fixture-disabled';
 const op=randomUUID,pass=s=>console.log('PASS '+s),rejects=(p,status)=>assert.rejects(p,{status});
-let pool,runtimePool,started=false;
+let pool,runtimePool,started=false,docker;
 async function unusedLoopbackPort(){
  const server=createServer();await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve)});
  const port=server.address().port;await new Promise((resolve,reject)=>server.close(error=>error?reject(error):resolve()));
  if(port<40000||port>65535)throw Error('fixture port allocator returned a non-high port');return port
 }
 try{
- const expectedContext=process.env.DICE_EXECUTION_FIXTURE_CONTEXT;if(!expectedContext)throw Error('set DICE_EXECUTION_FIXTURE_CONTEXT to the explicitly reviewed local Docker context');
- const actualContext=(await run('docker',['context','show'],{timeout:10000})).stdout.trim(),contextHost=(await run('docker',['context','inspect','--format={{.Endpoints.docker.Host}}',actualContext],{timeout:10000})).stdout.trim();
- if(actualContext!==expectedContext||!contextHost.startsWith('unix://'))throw Error('fixture requires the exact reviewed local Unix-socket Docker context');
+ const expectedContext=process.env.DICE_EXECUTION_FIXTURE_CONTEXT;if(expectedContext!=='colima-doul-ci')throw Error('set DICE_EXECUTION_FIXTURE_CONTEXT to the exact reviewed local Docker context colima-doul-ci');
+ const dockerEnv={...process.env};delete dockerEnv.DOCKER_HOST;delete dockerEnv.DOCKER_CONTEXT;
+ docker=(args,options={})=>run('docker',['--context',expectedContext,...args],{...options,env:{...dockerEnv,...options.env}});
+ const contextName=(await docker(['context','inspect','--format={{.Name}}',expectedContext],{timeout:10000})).stdout.trim(),contextHost=(await docker(['context','inspect','--format={{.Endpoints.docker.Host}}',expectedContext],{timeout:10000})).stdout.trim();
+ if(contextName!==expectedContext||!contextHost.startsWith('unix://'))throw Error('fixture requires the exact reviewed local Unix-socket Docker context');
  const hostPort=await unusedLoopbackPort();
- const image='postgres:17-alpine',expectedImage=(await run('docker',['image','inspect','--format={{.Id}}',image],{timeout:10000})).stdout.trim(),pinnedImage=process.env.DICE_EXECUTION_FIXTURE_IMAGE_ID;
+ const image='postgres:17-alpine',expectedImage=(await docker(['image','inspect','--format={{.Id}}',image],{timeout:10000})).stdout.trim(),pinnedImage=process.env.DICE_EXECUTION_FIXTURE_IMAGE_ID;
  if(!/^sha256:[a-f0-9]{64}$/.test(expectedImage)||pinnedImage!==expectedImage)throw Error('local PostgreSQL fixture image does not match its explicit immutable image ID');
- const launched=(await run('docker',['run','--pull=never','--rm','-d','--name',name,'--publish',`127.0.0.1:${hostPort}:5432`,'--memory','384m','--cpus','1','--tmpfs','/var/lib/postgresql/data:rw,size=256m','-e','POSTGRES_PASSWORD','-e','POSTGRES_DB',image],{env:{...process.env,POSTGRES_PASSWORD:password,POSTGRES_DB:database},timeout:35000})).stdout.trim();
+ const launched=(await docker(['run','--pull=never','--rm','-d','--name',name,'--publish',`127.0.0.1:${hostPort}:5432`,'--memory','384m','--cpus','1','--tmpfs','/var/lib/postgresql/data:rw,size=256m','-e','POSTGRES_PASSWORD','-e','POSTGRES_DB',image],{env:{POSTGRES_PASSWORD:password,POSTGRES_DB:database},timeout:35000})).stdout.trim();
  started=true;
- const containerId=(await run('docker',['inspect','--format={{.Id}}',name])).stdout.trim(),containerImage=(await run('docker',['inspect','--format={{.Image}}',name])).stdout.trim();
+ const containerId=(await docker(['inspect','--format={{.Id}}',name])).stdout.trim(),containerImage=(await docker(['inspect','--format={{.Image}}',name])).stdout.trim();
  assert.equal(containerId,launched,'Docker context returned a different fixture container');assert.equal(containerImage,expectedImage,'fixture container image changed');
- const port=(await run('docker',['port',name,'5432/tcp'])).stdout.trim();assert.equal(port,`127.0.0.1:${hostPort}`,'Docker forwarded a different loopback port');
+ const port=(await docker(['port',name,'5432/tcp'])).stdout.trim();assert.equal(port,`127.0.0.1:${hostPort}`,'Docker forwarded a different loopback port');
  const config={host:'127.0.0.1',port:hostPort,database,connectionTimeoutMillis:2500,max:6};
  pool=new Pool({...config,user:'postgres',password});pool.on('error',()=>{});
  let identity;for(let i=0;;i++){try{identity=(await pool.query('SELECT current_database() AS database,current_user AS role')).rows[0];break}catch(e){if(e.code==='28P01'||i>=60)throw Error('isolated fixture PostgreSQL identity/authentication check failed before schema setup');await new Promise(r=>setTimeout(r,250))}}
@@ -345,5 +347,5 @@ try{
 }finally{
  if(runtimePool)await runtimePool.end();
  if(pool)await pool.end();
- if(started)await run('docker',['stop','--time','2',name],{timeout:15000}).catch(()=>{console.error('Fixture cleanup requires inspection: '+name);process.exitCode=1});
+ if(started&&docker)await docker(['stop','--time','2',name],{timeout:15000}).catch(()=>{console.error('Fixture cleanup requires inspection: '+name);process.exitCode=1});
 }

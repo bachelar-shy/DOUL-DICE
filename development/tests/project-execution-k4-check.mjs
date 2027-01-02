@@ -64,12 +64,12 @@ export async function checkExecutionK4({pool,runtimePool,schema,manager,member,o
   console.log('PASS K23 cross-project own daily bound and concurrent input, no other-project data disclosure');
  })();
  const fileTrack=(async()=>{
-  const room='k4-room-'+op(),message='k4-message-'+op(),message2='k4-message-'+op(),content=Buffer.from('Synthetic drawing attachment only');
+  const room='k4-source-room-'+op(),filteredRoom='k4-filtered-room-'+op(),message='k4-message-'+op(),message2='k4-message-'+op(),content=Buffer.from('Synthetic drawing attachment only');
   const sha=createHash('sha256').update(content).digest('hex'),name='fixture-drawing.pdf';
-  await q("INSERT INTO public.rooms(id,name,kind,created_by) VALUES($1,'Fixture attachment room','group',$2)",[room,manager]);
-  await q('INSERT INTO public.members(room_id,user_id) VALUES($1,$2),($1,$3)',[room,manager,member]);
+  await q("INSERT INTO public.rooms(id,name,kind,created_by) VALUES($1,'Fixture attachment source room','group',$2),($3,'Fixture filtered pagination room','group',$2)",[room,manager,filteredRoom]);
+  await q('INSERT INTO public.members(room_id,user_id) VALUES($1,$2),($3,$2),($3,$4)',[room,manager,filteredRoom,member]);
   const filteredMessage='k4-filtered-'+op();
-  await q("INSERT INTO public.messages(id,room_id,sender_id,client_id,text,created_at) VALUES($1,$2,$3,$4,'Synthetic non-owner source','2026-12-06T00:00:00Z')",[filteredMessage,room,member,op()]);
+  await q("INSERT INTO public.messages(id,room_id,sender_id,client_id,text,created_at) VALUES($1,$2,$3,$4,'Synthetic non-owner source','2026-12-06T00:00:00Z')",[filteredMessage,filteredRoom,member,op()]);
   await q("INSERT INTO public.messages(id,room_id,sender_id,client_id,text,created_at) VALUES($1,$2,$3,$4,'Synthetic attachment','2026-12-06T00:00:00Z')",[message,room,manager,op()]);
   await q("INSERT INTO public.message_attachments(message_id,filename,mime,size,sha256,content) VALUES($1,$2,'application/octet-stream',$3,$4,$5)",[message,name,content.length,sha,content]);
   await q("INSERT INTO public.attachment_inventory(message_id,expected_json,provenance) VALUES($1,$2,'captured')",[message,JSON.stringify([{part:0,filename:name,mime:'application/octet-stream',size:content.length,sha256:sha}])]);
@@ -78,7 +78,7 @@ export async function checkExecutionK4({pool,runtimePool,schema,manager,member,o
   await q("INSERT INTO public.message_attachments(message_id,filename,mime,size,sha256,content) VALUES($1,$2,'application/octet-stream',$3,$4,$5)",[message2,name2,content.length,sha,content]);
   await q("INSERT INTO public.attachment_inventory(message_id,expected_json,provenance) VALUES($1,$2,'captured')",[message2,JSON.stringify([{part:0,filename:name2,mime:'application/octet-stream',size:content.length,sha256:sha}])]);
   const firstLink='10000000-0000-4000-8000-000000000001',laterLink='f0000000-0000-4000-8000-000000000001',lastLink='f0000000-0000-4000-8000-000000000002';
-  await q("INSERT INTO dice_projects.messenger_links(id,project_id,kind,room_id,message_id,source_revision,created_by,updated_by) VALUES($1,$2,'message',$3,$4,0,$5,$5),($6,$2,'message',$3,$7,0,$5,$5),($8,$2,'message',$3,$9,0,$5,$5)",[firstLink,P,room,filteredMessage,manager,laterLink,message,lastLink,message2]);
+  await q("INSERT INTO dice_projects.messenger_links(id,project_id,kind,room_id,message_id,source_revision,created_by,updated_by) VALUES($1,$2,'message',$3,$4,0,$5,$5),($6,$2,'message',$7,$8,0,$5,$5),($9,$2,'message',$7,$10,0,$5,$5)",[firstLink,P,filteredRoom,filteredMessage,manager,laterLink,room,message,lastLink,message2]);
   const relation={id:laterLink,revision:1};
   const doc=await k3.d.register(manager,P,{phase_id:phase,code:'K4-FILE-01',title:'Attachment fixture',discipline:'Architecture'},op());
   const rev=await k3.d.addRevision(manager,P,doc.id,{expected_revision_no:0,revision_label:'P01',declared_sha256:sha,note:'Synthetic source'},op());
@@ -103,6 +103,7 @@ export async function checkExecutionK4({pool,runtimePool,schema,manager,member,o
   assert.deepEqual(await files.attach(manager,P,rev.id,body,key),ref);
   assert.equal((await one('SELECT revision FROM public.dice_core_stream WHERE user_id=$1',[member])).revision,stream);
   assert.deepEqual(await files.list(member,P,rev.id),{items:[],next_cursor:null});
+  assert.equal((await q('SELECT count(*)::int AS n FROM public.members WHERE room_id=$1 AND user_id=$2',[room,member])).rows[0].n,0,'reviewer has no membership in the linked attachment source room');
   await rejects(files.attach(manager,Q,rev.id,body,op()),404);
   await rejects(files.attach(manager,P,rev.id,{...body,part:1},op()),404);
   await q('INSERT INTO public.members(room_id,user_id) VALUES($1,$2)',[room,member]);
