@@ -14,7 +14,7 @@ DICE_MAIL_INTERNAL_UAT=office-simulation-v1
 
 Any partial or different combination makes runtime construction fail. The allowlist is compiled into `services/mail/internal-office-test.mjs`: `qa-01` through `qa-06` and `dice-uat-07` through `dice-uat-10`, each at `<exact-id>@office-simulation.dice-uat.invalid`. It never includes `minh`. Provisioning inserts only missing fixture mailboxes and verified sender identities under the dedicated authority; it never updates an existing row or changes mailbox grants. The delivery service also checks exact actor, mailbox owner, authority, remote mailbox key, and sender address.
 
-Every To, Cc, and Bcc address must resolve to that fixed map. Delivery, inbox copies, sent copy, immutable versions, command receipt, and activity write in one serializable transaction. Replay of an identical actor/operation/payload returns the original result. A different operation cannot send an already-sent draft. Recipient copies omit Bcc addresses except that each Bcc recipient sees their own Bcc entry. Any exception rolls back all copies and the receipt. No worker or provider fallback is called.
+Every To, Cc, and Bcc address must resolve to that fixed map. Delivery, inbox copies, sent copy, immutable versions, per-mailbox copy provenance, command receipt, and activity write in one serializable transaction. Replay of an identical actor/operation/payload returns the original result. A different operation cannot send an already-sent draft. Sent drafts use the terminal `sent` state as well as a timestamp, so they stay out of the draft list even after the feature is disabled. Recipient copies omit Bcc addresses except that each Bcc recipient sees their own Bcc entry. Replies are accepted only from messages with verified internal-copy provenance and reuse the conversation's per-mailbox thread key; unsupported sources fail closed. A self-recipient gets distinct Sent and Inbox message rows. Any exception rolls back all copies and the receipt. No worker or provider fallback is called.
 
 ## Disposable test procedure
 
@@ -24,7 +24,7 @@ The integration harness creates a randomly named `postgres:17-alpine` container,
 npm run test:mail:internal-uat
 ```
 
-Set `DICE_CHROME_PATH` if Chrome is not at `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`. The harness applies the additive migration to the disposable database, provisions the ten fixed accounts twice to check idempotency, verifies rejected To/Cc/Bcc and `minh` addresses, Bcc privacy, one-shot replay, and rollback after a post-insert database error. It then sends through the existing native composer and opens the delivered message in the recipient's native DICE Mail UI.
+Set `DICE_CHROME_PATH` if Chrome is not at `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`. The harness applies the additive migration to the disposable database, provisions the ten fixed accounts twice to check idempotency, verifies rejected To/Cc/Bcc and `minh` addresses, Bcc privacy, one-shot replay, rollback after a post-insert database error, self Inbox/Sent copies, reply thread continuity, and hidden-recipient preservation in reply-all. It then sends through the existing native composer and opens the delivered message in the recipient's native DICE Mail UI.
 
 The repository CI runner deliberately has no Docker socket. Keep this procedure on a dedicated developer/test host or add a separate isolated PostgreSQL CI service before claiming that this integration test ran in CI. `npm test` includes the no-database allowlist and default-off gate tests.
 

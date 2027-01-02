@@ -774,7 +774,7 @@ try{
   return office.createDraft(actor,{mailboxId:box.mailboxId,senderIdentityId:sender.id,envelope:{...envelope,subject},bodyText},randomUUID())
  };
  const sendData=d=>({expectedRevision:d.revision,confirmRecipientHash:d.recipientHash});
- const counts=async()=>({messages:(await pool.query('SELECT count(*)::int n FROM dice_mail.messages')).rows[0].n,deliveries:(await pool.query('SELECT count(*)::int n FROM dice_mail.internal_deliveries')).rows[0].n});
+ const counts=async()=>({messages:(await pool.query('SELECT count(*)::int n FROM dice_mail.messages')).rows[0].n,deliveries:(await pool.query('SELECT count(*)::int n FROM dice_mail.internal_deliveries')).rows[0].n,copies:(await pool.query('SELECT count(*)::int n FROM dice_mail.internal_delivery_copies')).rows[0].n});
  const beforeReject=await counts();
  for(const [field,value] of [['to',['outside@example.test']],['cc',['minh@office-simulation.dice-uat.invalid']],['bcc',['outside@example.test']]]){
   const invalid=await officeDraft('qa-01',{to:field==='to'?value:['qa-02@office-simulation.dice-uat.invalid'],cc:field==='cc'?value:[],bcc:field==='bcc'?value:[]},'Rejected recipient '+field);
@@ -789,13 +789,27 @@ try{
  assert.equal(senderView.recipients.filter(x=>x.kind==='bcc').length,2);assert.equal(toView.recipients.some(x=>x.kind==='bcc'),false);assert.equal(ccView.recipients.some(x=>x.kind==='bcc'),false);
  assert.deepEqual(bcc4.recipients.filter(x=>x.kind==='bcc').map(x=>x.address),['qa-04@office-simulation.dice-uat.invalid']);assert.deepEqual(bcc5.recipients.filter(x=>x.kind==='bcc').map(x=>x.address),['qa-05@office-simulation.dice-uat.invalid']);
  await rejects(ordinary.sendInternalOfficeDraft('qa-01',multi.id,sendData(multi),randomUUID()),503);
+ assert.equal((await ordinary.listDrafts('qa-01',officeBoxes.get('qa-01').mailboxId)).drafts.some(x=>x.id===multi.id),false);
+ assert.equal((await pool.query('SELECT state FROM dice_mail.drafts WHERE id=$1',[multi.id])).rows[0].state,'sent');assert.equal((await ordinary.getDraft('qa-01',multi.id)).state,'sent');
+ const self=await officeDraft('qa-03',{to:['qa-03@office-simulation.dice-uat.invalid']},'Self copy fixture'),selfSent=await office.sendInternalOfficeDraft('qa-03',self.id,sendData(self),randomUUID()),selfBox=officeBoxes.get('qa-03').mailboxId;
+ const selfSentRows=(await office.listMessages('qa-03',selfBox,{folder:'sent'})).messages.filter(x=>x.subject==='Self copy fixture'),selfInboxRows=(await office.listMessages('qa-03',selfBox,{folder:'inbox'})).messages.filter(x=>x.subject==='Self copy fixture');
+ assert.equal(selfSentRows.length,1);assert.equal(selfInboxRows.length,1);assert.notEqual(selfSentRows[0].id,selfInboxRows[0].id);assert.equal(selfSentRows[0].id,selfSent.messageId);assert.equal(selfSentRows[0].threadId,selfInboxRows[0].threadId);
+ const threadSeed=await officeDraft('qa-01',{to:['qa-02@office-simulation.dice-uat.invalid']},'Thread seed fixture'),threadSeedSent=await office.sendInternalOfficeDraft('qa-01',threadSeed.id,sendData(threadSeed),randomUUID()),qa02Box=officeBoxes.get('qa-02').mailboxId;
+ const threadSeedInbox=(await office.listMessages('qa-02',qa02Box,{folder:'inbox'})).messages.find(x=>x.subject==='Thread seed fixture'),qa02Sender=(await office.listSenders('qa-02',qa02Box)).senders.find(x=>x.address===officeBoxes.get('qa-02').address);
+ const replyDraft=await office.createReplyDraft('qa-02',threadSeedInbox.id,{sourceVersion:1,kind:'reply',senderIdentityId:qa02Sender.id},randomUUID());assert.deepEqual(replyDraft.envelope.to,['qa-01@office-simulation.dice-uat.invalid']);
+ const replySent=await office.sendInternalOfficeDraft('qa-02',replyDraft.id,sendData(replyDraft),randomUUID()),qa01Box=officeBoxes.get('qa-01').mailboxId,replyInbox=(await office.listMessages('qa-01',qa01Box,{folder:'inbox'})).messages.find(x=>x.id!==threadSeedSent.messageId&&x.subject==='Re: Thread seed fixture');
+ assert.ok(replyInbox);assert.equal((await office.getMessage('qa-02',threadSeedInbox.id)).threadId,(await office.getMessage('qa-02',replySent.messageId)).threadId);assert.equal((await office.getMessage('qa-01',threadSeedSent.messageId)).threadId,(await office.getMessage('qa-01',replyInbox.id)).threadId);
+ assert.equal((await office.getThread('qa-02',(await office.getMessage('qa-02',threadSeedInbox.id)).threadId)).messages.length,2);assert.equal((await office.getThread('qa-01',(await office.getMessage('qa-01',threadSeedSent.messageId)).threadId)).messages.length,2);
+ const bcc4Sender=(await office.listSenders('qa-04',officeBoxes.get('qa-04').mailboxId)).senders.find(x=>x.address===officeBoxes.get('qa-04').address),bcc4Inbox=(await office.listMessages('qa-04',officeBoxes.get('qa-04').mailboxId,{folder:'inbox'})).messages.find(x=>x.subject==='Bcc privacy fixture'),bccReply=await office.createReplyDraft('qa-04',bcc4Inbox.id,{sourceVersion:1,kind:'reply_all',senderIdentityId:bcc4Sender.id},randomUUID());
+ assert.equal([...bccReply.envelope.to,...bccReply.envelope.cc,...bccReply.envelope.bcc].includes('qa-05@office-simulation.dice-uat.invalid'),false);assert.equal(bccReply.bodyText.includes('qa-05@office-simulation.dice-uat.invalid'),false);
+ const bccReplySent=await office.sendInternalOfficeDraft('qa-04',bccReply.id,sendData(bccReply),randomUUID());assert.equal((await office.getMessage('qa-04',bcc4Inbox.id)).threadId,(await office.getMessage('qa-04',bccReplySent.messageId)).threadId);
  const rollback=await officeDraft('qa-01',{to:['qa-06@office-simulation.dice-uat.invalid']},'Rollback office fixture'),rollbackOp=randomUUID(),beforeRollback=await counts();
  await pool.query("CREATE FUNCTION public.mail_uat_fail_recipient() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF (SELECT subject FROM dice_mail.message_versions WHERE message_id=NEW.message_id AND version=NEW.version)='Rollback office fixture' THEN RAISE EXCEPTION 'intentional disposable UAT failure'; END IF; RETURN NEW; END $$");
  await pool.query('CREATE TRIGGER mail_uat_fail_recipient BEFORE INSERT ON dice_mail.recipients FOR EACH ROW EXECUTE FUNCTION public.mail_uat_fail_recipient()');
  await assert.rejects(office.sendInternalOfficeDraft('qa-01',rollback.id,sendData(rollback),rollbackOp));
  await pool.query('DROP TRIGGER mail_uat_fail_recipient ON dice_mail.recipients;DROP FUNCTION public.mail_uat_fail_recipient()');
  assert.deepEqual(await counts(),beforeRollback);assert.equal((await office.getDraft('qa-01',rollback.id)).state,'editing');assert.equal((await pool.query('SELECT count(*)::int n FROM dice_mail.command_receipts WHERE actor_id=$1 AND operation_id=$2',['qa-01',rollbackOp])).rows[0].n,0);
- pass('J-W2-14 exact ten-account fixture provisioning, default-off gate, To/Cc/Bcc rejection, Bcc privacy, idempotent delivery and transaction rollback');
+ pass('J-W2-14 exact ten-account fixture provisioning, disabled-after-enable draft retention, To/Cc/Bcc rejection, Bcc privacy, idempotent delivery, self Inbox/Sent copies, reply threading and transaction rollback');
  await withModuleBrowser({actor:'qa-03',route:x=>mailRoute(office,x)},async(page,base)=>{
   await page.goto(base+'?internal-office');await page.getByRole('button',{name:'Compose',exact:true}).click();const editor=page.locator('.dm-compose[open]');
   await editor.getByLabel('To',{exact:true}).fill('dice-uat-08@office-simulation.dice-uat.invalid');await editor.getByLabel('Subject',{exact:true}).fill('Native internal UI fixture');await editor.getByLabel('Message',{exact:true}).fill('Sent by the existing DICE Mail composer.');
